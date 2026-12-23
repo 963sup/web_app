@@ -1,6 +1,6 @@
-import { readConfig } from '../infrastructure/config/env.server'
-import { connectFirebase } from '../infrastructure/firebase/admin.server'
-import { logStartup } from '../infrastructure/observability/logging.server'
+import { readConfig } from '../../infrastructure/config/env.server'
+import { connectFirebase } from '../../infrastructure/firebase/admin.server'
+import { logStartup } from '../../infrastructure/observability/logging.server'
 
 let services: ReturnType<typeof connectFirebase> | undefined
 

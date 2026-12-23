@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import {
   allowed,
-  infrastructure,
+  guidance,
+  suites,
   validateRegistry,
   validateUsage,
 } from '../../architecture.config.mjs'
@@ -21,14 +22,24 @@ const registry = {
   },
   catalog: { purpose: 'List products', owns: ['product'], decides: ['publish'], consumes: [] },
 }
-await test('each registered infrastructure area has local guidance', () => {
-  for (const area of Object.keys(infrastructure)) {
-    const path = 'src/infrastructure/' + area + '/AGENTS.md'
-    assert.ok(allowed(path))
+await test('each governed area has local guidance', () => {
+  for (const path of guidance) {
+    if (/^(src|tests)\//.test(path)) assert.ok(allowed(path), path)
     assert.ok(readFileSync(path, 'utf8').trim(), path)
   }
 })
 
+await test('suite directories match the CI commands', () => {
+  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
+  for (const [dir, runner] of Object.entries(suites)) {
+    if (runner === 'playwright') {
+      assert.match(readFileSync('playwright.config.ts', 'utf8'), /testDir: ['"]tests\/e2e['"]/)
+      continue
+    }
+    const command = runner === 'vitest' ? scripts.test : scripts['test:integration']
+    assert.ok(command.split(' ').includes('tests/' + dir), dir)
+  }
+})
 await test('paths and ownership fail closed', () => {
   validateRegistry(registry)
   for (const path of [
@@ -42,6 +53,17 @@ await test('paths and ownership fail closed', () => {
     'src/infrastructure/firebase/admin.client.ts',
     'src/infrastructure/firebase/nested/store.server.ts',
     'src/infrastructure/line/bot.ts',
+    'src/composition/root.server.ts',
+    'src/composition/client/admin.server.ts',
+    'src/interfaces/styles/other.css',
+    'src/interfaces/components/ui/data.server.ts',
+    'src/shared/helpers/date.ts',
+    'tests/contracts/missing.test.mjs',
+    'tests/e2e/home.test.ts',
+    'tests/oracles/tmp/AGENTS.md',
+    'src/interfaces/features/cart/helpers/x.ts',
+    'src/interfaces/features/cart/hooks/items.ts',
+    'tests/unit/cart/internal/items.test.ts',
     'src/utils/helper.ts',
     'src/services/user.ts',
     'src/contexts/unknown/domain/user.entity.ts',
@@ -59,6 +81,14 @@ await test('paths and ownership fail closed', () => {
     'src/contexts/orders/domain/order/order-id.vo.ts',
     'src/infrastructure/line/liff.client.ts',
     'src/infrastructure/telegram/bot.server.ts',
+    'src/composition/server/orders.server.ts',
+    'src/composition/client/bootstrap.client.ts',
+    'tests/oracles/order.test.ts',
+    'tests/e2e/cart/checkout.spec.ts',
+    'tests/unit/orders/place.test.ts',
+    'src/contexts/orders/AGENTS.md',
+    'src/interfaces/features/cart/components/row.tsx',
+    'src/interfaces/features/cart/hooks/use-items.ts',
     'src/interfaces/components/ui/button.tsx',
     'src/interfaces/routes/$id.tsx',
     'src/contexts/orders/ports/inbound/order.port.ts',
@@ -132,6 +162,21 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
   const reverse = 'contexts/orders/contracts/order.contract'
   const target = 'contexts/catalog/domain/item.entity'
   const edges = [
+    ['interfaces/app/bootstrap.client', 'composition/client/bootstrap.client', null],
+    ['interfaces/app/bootstrap.client', 'composition/server/start.server', 'server-only'],
+    ['interfaces/features/cart/hooks/use-items', contract, 'feature-private-ui'],
+    [
+      'composition/client/start.client',
+      'infrastructure/firebase/admin.server',
+      'client-composition',
+    ],
+    ['composition/client/start.client', 'infrastructure/line/liff.client', null],
+    ['composition/server/start.server', 'composition/client/start.client', 'server-composition'],
+    ['shared/primitives/token', 'shared/kernel/id', 'primitive-isolation'],
+    ['shared/kernel/id', 'shared/primitives/value', null],
+    ['interfaces/components/ui/card', 'interfaces/components/list', 'ui-isolation'],
+    ['interfaces/features/cart/view', 'interfaces/routes/details', 'route-direction'],
+    ['interfaces/components/ui/card', 'interfaces/components/ui/button', null],
     ['infrastructure/telegram/bridge.client', 'grammy', 'bot-server-only'],
     ['infrastructure/line/liff.client', '@line/bot-sdk', 'bot-server-only'],
     ['infrastructure/line/bot.server', '@line/liff', 'liff-client-only'],
@@ -154,7 +199,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['contexts/orders/adapters/inbound/form.adapter', adapter, 'inputAdapter-boundary'],
     [adapter, command, 'outputAdapter-boundary'],
     ['infrastructure/observability/logging.server', domain, 'infrastructure-boundary'],
-    ['composition/root.server', 'interfaces/routes/index', 'composition-boundary'],
+    ['composition/server/root.server', 'interfaces/routes/index', 'composition-boundary'],
     ['interfaces/routes/index', domain, 'interfaces-boundary'],
     [domain, command, 'domain-boundary'],
     [domain, 'infrastructure/firebase/admin.server', 'domain-boundary'],
@@ -178,10 +223,10 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
       'contexts/orders/contracts/placed.integration-event',
       'ui-contract',
     ],
-    ['interfaces/features/cart/view', 'composition/root.client', 'thin-client'],
-    ['interfaces/app/handler.server', 'composition/root.server', 'no-raw-services'],
+    ['interfaces/features/cart/view', 'composition/client/root.client', 'thin-client'],
+    ['interfaces/app/handler.server', 'composition/server/root.server', 'no-raw-services'],
     ['shared/kernel/amount', domain, 'shared-boundary'],
-    ['interfaces/app/view.client', 'composition/root.server', 'server-only'],
+    ['interfaces/app/view.client', 'composition/server/root.server', 'server-only'],
     ['interfaces/app/view.client', 'firebase-admin/app', 'server-sdk'],
     ['shared/kernel/one', 'shared/kernel/two', 'no-cycles'],
     ['shared/kernel/two', 'shared/kernel/one', 'no-cycles'],
@@ -224,7 +269,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
 await test('the CI entry rejects raw services and accepts a clean boundary', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'web-ci-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
-  for (const path of ['tests', 'src/interfaces/app', 'src/composition', 'scripts'])
+  for (const path of ['tests', 'src/interfaces/app', 'src/composition/server', 'scripts'])
     mkdirSync(join(cwd, path), { recursive: true })
   for (const file of ['scripts/check-structure.mjs', '.dependency-cruiser.mjs', 'tsconfig.json'])
     copyFileSync(file, join(cwd, file))
@@ -255,13 +300,20 @@ await test('the CI entry rejects raw services and accepts a clean boundary', (t)
       encoding: 'utf8',
       env: { ...process.env, PATH: resolve('node_modules/.bin') + ':' + process.env.PATH },
     })
-  writeFileSync(join(cwd, 'src/composition/root.server.ts'), 'export {}')
+  writeFileSync(join(cwd, 'src/composition/server/root.server.ts'), 'export {}')
   const handler = join(cwd, 'src/interfaces/app/handler.server.ts')
-  writeFileSync(handler, "import '../../composition/root.server'")
+  writeFileSync(handler, "import '../../composition/server/root.server'")
   const rejected = check()
   assert.equal(rejected.status, 1)
   assert.match(rejected.stderr, /no-raw-services/)
   writeFileSync(handler, 'export {}')
+  const browser = join(cwd, 'tests/e2e')
+  mkdirSync(browser)
+  writeFileSync(join(browser, 'home.spec.ts'), "import '../../src/composition/server/root.server'")
+  const invalidTest = check()
+  assert.equal(invalidTest.status, 1)
+  assert.match(invalidTest.stderr, /e2e-public-surface/)
+  rmSync(join(browser, 'home.spec.ts'))
   const accepted = check()
   assert.equal(accepted.status, 0, accepted.stderr)
 })

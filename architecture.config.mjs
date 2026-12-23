@@ -17,17 +17,76 @@ export const infrastructure = {
   messaging: { uses: ['http'], serverOnly: true, sdk: '@upstash/qstash' },
   observability: { uses: [], sdk: '@opentelemetry' },
 }
-const infrastructurePaths = Object.entries(infrastructure)
-  .map(
-    ([area, { serverOnly }]) =>
-      area +
-      '/(?:AGENTS[.]md|' +
-      name +
-      '[.]' +
-      (serverOnly ? 'server' : '(?:server|client)') +
-      '[.]ts)',
-  )
-  .join('|')
+// Each fixed directory declares the filenames it owns. Dynamic segments stay local.
+const runtimes = ['server', 'client']
+const sharedAreas = ['kernel', 'primitives']
+const hook = 'use-' + slug + '[.]ts'
+const component = name + '[.]tsx?'
+const interfaces = {
+  routes: '(?:__root|[a-z0-9_$-]+(?:[.][a-z0-9_$-]+)*)[.]tsx?',
+  app: ui,
+  'app/styles': name + '[.]css',
+  'app/i18n':
+    'generated/(?:[.](?:gitignore|prettierignore)|README[.]md|messages/package[.]json|(?:messages|registry|runtime|server|messages/[a-zA-Z0-9_-]+)(?:[.]d[.]ts|[.]js))',
+  components: component,
+  'components/ui': '(?:' + component + '|utils[.]ts)',
+  hooks: hook,
+  features: slug + '/(?:' + ui + '|components/' + component + '|hooks/' + hook + ')',
+}
+const areaPaths = (areas) =>
+  '(?:' +
+  Object.entries(areas)
+    .map(([dir, files]) => dir + '/' + files)
+    .join('|') +
+  ')'
+const infrastructurePaths = Object.fromEntries(
+  Object.entries(infrastructure).map(([area, { serverOnly }]) => [
+    area,
+    name + '[.]' + (serverOnly ? 'server' : '(?:server|client)') + '[.]ts',
+  ]),
+)
+export const suites = {
+  unit: 'vitest',
+  contracts: 'vitest',
+  oracles: 'vitest',
+  integration: 'emulator',
+  e2e: 'playwright',
+}
+const testName = '(?:' + slug + '/)?' + slug
+const testFiles = new RegExp(
+  '^tests/' +
+    areaPaths(
+      Object.fromEntries(
+        Object.entries(suites).map(([dir, runner]) => [
+          dir,
+          testName + (runner === 'playwright' ? '[.]spec[.]ts' : '[.]test[.]tsx?'),
+        ]),
+      ),
+    ) +
+    '$',
+)
+const areas = {
+  'src/contexts': Object.keys(contexts),
+  'src/composition': runtimes,
+  'src/shared': sharedAreas,
+  'src/interfaces': Object.keys(interfaces),
+  'src/infrastructure': Object.keys(infrastructure),
+  tests: Object.keys(suites),
+}
+export const guidance = new Set([
+  'AGENTS.md',
+  ...[
+    'scripts',
+    'tooling',
+    'tooling/oracle-lint',
+    '.github/workflows',
+    'src',
+    ...Object.entries(areas).flatMap(([dir, children]) => [
+      dir,
+      ...children.map((child) => dir + '/' + child),
+    ]),
+  ].map((dir) => dir + '/AGENTS.md'),
+])
 
 // [layer prefix, filename pattern, allowed local targets]. External imports are constrained separately.
 export const layers = {
@@ -60,12 +119,14 @@ export const layers = {
   ],
   infrastructure: [
     'src/infrastructure/',
-    '(?:' + infrastructurePaths + ')',
+    areaPaths(infrastructurePaths),
     ['infrastructure', 'shared'],
   ],
   composition: [
     'src/composition/',
-    '(?:root|' + name + ')[.](?:server|client)[.]ts',
+    areaPaths(
+      Object.fromEntries(runtimes.map((runtime) => [runtime, name + '[.]' + runtime + '[.]ts'])),
+    ),
     [
       'composition',
       'application',
@@ -79,22 +140,10 @@ export const layers = {
       'shared',
     ],
   ],
-  shared: ['src/shared/', '(?:kernel|primitives)/' + name + '[.]ts', ['shared']],
+  shared: ['src/shared/', '(?:' + sharedAreas.join('|') + ')/' + name + '[.]ts', ['shared']],
   interfaces: [
     'src/interfaces/',
-    '(?:routes/(?:__root|[a-z0-9_$-]+(?:[.][a-z0-9_$-]+)*)[.]tsx?|components/(?:ui/)?' +
-      ui +
-      '|components/ui/utils[.]ts|features/' +
-      slug +
-      '/' +
-      ui +
-      '|hooks/use-' +
-      slug +
-      '[.]ts|app/' +
-      ui +
-      '|(?:app/)?styles/' +
-      name +
-      '[.]css|app/i18n/generated/(?:[.](?:gitignore|prettierignore)|README[.]md|messages/package[.]json|(?:messages|registry|runtime|server|messages/[a-zA-Z0-9_-]+)(?:[.]d[.]ts|[.]js)))',
+    areaPaths(interfaces),
     ['interfaces', 'contracts', 'composition', 'shared'],
   ],
 }
@@ -200,19 +249,13 @@ export function allowed(path, registry = contexts) {
     !Object.hasOwn(registry, id)
   )
     return false
-  if (
-    /^src\/(?:(?:contexts|interfaces|infrastructure|composition|shared)\/)?AGENTS\.md$/.test(path)
-  )
-    return true
-  if (
-    /^tests\/(?:AGENTS\.md|(?:unit|integration|contracts|oracles)\/[a-z][a-z0-9-]*\.test\.(?:tsx?|mjs)|e2e\/[a-z][a-z0-9-]*\.spec\.ts)$/.test(
-      path,
-    )
-  )
-    return true
+  if (guidance.has(path)) return true
+  if (top === 'tests')
+    return testFiles.test(path) || path === 'tests/contracts/architecture.test.mjs'
   if (path === 'src/router.tsx' || path === 'src/routeTree.gen.ts') return true
   if (top === 'src' && area === 'contexts') {
     const parts = path.split('/')
+    if (parts.length === 4 && parts[3] === 'AGENTS.md') return true
     if (['domain', 'application'].includes(parts[3]) && parts.length === 6) {
       if (!registry[id]?.owns.includes(parts[4])) return false
       parts.splice(4, 1)

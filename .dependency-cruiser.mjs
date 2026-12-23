@@ -46,14 +46,38 @@ export function boundaries(registry = contexts) {
           ')',
       }),
     ),
+    rule('client-composition', '^src/composition/client/', {
+      path: '^src/(?:composition/server/|contexts/[^/]+/(?!contracts/)|infrastructure/.*[.]server[.])',
+    }),
+    rule('server-composition', '^src/composition/server/', {
+      path: '^src/(?:composition/client/|infrastructure/.*[.]client[.])',
+    }),
+    rule('primitive-isolation', '^src/shared/primitives/', { path: '^src/shared/kernel/' }),
+    rule('ui-isolation', '^src/interfaces/components/ui/', {
+      path: '^src/interfaces/(?!components/ui/)',
+    }),
+    rule('route-direction', '^src/interfaces/(?!routes/)', {
+      path: '^src/(?:interfaces/routes/|router[.]tsx|routeTree[.]gen[.]ts)',
+    }),
+    rule('test-suite-isolation', '^tests/([^/]+)/', { path: '^tests/(?!$1/)' }),
+    rule('e2e-public-surface', '^tests/e2e/', {
+      path: '^src/(?:contexts|composition|infrastructure)/',
+    }),
+    rule('feature-private-ui', '^src/interfaces/features/[^/]+/(?:components|hooks)/', {
+      path: '^src/(?:contexts|composition)/|[.]server[.]',
+    }),
     rule('feature-isolation', '^src/interfaces/features/([^/]+)/', {
       path: '^src/interfaces/features/(?!$1/)',
     }),
     rule('presentation-only', '^src/interfaces/(?:components|hooks)/', {
       path: '^src/(?:contexts|composition|interfaces/(?:features|routes))/',
     }),
-    rule('thin-client', '^src/interfaces/(?!.*[.]server[.])', { path: '^src/composition/' }),
-    rule('no-raw-services', '^src/interfaces/', { path: '^src/composition/root[.]server[.]ts$' }),
+    rule('thin-client', '^src/interfaces/(?!app/bootstrap[.]client[.]ts$|.*[.]server[.])', {
+      path: '^src/composition/',
+    }),
+    rule('no-raw-services', '^src/interfaces/', {
+      path: '^src/composition/server/root[.]server[.]ts$',
+    }),
     rule('ui-contract', '^src/interfaces/', {
       path: '^src/contexts/[^/]+/contracts/.*[.]integration-event[.]ts$',
     }),

@@ -14,10 +14,14 @@ for (const root of ['src', 'tests']) {
 }
 
 if (!process.exitCode) {
-  const run = spawnSync('depcruise', ['src', '--config', '.dependency-cruiser.mjs', '-T', 'json'], {
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  })
+  const run = spawnSync(
+    'depcruise',
+    ['src', 'tests', '--config', '.dependency-cruiser.mjs', '-T', 'json'],
+    {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    },
+  )
   if (run.error) throw run.error
   if (run.stderr) process.stderr.write(run.stderr)
   const { modules, summary } = JSON.parse(run.stdout)

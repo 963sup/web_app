@@ -7,7 +7,7 @@ Use the demo-web-app emulators for local Firebase work. Never commit credentials
 Regenerate route and message outputs through the build. Do not edit generated files.
 
 Read ARCHITECTURE.md before changing boundaries. Add contexts only for real business decisions.
-Keep provider clients in infrastructure and assemble them lazily in src/composition/root.server.ts.
+Keep provider clients in infrastructure and assemble them lazily in src/composition/server/root.server.ts.
 Never import Admin SDKs from routes or pass server services to browser code.
 Use public contracts across contexts. Add a failing example for each new boundary or invariant.
 For config, Firebase, or composition changes run pnpm firebase:exec 'pnpm test:integration'.
@@ -28,3 +28,6 @@ in tests/contracts/architecture.test.mjs and run pnpm check:architecture before 
    invariant and independent expected outcome, then exercise a counterexample with tests or Oracles.
 4. Review the diff for duplicate decisions, mirrored UI state, unused contracts and premature shared
    abstractions. Remove superseded paths. Report behavior verified and residual risks.
+
+Use the responsibility tree in ARCHITECTURE.md to place new work. Fixed areas require scoped
+AGENTS.md guidance. Grow capabilities under their owner without parallel folders or forwarding files.

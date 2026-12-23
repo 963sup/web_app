@@ -11,3 +11,7 @@ Declare each consumed provider operation in consumes. Use a command for a reques
 a query for authoritative facts, a projection for display, an integration event for an accepted fact.
 Check freshness inside sensitive transactions. Specify replay and failure behavior for async delivery.
 Keep translation at the consumer boundary. Never re-export a provider's private model.
+
+Every activated context must include AGENTS.md with its vocabulary, rejected transitions,
+data ownership, public interactions and verification entry points. Instantiate only layers used
+by the first vertical slice. Do not create a second repository interface for the same operation.

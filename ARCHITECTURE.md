@@ -3,6 +3,87 @@
 採模組化單體。先以一條可驗證的使用流程決定模組與交易邊界，避免預建空目錄。
 讀寫用例可以共用 Firestore。需要不同查詢模型時才拆分。
 
+## 責任樹與演進方式
+
+固定目錄以 AGENTS.md 保存局部規範。尖括號代表按需求建立的名稱，方括號代表可省略的分組。
+自動生成檔案由建置工具維護。以下列出責任位置，精確白名單由 architecture.config.mjs 決定。
+
+```text
+src/
+  router.tsx
+  routeTree.gen.ts
+  contexts/
+    <context>/
+      AGENTS.md
+      domain/[<fact>]/
+      application/[<fact>]/
+      contracts/
+      ports/
+        inbound/
+        outbound/
+      adapters/
+        inbound/
+        outbound/
+  interfaces/
+    routes/
+    app/
+      i18n/generated/
+      styles/
+    features/
+      <capability>/
+        components/
+        hooks/
+    components/
+      ui/
+    hooks/
+  composition/
+    server/root.server.ts
+    client/
+  infrastructure/
+    config/
+    firebase/
+    redis/
+    line/
+    telegram/
+    http/
+    messaging/
+    observability/
+  shared/
+    primitives/
+    kernel/
+tests/
+  unit/[<capability>]/
+  contracts/[<capability>]/
+  integration/[<capability>]/
+  oracles/[<capability>]/
+  e2e/[<capability>]/
+scripts/
+tooling/oracle-lint/
+.github/workflows/
+```
+
+### 先決定誰需要一起改
+
+| 變更 | 起點 | 何時分開 |
+| --- | --- | --- |
+| 業務規則 | 由可拒絕操作的 Context 擁有 | 使用同一事實的模型與操作成群後，依 owns 分組。只有獨立決策權才拆 Context |
+| 新頁面 | routes 組合 features 下的單一畫面 | 先抽成功能內的 components 或 hooks，有跨功能需求再提到 interfaces 共用區 |
+| 新平台 | app/bootstrap.client.ts 接入 client 組裝 | 平台差異收在技術介面，入口重用伺服器用例 |
+| 新技術服務 | infrastructure 持有連線 | 在使用方的 outbound adapter 轉換資料，由 server 組裝依賴 |
+| 跨模組型別 | 先放在擁有者的 contracts | 相同語意與變更理由才可進 kernel。primitives 不得反向引用 kernel |
+| 新測試 | 依驗證行為選測試套件 | 同一能力有多個案例時可增加一層能力目錄。禁止互相匯入測試套件 |
+
+例如顯示訂單金額時，先在 features/orders/summary.tsx 呈現查詢投影。
+只有該功能使用的列元件放在 features/orders/components/row.tsx。
+能否退款由訂單用例重新驗證。新增 Telegram 入口只需轉換輸入與輸出，
+不複製退款規則。此例不會啟用訂單模組。
+
+### 驗證邊界
+
+pnpm check 包含路徑、相依圖、治理反例、單元測試、一般契約測試與 Oracle 測試。
+架構契約由 Node 單獨執行。整合測試使用模擬器，端對端測試使用 Playwright。
+scripts、tooling 及工作流程有局部指引，檔案白名單與相依圖針對 src 與 tests。
+
 ## 現有執行路徑
 
 首頁不依賴 Firebase。伺服器操作首次呼叫 getServices() 才讀取設定並建立具名 Admin App。
@@ -12,7 +93,7 @@
 | 位置 | 責任 |
 | --- | --- |
 | src/interfaces/routes | 路由、輸入轉換與呈現。透過伺服器處理函式呼叫用例 |
-| src/composition/root.server.ts | 組裝伺服器依賴。未來將具體 Adapter 注入用例 |
+| src/composition/server/root.server.ts | 組裝伺服器依賴。未來將具體 Adapter 注入用例 |
 | src/infrastructure | 設定、日誌與供應商連線。集合名稱與業務映射由使用它的 Context 管理 |
 
 ## 新增業務時

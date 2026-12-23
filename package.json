@@ -19,7 +19,7 @@
     "format:write": "oxfmt --write src tests vite.config.ts playwright.config.ts oxlint.config.ts oxfmt.config.ts .dependency-cruiser.mjs architecture.config.mjs scripts/check-structure.mjs knip.json tooling/oracle-lint/eslint.config.mjs",
     "analyze:knip": "knip --no-progress",
     "check:dependencies": "node scripts/check-structure.mjs",
-    "test": "vitest run tests/unit",
+    "test": "vitest run tests/unit tests/contracts tests/oracles --exclude tests/contracts/architecture.test.mjs",
     "test:e2e": "playwright test",
     "test:integration": "vitest run tests/integration",
     "dev:firebase": "bash scripts/firebase.sh start",
