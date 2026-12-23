@@ -1,41 +1,54 @@
-const boundary = (name, path, target) => ({
-  name,
-  severity: 'error',
-  from: { path },
-  to: { path: target },
-})
-export default {
-  forbidden: [
-    { name: 'no-cycles', severity: 'error', from: {}, to: { circular: true } },
+import { contexts, layers, validateRegistry } from './architecture.config.mjs'
+
+const layerPath = (id) =>
+  id === 'interfaces' ? 'src/(?:interfaces/|router[.]tsx$|routeTree[.]gen[.]ts$)' : layers[id][0]
+const rule = (name, path, to) => ({ name, severity: 'error', from: { path }, to })
+const match = (pattern) => '^(?:' + pattern + ')'
+export function boundaries(registry = contexts) {
+  validateRegistry(registry)
+  return [
     {
-      name: 'domain-isolation',
+      name: 'no-cycles',
       severity: 'error',
-      from: { path: '^src/contexts/([^/]+)/domain/' },
-      to: { pathNot: '^src/(contexts/$1/domain/|shared/)' },
+      from: {},
+      to: { circular: true, viaOnly: { dependencyTypesNot: ['type-only'] } },
     },
-    boundary(
-      'context-contracts',
-      '^src/contexts/([^/]+)/',
-      '^src/contexts/(?!$1/)[^/]+/(?!contracts/)',
+    ...Object.entries(layers).map(([layer, [, , targets]]) =>
+      rule(layer + '-boundary', match(layerPath(layer)), {
+        path: ['domain', 'shared', 'contracts', 'inbound', 'outbound', 'application'].includes(
+          layer,
+        )
+          ? '.*'
+          : '^(?:src|tests|scripts|tooling)/',
+        pathNot: match(targets.map(layerPath).join('|')),
+      }),
     ),
-    boundary(
-      'application-isolation',
-      '^src/contexts/[^/]+/(application|ports|contracts)/',
-      '^src/(interfaces|infrastructure|composition|contexts/[^/]+/adapters)/',
+    ...Object.entries(registry).map(([id, { dependsOn }]) =>
+      rule('context-' + id, '^src/contexts/' + id + '/', {
+        path: '^src/contexts/',
+        pathNot:
+          '^src/contexts/(?:' +
+          id +
+          '/' +
+          dependsOn.map((target) => '|' + target + '/contracts/').join('') +
+          ')',
+      }),
     ),
-    boundary('no-inbound-coupling', '^src/contexts/', '^src/(interfaces|composition)/'),
-    boundary(
-      'infrastructure-isolation',
-      '^src/infrastructure/',
-      '^src/(contexts|interfaces|composition)/',
-    ),
-    boundary(
-      'ui-isolation',
-      '^src/interfaces/',
-      '^src/(infrastructure|contexts/[^/]+/(?!contracts/))',
-    ),
-    boundary('server-only', '^src/interfaces/(?!.*[.]server[.])', '^src/composition/|[.]server[.]'),
-    boundary('shared-isolation', '^src/shared/', '^src/(?!shared/)'),
-  ],
-  options: { doNotFollow: { path: 'node_modules' }, tsConfig: { fileName: 'tsconfig.json' } },
+    rule('private-context', '^src/contexts/([^/]+)/', {
+      path: '^src/contexts/(?!$1/)[^/]+/(?!contracts/)',
+    }),
+    rule('server-sdk', '^src/(?!infrastructure/)', { path: '(?:^|/)firebase-admin(?:/|$)' }),
+    rule('server-only', '^src/(?:interfaces/(?!.*[.]server[.])|router[.]|.*[.]client[.])', {
+      path: '[.]server[.]|(?:^|/)firebase-admin(?:/|$)',
+    }),
+    rule('no-unresolved-local', '^src/', { couldNotResolve: true, path: '^(?:[.]|@/)' }),
+  ]
+}
+export default {
+  forbidden: boundaries(),
+  options: {
+    tsPreCompilationDeps: true,
+    doNotFollow: { path: 'node_modules' },
+    tsConfig: { fileName: 'tsconfig.json' },
+  },
 }

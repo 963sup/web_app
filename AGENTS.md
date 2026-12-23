@@ -12,3 +12,7 @@ Never import Admin SDKs from routes or pass server services to browser code.
 Use public contracts across contexts. Add a failing example for each new boundary or invariant.
 For config, Firebase, or composition changes run pnpm firebase:exec 'pnpm test:integration'.
 Keep emulator ports aligned with firebase.json. Never log credentials, tokens, user data or raw SDK errors.
+
+Use architecture.config.mjs as the source of truth for paths, registered ownership and layer targets.
+Read the applicable nested AGENTS.md. For policy changes update both accepted and rejected examples
+in tests/contracts/architecture.test.mjs and run pnpm check:architecture before the full check.

@@ -12,11 +12,11 @@
   "iconLibrary": "lucide",
   "rtl": false,
   "aliases": {
-    "components": "@/interfaces/shadcn/components",
-    "utils": "@/interfaces/shadcn/lib/utils",
-    "ui": "@/interfaces/shadcn/components/ui",
-    "lib": "@/interfaces/shadcn/lib",
-    "hooks": "@/interfaces/shadcn/hooks"
+    "components": "@/interfaces/components",
+    "utils": "@/interfaces/components/ui/utils",
+    "ui": "@/interfaces/components/ui",
+    "lib": "@/interfaces/components/ui",
+    "hooks": "@/interfaces/hooks"
   },
   "menuColor": "default",
   "menuAccent": "subtle",
