@@ -317,7 +317,7 @@ export function validateRegistry(registry) {
 }
 
 const decisionFile =
-  /^src\/contexts\/[^/]+\/(?:domain|application)\/(?:[^/]+\/)?([^/]+)[.](command|policy)[.]ts$/
+  /^src\/contexts\/[^/]+\/(?:domain|application)\/([^/]+)[.](command|policy)[.]ts$/
 
 // Count direct consumers by business owner, never by number of files.
 export function validateUsage(modules, registry = contexts) {
@@ -370,11 +370,6 @@ export function allowed(path, registry = contexts) {
   if (top === 'src' && area === 'contexts') {
     const parts = path.split('/')
     if (parts.length === 4 && parts[3] === 'AGENTS.md') return true
-    if (['domain', 'application'].includes(parts[3]) && parts.length === 6) {
-      if (!registry[id]?.owns.includes(parts[4])) return false
-      parts.splice(4, 1)
-      path = parts.join('/')
-    }
     const decision = decisionFile.exec(path)
     if (decision && !registry[id]?.decides.includes(decision[1])) return false
   }

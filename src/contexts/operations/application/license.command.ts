@@ -1,8 +1,8 @@
-import { capacity, seatCount } from '../../domain/intangible/license.aggregate'
-import { period } from '../../domain/effective-period.vo'
-import { label, uuid } from '../../domain/resource.vo'
-import type { Resources } from '../../ports/outbound/resources.port'
-import type { ResourceInput } from '../../ports/inbound/resources.port'
+import { capacity, seatCount } from '../domain/license.aggregate'
+import { period } from '../domain/effective-period.vo'
+import { label, uuid } from '../domain/resource.vo'
+import type { Resources } from '../ports/outbound/resources.port'
+import type { ResourceInput } from '../ports/inbound/resources.port'
 
 export async function license(
   store: Pick<Resources, 'license' | 'saveLicense'>,

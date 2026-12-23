@@ -6,7 +6,7 @@ Keep domain decisions pure. Application orchestrates ports. Publish only stable 
 Keep persistence mappings in outbound adapters. Never write another context's collections.
 
 Ask who may reject a transition. Record that owner's command in decides and facts in owns.
-Start flat. Group domain or application files one level by an owned fact only when they change together.
+Keep domain and application flat. Put each file directly in its layer. Name it for the business concept and role.
 Declare each consumed provider operation in consumes. Use a command for a requested change,
 a query for authoritative facts, a projection for display, an integration event for an accepted fact.
 Check freshness inside sensitive transactions. Specify replay and failure behavior for async delivery.
@@ -19,7 +19,7 @@ by the first vertical slice. Do not create a second repository interface for the
 Keep published contracts local to their owner. Translate consumed contracts inside the use case or adapter rather than forwarding another owner's types through a public barrel.
 
 Register each decision once in decides. Its command and policy use that exact slug and may
-each occur once, including owned-fact subfolders. For refund-order, define canRefundOrder
+each occur once in their respective layers. For refund-order, define canRefundOrder
 in refund-order.policy.ts only. Return its result to other consumers through projections.
 Test the threshold and both adjacent values against independent expected outcomes.
 

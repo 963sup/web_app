@@ -49,7 +49,7 @@ FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:19099、FIRESTORE_EMULATOR_HOST=127.0.0.1:
 執行 `pnpm check:architecture` 檢查邊界，執行 `pnpm test` 驗證請求與授權行為。
 
 登入、本人查詢與綁定由 Identity 和 Platform 共同處理。
-租戶隔離及共用執行機制只保留規範。新增業務時先實作第一條用例，再依需要分群。
+租戶隔離及共用執行機制只保留規範。新增業務時先實作第一條用例，domain 與 application 維持扁平。
 
 ## 相依治理
 

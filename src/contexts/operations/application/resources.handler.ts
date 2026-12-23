@@ -3,9 +3,9 @@ import type { ResourceInput } from '../ports/inbound/resources.port'
 import type { Resources } from '../ports/outbound/resources.port'
 import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
 import type { RepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
-import { budget } from './finance/budget.command'
-import { document } from './information/document.command'
-import { license } from './intangible/license.command'
+import { budget } from './budget.command'
+import { document } from './document.command'
+import { license } from './license.command'
 import { uuid } from '../domain/resource.vo'
 
 export async function resources(

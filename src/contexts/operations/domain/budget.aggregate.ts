@@ -1,4 +1,4 @@
-import type { Period } from '../effective-period.vo'
+import type { Period } from './effective-period.vo'
 import { money } from './money.vo'
 
 export type Budget = Period & {

@@ -48,16 +48,18 @@ await test('a decision has one policy owner and one implementation per role', ()
   assert.equal(allowed('src/contexts/sales/domain/refund.policy.ts', map), false)
   assert.equal(allowed('src/contexts/billing/domain/refund.policy.ts', map), true)
   const files = [
-    'domain/refund.policy',
-    'application/refund.command',
-    'domain/invoice/refund.policy',
-  ].map((path) => ({ source: 'src/contexts/billing/' + path + '.ts', dependencies: [] }))
+    'billing/domain/refund.policy',
+    'billing/application/refund.command',
+    'sales/domain/refund.policy',
+  ].map((path) => ({ source: 'src/contexts/' + path + '.ts', dependencies: [] }))
   assert.doesNotThrow(() => validateUsage(files.slice(0, 2), map))
   assert.throws(() => validateUsage(files, map), /Duplicate decision/)
 })
 await test('paths and ownership fail closed', () => {
   validateRegistry(registry)
   for (const path of [
+    'src/contexts/orders/application/order/place.command.ts',
+    'src/contexts/orders/domain/order/order-id.vo.ts',
     'src/contexts/orders/application/product/place.command.ts',
     'src/contexts/orders/application/publish.command.ts',
     'src/contexts/orders/domain/order/nested/id.vo.ts',
@@ -96,8 +98,8 @@ await test('paths and ownership fail closed', () => {
   }
   for (const path of [
     'src/contexts/orders/domain/order.aggregate.ts',
-    'src/contexts/orders/application/order/place.command.ts',
-    'src/contexts/orders/domain/order/order-id.vo.ts',
+    'src/contexts/orders/application/place.command.ts',
+    'src/contexts/orders/domain/order-id.vo.ts',
     'src/infrastructure/line/liff.client.ts',
     'src/infrastructure/telegram/bot.server.ts',
     'src/composition/server/orders.server.ts',
@@ -642,4 +644,20 @@ await test('Operations reads only registered access contracts', () => {
   assert.match('src/contexts/organization/contracts/access.query.contract.ts', accessPaths)
   assert.doesNotMatch('src/contexts/collaboration/application/repository.query.ts', accessPaths)
   assert.doesNotMatch('src/contexts/enterprise/contracts/scope.query.contract.ts', accessPaths)
+})
+
+await test('domain and application stay flat even for registered facts', () => {
+  for (const [layer, file] of [
+    ['domain', 'budget.aggregate.ts'],
+    ['domain', 'money.vo.ts'],
+    ['domain', 'budget.policy.ts'],
+    ['application', 'budget.command.ts'],
+    ['application', 'resources.query.ts'],
+    ['application', 'resources.handler.ts'],
+  ]) {
+    const root = 'src/contexts/operations/' + layer + '/'
+    assert.equal(allowed(root + file), true, file)
+    for (const prefix of ['finance/', 'budget/', 'finance/budget/'])
+      assert.equal(allowed(root + prefix + file), false, prefix + file)
+  }
 })

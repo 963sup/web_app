@@ -1,9 +1,9 @@
-import type { Change, Duty } from './workforce/attendance.aggregate'
-import type { Asset } from './physical/asset.aggregate'
-import type { Engagement, Worker } from './workforce/worker.aggregate'
+import type { Change, Duty } from './attendance.aggregate'
+import type { Asset } from './asset.aggregate'
+import type { Engagement, Worker } from './worker.aggregate'
 import type { Booking } from './booking.aggregate'
 
-import type { Site } from './physical/work-location.aggregate'
+import type { Site } from './work-location.aggregate'
 
 export type Schedule = {
   asset: (id: string) => Promise<Asset | undefined>

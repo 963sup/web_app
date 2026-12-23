@@ -1,4 +1,4 @@
-import type { Period } from '../effective-period.vo'
+import type { Period } from './effective-period.vo'
 
 export type License = Period & {
   id: string

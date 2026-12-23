@@ -137,8 +137,8 @@ src/
   contexts/
     <context>/
       AGENTS.md
-      domain/[<fact>]/
-      application/[<fact>]/
+      domain/
+      application/
       contracts/
       ports/
         inbound/
@@ -371,8 +371,8 @@ orders: {
 ```
 
 owns 是權威事實，decides 是可拒絕的命令。兩者分別全庫唯一。
-place-order.command.ts 只能放在該模組 application。domain 和 application 可按已擁有的事實
-分群一層，例如 domain/order/order.aggregate.ts。僅在變更原因一致時分群。
+place-order.command.ts 只能放在該模組 application。所有 Context 的 domain 與 application 僅允許直接放置檔案。
+例如 domain/order.aggregate.ts。owns 登記業務事實，不授予子目錄權限。
 
 consumes 是跨界依賴的唯一登錄。上例必須直接引用 catalog/contracts 下的
 item.query.contract.ts 與 price-changed.integration-event.ts。

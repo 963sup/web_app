@@ -1,4 +1,4 @@
-import type { Site, assess } from '../physical/work-location.aggregate'
+import type { Site, assess } from './work-location.aggregate'
 
 export type State = 'off' | 'working' | 'resting' | 'moving'
 const edges: Record<State, Partial<Record<string, State>>> = {

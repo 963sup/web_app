@@ -1,9 +1,9 @@
-import { money } from '../../domain/finance/money.vo'
-import { release, reserve } from '../../domain/finance/budget.aggregate'
-import { period } from '../../domain/effective-period.vo'
-import { label, uuid } from '../../domain/resource.vo'
-import type { Resources } from '../../ports/outbound/resources.port'
-import type { ResourceInput } from '../../ports/inbound/resources.port'
+import { money } from '../domain/money.vo'
+import { release, reserve } from '../domain/budget.aggregate'
+import { period } from '../domain/effective-period.vo'
+import { label, uuid } from '../domain/resource.vo'
+import type { Resources } from '../ports/outbound/resources.port'
+import type { ResourceInput } from '../ports/inbound/resources.port'
 
 export async function budget(
   store: Pick<Resources, 'budget' | 'saveBudget' | 'funding' | 'saveFunding'>,

@@ -1,5 +1,8 @@
 # Operations
 
+Keep the five resource categories in the vocabulary. Use flat domain and application files
+with their existing business names and role suffixes. Do not add category prefixes.
+
 Own organization workers, engagements, assignments, assets and allocations.
 Read current organization and repository authority through registered queries in the same transaction.
 A worker need not have a login. Assignment never grants access. Only owners manage resources.

@@ -1,7 +1,7 @@
-import { content, nextVersion } from '../../domain/information/document.aggregate'
-import { label, uuid } from '../../domain/resource.vo'
-import type { Resources } from '../../ports/outbound/resources.port'
-import type { ResourceInput } from '../../ports/inbound/resources.port'
+import { content, nextVersion } from '../domain/document.aggregate'
+import { label, uuid } from '../domain/resource.vo'
+import type { Resources } from '../ports/outbound/resources.port'
+import type { ResourceInput } from '../ports/inbound/resources.port'
 
 export async function document(
   store: Pick<Resources, 'document' | 'saveDocument' | 'revision' | 'publish'>,

@@ -1,8 +1,8 @@
-import type { Schedule } from '../../domain/schedule.repository'
-import type { AttendanceInput } from '../../ports/inbound/attendance.port'
-import type { RepositoryAccess } from '../../../collaboration/contracts/repository-access.query.contract'
-import { key } from '../../domain/resource.vo'
-import { fence, point } from '../../domain/physical/work-location.aggregate'
+import type { Schedule } from '../domain/schedule.repository'
+import type { AttendanceInput } from '../ports/inbound/attendance.port'
+import type { RepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
+import { key } from '../domain/resource.vo'
+import { fence, point } from '../domain/work-location.aggregate'
 
 export async function workLocation(
   store: Pick<Schedule, 'location' | 'saveLocation' | 'saveAttachment' | 'locations'>,

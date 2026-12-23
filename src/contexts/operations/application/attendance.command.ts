@@ -1,12 +1,12 @@
 import type { AttendanceInput } from '../ports/inbound/attendance.port'
-import { workLocation } from './physical/work-location.command'
+import { workLocation } from './work-location.command'
 import { key } from '../domain/resource.vo'
-import { assess } from '../domain/physical/work-location.aggregate'
+import { assess } from '../domain/work-location.aggregate'
 import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
 import type { RepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
 import type { Schedule } from '../domain/schedule.repository'
-import type { Visit } from '../domain/workforce/attendance.aggregate'
-import { step } from '../domain/workforce/attendance.aggregate'
+import type { Visit } from '../domain/attendance.aggregate'
+import { step } from '../domain/attendance.aggregate'
 
 export async function attendance(
   store: Schedule,
