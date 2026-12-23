@@ -14,6 +14,85 @@
 | composition | 依執行環境組裝服務與用例 | 伺服器把資格判定函式交給授權閘門 |
 | shared | 穩定且有多個直接使用者的純概念 | 無供應商依賴的通用值 |
 
+## 多入口應用流程
+
+已實作的 Web 首頁只呈現本地化標題。下圖是受保護操作的目標流程，箭頭表示執行順序與結果傳遞。
+LINE、Telegram、Bot 與業務用例尚未接線。公開頁面可直接呈現。
+
+```mermaid
+flowchart TD
+    W["Web"] --> I["Interfaces 轉換輸入"]
+    L["LINE MINI App"] --> I
+    T["Telegram Mini App"] --> I
+    B["Messaging Bot"] --> I
+    I --> C["Server Composition 公開操作"]
+    C --> G{"請求授權"}
+    G -->|拒絕| R["拒絕結果"]
+    G -->|允許| U["Context 用例"]
+    U -->|寫入| D["領域判定與交易"]
+    U -->|查詢| Q["讀取資料或投影"]
+    D --> O["公開結果"]
+    Q --> O
+    O --> P["Interfaces 依入口呈現"]
+    R --> P
+    P --> H["Web 與 Mini App 畫面"]
+    P --> M["Bot 訊息"]
+```
+
+寫入可直接回傳操作結果。只有查詢需要不同模型時才建立獨立投影。
+用例透過 outbound port 使用外部能力，由組裝端注入實作。
+
+## 身分與授權流程
+
+虛線是待接線的信任來源，實線是已實作的伺服器內部流程。
+目標由 Infrastructure 驗證來源，業務所有者負責身分綁定與帳號資格。
+Webhook 驗證只確認訊息來源，仍需解析行為人。尚未決定 Bot 的工作階段策略。
+
+```mermaid
+flowchart TD
+    A["Web、LINE、Telegram 或 Bot"] -.-> V["驗證登入憑證或 Webhook"]
+    V -.-> B["綁定內部使用者並檢查帳號"]
+    B -.-> S["取得 Session 並查核撤銷狀態"]
+    S -.-> C["Composition · authorizeRequest"]
+    C --> P["Platform · resolvePrincipal"]
+    P --> F["Composition 凍結 RequestContext"]
+    F --> G{"Platform · isAuthorized 有主體嗎？"}
+    G -->|無| N["回傳 null"]
+    G -->|有| D{"注入的 decide 回傳 true？"}
+    D -->|是| Y["回傳 RequestContext"]
+    D -->|否| N
+```
+
+圖中假設請求 ID 有效。空白 ID 會拋錯。回呼機制已實作，具體業務政策尚未接入。
+成功後由呼叫者啟動用例，閘門不匯入業務模組。
+
+## 六區原始碼相依方向
+
+箭頭由匯入方指向被匯入方。實線是目前手寫 src 的跨區匯入，虛線是允許但尚未使用的方向。
+圖只列跨區關係，個別檔案仍受下方相依規則及執行環境限制。
+
+```mermaid
+flowchart TD
+    I["Interfaces"] -.->|公開操作或啟動| C["Composition"]
+    I -.->|公開契約| X["Contexts"]
+    C -.->|組裝用例| X
+    C -->|伺服器請求| P["Platform"]
+    C -->|設定與服務| F["Infrastructure"]
+    X -.->|Outbound Adapter| F
+    I -.->|契約型別| P
+    X -.->|契約型別| P
+    F -.->|Port 型別| P
+    P -.-> S["Shared"]
+    C -.-> S
+    X -.-> S
+    I -.-> S
+    F -.-> S
+```
+
+介面中只有伺服器處理函式與 app/bootstrap.client.ts 可依執行環境引用組裝入口。
+瀏覽器組裝只能使用 Context 公開契約。Shared 不反向依賴其他區域。
+審查時以實際匯入判斷實線，以 architecture.config.mjs 和 .dependency-cruiser.mjs 判斷允許方向。
+
 ## 責任樹與演進方式
 
 固定目錄以 AGENTS.md 保存局部規範。尖括號代表按需求建立的名稱，方括號代表可省略的分組。

@@ -35,3 +35,8 @@ AGENTS.md guidance. Grow capabilities under their owner without parallel folders
 Choose the owner using the six areas in ARCHITECTURE.md. Use platform for provider-neutral runtime
 mechanisms, contexts for policy and infrastructure for providers. Review src/platform/AGENTS.md
 before changing request handling. Exercise denial, expiry and concurrent request isolation.
+
+When a flow or cross-area import changes, review the three diagrams in ARCHITECTURE.md.
+Trace calls separately from imports. Mark target wiring explicitly and verify implemented
+edges against hand-written src imports. Check allowed edges against architecture.config.mjs
+and .dependency-cruiser.mjs. Never add a dependency just to match a diagram.
