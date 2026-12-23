@@ -1,6 +1,6 @@
 # web_app
 
-以 [app-line-mini 的 f720026e](https://github.com/963sup/app-line-mini/tree/f720026ef422b2b0369676facdfeeb46093ec4e3) 為開發環境基準。沿用套件版本、鎖檔、工作區、Oxlint、Oxfmt 和官方技能。TanStack Start 首頁只用於驗證環境。未匯入原產品資料、登入流程、LINE 或 Telegram 服務及部署設定。
+這個 TanStack Start 開發基座保留 LINE、Telegram、Firebase、shadcn、TanStack、Vitest 與 ast-grep。預裝 SDK 尚未連接正式服務。
 
 ## 初次使用
 
@@ -20,4 +20,6 @@ pnpm dev
 - pnpm check 依序執行建置、型別、Lint、格式、相依邊界及 Vitest。
 - pnpm exec playwright install --with-deps chromium 後執行 pnpm test:e2e。
 - pnpm dev:firebase 啟動 demo-web-app，限本機使用。Auth 19099、Firestore 18080、Storage 19199、UI 14000。規則預設拒絕所有用戶端讀寫。
-- pnpm analyze:knip 盤點未使用套件。保留來源完整依賴供後續開發，空白範例預期會列出未使用項目。
+- pnpm analyze:knip 納入 pnpm check。knip.json 逐項列出預留套件與間接載入的工具，新增依賴仍需通過檢查。
+- pnpm check:oracles 以隔離工作區執行 TanStack Oracle 規則。ESLint 的 TypeScript 解析器要求低於 6.1，因此只在此工具內使用 TypeScript 6。應用型別檢查維持 TypeScript 7。
+- skills-lock.json 管理六項本地技能。TanStack 套件透過 pnpm-workspace.yaml 另外提供技能。
