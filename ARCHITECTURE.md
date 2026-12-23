@@ -164,3 +164,18 @@ Shared 檔案需有兩個獨立直接使用方，同一 Context 或同一技術�
 pnpm check:architecture 先檢查檔案路徑，再以 dependency-cruiser 檢查實際匯入，
 最後在暫存目錄驗證正反例。型別匯入同樣接受邊界檢查，循環檢查只針對執行期依賴。
 pnpm check 與 GitHub Verification 共用這個入口。
+
+## 間接相依與轉匯
+
+路由可以組合多個功能。App 不可引用功能，功能經任何中介抵達另一個功能也會違規。
+Shared 的相依路徑不得離開 Shared 進入其他 src 目錄。瀏覽器組裝和介面中的 client 模組
+不可經中介抵達 server 檔案。跨 Context 的契約由消費者在內部轉換，禁止從自己的
+contracts 直接匯入其他 Context 的契約。
+
+Composition 以具名函式提供操作。ESLint 限制直接轉匯、預設匯出及直接回傳
+getServices() 或其成員。別名、包裝物件和執行期動態組裝仍須審查。
+相依圖只涵蓋工具可解析的匯入，無法判定兩份實作是否表達相同業務決策。
+
+pnpm check:architecture 在暫存目錄逐一停用 App 直接規則與功能可達性規則，
+驗證另一道防線會獨立拒絕違規。另以 Identity 與 Organization 的記憶體範例
+驗證公開查詢、資格拒絕與加入結果。這些測試不啟用正式業務或驗證持久化交易。

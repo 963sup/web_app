@@ -66,6 +66,17 @@ export function boundaries(registry = contexts) {
     rule('feature-private-ui', '^src/interfaces/features/[^/]+/(?:components|hooks)/', {
       path: '^src/(?:contexts|composition)/|[.]server[.]',
     }),
+    rule('app-feature', '^src/interfaces/app/', { path: '^src/interfaces/features/' }),
+    rule('feature-reach', '^src/interfaces/features/([^/]+)/', {
+      reachable: true,
+      path: '^src/interfaces/features/(?!$1/)',
+    }),
+    rule('shared-reach', '^src/shared/', { reachable: true, path: '^src/(?!shared/)' }),
+    rule('client-reach', '^src/(?:composition/client/|interfaces/.*[.]client[.])', {
+      reachable: true,
+      path: '[.]server[.]',
+    }),
+    rule('contract-owner', '^src/contexts/([^/]+)/contracts/', { path: '^src/contexts/(?!$1/)' }),
     rule('feature-isolation', '^src/interfaces/features/([^/]+)/', {
       path: '^src/interfaces/features/(?!$1/)',
     }),

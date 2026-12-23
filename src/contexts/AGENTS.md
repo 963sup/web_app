@@ -15,3 +15,5 @@ Keep translation at the consumer boundary. Never re-export a provider's private 
 Every activated context must include AGENTS.md with its vocabulary, rejected transitions,
 data ownership, public interactions and verification entry points. Instantiate only layers used
 by the first vertical slice. Do not create a second repository interface for the same operation.
+
+Keep published contracts local to their owner. Translate consumed contracts inside the use case or adapter rather than forwarding another owner's types through a public barrel.

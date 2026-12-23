@@ -317,3 +317,165 @@ await test('the CI entry rejects raw services and accepts a clean boundary', (t)
   const accepted = check()
   assert.equal(accepted.status, 0, accepted.stderr)
 })
+
+await test('transitive isolation survives removal of the direct App rule', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'web-transitive-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  copyFileSync('tsconfig.json', join(cwd, 'tsconfig.json'))
+  const put = (path, code) => {
+    const file = 'src/' + path + '.ts'
+    assert.ok(allowed(file, registry), file)
+    mkdirSync(dirname(join(cwd, file)), { recursive: true })
+    writeFileSync(join(cwd, file), code)
+  }
+  const run = (disabled = '') => {
+    const forbidden = boundaries(registry).filter((r) => r.name !== disabled)
+    writeFileSync(
+      join(cwd, 'rules.mjs'),
+      'export default ' + JSON.stringify({ ...config, forbidden }),
+    )
+    const result = spawnSync(
+      resolve('node_modules/.bin/depcruise'),
+      ['src', '--config', 'rules.mjs', '-T', 'json'],
+      { cwd, encoding: 'utf8' },
+    )
+    assert.ok(result.stdout, result.stderr)
+    return JSON.parse(result.stdout).summary.violations.map((v) => v.rule.name)
+  }
+  put('interfaces/features/catalog/view', "export const label='item'; export type Item=string")
+  put('interfaces/app/bridge', "export {label} from '../features/catalog/view'")
+  put('interfaces/features/orders/view', "export {label} from '../../app/bridge'")
+  assert.ok(run('feature-reach').includes('app-feature'))
+  assert.ok(run('app-feature').includes('feature-reach'))
+  put('interfaces/app/bridge', "export type {Item} from '../features/catalog/view'")
+  put('interfaces/app/relay', "export * from './bridge'")
+  put('interfaces/features/orders/view', "export type {Item} from '../../app/relay'")
+  assert.ok(run('app-feature').includes('feature-reach'))
+  put('interfaces/app/bridge', "export const load=()=>import('../features/catalog/view')")
+  put('interfaces/features/orders/view', "export {load} from '../../app/relay'")
+  assert.ok(run('app-feature').includes('feature-reach'))
+  put('interfaces/app/bridge', 'export const load=()=>true')
+  put(
+    'interfaces/routes/index',
+    "import '../features/orders/view';import '../features/catalog/view'",
+  )
+  put('interfaces/features/orders/summary', "export {load} from './view'")
+  assert.deepEqual(run(), [])
+  put('shared/kernel/key', "export * from '../primitives/token'")
+  put('interfaces/app/sink.server', 'export const secret=1')
+  put('interfaces/app/indirect', "export * from './sink.server'")
+  put('interfaces/app/read.client', "import './indirect'")
+  put('shared/primitives/token', "export * from '../../interfaces/app/indirect'")
+  const failures = run()
+  assert.ok(failures.includes('shared-reach'))
+  assert.ok(failures.includes('client-reach'))
+})
+
+await test('composition rejects service forwarding and allows an operation', () => {
+  const lint = (input) =>
+    spawnSync(
+      resolve('tooling/oracle-lint/node_modules/.bin/eslint'),
+      [
+        '--config',
+        'tooling/oracle-lint/eslint.config.mjs',
+        '--stdin',
+        '--stdin-filename',
+        'src/composition/server/access.server.ts',
+        '-f',
+        'json',
+      ],
+      { input, encoding: 'utf8' },
+    )
+  const rejected = lint(
+    [
+      "import {getServices} from './root.server'",
+      "export * from './root.server'",
+      'export {getServices as access}',
+      'export function raw(){return getServices()}',
+      'export function db(){return getServices().firestore}',
+    ].join('\n'),
+  )
+  assert.equal(rejected.status, 1, rejected.stderr)
+  assert.deepEqual(
+    JSON.parse(rejected.stdout)[0]
+      .messages.filter((m) => m.ruleId === 'no-restricted-syntax')
+      .map((m) => m.line),
+    [2, 3, 4, 5],
+  )
+  const accepted = lint('export function lookup(id:string){return getServices().auth.getUser(id)}')
+  assert.equal(accepted.status, 0, accepted.stdout + accepted.stderr)
+})
+
+await test('Identity eligibility drives a membership command through a public contract', async (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'web-membership-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  const map = {
+    identity: { purpose: 'Verify eligibility', owns: ['user'], decides: ['disable'], consumes: [] },
+    organization: {
+      purpose: 'Manage membership',
+      owns: ['membership'],
+      decides: ['join'],
+      consumes: ['identity/eligible.query'],
+    },
+  }
+  const put = (path, code) => {
+    assert.ok(allowed(path, map), path)
+    mkdirSync(dirname(join(cwd, path)), { recursive: true })
+    writeFileSync(join(cwd, path), code)
+  }
+  copyFileSync('tsconfig.json', join(cwd, 'tsconfig.json'))
+  writeFileSync(join(cwd, 'package.json'), '{"type":"module"}')
+  writeFileSync(
+    join(cwd, 'rules.mjs'),
+    'export default ' + JSON.stringify({ ...config, forbidden: boundaries(map) }),
+  )
+  put(
+    'src/contexts/identity/contracts/eligible.query.contract.ts',
+    'export type Eligible = (id:string)=>boolean',
+  )
+  put(
+    'src/contexts/identity/application/eligible.query.ts',
+    "export function eligible(id:string){return id==='active'}",
+  )
+  put(
+    'src/contexts/organization/application/join.command.ts',
+    [
+      "import type {Eligible} from '../../identity/contracts/eligible.query.contract.ts'",
+      'export function join(id:string,eligible:Eligible,members:Set<string>){',
+      'if(!eligible(id))return false',
+      'members.add(id);return true}',
+    ].join('\n'),
+  )
+  put(
+    'src/composition/server/membership.server.ts',
+    [
+      "import {eligible} from '../../contexts/identity/application/eligible.query.ts'",
+      "import {join} from '../../contexts/organization/application/join.command.ts'",
+      'export function request(id:string,members:Set<string>){return join(id,eligible,members)}',
+    ].join('\n'),
+  )
+  const graph = () =>
+    spawnSync(
+      resolve('node_modules/.bin/depcruise'),
+      ['src', '--config', 'rules.mjs', '-T', 'json'],
+      { cwd, encoding: 'utf8' },
+    )
+  const valid = graph()
+  assert.equal(valid.status, 0, valid.stderr + valid.stdout.slice(-400))
+  validateUsage(JSON.parse(valid.stdout).modules, map)
+  const { request } = await import(join(cwd, 'src/composition/server/membership.server.ts'))
+  const members = new Set()
+  assert.equal(request('disabled', members), false)
+  assert.equal(members.size, 0)
+  assert.equal(request('active', members), true)
+  assert.deepEqual([...members], ['active'])
+  put(
+    'src/contexts/organization/contracts/bridge.contract.ts',
+    "export type {Eligible} from '../../identity/contracts/eligible.query.contract.ts'",
+  )
+  const invalid = graph()
+  assert.ok(invalid.stdout, invalid.stderr)
+  assert.ok(
+    JSON.parse(invalid.stdout).summary.violations.some((v) => v.rule.name === 'contract-owner'),
+  )
+})

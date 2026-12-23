@@ -5,3 +5,6 @@ Return narrow operations to handlers. Never serialize service instances into rou
 
 Keep raw root services internal. Bind consumer ports to provider operations here.
 Expose narrow server functions to handlers and map results to public projections.
+
+Export named function declarations for operations. Do not re-export bindings or return a client,
+service container or raw SDK result. Map the result to the public contract inside the operation.
