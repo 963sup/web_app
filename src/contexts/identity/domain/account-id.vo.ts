@@ -1,5 +1,6 @@
-export function accountId(value: string) {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value))
-    throw Error('Invalid account')
-  return value as string & { readonly accountId: unique symbol }
+import { uuidV4 } from '../../../shared/primitives/values'
+
+export type AccountId = string & { readonly accountId: unique symbol }
+export function accountId(value: string): AccountId {
+  return uuidV4(value) as AccountId
 }

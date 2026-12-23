@@ -1,6 +1,7 @@
+import { elapsed, instant } from '../domain/effective-period.vo'
 import type { AttendanceInput } from '../ports/inbound/attendance.port'
 import { workLocation } from './work-location.command'
-import { key } from '../domain/resource.vo'
+import { assignmentId, key } from '../domain/resource.vo'
 import { assess } from '../domain/work-location.aggregate'
 import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
 import type { RepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
@@ -43,7 +44,7 @@ export async function attendance(
         id: r.id,
         at: r.at,
         activity: r.before,
-        duration: r.previousAt === null ? 0 : r.at - r.previousAt,
+        duration: r.previousAt === null ? 0 : elapsed(instant(r.previousAt), instant(r.at)),
         action: r.action,
         destination: r.destination,
         origin: r.origin,
@@ -51,7 +52,7 @@ export async function attendance(
     }
   }
   async function eligible(ref: string) {
-    const b = await store.booking(key(ref))
+    const b = await store.booking(assignmentId(ref))
     if (
       !b ||
       b.worker !== worker ||

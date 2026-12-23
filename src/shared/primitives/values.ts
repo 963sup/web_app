@@ -1,0 +1,20 @@
+export function uuidV4(value: string) {
+  if (
+    typeof value !== 'string' ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value)
+  )
+    throw Error('Invalid UUID')
+  return value
+}
+export function canonicalSlug(value: string) {
+  if (typeof value !== 'string' || value.length > 39 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(value))
+    throw Error('Invalid slug')
+  return value.toLowerCase()
+}
+export function invariant(ok: unknown): asserts ok {
+  if (!ok) throw Error('Invalid persisted value')
+}
+export function timestamp(n: number) {
+  invariant(Number.isSafeInteger(n) && n >= 0 && n <= 8640000000000000)
+  return n
+}

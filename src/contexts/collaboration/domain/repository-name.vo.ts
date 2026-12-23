@@ -6,5 +6,5 @@ export function repositoryName(value: string) {
     value === '..'
   )
     throw Error('Invalid name')
-  return value.toLowerCase()
+  return value.toLowerCase() as string & { readonly repositoryName: unique symbol }
 }

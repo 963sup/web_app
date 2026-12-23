@@ -1,11 +1,11 @@
 import { content, nextVersion } from '../domain/document.aggregate'
-import { label, uuid } from '../domain/resource.vo'
+import { documentId, label } from '../domain/resource.vo'
 import type { Resources } from '../ports/outbound/resources.port'
-import type { ResourceInput } from '../ports/inbound/resources.port'
+import type { ResourceCommand } from '../ports/inbound/resources.port'
 
 export async function document(
   store: Pick<Resources, 'document' | 'saveDocument' | 'revision' | 'publish'>,
-  input: ResourceInput,
+  input: ResourceCommand,
   actor: string,
   now: number,
   repositoryId: string,
@@ -14,13 +14,13 @@ export async function document(
   const d =
     action === 'document'
       ? {
-          id: crypto.randomUUID(),
+          id: documentId(crypto.randomUUID()),
           repositoryId,
           name: label(input.name),
           version: 0,
           archived: false,
         }
-      : await store.document(uuid(input.id!))
+      : await store.document(documentId(input.id!))
   if (!d || !repositoryId || d.repositoryId !== repositoryId) throw Error('Denied')
   if (action === 'version') {
     const n = input.version ?? d.version

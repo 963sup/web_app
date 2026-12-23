@@ -1,9 +1,10 @@
-export function login(value: string) {
-  if (
-    typeof value !== 'string' ||
-    value.length > 39 ||
-    !/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(value)
-  )
-    throw Error('Invalid login')
-  return value.toLowerCase()
+import { canonicalSlug } from '../../../shared/primitives/values'
+
+export type OrganizationId = string & { readonly organization: unique symbol }
+export function login(value: string): OrganizationId {
+  return canonicalSlug(value) as OrganizationId
+}
+export type TeamSlug = string & { readonly team: unique symbol }
+export function teamSlug(value: string): TeamSlug {
+  return canonicalSlug(value) as TeamSlug
 }

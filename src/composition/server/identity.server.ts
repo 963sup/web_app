@@ -1,3 +1,4 @@
+import { accountId } from '../../contexts/identity/domain/account-id.vo'
 import { attendance } from '../../contexts/operations/application/attendance.command'
 import { accessQuery } from '../../contexts/organization/application/access.query'
 import { scopeQuery } from '../../contexts/enterprise/application/scope.query'
@@ -67,7 +68,7 @@ export async function current(token: string): Promise<ReturnType<typeof currentA
       session,
       Date.now(),
       async (principal) => {
-        view = currentAccount(await accounts.load(principal.userId), principal.userId)
+        view = currentAccount(await accounts.load(accountId(principal.userId)), principal.userId)
         return view !== null
       },
     )
@@ -93,7 +94,7 @@ export async function botAccount(
     async (accounts, _store, organizations, repositories, enterprises, schedules) => {
       const id = await accounts.ownerOf(key)
       if (!id) return false
-      const account = await accounts.load(id)
+      const account = await accounts.load(accountId(id))
       const active = Boolean(
         currentAccount(account, id) &&
         account?.bindings.some((b) => b.identity.key === identity.key),

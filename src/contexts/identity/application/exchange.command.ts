@@ -19,7 +19,7 @@ export async function exchangeAccount(
   }
   const id = action === 'bind' ? actor : owner
   if (!id || (owner && owner !== id)) throw Error('Denied')
-  const account = await repo.load(id)
+  const account = await repo.load(accountId(id))
   if (!account || !access(account, id)) throw Error('Denied')
   if (action === 'bind') repo.save(bind(account, accountId(id), identity, now))
   else if (!account.bindings.some((b) => b.identity.key === identity.key)) throw Error('Denied')

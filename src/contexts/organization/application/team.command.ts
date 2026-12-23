@@ -1,4 +1,4 @@
-import { login } from '../domain/login.vo'
+import { teamSlug } from '../domain/login.vo'
 import { ancestry, effective, permits } from '../domain/team.aggregate'
 import type { Membership } from '../domain/membership.aggregate'
 import type { Registry } from '../domain/organization.repository'
@@ -29,7 +29,7 @@ export async function manageTeam(
       owner: role === 'owner',
     }))
   }
-  const team = login(input.team ?? '')
+  const team = teamSlug(input.team ?? '')
   const existing = await teams.find(team)
   if (action === 'create' || action === 'move' || action === 'delete') {
     if (
@@ -43,7 +43,7 @@ export async function manageTeam(
       teams.deleteTeam(team)
     } else {
       if (action === 'move' && typeof input.parent !== 'string') throw Error('Missing parent')
-      const parent = input.parent === '' || input.parent === undefined ? '' : login(input.parent)
+      const parent = input.parent === '' || input.parent === undefined ? '' : teamSlug(input.parent)
       await ancestry(async (id) => (await teams.find(id))?.parent, team, parent)
       teams.save({ team, parent })
     }

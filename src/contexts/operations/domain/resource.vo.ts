@@ -11,3 +11,28 @@ export function key(value: string) {
   if (typeof value !== 'string' || !/^[-a-zA-Z0-9_]{1,100}$/.test(value)) throw Error('Identifier')
   return value
 }
+
+export function workerId(value: string) {
+  return uuid(value) as string & { readonly worker: unique symbol }
+}
+export function engagementId(value: string) {
+  return uuid(value) as string & { readonly engagement: unique symbol }
+}
+export function assignmentId(value: string) {
+  return uuid(value) as string & { readonly assignment: unique symbol }
+}
+export function allocationId(value: string) {
+  return uuid(value) as string & { readonly allocation: unique symbol }
+}
+export function budgetId(value: string) {
+  return uuid(value) as string & { readonly budget: unique symbol }
+}
+export function documentId(value: string) {
+  return uuid(value) as string & { readonly document: unique symbol }
+}
+export function licenseId(value: string) {
+  return uuid(value) as string & { readonly license: unique symbol }
+}
+export function bookingId(value: string) {
+  return uuid(value) as ReturnType<typeof assignmentId> | ReturnType<typeof allocationId>
+}

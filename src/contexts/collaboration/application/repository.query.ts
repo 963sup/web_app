@@ -1,3 +1,4 @@
+import { decodeSubject, encodeSubject } from '../domain/grant-subject.vo'
 import type { EnterpriseScope } from '../../enterprise/contracts/scope.query.contract'
 import type { RepositoryAccess } from '../contracts/repository-access.query.contract'
 import { repositoryName } from '../domain/repository-name.vo'
@@ -16,13 +17,14 @@ export async function authority(
   const organization = kind === 'organization'
   const role = organization ? await access.role(scope, actor) : null
   const admin = organization ? role === 'owner' : scope === actor
-  const subjects = new Set(['user:' + actor])
+  const subjects = new Set([encodeSubject({ kind: 'user', account: actor })])
   if (role === 'member')
-    for (const team of await access.teams(scope, actor)) subjects.add('team:' + scope + ':' + team)
+    for (const team of await access.teams(scope, actor))
+      subjects.add(encodeSubject({ kind: 'team', org: scope, team }))
   const affiliation = organization ? await enterprise.resolve(scope, actor) : null
   if (affiliation?.member)
     for (const team of affiliation.teams)
-      subjects.add('enterprise:' + affiliation.link + ':' + team)
+      subjects.add(encodeSubject({ kind: 'enterprise', affiliation: affiliation.link, team }))
   return {
     admin,
     subjects,
@@ -40,12 +42,14 @@ export async function view(
 ) {
   const record = await repo.load(owner, name)
   if (!record) throw Error('Denied')
+  const internal =
+    record.visibility.kind === 'internal' ? record.visibility.affiliationId : undefined
   const paths = rights.admin ? [] : await repo.matching(owner, name, [...rights.subjects])
   const levels = paths.map((g) => g.level)
-  if (internalRead(record.internal, rights.link, rights.insider)) levels.push('read')
+  if (internalRead(internal, rights.link, rights.insider)) levels.push('read')
   const level = permission(rights.admin, levels)
   if (!level) throw Error('Denied')
-  const direct = paths.some((g) => g.subject.startsWith('user:'))
+  const direct = paths.some((g) => decodeSubject(g.subject).kind === 'user')
   const relationship = rights.admin
     ? 'owner'
     : !paths.length
@@ -63,7 +67,7 @@ export async function view(
     permission: level,
     relationship,
     affiliated: Boolean(rights.link),
-    visibility: internalRead(record.internal, rights.link, true) ? 'internal' : 'private',
+    visibility: internalRead(internal, rights.link, true) ? 'internal' : 'private',
   } as const
 }
 export async function directory(

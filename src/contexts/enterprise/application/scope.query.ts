@@ -1,5 +1,5 @@
-import { slug, validSeat } from '../domain/enterprise.aggregate'
-import type { Seat } from '../domain/enterprise.aggregate'
+import { teamId, validSeat } from '../domain/enterprise.aggregate'
+import type { EnterpriseTeamMembership } from '../domain/enterprise.aggregate'
 import type { GroupStore } from '../domain/enterprise.repository'
 import type { EnterpriseScope } from '../contracts/scope.query.contract'
 import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
@@ -8,7 +8,7 @@ export async function live(
   repo: GroupStore,
   access: OrganizationAccess,
   group: string,
-  seat: Seat,
+  seat: EnterpriseTeamMembership,
 ) {
   const source = await repo.link(seat.org)
   return Boolean(
@@ -40,7 +40,7 @@ export function scopeQuery(repo: GroupStore, access: OrganizationAccess): Enterp
     },
     async team(org, name) {
       const link = await repo.link(org)
-      const team = slug(name)
+      const team = teamId(name)
       return link?.active && (await repo.team(link.enterprise, team)) ? team : null
     },
   }

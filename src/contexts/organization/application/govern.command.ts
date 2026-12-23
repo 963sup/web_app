@@ -1,3 +1,4 @@
+import { uuidV4 } from '../../../shared/primitives/values'
 import { manageTeam } from './team.command'
 import type { TeamInput } from './team.command'
 import { directory } from './directory.query'
@@ -48,7 +49,7 @@ export async function govern(
   if (!self) throw Error('Denied')
   if (op === 'team') return manageTeam(repo, self, input, eligible)
   if (self.role !== 'owner') throw Error('Denied')
-  if (typeof target !== 'string' || !/^[-a-f0-9]{36}$/.test(target)) throw Error('Invalid target')
+  uuidV4(target)
   const member = await repo.member(org, target)
   if (op === 'invite' || op === 'revoke') {
     const prior = await repo.invitation(org, target)

@@ -1,12 +1,12 @@
 import { capacity, seatCount } from '../domain/license.aggregate'
 import { period } from '../domain/effective-period.vo'
-import { label, uuid } from '../domain/resource.vo'
+import { label, licenseId, uuid } from '../domain/resource.vo'
 import type { Resources } from '../ports/outbound/resources.port'
-import type { ResourceInput } from '../ports/inbound/resources.port'
+import type { ResourceCommand } from '../ports/inbound/resources.port'
 
 export async function license(
   store: Pick<Resources, 'license' | 'saveLicense'>,
-  input: ResourceInput,
+  input: ResourceCommand,
   actor: string,
   now: number,
   membership: (id: string) => Promise<string | null>,
@@ -14,20 +14,20 @@ export async function license(
 ) {
   const { action } = input
   if (action === 'license') {
-    const id = crypto.randomUUID()
-    const term = period(input.start!, input.end!)
+    const id = licenseId(crypto.randomUUID())
+    const term = period(input.start, input.end)
     if (term.end <= now) throw Error('Expired')
     store.saveLicense({
       id,
       name: label(input.name),
       ...term,
-      seats: seatCount(input.seats!),
+      seats: seatCount(input.seats),
       terminated: false,
       holders: {},
     })
     return { id }
   }
-  const l = await store.license(uuid(input.id!))
+  const l = await store.license(licenseId(input.id!))
   if (!l) throw Error('Missing license')
   const active = !l.terminated && l.start <= now && now < l.end
   if (action === 'entitlement')

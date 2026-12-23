@@ -1,3 +1,7 @@
+import { restoreAccount } from '../../domain/account.aggregate'
+import { restoreIdentity } from '../../domain/external-identity.vo'
+import { accountId } from '../../domain/account-id.vo'
+import { readSnapshot } from '../../../../shared/primitives/snapshot'
 import type { Database, Transaction } from '../../../../infrastructure/firebase/admin.server'
 import type { Identity } from '../../domain/external-identity.vo'
 import type { Account } from '../../domain/account.aggregate'
@@ -6,12 +10,15 @@ import type { AccountRepository } from '../../domain/account.repository'
 export function accounts(db: Database, tx: Transaction) {
   const records = db.collection('accounts')
   const index = db.collection('identities')
-  async function load(id: string) {
-    return ((await tx.get(records.doc(id))).data() as Account | undefined) ?? null
+  async function load(id: ReturnType<typeof accountId>) {
+    return readSnapshot(await tx.get(records.doc(id)), restoreAccount) ?? null
   }
   async function ownerOf(key: string) {
-    const value = (await tx.get(index.doc(key))).get('userId')
-    return typeof value === 'string' ? value : null
+    const snapshot = await tx.get(index.doc(key))
+    if (!snapshot.exists) return null
+    const value: unknown = snapshot.get('userId')
+    if (typeof value !== 'string') throw Error('Invalid binding')
+    return accountId(value)
   }
   return {
     load,
@@ -34,7 +41,9 @@ export function accounts(db: Database, tx: Transaction) {
       const link = (await tx.get(db.collection('links').doc(code))).data()
       if (!link || !Number.isSafeInteger(link.expiresAtMs) || Date.now() >= link.expiresAtMs)
         throw Error('Expired')
-      return { identity: link.identity as Identity, receipt: String(link.receipt) }
+      if (typeof link.receipt !== 'string' || !link.receipt || link.receipt.includes('/'))
+        throw Error('Invalid receipt')
+      return { identity: restoreIdentity(link.identity), receipt: link.receipt }
     },
     finish(code: string, receipt: string, userId: string) {
       tx.delete(db.collection('links').doc(code))

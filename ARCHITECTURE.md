@@ -83,7 +83,7 @@ flowchart TD
     composition -.-> shared
     contexts --> infrastructure
     contexts -.-> platform
-    contexts -.-> shared
+    contexts --> shared
     infrastructure --> platform
     infrastructure -.-> shared
     interfaces --> composition
@@ -252,6 +252,15 @@ tenancy 等待產品定義隔離單位，execution 等待重複出現的執行�
 | src/interfaces/routes | 路由、輸入轉換與呈現。透過伺服器處理函式呼叫用例 |
 | src/composition/server/root.server.ts | 組裝伺服器依賴。在同一交易中注入帳號與 Session 儲存實作 |
 | src/infrastructure | 設定、日誌與供應商連線。集合名稱與業務映射由使用它的 Context 管理 |
+
+## 領域識別與持久化重建
+
+Identity 擁有帳號識別，Organization 與 Enterprise 各自擁有不可改名的自然鍵。相同字串不代表相同領域型別。
+Collaboration 簽發 RepositoryId，Operations 以此識別使用中的儲存庫。兩者共用識別格式，授權仍由 Collaboration 判斷。
+舊紀錄缺少識別時以原有 owner 與 name 重建 legacy 參照，未來若開放改名，須先固定該識別。
+
+讀取端由 outbound adapter 驗證文件鍵、欄位與值物件，再交由聚合及政策判斷。損壞的紀錄不得視為不存在。
+授權對象與可見性在領域中使用可區辨聯集，只有 adapter 轉換儲存格式。讀取投影不充當寫入授權。
 
 ## Identity 邊界與交易
 

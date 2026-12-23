@@ -1,4 +1,4 @@
-import { login } from '../domain/login.vo'
+import { login, teamSlug } from '../domain/login.vo'
 import { ancestry } from '../domain/team.aggregate'
 import type { Registry } from '../domain/organization.repository'
 import type { OrganizationAccess } from '../contracts/access.query.contract'
@@ -24,7 +24,7 @@ export function accessQuery(repo: Registry): OrganizationAccess {
       return (await repo.member(org, user))?.role ?? null
     },
     async team(org, slug) {
-      return (await repo.teams(org).find(login(slug)))?.team ?? null
+      return (await repo.teams(org).find(teamSlug(slug)))?.team ?? null
     },
     async teams(org, user) {
       const store = repo.teams(org)

@@ -56,7 +56,7 @@ export async function manage(
       const actor = request.principal.userId
       const { op, id } = input
       if (op === 'methods' || op === 'unlink') {
-        const account = await accounts.load(actor)
+        const account = await accounts.load(accountId(actor))
         if (!account) throw Error('Denied')
         const methods = await Promise.all(
           account.bindings.map(async (b) => ({

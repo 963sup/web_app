@@ -1,4 +1,6 @@
+import type { RepositoryId } from '../../../shared/kernel/repository-id'
+
 export type RepositoryAccess = (
   org: string,
   name: string,
-) => Promise<{ repositoryId: string; permission: 'read' | 'write' | 'admin' }>
+) => Promise<{ repositoryId: RepositoryId; permission: 'read' | 'write' | 'admin' }>

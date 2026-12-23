@@ -1,10 +1,11 @@
+import type { engagementId, workerId } from './resource.vo'
 import { contains } from './effective-period.vo'
 import type { Period } from './effective-period.vo'
 
-export type Worker = { id: string; name: string; account: string }
+export type Worker = { id: ReturnType<typeof workerId>; name: string; account: string }
 export type Engagement = Period & {
-  id: string
-  worker: string
+  id: ReturnType<typeof engagementId>
+  worker: ReturnType<typeof workerId>
   endedAt: number | null
   revision: number
 }

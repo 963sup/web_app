@@ -1,5 +1,7 @@
+import { decodeSubject, encodeSubject } from '../domain/grant-subject.vo'
 import type { EnterpriseScope } from '../../enterprise/contracts/scope.query.contract'
-import { account, repositoryOwner } from '../domain/owner.vo'
+import { visibility } from '../domain/visibility.vo'
+import { repositoryOwner } from '../domain/owner.vo'
 import { createRepository, edit } from '../domain/repository.aggregate'
 import { repositoryName } from '../domain/repository-name.vo'
 import { authority, directory, view } from './repository.query'
@@ -25,7 +27,7 @@ export async function repository(
 ) {
   const { action, kind, ownerId = '', target = '', level } = input
   if (action === 'shared')
-    return (await repo.assigned('user:' + actor)).map((g) => ({
+    return (await repo.assigned(encodeSubject({ kind: 'user', account: actor }))).map((g) => ({
       owner: g.owner,
       name: g.name,
       permission: g.level,
@@ -49,7 +51,7 @@ export async function repository(
         name,
         description: result.description,
         repositoryId: result.repositoryId,
-        ...(rights.link && result.visibility === 'internal' ? { internal: rights.link } : {}),
+        visibility: visibility(result.visibility === 'internal' ? rights.link : undefined),
       },
       result.permission,
       input.description,
@@ -66,46 +68,43 @@ export async function repository(
       (target === 'internal' && !rights.link)
     )
       throw Error('Denied')
-    const updated = { ...record }
-    if (target === 'internal') updated.internal = rights.link!
-    else delete updated.internal
-    repo.save(updated)
+    repo.save({
+      ...record,
+      visibility: visibility(target === 'internal' ? rights.link : undefined),
+    })
     return { owner, name }
   }
   if (action === 'access') {
     const grants = await repo.grants(owner, name)
     return Promise.all(
       grants
-        .filter(
-          (g) =>
-            !g.subject.startsWith('enterprise:') ||
-            Boolean(rights.link && g.subject.startsWith('enterprise:' + rights.link + ':')),
-        )
+        .map((g) => ({ ...g, subject: decodeSubject(g.subject) }))
+        .filter((g) => g.subject.kind !== 'enterprise' || g.subject.affiliation === rights.link)
         .map(async (g) => {
-          const [type, id, team] = g.subject.split(':')
+          const s = g.subject
           const outside =
-            type === 'user' && kind === 'organization' && !(await access.role(scope, id))
+            s.kind === 'user' && kind === 'organization' && !(await access.role(scope, s.account))
           return {
-            type: outside ? 'outside' : type,
-            target: type === 'user' ? id : team,
+            type: outside ? 'outside' : s.kind,
+            target: s.kind === 'user' ? s.account : s.team,
             level: g.level,
           }
         }),
     )
   }
-  let subject: string
+  let subject: ReturnType<typeof encodeSubject>
   if (action === 'enterpriseTeam' || action === 'unenterprise') {
     if (!rights.link) throw Error('Not affiliated')
     const team = await enterprise.team(scope, target)
     if (!team) throw Error('Unknown enterprise team')
-    subject = 'enterprise:' + rights.link + ':' + team
+    subject = encodeSubject({ kind: 'enterprise', affiliation: rights.link, team })
   } else if (action === 'team' || action === 'unteam') {
     if (kind !== 'organization') throw Error('Invalid scope')
     const team = await access.team(scope, target)
     if (!team) throw Error('Unknown team')
-    subject = 'team:' + scope + ':' + team
+    subject = encodeSubject({ kind: 'team', org: scope, team })
   } else if (action === 'grant' || action === 'revoke') {
-    subject = 'user:' + account(target)
+    subject = encodeSubject({ kind: 'user', account: target })
     if (
       action === 'grant' &&
       (target === actor ||
@@ -128,7 +127,9 @@ export async function prepareDeparture(
   type: 'team' | 'user',
   id: string,
 ) {
-  const subject = type === 'team' ? 'team:' + org + ':' + id : 'user:' + id
+  const subject = encodeSubject(
+    type === 'team' ? { kind: 'team', org, team: id } : { kind: 'user', account: id },
+  )
   const grants = await repo.assigned(subject, 'organization:' + org)
   return () => {
     for (const grant of grants) repo.revoke(grant.owner, grant.name, subject)

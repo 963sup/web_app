@@ -1,7 +1,8 @@
+import type { licenseId } from './resource.vo'
 import type { Period } from './effective-period.vo'
 
 export type License = Period & {
-  id: string
+  id: ReturnType<typeof licenseId>
   name: string
   seats: number
   terminated: boolean

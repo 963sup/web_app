@@ -1,3 +1,4 @@
+import { resourceCommand } from './resource-input.handler'
 import { resourcePage } from './resources.query'
 import type { ResourceInput } from '../ports/inbound/resources.port'
 import type { Resources } from '../ports/outbound/resources.port'
@@ -15,11 +16,12 @@ export async function resources(
   eligible: (id: string) => Promise<boolean>,
   org: string,
   actor: string,
-  input: ResourceInput,
+  raw: ResourceInput,
   now: number,
 ) {
+  const input = resourceCommand(raw)
   const {
-    action = '',
+    action,
     id = '',
     name = '',
     target = '',
@@ -38,7 +40,7 @@ export async function resources(
         store,
         action,
         cursor,
-        (await resolve(org, input.destination ?? '')).repositoryId,
+        (await resolve(org, input.destination)).repositoryId,
       )
     if ((await access.role(org, actor)) !== 'owner') throw Error('Denied')
     return resourcePage(store, action, cursor, action === 'funds' ? uuid(id) : '')

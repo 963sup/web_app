@@ -1,5 +1,7 @@
+import type { documentId } from './resource.vo'
+
 export type Document = {
-  id: string
+  id: ReturnType<typeof documentId>
   name: string
   repositoryId: string
   version: number

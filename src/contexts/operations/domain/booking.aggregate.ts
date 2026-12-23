@@ -1,16 +1,26 @@
+import type { RepositoryId } from '../../../shared/kernel/repository-id'
+import type { allocationId, assignmentId, engagementId, workerId } from './resource.vo'
 import type { Period } from './effective-period.vo'
 
 type Reservation = Period & {
-  id: string
-  resource: string
-  repositoryId: string
+  repositoryId: RepositoryId
   destination: string
   actor: string
   status: 'scheduled' | 'released' | 'cancelled' | 'completed'
   closedAt: number | null
 }
-export type AssetAllocation = Reservation & { kind: 'asset'; worker: '' }
-export type WorkAssignment = Reservation & { kind: 'worker'; worker: string }
+export type AssetAllocation = Reservation & {
+  id: ReturnType<typeof allocationId>
+  resource: string
+  kind: 'asset'
+  worker: ''
+}
+export type WorkAssignment = Reservation & {
+  id: ReturnType<typeof assignmentId>
+  resource: ReturnType<typeof engagementId>
+  kind: 'worker'
+  worker: ReturnType<typeof workerId>
+}
 export type Booking = AssetAllocation | WorkAssignment
 type Slot = Pick<Booking, 'start' | 'end' | 'kind' | 'status'>
 export function displayStatus(row: Slot, now: number) {

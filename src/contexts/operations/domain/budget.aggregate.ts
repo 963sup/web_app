@@ -1,14 +1,15 @@
+import type { budgetId } from './resource.vo'
+import type { Money } from './money.vo'
 import type { Period } from './effective-period.vo'
 import { money } from './money.vo'
 
-export type Budget = Period & {
-  id: string
-  name: string
-  amount: number
-  currency: string
-  available: number
-  closed: boolean
-}
+export type Budget = Period &
+  Money & {
+    id: ReturnType<typeof budgetId>
+    name: string
+    available: number
+    closed: boolean
+  }
 export type Funding = {
   id: string
   budget: string
@@ -20,7 +21,7 @@ export type Funding = {
   at: number
 }
 export function reserve(
-  b: Pick<Budget, 'available' | 'currency' | 'closed' | 'start' | 'end'>,
+  b: Pick<Budget, 'available' | 'closed' | 'start' | 'end'> & { currency: string },
   amount: number,
   currency: string,
   now: number,
@@ -37,7 +38,12 @@ export function reserve(
   return b.available - amount
 }
 export function release(b: Budget, f: Funding) {
-  if (f.budget !== b.id || f.releasedAt !== null || b.available + f.amount > b.amount)
+  if (
+    f.currency !== b.currency ||
+    f.budget !== b.id ||
+    f.releasedAt !== null ||
+    b.available + f.amount > b.amount
+  )
     throw Error('Invalid release')
   return b.available + f.amount
 }

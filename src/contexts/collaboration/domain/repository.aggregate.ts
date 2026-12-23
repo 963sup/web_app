@@ -1,16 +1,26 @@
+import { repositoryId } from '../../../shared/kernel/repository-id'
+import type { RepositoryId } from '../../../shared/kernel/repository-id'
+import type { SubjectKey } from './grant-subject.vo'
+import type { Visibility } from './visibility.vo'
 import { repositoryName } from './repository-name.vo'
 
 export type Level = 'read' | 'write'
 export type Repository = {
-  readonly repositoryId: string
+  readonly repositoryId: RepositoryId
   owner: string
   name: string
   description: string
-  internal?: string
+  visibility: Visibility
 }
-export type Grant = { owner: string; name: string; subject: string; level: Level }
-export function createRepository(owner: string, name: string, repositoryId: string): Repository {
-  return { repositoryId, owner, name: repositoryName(name), description: '' }
+export type Grant = { owner: string; name: string; subject: SubjectKey; level: Level }
+export function createRepository(owner: string, name: string, id: string): Repository {
+  return {
+    repositoryId: repositoryId(id),
+    owner,
+    name: repositoryName(name),
+    description: '',
+    visibility: { kind: 'private' },
+  }
 }
 export function permission(admin: boolean, levels: ReadonlyArray<Level>) {
   if (admin) return 'admin'

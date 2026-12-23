@@ -8,16 +8,16 @@ import type { Site } from './work-location.aggregate'
 export type Schedule = {
   asset: (id: string) => Promise<Asset | undefined>
   saveAsset: (asset: Asset) => void
-  worker: (id: string) => Promise<Worker | undefined>
+  worker: (id: Worker['id']) => Promise<Worker | undefined>
   saveWorker: (worker: Worker) => void
-  engagement: (id: string) => Promise<Engagement | undefined>
+  engagement: (id: Engagement['id']) => Promise<Engagement | undefined>
   saveEngagement: (term: Engagement) => void
-  link: (account: string) => Promise<{ worker: string } | undefined>
-  saveLink: (link: { id: string; worker: string }) => void
-  booking: (id: string) => Promise<Booking | undefined>
+  link: (account: string) => Promise<{ worker: Worker['id'] } | undefined>
+  saveLink: (link: { id: string; worker: Worker['id'] }) => void
+  booking: (id: Booking['id']) => Promise<Booking | undefined>
   saveBooking: (booking: Booking) => void
   calendar: (kind: Booking['kind'], resource: string, after: number) => Promise<Array<Booking>>
-  assignments: (cursor: string, worker: string) => Promise<Array<Booking>>
+  assignments: (cursor: string, worker: Worker['id']) => Promise<Array<Booking>>
   history: (cursor: string, repositoryId?: string) => Promise<Array<Booking>>
   listAssets: (cursor: string) => Promise<Array<Asset>>
   listWorkers: (cursor: string) => Promise<Array<Worker>>
@@ -31,10 +31,20 @@ export type Schedule = {
     cursor: string,
     repositoryId: string,
   ) => Promise<Array<{ id: string; site: string; enabled: boolean }>>
-  duty: (worker: string) => Promise<Duty | undefined>
+  duty: (worker: Worker['id']) => Promise<Duty | undefined>
   saveDuty: (duty: Duty) => void
   saveChange: (change: Change) => void
-  changes: (cursor: string, worker: string) => Promise<Array<Change>>
+  changes: (
+    cursor: string,
+    worker: Worker['id'],
+  ) => Promise<
+    Array<
+      Pick<
+        Change,
+        'id' | 'worker' | 'at' | 'previousAt' | 'before' | 'action' | 'destination' | 'origin'
+      >
+    >
+  >
   receipt: (id: string) => Promise<{ intent: string; state: Duty['state'] } | undefined>
   saveReceipt: (receipt: { id: string; intent: string; state: Duty['state'] }) => void
 }

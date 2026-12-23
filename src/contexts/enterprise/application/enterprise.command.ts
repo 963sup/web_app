@@ -1,4 +1,4 @@
-import { approve, slug } from '../domain/enterprise.aggregate'
+import { approve, slug, teamId } from '../domain/enterprise.aggregate'
 import { affiliations, live } from './scope.query'
 import type { GroupStore } from '../domain/enterprise.repository'
 import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
@@ -83,7 +83,7 @@ export async function enterprise(
     return { org }
   }
   if (!admin) throw Error('Denied')
-  const team = slug(input.team ?? '')
+  const team = teamId(input.team ?? '')
   const exists = await repo.team(key, team)
   if (action === 'createTeam' && !exists) {
     repo.createTeam(key, team)

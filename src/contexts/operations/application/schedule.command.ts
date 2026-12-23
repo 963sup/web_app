@@ -1,7 +1,7 @@
 import type { ScheduleInput } from '../ports/inbound/schedule.port'
 import { assignWorker, workforce } from './workforce.command'
 import { allocateAsset, physical } from './physical.command'
-import { uuid } from '../domain/resource.vo'
+import { allocationId, assignmentId, bookingId, engagementId, uuid } from '../domain/resource.vo'
 import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
 import type { RepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
 import { closeBooking } from '../domain/booking.aggregate'
@@ -35,7 +35,13 @@ export async function schedule(
   if (['worker', 'link', 'engage', 'terminate'].includes(action))
     return workforce(store, input, eligible, now)
   if (action === 'cancel' || action === 'release' || action === 'complete') {
-    const row = await store.booking(uuid(id))
+    const row = await store.booking(
+      action === 'cancel'
+        ? bookingId(id)
+        : action === 'release'
+          ? allocationId(id)
+          : assignmentId(id),
+    )
     if (!row) throw Error('Missing')
     const status = closeBooking(row, action, now)
     if (row.status === status) return { id }
@@ -48,7 +54,7 @@ export async function schedule(
   const when = period(input.start!, input.end!)
   const { repositoryId, permission } = await resolve(org, destination)
   if (permission === 'read') throw Error('Denied')
-  const previous = await store.booking(uuid(id))
+  const previous = await store.booking(action === 'allocate' ? allocationId(id) : assignmentId(id))
   if (previous) {
     if (
       previous.actor !== actor ||
@@ -72,7 +78,14 @@ export async function schedule(
     status: 'scheduled' as const,
     closedAt: null,
   }
-  if (kind === 'asset') await allocateAsset(store, { ...slot, kind, worker: '' })
-  else await assignWorker(store, { ...slot, kind })
+  if (kind === 'asset')
+    await allocateAsset(store, { ...slot, id: allocationId(id), kind, worker: '' })
+  else
+    await assignWorker(store, {
+      ...slot,
+      id: assignmentId(id),
+      resource: engagementId(resource),
+      kind,
+    })
   return { id }
 }

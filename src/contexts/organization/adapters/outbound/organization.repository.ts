@@ -1,29 +1,36 @@
+import { readSnapshot, requiredSnapshot } from '../../../../shared/primitives/snapshot'
+import { invitation, membership, organization } from './registry.mapper'
 import { teams } from './team.repository'
 import type { Database, Transaction } from '../../../../infrastructure/firebase/admin.server'
-import type { Organization } from '../../domain/organization.aggregate'
 import type { Registry } from '../../domain/organization.repository'
-import type { Membership } from '../../domain/membership.aggregate'
-import type { Invitation } from '../../domain/invitation.aggregate'
 
 export function registry(db: Database, tx: Transaction): Registry {
   const orgs = db.collection('organizations')
   const members = db.collection('memberships')
   const invites = db.collection('invitations')
   const key = (org: string, user: string) => org + '_' + user
-  async function page<T>(collection: typeof members, field: string, value: string, cursor: string) {
+  async function page<T>(
+    restore: (id: string, row: Record<string, unknown>) => T,
+    collection: typeof members,
+    field: string,
+    value: string,
+    cursor: string,
+  ) {
     const query = collection.where(field, '==', value).orderBy('__name__').limit(25)
-    return (await tx.get(cursor ? query.startAfter(cursor) : query)).docs.map((d) => d.data() as T)
+    return (await tx.get(cursor ? query.startAfter(cursor) : query)).docs.map((d) =>
+      requiredSnapshot(d, restore),
+    )
   }
   return {
     teams: (org) => teams(db, tx, org),
     async load(org) {
-      return (await tx.get(orgs.doc(org))).data() as Organization | undefined
+      return readSnapshot(await tx.get(orgs.doc(org)), organization)
     },
     async member(org, user) {
-      return (await tx.get(members.doc(key(org, user)))).data() as Membership | undefined
+      return readSnapshot(await tx.get(members.doc(key(org, user))), membership)
     },
     async invitation(org, user) {
-      return (await tx.get(invites.doc(key(org, user)))).data() as Invitation | undefined
+      return readSnapshot(await tx.get(invites.doc(key(org, user))), invitation)
     },
     save(v) {
       tx.set(orgs.doc(v.org), v)
@@ -37,7 +44,7 @@ export function registry(db: Database, tx: Transaction): Registry {
     send(v) {
       tx.set(invites.doc(key(v.org, v.target)), v)
     },
-    list: (field, value, cursor) => page<Membership>(members, field, value, cursor),
-    invites: (field, value, cursor) => page<Invitation>(invites, field, value, cursor),
+    list: (field, value, cursor) => page(membership, members, field, value, cursor),
+    invites: (field, value, cursor) => page(invitation, invites, field, value, cursor),
   }
 }
