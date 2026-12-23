@@ -1,0 +1,197 @@
+{
+  "skills": {
+    "context7-cli": {
+      "commit": "58bb4de44aec073579d43dbc54b71dc652155c15",
+      "computedHash": "a99fb832b805a9006b039e56a7c5624f9eba7b87f61b7bd53fdc5f0ecb115f39",
+      "installMode": "copy",
+      "skillPath": "skills/context7-cli/SKILL.md",
+      "source": "upstash/context7",
+      "sourceType": "github"
+    },
+    "context7-mcp": {
+      "commit": "58bb4de44aec073579d43dbc54b71dc652155c15",
+      "computedHash": "8105830ecd307bf52bb7174e42a67a629cdb85a378d6e092145c8d5b8c7ab400",
+      "installMode": "copy",
+      "skillPath": "skills/context7-mcp/SKILL.md",
+      "source": "upstash/context7",
+      "sourceType": "github"
+    },
+    "domain-discovery": {
+      "commit": "9347a87fcdfb5a4985f5e33d5ab666bdc40cc2b4",
+      "computedHash": "08fa49983b9895152ba494efc06eb202fb6e0d9111e4a2420cf6d5689f5bb0c7",
+      "installMode": "copy",
+      "skillPath": "packages/intent/meta/domain-discovery/SKILL.md",
+      "source": "TanStack/intent",
+      "sourceType": "github"
+    },
+    "find-docs": {
+      "commit": "58bb4de44aec073579d43dbc54b71dc652155c15",
+      "computedHash": "80e435f2020187d04db0458a72f1c3cc0d5a16ab2d252bd06719a746136b89c1",
+      "installMode": "copy",
+      "skillPath": "skills/find-docs/SKILL.md",
+      "source": "upstash/context7",
+      "sourceType": "github"
+    },
+    "firebase-auth-basics": {
+      "commit": "c95b90106b8264b009bc7011eb5a407bd99c8d77",
+      "computedHash": "0ec2e13f1492b5552c5db962c67f1b0d9b2c8f1c424d71ffa726ee26c751b683",
+      "skillPath": "skills/firebase-auth-basics/SKILL.md",
+      "source": "firebase/skills",
+      "sourceType": "github"
+    },
+    "firebase-basics": {
+      "commit": "c95b90106b8264b009bc7011eb5a407bd99c8d77",
+      "computedHash": "07600b6684ce11f609ce62eb9fef9b2ef031fdeee991674569429cf6bae117f6",
+      "skillPath": "skills/firebase-basics/SKILL.md",
+      "source": "firebase/skills",
+      "sourceType": "github"
+    },
+    "firebase-firestore": {
+      "commit": "c95b90106b8264b009bc7011eb5a407bd99c8d77",
+      "computedHash": "930ab200c65154e594cd276aa6b76bc03b0d59473f9b2e96790fa8d1dedad998",
+      "skillPath": "skills/firebase-firestore/SKILL.md",
+      "source": "firebase/skills",
+      "sourceType": "github"
+    },
+    "firebase-security-rules-auditor": {
+      "commit": "c95b90106b8264b009bc7011eb5a407bd99c8d77",
+      "computedHash": "07b3a397775d2c2779b649d137d5a3c03373b141b4d2f3cbc9e4be75249915e1",
+      "skillPath": "skills/firebase-security-rules-auditor/SKILL.md",
+      "source": "firebase/skills",
+      "sourceType": "github"
+    },
+    "firestore-rules-creation": {
+      "commit": "c95b90106b8264b009bc7011eb5a407bd99c8d77",
+      "computedHash": "5b6d63d084b12516e84059620db56e1ccc0757c942e088927cc230fbe462d35c",
+      "skillPath": "skills/firestore-rules-creation/SKILL.md",
+      "source": "firebase/skills",
+      "sourceType": "github"
+    },
+    "gcloud": {
+      "commit": "68e4ebee322379d01a863fa3364c9b4893e90e2c",
+      "computedHash": "cc1b0f8fa627260076efbb31a830df8796bab3921cb24734d8960782aa3e7ead",
+      "skillPath": "skills/cloud/gcloud/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    },
+    "generate-skill": {
+      "commit": "9347a87fcdfb5a4985f5e33d5ab666bdc40cc2b4",
+      "computedHash": "bc45ea1060fc29112bdbb578f155adf27cc3e3b50db1f8cac6ecacae1f9e7060",
+      "installMode": "copy",
+      "skillPath": "packages/intent/meta/generate-skill/SKILL.md",
+      "source": "TanStack/intent",
+      "sourceType": "github"
+    },
+    "google-cloud-recipe-auth": {
+      "commit": "68e4ebee322379d01a863fa3364c9b4893e90e2c",
+      "computedHash": "48939534f6df202162974e3325d3add030d2628cca8f48296541b457935b9a40",
+      "skillPath": "skills/cloud/google-cloud-recipe-auth/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    },
+    "google-cloud-storage-basics": {
+      "commit": "68e4ebee322379d01a863fa3364c9b4893e90e2c",
+      "computedHash": "39237e81a513efaa3427eac2a20de9a1e9da43861aa8f460d0207eb915e77478",
+      "skillPath": "skills/cloud/google-cloud-storage-basics/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    },
+    "graphify": {
+      "commit": "2229fd5871a460d383406b889fe3ba1f7108a418",
+      "computedHash": "452a6b2af2a109876bf2cb246579e09fe6f4d55e19cfc011a77134558f11b30e",
+      "installMode": "copy",
+      "skillPath": "skills/graphify/SKILL.md",
+      "source": "Graphify-Labs/graphify",
+      "sourceType": "github"
+    },
+    "jscpd": {
+      "commit": "bc8f3cbc3c523ebf6ef8225ad4b4c3b77d06917b",
+      "computedHash": "46dbc92df0df5530300cc2cb0cfc17aa94aea4d1f1a287d1b4db43909817a913",
+      "installMode": "copy",
+      "skillPath": "skills/jscpd/SKILL.md",
+      "source": "kucherenko/jscpd",
+      "sourceType": "github"
+    },
+    "migrate-oxfmt": {
+      "commit": "5c7421dc624958e6912f5f426dde0bcf2fdf000b",
+      "computedHash": "1de6c1c5a1180c557fd03c95819d72b9459256dfa60a839b32b5b24d6daa78cf",
+      "installMode": "copy",
+      "skillPath": ".agents/skills/migrate-oxfmt/SKILL.md",
+      "source": "oxc-project/oxc",
+      "sourceType": "github"
+    },
+    "migrate-oxlint": {
+      "commit": "5c7421dc624958e6912f5f426dde0bcf2fdf000b",
+      "computedHash": "bb1371a15f1248a9a929cc4f5277a7dd5347d1e0ddb7fcbd7338176f268728f6",
+      "installMode": "copy",
+      "skillPath": ".agents/skills/migrate-oxlint/SKILL.md",
+      "source": "oxc-project/oxc",
+      "sourceType": "github"
+    },
+    "playwright-cli": {
+      "commit": "e21cc1fbaaff0f57dedc4e1a07f174978f729403",
+      "computedHash": "96f6387ae279535deef88f8cb397c60b5bc4a3902c7f987e1b44920f746cd277",
+      "installMode": "copy",
+      "skillPath": "skills/playwright-cli/SKILL.md",
+      "source": "microsoft/playwright-cli",
+      "sourceType": "github"
+    },
+    "playwright-component-testing": {
+      "commit": "fc76d166768430e7303e7580ba1dfdf9b0fb06a0",
+      "computedHash": "62392ef6e204281600349ceb83f220f196f817079d44ffd0b945f75df98dc481",
+      "installMode": "copy",
+      "ref": "main",
+      "skillPath": "packages/playwright-core/src/tools/skills/playwright-component-testing/SKILL.md",
+      "source": "microsoft/playwright",
+      "sourceType": "github"
+    },
+    "playwright-trace": {
+      "commit": "fc76d166768430e7303e7580ba1dfdf9b0fb06a0",
+      "computedHash": "210d363420d7215e7e54bfdd236fbac85e0945d40176c06c8ba32a42b9e4c1d6",
+      "installMode": "copy",
+      "ref": "main",
+      "skillPath": "packages/playwright-core/src/tools/skills/playwright-trace/SKILL.md",
+      "source": "microsoft/playwright",
+      "sourceType": "github"
+    },
+    "repomix-explorer": {
+      "commit": "f1ce6d620a39a2ebb32da9f0e325afeb96e05e2f",
+      "computedHash": "49ec67789d56ac024840d681ab7fd7a10a8e49fe01b8c21db11c434f19fbb5fa",
+      "installMode": "copy",
+      "skillPath": "skills/repomix-explorer/SKILL.md",
+      "source": "yamadashy/repomix",
+      "sourceType": "github"
+    },
+    "retrieving-developer-knowledge": {
+      "commit": "68e4ebee322379d01a863fa3364c9b4893e90e2c",
+      "computedHash": "130d137cbead1ad770672289ad36e033ddf71889f8284aa6a1497033fcf0bb16",
+      "skillPath": "skills/developers/retrieving-developer-knowledge/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    },
+    "shadcn": {
+      "commit": "c666d3cf934de461faf5ebfb24717cf06ab3bbd5",
+      "computedHash": "837ecde5b9364a0fd9b8c422c00476e7b3e962d94d6380d6a203d5b6913463ed",
+      "skillPath": "skills/shadcn/SKILL.md",
+      "source": "shadcn/ui",
+      "sourceType": "github"
+    },
+    "skill-staleness-check": {
+      "commit": "9347a87fcdfb5a4985f5e33d5ab666bdc40cc2b4",
+      "computedHash": "97825941bd90781cccbda5a69e4b2624535b13ec91dd77b1ddc38554b5a2b249",
+      "installMode": "copy",
+      "skillPath": "packages/intent/meta/skill-staleness-check/SKILL.md",
+      "source": "TanStack/intent",
+      "sourceType": "github"
+    },
+    "tree-generator": {
+      "commit": "9347a87fcdfb5a4985f5e33d5ab666bdc40cc2b4",
+      "computedHash": "315915fc0e5d753bac5a8118f5506fc8975917292f1c7f7fd8235ee837ed2cce",
+      "installMode": "copy",
+      "skillPath": "packages/intent/meta/tree-generator/SKILL.md",
+      "source": "TanStack/intent",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

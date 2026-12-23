@@ -1,0 +1,20 @@
+import { defineConfig } from 'vite'
+import { tanstackStart } from '@tanstack/react-start/plugin/vite'
+import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
+import { paraglideVitePlugin } from '@inlang/paraglide-js'
+import { nitro } from 'nitro/vite'
+
+export default defineConfig(async ({ command }) => ({
+  resolve: { tsconfigPaths: true },
+  plugins: [
+    ...(command === 'serve' && process.env.TANSTACK_DEVTOOLS === '1'
+      ? (await import('@tanstack/devtools-vite')).devtools()
+      : []),
+    paraglideVitePlugin({ project: './project.inlang' }),
+    tailwindcss(),
+    tanstackStart({ router: { routesDirectory: 'interfaces/routes' } }),
+    react(),
+    ...(process.env.VERCEL ? [nitro({ preset: 'vercel' })] : []),
+  ],
+}))

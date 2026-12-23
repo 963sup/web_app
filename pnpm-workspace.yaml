@@ -1,0 +1,53 @@
+packages:
+  - tooling/oracle-lint
+nodeLinker: isolated
+virtualStoreType: project
+verifyDepsBeforeRun: error
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+allowBuilds:
+  '@ast-grep/cli@0.51.3': false
+  '@firebase/util': false
+  esbuild: false
+  protobufjs: false
+  re2@1.27.2: false
+overrides:
+  '@tanstack/cli>diff': ^8.0.3
+  '@tanstack/publish-config>simple-git': ^4.0.1
+  '@microsoft/api-extractor>minimatch': ^3.1.4
+  '@microsoft/api-extractor>lodash': ^4.18.1
+  '@microsoft/tsdoc-config>ajv': ^8.18.0
+  '@vue/language-core>minimatch': ^11.0.8
+  '@rushstack/node-core-library>ajv': ^8.18.0
+  '@tanstack/cli>zod': 4.6.7
+  '@tanstack/create>zod': 4.6.7
+packageExtensions:
+  # Keep the existing TanStack devtools WASM binding on its original peer
+  # versions instead of inheriting Knip's newer prerelease WASM runtime.
+  '@oxc-parser/binding-wasm32-wasi@0.120.0':
+    dependencies:
+      '@emnapi/core': 1.11.3
+      '@emnapi/runtime': 1.11.3
+permissions:
+  '@tanstack/ai':
+    skills: true
+  '@tanstack/charts':
+    skills: true
+  '@tanstack/cli':
+    skills: true
+  '@tanstack/devtools-vite':
+    skills: true
+  '@tanstack/highlight':
+    skills: true
+  '@tanstack/markdown':
+    skills: true
+  '@tanstack/oracles':
+    skills: true
+  '@tanstack/react-db':
+    skills: true
+  '@tanstack/react-hotkeys':
+    skills: true
+  '@tanstack/react-router':
+    skills: true
+  '@tanstack/react-start':
+    skills: true
