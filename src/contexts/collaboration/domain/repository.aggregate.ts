@@ -1,10 +1,16 @@
 import { repositoryName } from './repository-name.vo'
 
 export type Level = 'read' | 'write'
-export type Repository = { owner: string; name: string; description: string; internal?: string }
+export type Repository = {
+  readonly repositoryId: string
+  owner: string
+  name: string
+  description: string
+  internal?: string
+}
 export type Grant = { owner: string; name: string; subject: string; level: Level }
-export function createRepository(owner: string, name: string): Repository {
-  return { owner, name: repositoryName(name), description: '' }
+export function createRepository(owner: string, name: string, repositoryId: string): Repository {
+  return { repositoryId, owner, name: repositoryName(name), description: '' }
 }
 export function permission(admin: boolean, levels: ReadonlyArray<Level>) {
   if (admin) return 'admin'

@@ -417,3 +417,23 @@ decides 中的 refund-order 對應 refund-order.command.ts 和 refund-order.poli
 兩者可各自按需建立一次。具名判斷 canRefundOrder 保留給該政策檔。
 其他入口讀取權威結果。相同結果的不同命名、內嵌算式與 SDK 方法的回傳內容
 無法單靠語法保證，仍須以邊界案例、行為測試與審查確認。
+
+## Operations 資源與交易
+
+Operations 擁有組織範圍內的 Worker、Engagement、Assignment、Asset、Allocation。
+Workforce 與 Physical 共用半開期間及配置歷史。Finance、Information、Intangible
+保留為業務分類，尚未建立寫入模型。Account、Membership 與工作關係各自獨立。
+
+組裝端在既有請求交易內提供 organization/access.query 與
+collaboration/repository-access.query。只有組織 Owner 能異動，配置另需同組織
+Repository 的寫入或管理權。Internal 和其他讀取者只取得時段、類型、狀態與配置識別。
+本人指派依組織內的帳號連結查詢，不授予儲存庫資格。
+
+Collaboration 建立儲存庫時簽發 UUID。舊記錄以 legacy: 加既有唯一鍵補值，
+編輯後保存。未來實作改名或移轉時必須先固定原識別。配置以此識別關聯，
+名稱僅是當時的顯示快照。現階段沒有改名操作。
+
+operations/{org} 下以設備代號或工作關係 ID 分隔日程，配置寫入同時更新
+設備或工作關係版本，讓並行異動在同一文件衝突。取消與提前結束只移除日程索引，
+保留歷史。自然到期以查詢時間推導。配置 ID 限定在組織內，重送須符合原行為人、
+目標、資源、類型與完整期間。直接清單以文件鍵分頁，每頁 25 筆。

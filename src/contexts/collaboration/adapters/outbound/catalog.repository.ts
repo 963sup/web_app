@@ -13,7 +13,12 @@ export function catalog(db: Database, tx: Transaction): Catalog {
   }
   return {
     async load(owner, name) {
-      return (await tx.get(records.doc(id(owner, name)))).data() as Repository | undefined
+      const value = (await tx.get(records.doc(id(owner, name)))).data() as
+        | (Omit<Repository, 'repositoryId'> & { repositoryId?: string })
+        | undefined
+      return value
+        ? { ...value, repositoryId: value.repositoryId ?? 'legacy:' + id(owner, name) }
+        : undefined
     },
     async internal(link) {
       return (await tx.get(records.where('internal', '==', link))).docs.map(

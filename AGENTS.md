@@ -44,3 +44,6 @@ and .dependency-cruiser.mjs. Never add a dependency just to match a diagram.
 Review new imports against the generated matrix. Change layer grants only in architecture.config.mjs.
 Never edit the generated direction diagram or matrix by hand. Run pnpm architecture:sync after
 reviewing a changed cross-area edge and commit the reviewed diff. Preserve independent negative cases.
+
+For resource changes run the Operations oracles and emulator tests. Preserve repository IDs
+across catalog writes. Verify personal assignments and repository summaries independently.

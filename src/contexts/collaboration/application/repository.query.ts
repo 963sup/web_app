@@ -1,5 +1,7 @@
 import type { EnterpriseScope } from '../../enterprise/contracts/scope.query.contract'
-import type { repositoryOwner } from '../domain/owner.vo'
+import type { RepositoryAccess } from '../contracts/repository-access.query.contract'
+import { repositoryName } from '../domain/repository-name.vo'
+import { repositoryOwner } from '../domain/owner.vo'
 import { internalRead, permission } from '../domain/repository.aggregate'
 import type { Catalog } from '../domain/repository.repository'
 import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
@@ -57,6 +59,7 @@ export async function view(
     owner,
     name,
     description: record.description,
+    repositoryId: record.repositoryId,
     permission: level,
     relationship,
     affiliated: Boolean(rights.link),
@@ -80,4 +83,23 @@ export async function directory(
     }
   }
   return [...levels].map(([name, paths]) => ({ owner, name, permission: permission(false, paths) }))
+}
+
+export function repositoryAccess(
+  repo: Catalog,
+  access: OrganizationAccess,
+  actor: string,
+  enterprise: EnterpriseScope,
+): RepositoryAccess {
+  return async (scope, name) => {
+    const owner = repositoryOwner('organization', access.scope(scope))
+    const rights = await authority(access, actor, enterprise, owner)
+    const { repositoryId, permission: level } = await view(
+      repo,
+      owner.key,
+      repositoryName(name),
+      rights,
+    )
+    return { repositoryId, permission: level }
+  }
 }

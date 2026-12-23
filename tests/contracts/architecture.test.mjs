@@ -630,3 +630,16 @@ await test('Collaboration consumes public Organization and Enterprise queries', 
     assert.doesNotMatch('src/contexts/' + path, allowedTarget)
   }
 })
+
+await test('Operations reads only registered access contracts', () => {
+  const accessPaths = new RegExp(
+    boundaries().find((r) => r.name === 'context-operations').to.pathNot,
+  )
+  assert.match(
+    'src/contexts/collaboration/contracts/repository-access.query.contract.ts',
+    accessPaths,
+  )
+  assert.match('src/contexts/organization/contracts/access.query.contract.ts', accessPaths)
+  assert.doesNotMatch('src/contexts/collaboration/application/repository.query.ts', accessPaths)
+  assert.doesNotMatch('src/contexts/enterprise/contracts/scope.query.contract.ts', accessPaths)
+})

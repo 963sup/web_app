@@ -1,9 +1,10 @@
+import { Resources } from './resources'
 import { Enterprises } from './enterprises'
 import { Repositories } from './repositories'
 import { Teams } from './teams'
 import { useEffect, useState } from 'react'
 
-async function post(operation: Record<string, string>) {
+async function post(operation: Record<string, string | number>) {
   const res = await fetch('/api/identity', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -96,6 +97,12 @@ export function Panel({ userId }: { userId: string }) {
     >
       <small>我的帳號 ID　{userId}</small>
       <Enterprises post={post} user={userId} />
+      <Resources
+        key={'ops:' + org + owner}
+        org={selected ? org : ''}
+        admin={selected && owner}
+        post={post}
+      />
       <Repositories
         key={selected ? org : userId + ':'}
         org={selected ? org : ''}

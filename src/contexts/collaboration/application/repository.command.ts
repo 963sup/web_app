@@ -37,7 +37,7 @@ export async function repository(
   const name = repositoryName(input.name ?? '')
   if (action === 'create') {
     if (!rights.admin || (await repo.load(owner, name))) throw Error('Denied')
-    repo.save(createRepository(owner, name))
+    repo.save(createRepository(owner, name, crypto.randomUUID()))
     return { owner, name }
   }
   if (action === 'view' || action === 'edit') {
@@ -48,6 +48,7 @@ export async function repository(
         owner,
         name,
         description: result.description,
+        repositoryId: result.repositoryId,
         ...(rights.link && result.visibility === 'internal' ? { internal: rights.link } : {}),
       },
       result.permission,

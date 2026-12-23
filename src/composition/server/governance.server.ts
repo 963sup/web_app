@@ -1,3 +1,6 @@
+import { schedule } from '../../contexts/operations/application/schedule.command'
+import type { ScheduleInput } from '../../contexts/operations/application/schedule.command'
+import { repositoryAccess } from '../../contexts/collaboration/application/repository.query'
 import { enterprise } from '../../contexts/enterprise/application/enterprise.command'
 import type { EnterpriseInput } from '../../contexts/enterprise/application/enterprise.command'
 import { scopeQuery } from '../../contexts/enterprise/application/scope.query'
@@ -27,82 +30,100 @@ export async function changeStatus(userId: string, status: 'active' | 'suspended
     accounts.save(lifecycle(account, status))
   })
 }
-export async function manage(token: string, input: Input & RepositoryInput & EnterpriseInput) {
+export async function manage(
+  token: string,
+  input: Input & RepositoryInput & EnterpriseInput & ScheduleInput,
+) {
   const key = await digest(token)
-  return withIdentity(async (accounts, store, organizations, repositories, enterprises) => {
-    const snapshot = await store.read(key)
-    const eligible = async (id: string) =>
-      Boolean(currentAccount(await accounts.load(accountId(id)), id))
-    const request = await authorizeRequest(crypto.randomUUID(), snapshot, Date.now(), (p) =>
-      eligible(p.userId),
-    )
-    if (!request?.principal) throw Error('Denied')
-    const actor = request.principal.userId
-    const { op, id } = input
-    if (op === 'methods' || op === 'unlink') {
-      const account = await accounts.load(actor)
-      if (!account) throw Error('Denied')
-      const methods = await Promise.all(
-        account.bindings.map(async (b) => ({
-          id: await digest(b.identity.key),
-          provider: b.identity.provider,
-          boundAt: b.boundAt,
-        })),
+  return withIdentity(
+    async (accounts, store, organizations, repositories, enterprises, schedules) => {
+      const snapshot = await store.read(key)
+      const eligible = async (id: string) =>
+        Boolean(currentAccount(await accounts.load(accountId(id)), id))
+      const request = await authorizeRequest(crypto.randomUUID(), snapshot, Date.now(), (p) =>
+        eligible(p.userId),
       )
-      if (op === 'methods') return methods
-      if (
-        !id ||
-        !(await recentActor(store, key, Date.now())) ||
-        !methods.some((m) => m.id === id) ||
-        (await accounts.ownerOf(id)) !== actor
-      )
-        throw Error('Denied')
-      const updated = unlink(
-        account,
-        account.bindings[methods.findIndex((m) => m.id === id)].identity.key,
-      )
-      for (const entry of await store.list(actor)) store.revoke(entry.key)
-      accounts.release(id)
-      accounts.save(updated)
-      return { signedOut: true }
-    }
-    if (op === 'sessions' || op === 'logoutAll' || op === 'end') {
-      const entries = await store.list(actor)
-      if (op === 'sessions')
-        return entries
-          .filter((e) => resolvePrincipal(e.value, Date.now()))
-          .map((e) => ({
-            id: e.key,
-            current: key === e.key,
-            issued: e.value.issuedAtMs,
-            expires: e.value.expiresAtMs,
-          }))
-      if (op === 'end' && !entries.some((e) => e.key === id)) throw Error('Denied')
-      for (const e of entries) if (op === 'logoutAll' || id === e.key) store.revoke(e.key)
-      return { signedOut: op === 'logoutAll' || id === key }
-    }
-    const access = accessQuery(organizations)
-    if (op === 'enterprise') return enterprise(enterprises, access, actor, input, eligible)
-    if (op === 'repository')
-      return repository(
-        repositories,
-        access,
-        actor,
-        input,
-        eligible,
-        scopeQuery(enterprises, access),
-      )
-    if (op === 'remove' || (op === 'team' && input.action === 'delete')) {
-      const org = access.scope(input.org ?? '')
-      if ((await access.role(org, actor)) !== 'owner') throw Error('Denied')
-      const cleanup =
-        op === 'remove'
-          ? await prepareDeparture(repositories, org, 'user', input.target ?? '')
-          : await prepareDeparture(repositories, org, 'team', access.scope(input.team ?? ''))
-      const result = await govern(organizations, actor, input, eligible)
-      cleanup()
-      return result
-    }
-    return govern(organizations, actor, input, eligible)
-  })
+      if (!request?.principal) throw Error('Denied')
+      const actor = request.principal.userId
+      const { op, id } = input
+      if (op === 'methods' || op === 'unlink') {
+        const account = await accounts.load(actor)
+        if (!account) throw Error('Denied')
+        const methods = await Promise.all(
+          account.bindings.map(async (b) => ({
+            id: await digest(b.identity.key),
+            provider: b.identity.provider,
+            boundAt: b.boundAt,
+          })),
+        )
+        if (op === 'methods') return methods
+        if (
+          !id ||
+          !(await recentActor(store, key, Date.now())) ||
+          !methods.some((m) => m.id === id) ||
+          (await accounts.ownerOf(id)) !== actor
+        )
+          throw Error('Denied')
+        const updated = unlink(
+          account,
+          account.bindings[methods.findIndex((m) => m.id === id)].identity.key,
+        )
+        for (const entry of await store.list(actor)) store.revoke(entry.key)
+        accounts.release(id)
+        accounts.save(updated)
+        return { signedOut: true }
+      }
+      if (op === 'sessions' || op === 'logoutAll' || op === 'end') {
+        const entries = await store.list(actor)
+        if (op === 'sessions')
+          return entries
+            .filter((e) => resolvePrincipal(e.value, Date.now()))
+            .map((e) => ({
+              id: e.key,
+              current: key === e.key,
+              issued: e.value.issuedAtMs,
+              expires: e.value.expiresAtMs,
+            }))
+        if (op === 'end' && !entries.some((e) => e.key === id)) throw Error('Denied')
+        for (const e of entries) if (op === 'logoutAll' || id === e.key) store.revoke(e.key)
+        return { signedOut: op === 'logoutAll' || id === key }
+      }
+      const access = accessQuery(organizations)
+      if (op === 'operations') {
+        const org = access.scope(input.org ?? '')
+        return schedule(
+          schedules(org),
+          access,
+          repositoryAccess(repositories, access, actor, scopeQuery(enterprises, access)),
+          eligible,
+          org,
+          actor,
+          input,
+          Date.now(),
+        )
+      }
+      if (op === 'enterprise') return enterprise(enterprises, access, actor, input, eligible)
+      if (op === 'repository')
+        return repository(
+          repositories,
+          access,
+          actor,
+          input,
+          eligible,
+          scopeQuery(enterprises, access),
+        )
+      if (op === 'remove' || (op === 'team' && input.action === 'delete')) {
+        const org = access.scope(input.org ?? '')
+        if ((await access.role(org, actor)) !== 'owner') throw Error('Denied')
+        const cleanup =
+          op === 'remove'
+            ? await prepareDeparture(repositories, org, 'user', input.target ?? '')
+            : await prepareDeparture(repositories, org, 'team', access.scope(input.team ?? ''))
+        const result = await govern(organizations, actor, input, eligible)
+        cleanup()
+        return result
+      }
+      return govern(organizations, actor, input, eligible)
+    },
+  )
 }

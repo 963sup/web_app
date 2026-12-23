@@ -1,5 +1,11 @@
 // Only activated business contexts belong here. See ARCHITECTURE.md.
 export const contexts = {
+  operations: {
+    purpose: 'Manage workforce assignments and physical allocations',
+    owns: ['worker', 'engagement', 'assignment', 'asset', 'allocation'],
+    decides: ['schedule'],
+    consumes: ['organization/access.query', 'collaboration/repository-access.query'],
+  },
   collaboration: {
     purpose: 'Own repository visibility and explicit access',
     owns: ['repository', 'collaborator', 'team-repository-grant'],
