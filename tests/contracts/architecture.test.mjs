@@ -1,10 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { allowed, validateRegistry, validateUsage } from '../../architecture.config.mjs'
+import {
+  allowed,
+  infrastructure,
+  validateRegistry,
+  validateUsage,
+} from '../../architecture.config.mjs'
 import config, { boundaries } from '../../.dependency-cruiser.mjs'
 
 const registry = {
@@ -16,12 +21,27 @@ const registry = {
   },
   catalog: { purpose: 'List products', owns: ['product'], decides: ['publish'], consumes: [] },
 }
+await test('each registered infrastructure area has local guidance', () => {
+  for (const area of Object.keys(infrastructure)) {
+    const path = 'src/infrastructure/' + area + '/AGENTS.md'
+    assert.ok(allowed(path))
+    assert.ok(readFileSync(path, 'utf8').trim(), path)
+  }
+})
+
 await test('paths and ownership fail closed', () => {
   validateRegistry(registry)
   for (const path of [
     'src/contexts/orders/application/product/place.command.ts',
     'src/contexts/orders/application/publish.command.ts',
     'src/contexts/orders/domain/order/nested/id.vo.ts',
+    'src/infrastructure/firebase.server.ts',
+    'src/infrastructure/other/client.server.ts',
+    'src/infrastructure/redis/cache.client.ts',
+    'src/infrastructure/config/env.client.ts',
+    'src/infrastructure/firebase/admin.client.ts',
+    'src/infrastructure/firebase/nested/store.server.ts',
+    'src/infrastructure/line/bot.ts',
     'src/utils/helper.ts',
     'src/services/user.ts',
     'src/contexts/unknown/domain/user.entity.ts',
@@ -37,6 +57,8 @@ await test('paths and ownership fail closed', () => {
     'src/contexts/orders/domain/order.aggregate.ts',
     'src/contexts/orders/application/order/place.command.ts',
     'src/contexts/orders/domain/order/order-id.vo.ts',
+    'src/infrastructure/line/liff.client.ts',
+    'src/infrastructure/telegram/bot.server.ts',
     'src/interfaces/components/ui/button.tsx',
     'src/interfaces/routes/$id.tsx',
     'src/contexts/orders/ports/inbound/order.port.ts',
@@ -110,15 +132,32 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
   const reverse = 'contexts/orders/contracts/order.contract'
   const target = 'contexts/catalog/domain/item.entity'
   const edges = [
+    ['infrastructure/telegram/bridge.client', 'grammy', 'bot-server-only'],
+    ['infrastructure/line/liff.client', '@line/bot-sdk', 'bot-server-only'],
+    ['infrastructure/line/bot.server', '@line/liff', 'liff-client-only'],
+    ['infrastructure/line/liff.client', '@line/liff', null],
+    ['infrastructure/line/bot.server', 'infrastructure/telegram/bot.server', 'infrastructure-line'],
+    ['infrastructure/redis/cache.server', 'firebase-admin/app', 'server-sdk'],
+    ['infrastructure/firebase/admin.server', 'firebase-admin/app', null],
+    ['infrastructure/firebase/web.client', 'firebase-admin/app', 'server-only'],
+    ['infrastructure/telegram/bot.server', '@line/bot-sdk', 'sdk-line'],
+    ['infrastructure/line/bot.server', '@line/bot-sdk', null],
+    ['infrastructure/line/bot.server', 'infrastructure/http/request.server', null],
+    [
+      'infrastructure/config/env.server',
+      'infrastructure/firebase/admin.server',
+      'infrastructure-config',
+    ],
+    ['infrastructure/line/bot.server', 'infrastructure/line/liff.client', 'infrastructure-runtime'],
     ['contexts/orders/ports/inbound/place.port', domain, 'inbound-boundary'],
     ['contexts/orders/ports/outbound/store.port', command, 'outbound-boundary'],
     ['contexts/orders/adapters/inbound/form.adapter', adapter, 'inputAdapter-boundary'],
     [adapter, command, 'outputAdapter-boundary'],
-    ['infrastructure/logging.server', domain, 'infrastructure-boundary'],
+    ['infrastructure/observability/logging.server', domain, 'infrastructure-boundary'],
     ['composition/root.server', 'interfaces/routes/index', 'composition-boundary'],
     ['interfaces/routes/index', domain, 'interfaces-boundary'],
     [domain, command, 'domain-boundary'],
-    [domain, 'infrastructure/firebase.server', 'domain-boundary'],
+    [domain, 'infrastructure/firebase/admin.server', 'domain-boundary'],
     [domain, 'firebase-admin/app', 'domain-boundary'],
     [command, adapter, 'application-boundary'],
     [command, target, 'private-context'],
@@ -147,11 +186,11 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['shared/kernel/one', 'shared/kernel/two', 'no-cycles'],
     ['shared/kernel/two', 'shared/kernel/one', 'no-cycles'],
     [reverse, domain, 'contracts-boundary'],
-    [adapter, 'infrastructure/firebase.server', null],
+    [adapter, 'infrastructure/firebase/admin.server', null],
   ]
   const files = new Map()
   for (const [from, to] of edges) {
-    const external = to === 'firebase-admin/app'
+    const external = ['firebase-admin/app', '@line/bot-sdk', '@line/liff', 'grammy'].includes(to)
     if (!external && !files.has(to)) files.set(to, '')
     const specifier = external ? to : '@/' + to
     const statement = from === reverse ? 'import type {Value} from ' : 'import '

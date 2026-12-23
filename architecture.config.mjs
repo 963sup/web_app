@@ -6,6 +6,29 @@ const root = 'src/contexts/[^/]+/'
 const role = (types) => name + '[.](?:' + types + ')[.]ts'
 const ui = name + '(?:[.](?:client|server))?[.]tsx?'
 
+// An area can always use its own files. List only additional technical dependencies.
+export const infrastructure = {
+  config: { uses: [], serverOnly: true },
+  firebase: { uses: [], sdk: 'firebase|@firebase' },
+  redis: { uses: [], serverOnly: true, sdk: '@upstash/redis' },
+  line: { uses: ['http'], sdk: '@line' },
+  telegram: { uses: ['http'], sdk: 'grammy|@grammyjs' },
+  http: { uses: [] },
+  messaging: { uses: ['http'], serverOnly: true, sdk: '@upstash/qstash' },
+  observability: { uses: [], sdk: '@opentelemetry' },
+}
+const infrastructurePaths = Object.entries(infrastructure)
+  .map(
+    ([area, { serverOnly }]) =>
+      area +
+      '/(?:AGENTS[.]md|' +
+      name +
+      '[.]' +
+      (serverOnly ? 'server' : '(?:server|client)') +
+      '[.]ts)',
+  )
+  .join('|')
+
 // [layer prefix, filename pattern, allowed local targets]. External imports are constrained separately.
 export const layers = {
   domain: [
@@ -37,9 +60,7 @@ export const layers = {
   ],
   infrastructure: [
     'src/infrastructure/',
-    '(?:(?:config|firebase|redis|line|telegram|http|messaging|observability)/' +
-      name +
-      '|config|firebase|logging)[.](?:server|client)[.]ts',
+    '(?:' + infrastructurePaths + ')',
     ['infrastructure', 'shared'],
   ],
   composition: [
@@ -169,6 +190,7 @@ export function validateUsage(modules, registry = contexts) {
 }
 
 export function allowed(path, registry = contexts) {
+  if (path === 'src/infrastructure/firebase/admin.client.ts') return false
   const [top, area, id] = path.split('/')
   if (
     top === 'src' &&

@@ -1,5 +1,12 @@
-import { contexts, contractPath, layers, validateRegistry } from './architecture.config.mjs'
+import {
+  contexts,
+  contractPath,
+  infrastructure,
+  layers,
+  validateRegistry,
+} from './architecture.config.mjs'
 
+const packagePath = (pattern) => '(?:^|^node_modules/|/node_modules/)(?:' + pattern + ')(?:/|$)'
 const layerPath = (id) =>
   id === 'interfaces' ? 'src/(?:interfaces/|router[.]tsx$|routeTree[.]gen[.]ts$)' : layers[id][0]
 const rule = (name, path, to) => ({ name, severity: 'error', from: { path }, to })
@@ -53,7 +60,34 @@ export function boundaries(registry = contexts) {
     rule('private-context', '^src/contexts/([^/]+)/', {
       path: '^src/contexts/(?!$1/)[^/]+/(?!contracts/)',
     }),
-    rule('server-sdk', '^src/(?!infrastructure/)', { path: '(?:^|/)firebase-admin(?:/|$)' }),
+    ...Object.entries(infrastructure).flatMap(([area, { uses, sdk }]) => {
+      const prefix = 'src/infrastructure/' + area + '/'
+      const rules = [
+        rule('infrastructure-' + area, '^' + prefix, {
+          path: '^src/infrastructure/',
+          pathNot: '^src/infrastructure/(?:' + [area, ...uses].join('|') + ')/',
+        }),
+      ]
+      if (sdk)
+        rules.push(
+          rule('sdk-' + area, '^src/(?!infrastructure/' + area + '/)', {
+            path: packagePath(sdk),
+          }),
+        )
+      return rules
+    }),
+    rule('bot-server-only', '^src/infrastructure/.*[.]client[.]ts$', {
+      path: packagePath('@line/bot-sdk|grammy|@grammyjs'),
+    }),
+    rule('liff-client-only', '^src/infrastructure/.*[.]server[.]ts$', {
+      path: packagePath('@line/liff|@line/liff-mock'),
+    }),
+    rule('infrastructure-runtime', '^src/infrastructure/.*[.]server[.]ts$', {
+      path: '[.]client[.]ts$',
+    }),
+    rule('server-sdk', '^src/(?!infrastructure/firebase/.*[.]server[.]ts$)', {
+      path: '(?:^|/)firebase-admin(?:/|$)',
+    }),
     rule('server-only', '^src/(?:interfaces/(?!.*[.]server[.])|router[.]|.*[.]client[.])', {
       path: '[.]server[.]|(?:^|/)firebase-admin(?:/|$)',
     }),

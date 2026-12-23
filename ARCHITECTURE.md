@@ -34,7 +34,23 @@ Admin 讀寫前由用例驗證操作資格。不得將原始服務、憑證或�
 layers 每列依序為路徑前綴、檔名規則及可直接引用的目標層。
 新增檔案先找責任歸屬。src 和 tests 的檔案路徑預設拒絕，空目錄不納入 Git 治理。
 路由與多語系產物保留框架命名，shadcn 的輔助函式限定在 components/ui/utils.ts。
-既有 config、firebase、logging 保持扁平，新供應商使用已列出的技術目錄。
+基礎設施的目錄、執行環境及相依關係由 architecture.config.mjs 的 infrastructure 登錄控制。
+根目錄只保留 AGENTS.md。各區必須有自己的 AGENTS.md，實作採用 kebab-case 與
+.server.ts 或 .client.ts，按實際需求新增。技術區只可引用本區與 uses 列出的區域。
+需要其他供應商能力時由 composition 組裝注入，避免服務彼此初始化。
+
+| 目錄 | 責任 |
+| --- | --- |
+| config | 環境設定與驗證，入口為 env.server.ts |
+| firebase | Firebase 連線，Admin 入口為 admin.server.ts |
+| observability | 結構化日誌與追蹤，入口為 logging.server.ts |
+| redis | 快取與限流連線 |
+| line | LINE Bot 與 LIFF |
+| telegram | Bot 與瀏覽器橋接 |
+| http | 通用傳輸、逾時與取消 |
+| messaging | 佇列傳遞與重試機制 |
+
+新增技術區需同步提供責任規範、可接受相依及拒絕案例。目錄存在不代表服務已啟用。
 
 contexts 初始為空。新增 Context 時以 kebab-case 識別字登錄，在同一變更提供首個實際用例。
 例如訂單模組可以登錄以下內容。

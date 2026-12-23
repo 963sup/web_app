@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { readConfig } from '../../src/infrastructure/config.server'
-import { logStartup } from '../../src/infrastructure/logging.server'
+import { readConfig } from '../../src/infrastructure/config/env.server'
+import { logStartup } from '../../src/infrastructure/observability/logging.server'
 
 const local = {
   WEB_APP_ENV: 'local',
