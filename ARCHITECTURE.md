@@ -179,3 +179,16 @@ getServices() 或其成員。別名、包裝物件和執行期動態組裝仍須
 pnpm check:architecture 在暫存目錄逐一停用 App 直接規則與功能可達性規則，
 驗證另一道防線會獨立拒絕違規。另以 Identity 與 Organization 的記憶體範例
 驗證公開查詢、資格拒絕與加入結果。這些測試不啟用正式業務或驗證持久化交易。
+
+## 動態載入、服務與決策所有權
+
+pnpm check:architecture 同時執行相依圖、ESLint 語法與綁定檢查、治理反例。
+載入時以鍵選擇已列舉的函式，例如 `{ details: () => import('./details') }`。
+手寫 TypeScript 禁止計算式模組路徑、require 和 import.meta.glob。
+Composition 使用具名靜態匯入。ESLint 追蹤 getServices 的匯入綁定，含別名。
+只允許直接呼叫服務方法，結果必須由實作者轉成公開資料。
+
+decides 中的 refund-order 對應 refund-order.command.ts 和 refund-order.policy.ts，
+兩者可各自按需建立一次。具名判斷 canRefundOrder 保留給該政策檔。
+其他入口讀取權威結果。相同結果的不同命名、內嵌算式與 SDK 方法的回傳內容
+無法單靠語法保證，仍須以邊界案例、行為測試與審查確認。

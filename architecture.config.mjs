@@ -216,10 +216,21 @@ export function validateRegistry(registry) {
   for (const id of graph.keys()) visit(id)
 }
 
+const decisionFile =
+  /^src\/contexts\/[^/]+\/(?:domain|application)\/(?:[^/]+\/)?([^/]+)[.](command|policy)[.]ts$/
+
 // Count direct consumers by business owner, never by number of files.
 export function validateUsage(modules, registry = contexts) {
+  const implementations = new Map()
   const imports = new Map()
   for (const { source, dependencies } of modules) {
+    const decision = decisionFile.exec(source)
+    if (decision) {
+      const key = decision[1] + '.' + decision[2]
+      if (implementations.has(key))
+        throw Error('Duplicate decision: ' + implementations.get(key) + ' and ' + source)
+      implementations.set(key, source)
+    }
     const [, area, id] = source.split('/')
     if (!source.startsWith('src/') || area === 'shared') continue
     for (const { resolved } of dependencies) {
@@ -261,12 +272,8 @@ export function allowed(path, registry = contexts) {
       parts.splice(4, 1)
       path = parts.join('/')
     }
-    if (
-      parts[3] === 'application' &&
-      path.endsWith('.command.ts') &&
-      !registry[id]?.decides.includes(parts.at(-1).split('.')[0])
-    )
-      return false
+    const decision = decisionFile.exec(path)
+    if (decision && !registry[id]?.decides.includes(decision[1])) return false
   }
   return Object.values(layers).some(([prefix, pattern]) =>
     new RegExp('^' + prefix + pattern + '$').test(path),

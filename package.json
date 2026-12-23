@@ -23,8 +23,8 @@
     "test:e2e": "playwright test",
     "test:integration": "vitest run tests/integration",
     "dev:firebase": "bash scripts/firebase.sh start",
-    "check:architecture": "pnpm check:dependencies && node --test tests/contracts/architecture.test.mjs",
-    "check": "pnpm build && pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:architecture && pnpm test && pnpm check:oracles && pnpm analyze:knip",
+    "check:architecture": "pnpm check:dependencies && pnpm check:oracles && node --test tests/contracts/architecture.test.mjs",
+    "check": "pnpm build && pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:architecture && pnpm test && pnpm analyze:knip",
     "firebase:exec": "bash scripts/firebase.sh exec",
     "check:oracles": "pnpm --dir tooling/oracle-lint exec bash -c \"cd ../.. && eslint --config tooling/oracle-lint/eslint.config.mjs src tests\""
   },

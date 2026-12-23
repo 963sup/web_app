@@ -17,3 +17,8 @@ data ownership, public interactions and verification entry points. Instantiate o
 by the first vertical slice. Do not create a second repository interface for the same operation.
 
 Keep published contracts local to their owner. Translate consumed contracts inside the use case or adapter rather than forwarding another owner's types through a public barrel.
+
+Register each decision once in decides. Its command and policy use that exact slug and may
+each occur once, including owned-fact subfolders. For refund-order, define canRefundOrder
+in refund-order.policy.ts only. Return its result to other consumers through projections.
+Test the threshold and both adjacent values against independent expected outcomes.

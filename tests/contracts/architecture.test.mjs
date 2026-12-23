@@ -40,6 +40,21 @@ await test('suite directories match the CI commands', () => {
     assert.ok(command.split(' ').includes('tests/' + dir), dir)
   }
 })
+await test('a decision has one policy owner and one implementation per role', () => {
+  const map = {
+    sales: { purpose: 'Sell', owns: ['order'], decides: ['place'], consumes: [] },
+    billing: { purpose: 'Bill', owns: ['invoice'], decides: ['refund'], consumes: [] },
+  }
+  assert.equal(allowed('src/contexts/sales/domain/refund.policy.ts', map), false)
+  assert.equal(allowed('src/contexts/billing/domain/refund.policy.ts', map), true)
+  const files = [
+    'domain/refund.policy',
+    'application/refund.command',
+    'domain/invoice/refund.policy',
+  ].map((path) => ({ source: 'src/contexts/billing/' + path + '.ts', dependencies: [] }))
+  assert.doesNotThrow(() => validateUsage(files.slice(0, 2), map))
+  assert.throws(() => validateUsage(files, map), /Duplicate decision/)
+})
 await test('paths and ownership fail closed', () => {
   validateRegistry(registry)
   for (const path of [
@@ -371,21 +386,64 @@ await test('transitive isolation survives removal of the direct App rule', (t) =
   assert.ok(failures.includes('client-reach'))
 })
 
+const lint = (input, filename = 'src/composition/server/access.server.ts') =>
+  spawnSync(
+    resolve('tooling/oracle-lint/node_modules/.bin/eslint'),
+    [
+      '--config',
+      'tooling/oracle-lint/eslint.config.mjs',
+      '--stdin',
+      '--stdin-filename',
+      filename,
+      '-f',
+      'json',
+    ],
+    { input, encoding: 'utf8' },
+  )
+await test('runtime paths must reduce to literal module edges', () => {
+  const file = 'src/interfaces/features/orders/view.ts'
+  const rejected = lint(
+    [
+      "const target='../'+area+'/view.ts'",
+      'import(target)',
+      'import(`../${area}/view.ts`)',
+      'require(target)',
+      "import.meta.glob('../*/view.ts')",
+    ].join('\n'),
+    file,
+  )
+  assert.equal(rejected.status, 1, rejected.stderr)
+  assert.deepEqual(
+    JSON.parse(rejected.stdout)[0].messages.map((m) => m.line),
+    [2, 3, 4, 5],
+  )
+  const accepted = lint(
+    "const loaders={details:()=>import('./details')}; export const load=key=>loaders[key]()",
+    file,
+  )
+  assert.equal(accepted.status, 0, accepted.stdout)
+})
+await test('service aliases, destructuring and nested wrappers fail closed', () => {
+  const rejected = lint(
+    [
+      "import {getServices as resolveClients} from './root.server.ts'",
+      'export function access(){const {auth:provider}=resolveClients();return {nested:{provider}}}',
+      'export function box(){const clients=resolveClients();return {clients}}',
+      'export function closure(){return ()=>resolveClients().auth}',
+      'export function relay(){const get=resolveClients;return get()}',
+    ].join('\n'),
+  )
+  assert.equal(rejected.status, 1, rejected.stderr)
+  assert.deepEqual(
+    JSON.parse(rejected.stdout)[0].messages.map((m) => m.line),
+    [2, 3, 4, 5],
+  )
+  const accepted = lint(
+    "import {getServices as get} from './root.server'; export async function find(id:string){const user=await get().auth.getUser(id);return {id:user.uid}}",
+  )
+  assert.equal(accepted.status, 0, accepted.stdout)
+})
 await test('composition rejects service forwarding and allows an operation', () => {
-  const lint = (input) =>
-    spawnSync(
-      resolve('tooling/oracle-lint/node_modules/.bin/eslint'),
-      [
-        '--config',
-        'tooling/oracle-lint/eslint.config.mjs',
-        '--stdin',
-        '--stdin-filename',
-        'src/composition/server/access.server.ts',
-        '-f',
-        'json',
-      ],
-      { input, encoding: 'utf8' },
-    )
   const rejected = lint(
     [
       "import {getServices} from './root.server'",
@@ -478,4 +536,18 @@ await test('Identity eligibility drives a membership command through a public co
   assert.ok(
     JSON.parse(invalid.stdout).summary.violations.some((v) => v.rule.name === 'contract-owner'),
   )
+})
+
+await test('renaming a foreign policy cannot relocate its decision predicate', async () => {
+  const { decisionOwnership } = await import('../../tooling/oracle-lint/eslint.config.mjs')
+  const rule = decisionOwnership({ billing: { decides: ['refund'] } })
+  const findings = []
+  const visit = (filename) =>
+    rule.create({ filename, report: (issue) => findings.push(issue.message) })
+  const predicate = { id: { name: 'canRefund' } }
+  visit('/src/contexts/billing/domain/refund.policy.ts').FunctionDeclaration(predicate)
+  assert.equal(findings.length, 0)
+  visit('/src/contexts/sales/domain/place.policy.ts').FunctionDeclaration(predicate)
+  visit('/src/interfaces/features/orders/view.tsx').FunctionDeclaration(predicate)
+  assert.equal(findings.length, 2)
 })
