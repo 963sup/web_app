@@ -14,3 +14,33 @@ test('anonymous entry never trusts client identity or loads platform SDKs', asyn
   expect(response.status()).toBe(403)
   expect(response.headers()['set-cookie']).toBeUndefined()
 })
+
+test('signed-in member opens an invitation and accepts only the displayed revision', async ({
+  page,
+}) => {
+  let accepted = false
+  await page.route('**/api/identity', async (route) => {
+    const { action, operation } = route.request().postDataJSON()
+    if (action === 'current')
+      return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
+    if (operation.op === 'accept')
+      accepted = operation.id === 'revision' && operation.org === 'team'
+    return route.fulfill({
+      json:
+        operation.op === 'inbox'
+          ? [
+              {
+                id: 'revision',
+                org: 'team',
+                status: accepted ? 'accepted' : 'pending',
+                expires: Date.now() + 60000,
+              },
+            ]
+          : [],
+    })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: '收到的邀請' }).click()
+  await page.getByRole('button', { name: '接受' }).click()
+  await expect(page.getByText(/team · accepted/)).toBeVisible()
+})

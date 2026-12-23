@@ -1,0 +1,77 @@
+import { govern } from '../../contexts/organization/application/govern.command'
+import { lifecycle, unlink } from '../../contexts/identity/application/lifecycle.command'
+import { currentAccount } from '../../contexts/identity/application/current-account.query'
+import { accountId } from '../../contexts/identity/domain/account-id.vo'
+import { digest, recentActor } from '../../platform/session/session.server'
+import { resolvePrincipal } from '../../platform/session/principal.server'
+import { authorizeRequest } from './request.server'
+import { withIdentity } from './root.server'
+import type { Input } from '../../contexts/organization/application/govern.command'
+
+// Trusted operations only. No public route accepts status changes.
+export async function changeStatus(userId: string, status: 'active' | 'suspended') {
+  await withIdentity(async (accounts, store) => {
+    const account = await accounts.load(accountId(userId))
+    if (!account) throw Error('Unknown account')
+    if (account.status === status) return
+    for (const entry of await store.list(userId)) store.revoke(entry.key)
+    accounts.save(lifecycle(account, status))
+  })
+}
+export async function manage(token: string, input: Input) {
+  const key = await digest(token)
+  return withIdentity(async (accounts, store, organizations) => {
+    const snapshot = await store.read(key)
+    const eligible = async (id: string) =>
+      Boolean(currentAccount(await accounts.load(accountId(id)), id))
+    const request = await authorizeRequest(crypto.randomUUID(), snapshot, Date.now(), (p) =>
+      eligible(p.userId),
+    )
+    if (!request?.principal) throw Error('Denied')
+    const actor = request.principal.userId
+    const { op, id } = input
+    if (op === 'methods' || op === 'unlink') {
+      const account = await accounts.load(actor)
+      if (!account) throw Error('Denied')
+      const methods = await Promise.all(
+        account.bindings.map(async (b) => ({
+          id: await digest(b.identity.key),
+          provider: b.identity.provider,
+          boundAt: b.boundAt,
+        })),
+      )
+      if (op === 'methods') return methods
+      if (
+        !id ||
+        !(await recentActor(store, key, Date.now())) ||
+        !methods.some((m) => m.id === id) ||
+        (await accounts.ownerOf(id)) !== actor
+      )
+        throw Error('Denied')
+      const updated = unlink(
+        account,
+        account.bindings[methods.findIndex((m) => m.id === id)].identity.key,
+      )
+      for (const entry of await store.list(actor)) store.revoke(entry.key)
+      accounts.release(id)
+      accounts.save(updated)
+      return { signedOut: true }
+    }
+    if (op === 'sessions' || op === 'logoutAll' || op === 'end') {
+      const entries = await store.list(actor)
+      if (op === 'sessions')
+        return entries
+          .filter((e) => resolvePrincipal(e.value, Date.now()))
+          .map((e) => ({
+            id: e.key,
+            current: key === e.key,
+            issued: e.value.issuedAtMs,
+            expires: e.value.expiresAtMs,
+          }))
+      if (op === 'end' && !entries.some((e) => e.key === id)) throw Error('Denied')
+      for (const e of entries) if (op === 'logoutAll' || id === e.key) store.revoke(e.key)
+      return { signedOut: op === 'logoutAll' || id === key }
+    }
+    return govern(organizations, actor, input, eligible)
+  })
+}

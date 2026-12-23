@@ -15,6 +15,12 @@ export function accounts(db: Database, tx: Transaction) {
   }
   return {
     load,
+    save(account: Account) {
+      tx.set(records.doc(account.id), account)
+    },
+    release(key: string) {
+      tx.delete(index.doc(key))
+    },
     ownerOf,
     stage(code: string, identity: Identity, receipt: string) {
       tx.create(db.collection('links').doc(code), {

@@ -1,3 +1,4 @@
+import { registry } from '../../contexts/organization/adapters/outbound/organization.repository'
 import { accounts } from '../../contexts/identity/adapters/outbound/account.repository'
 import { sessions } from '../../infrastructure/firebase/session.server'
 import { readConfig } from '../../infrastructure/config/env.server'
@@ -20,8 +21,12 @@ export function getServices() {
 }
 
 export async function withIdentity<T>(
-  run: (repository: ReturnType<typeof accounts>, store: ReturnType<typeof sessions>) => Promise<T>,
+  run: (
+    repository: ReturnType<typeof accounts>,
+    store: ReturnType<typeof sessions>,
+    organizations: ReturnType<typeof registry>,
+  ) => Promise<T>,
 ) {
   const db = getServices().firestore
-  return db.runTransaction((tx) => run(accounts(db, tx), sessions(db, tx)))
+  return db.runTransaction((tx) => run(accounts(db, tx), sessions(db, tx), registry(db, tx)))
 }

@@ -1,9 +1,15 @@
 // Only activated business contexts belong here. See ARCHITECTURE.md.
 export const contexts = {
+  organization: {
+    purpose: 'Govern organizations and invitations',
+    owns: ['organization', 'membership', 'invitation'],
+    decides: ['govern'],
+    consumes: [],
+  },
   identity: {
     purpose: 'Own account eligibility and login methods',
     owns: ['account', 'identity-binding'],
-    decides: ['exchange'],
+    decides: ['exchange', 'lifecycle'],
     consumes: [],
   },
 }

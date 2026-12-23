@@ -1,0 +1,69 @@
+import { directory } from './directory.query'
+import { create } from '../domain/organization.aggregate'
+import { login } from '../domain/login.vo'
+import { transition } from '../domain/membership.aggregate'
+import { respond } from '../domain/invitation.aggregate'
+import type { Registry } from '../domain/organization.repository'
+
+export type Input = {
+  op: string
+  org?: string
+  name?: string
+  target?: string
+  id?: string
+  cursor?: string
+}
+export async function govern(
+  repo: Registry,
+  actor: string,
+  input: Input,
+  eligible: (id: string) => Promise<boolean>,
+) {
+  const { op, target = '', id = '', cursor = '' } = input
+  if (op === 'mine' || op === 'inbox' || op === 'members' || op === 'sent')
+    return directory(repo, actor, op, input.org ?? '', cursor)
+  const org = login(input.org ?? '')
+  const record = await repo.load(org)
+  if (op === 'create') {
+    if (record) throw Error('Already exists')
+    repo.save(create(org, input.name))
+    repo.join({ org, userId: actor, role: 'owner' })
+    return { org }
+  }
+  if (!record) throw Error('Denied')
+  const self = await repo.member(org, actor)
+  if (op === 'accept' || op === 'decline') {
+    const invite = await repo.invitation(org, actor)
+    if (!invite || invite.id !== id) throw Error('Denied')
+    if (op === 'accept' && invite.status === 'accepted' && self) return { org }
+    const status = respond(invite, actor, Date.now(), op)
+    if (self) throw Error('Already joined')
+    if (status === 'accepted') repo.join({ org, userId: actor, role: 'member' })
+    repo.send({ ...invite, status })
+    return { org }
+  }
+  if (!self) throw Error('Denied')
+  if (self.role !== 'owner') throw Error('Denied')
+  if (typeof target !== 'string' || !/^[-a-f0-9]{36}$/.test(target)) throw Error('Invalid target')
+  const member = await repo.member(org, target)
+  if (op === 'invite' || op === 'revoke') {
+    const prior = await repo.invitation(org, target)
+    if (op === 'revoke') {
+      if (!prior || prior.id !== id || prior.status !== 'pending') throw Error('Denied')
+      repo.send({ ...prior, status: 'revoked' })
+      return { org }
+    }
+    if (member || !(await eligible(target))) throw Error('Denied')
+    if (prior?.status === 'pending' && prior.expires > Date.now()) return { id: prior.id }
+    const next = crypto.randomUUID()
+    repo.send({ org, target, id: next, status: 'pending', expires: Date.now() + 604800000 })
+    return { id: next }
+  }
+  if (!member || (op !== 'owner' && op !== 'member' && op !== 'remove')) throw Error('Denied')
+  if (op === 'owner' && !(await eligible(target))) throw Error('Denied')
+  const owners = transition(self.role, member.role, op, record.owners)
+  if (owners !== record.owners) repo.save({ ...record, owners })
+  if (op === 'remove') repo.remove(org, target)
+  else repo.join({ ...member, role: op })
+  return { org }
+}

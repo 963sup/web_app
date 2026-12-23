@@ -1,3 +1,4 @@
+import { manage } from '../../composition/server/governance.server'
 import {
   acceptLink,
   current,
@@ -43,7 +44,11 @@ export async function identityRequest(request: Request) {
       request.headers
         .get('cookie')
         ?.match(/(?:^|;\s*)__Host-web-app=([a-f0-9-]{72})(?:;|$)/)?.[1] ?? null
-    const { action, provider, credential } = await request.json()
+    const { action, provider, credential, operation } = await request.json()
+    if (action === 'manage' && token) {
+      const result = await manage(token, operation)
+      return json(result, 200, 'signedOut' in result && result.signedOut ? '' : undefined)
+    }
     if (action === 'current') {
       const view = token ? await current(token) : null
       return json(view, 200, token && !view ? '' : undefined)

@@ -6,7 +6,7 @@ const loginProof = createClientOnlyFn(async (provider: Provider) =>
 )
 const labels = { firebase: 'Google', line: 'LINE', telegram: 'Telegram' }
 type Provider = keyof typeof labels
-type Account = { providers: Array<Provider> }
+type Account = { userId: string; providers: Array<Provider> }
 async function send<T = Account>(
   action: string,
   provider?: Provider,
@@ -20,7 +20,7 @@ async function send<T = Account>(
   if (!response.ok) throw Error('Denied')
   return response.json()
 }
-export function Login() {
+export function Login({ panel }: { panel: (userId: string) => React.ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null)
   const [busy, setBusy] = useState(true)
   const [message, setMessage] = useState('')
@@ -79,6 +79,7 @@ export function Login() {
   }
   return (
     <section className="grid w-full max-w-sm gap-4 rounded-2xl border border-slate-700 bg-slate-900 p-6">
+      {account && !pair && panel(account.userId)}
       <strong className="text-xl">{account ? '我的登入方式' : '登入帳號'}</strong>
       <label>
         <input

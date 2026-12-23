@@ -265,8 +265,21 @@ Account 是聚合根，AccountId 使用 UUID v4。IdentityBinding 在帳號內�
   重送同一證明失敗。新的有效證明可登入同一帳號。停權會阻止讀取及綁定。
 - 綁定碼只能由尚未綁定的來源取得。領取者需要五分鐘內簽發的有效 Session。
   兩分鐘內成功使用一次即刪除。登出刪除當前 Session。其他裝置各自登入。
-- 移除最後一個登入身分的拒絕規則已在聚合測試。尚未開放解除綁定與管理員停權 API。
+- 解除綁定要求五分鐘內簽發的本人 Session，禁止移除最後一種登入方式。解除時同步刪除唯一索引與本人所有 Session。停權與恢復只供可信伺服器操作，切換狀態時清除所有 Session。
 - Bot 僅讀取本人狀態，不建立瀏覽器 Session。其他業務操作仍需由其所有者授權。
+
+## Organization 邊界與交易
+
+組織擁有 organizations、memberships、invitations。不可變的小寫代號識別組織。
+Composition 在同一筆交易內解析 Session、檢查 Identity 的有效帳號並注入受邀者資格查詢。
+Organization 決定誰能邀請、改變角色與移除成員。建立時原子寫入第一名 Owner。
+角色變更只在 Owner 數量改變時更新組織，拒絕最後一名 Owner 降級或退出。
+Owner 數量代表角色筆數，帳號停權不會移轉所有權。
+
+成員及邀請各以組織與帳號為鍵。每組保留最新邀請，重送有效邀請沿用識別，
+重新邀請另發識別。只有受邀者能在七天內接受或拒絕。重複接受不改寫角色，
+移除成員後重送舊邀請不恢復資格。清單依文件鍵每頁 25 筆。
+驗證見 tests/oracles/organization.test.ts 與 tests/integration/governance.test.ts。
 
 ## 新增業務時
 

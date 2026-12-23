@@ -1,0 +1,83 @@
+import { expect, test } from 'vitest'
+import { current, exchange } from '../../src/composition/server/identity.server'
+import { changeStatus, manage } from '../../src/composition/server/governance.server'
+import { getServices } from '../../src/composition/server/root.server'
+
+test('transactional membership and account lifecycle', async () => {
+  expect(process.env.WEB_APP_ENV).toBe('local')
+  const db = getServices().firestore
+  const subject = crypto.randomUUID()
+  const proof = (id = subject) => ({
+    provider: 'firebase' as const,
+    issuer: 'demo',
+    subject: id,
+    proof: crypto.randomUUID(),
+  })
+  const a = await exchange('register', proof(), null)
+  const b = await exchange('register', proof(crypto.randomUUID()), null)
+  const org = 'o' + subject.slice(0, 12)
+  const run = (token: string, op: string, target = '', id = '') =>
+    manage(token, { op, org, target, id, name: 'Test' })
+  try {
+    const results = await Promise.allSettled([run(a.token, 'create'), run(a.token, 'create')])
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    await expect(run(b.token, 'members')).rejects.toThrow()
+    const { id } = (await run(a.token, 'invite', b.userId)) as { id: string }
+    expect(await run(b.token, 'inbox')).toHaveLength(1)
+    await run(a.token, 'revoke', b.userId, id)
+    await expect(run(b.token, 'accept', '', id)).rejects.toThrow()
+    const replacement = (await run(a.token, 'invite', b.userId)) as { id: string }
+    await expect(run(b.token, 'accept', '', id)).rejects.toThrow()
+    await run(b.token, 'decline', '', replacement.id)
+    const third = (await run(a.token, 'invite', b.userId)) as { id: string }
+    await db
+      .collection('invitations')
+      .doc(org + '_' + b.userId)
+      .update({ expires: Date.now() })
+    await expect(run(b.token, 'accept', '', third.id)).rejects.toThrow()
+    const final = (await run(a.token, 'invite', b.userId)) as { id: string }
+    await expect(run(a.token, 'accept', '', id)).rejects.toThrow()
+    await Promise.all([run(b.token, 'accept', '', final.id), run(b.token, 'accept', '', final.id)])
+    expect(await run(b.token, 'mine')).toHaveLength(1)
+    expect(await run(a.token, 'members')).toHaveLength(2)
+    await expect(run(b.token, 'owner', b.userId)).rejects.toThrow()
+    await run(a.token, 'owner', b.userId)
+    const race = await Promise.allSettled([
+      run(a.token, 'member', a.userId),
+      run(b.token, 'member', b.userId),
+    ])
+    expect(race.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const methods = (await run(a.token, 'methods')) as Array<{ id: string }>
+    await expect(run(a.token, 'unlink', '', methods[0].id)).rejects.toThrow()
+    const extra = await exchange('login', proof(), null)
+    const devices = (await run(a.token, 'sessions')) as Array<{ id: string; current: boolean }>
+    const key = devices.find((d) => !d.current)!.id
+    await expect(run(b.token, 'end', '', key)).rejects.toThrow()
+    await run(a.token, 'end', '', key)
+    expect(await current(extra.token)).toBeNull()
+    const other = await exchange('login', proof(), null)
+    await run(a.token, 'logoutAll')
+    expect(await current(other.token)).toBeNull()
+    const fresh = await exchange('login', proof(), null)
+    await changeStatus(a.userId, 'suspended')
+    await expect(run(fresh.token, 'members')).rejects.toThrow()
+    await changeStatus(a.userId, 'active')
+    expect(await current(fresh.token)).toBeNull()
+    const linked = await exchange('bind', { ...proof(), provider: 'line' }, b.token)
+    const list = (await run(linked.token, 'methods')) as Array<{ id: string; provider: string }>
+    await run(linked.token, 'unlink', '', list.find((m) => m.provider === 'line')!.id)
+    expect(await current(linked.token)).toBeNull()
+    await expect(exchange('login', { ...proof(), provider: 'line' }, null)).rejects.toThrow()
+  } finally {
+    for (const userId of [a.userId, b.userId]) {
+      for (const col of ['sessions', 'identities', 'proofs', 'memberships']) {
+        const docs = await db.collection(col).where('userId', '==', userId).get()
+        await Promise.all(docs.docs.map((d) => d.ref.delete()))
+      }
+      await db.collection('accounts').doc(userId).delete()
+    }
+    for (const d of (await db.collection('invitations').where('org', '==', org).get()).docs)
+      await d.ref.delete()
+    await db.collection('organizations').doc(org).delete()
+  }
+}, 60000)
