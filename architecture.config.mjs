@@ -6,6 +6,15 @@ const root = 'src/contexts/[^/]+/'
 const role = (types) => name + '[.](?:' + types + ')[.]ts'
 const ui = name + '(?:[.](?:client|server))?[.]tsx?'
 
+// Only listed peer contracts may be used. Implementations stay in their own area.
+export const platform = {
+  request: [],
+  session: ['request'],
+  authorization: ['request'],
+  tenancy: ['request'],
+  execution: ['request'],
+}
+
 // An area can always use its own files. List only additional technical dependencies.
 export const infrastructure = {
   config: { uses: [], serverOnly: true },
@@ -67,6 +76,7 @@ const testFiles = new RegExp(
 )
 const areas = {
   'src/contexts': Object.keys(contexts),
+  'src/platform': Object.keys(platform),
   'src/composition': runtimes,
   'src/shared': sharedAreas,
   'src/interfaces': Object.keys(interfaces),
@@ -90,6 +100,13 @@ export const guidance = new Set([
 
 // [layer prefix, filename pattern, allowed local targets]. External imports are constrained separately.
 export const layers = {
+  platform: [
+    'src/platform/',
+    areaPaths(
+      Object.fromEntries(Object.keys(platform).map((area) => [area, role('contract|port|server')])),
+    ),
+    ['platform', 'shared'],
+  ],
   domain: [
     root + 'domain/',
     role('aggregate|entity|vo|event|service|policy|specification|factory|repository'),
@@ -98,7 +115,7 @@ export const layers = {
   application: [
     root + 'application/',
     role('command|query|handler|workflow'),
-    ['application', 'domain', 'contracts', 'inbound', 'outbound', 'shared'],
+    ['application', 'domain', 'contracts', 'inbound', 'outbound', 'platform', 'shared'],
   ],
   contracts: [
     root + 'contracts/',
@@ -110,17 +127,17 @@ export const layers = {
   inputAdapter: [
     root + 'adapters/inbound/',
     role('adapter|mapper'),
-    ['inputAdapter', 'inbound', 'application', 'contracts', 'shared'],
+    ['inputAdapter', 'inbound', 'application', 'contracts', 'platform', 'shared'],
   ],
   outputAdapter: [
     root + 'adapters/outbound/',
     role('adapter|mapper|repository'),
-    ['outputAdapter', 'outbound', 'domain', 'contracts', 'infrastructure', 'shared'],
+    ['outputAdapter', 'outbound', 'domain', 'contracts', 'infrastructure', 'platform', 'shared'],
   ],
   infrastructure: [
     'src/infrastructure/',
     areaPaths(infrastructurePaths),
-    ['infrastructure', 'shared'],
+    ['infrastructure', 'platform', 'shared'],
   ],
   composition: [
     'src/composition/',
@@ -137,6 +154,7 @@ export const layers = {
       'inputAdapter',
       'outputAdapter',
       'infrastructure',
+      'platform',
       'shared',
     ],
   ],
@@ -144,7 +162,7 @@ export const layers = {
   interfaces: [
     'src/interfaces/',
     areaPaths(interfaces),
-    ['interfaces', 'contracts', 'composition', 'shared'],
+    ['interfaces', 'contracts', 'composition', 'platform', 'shared'],
   ],
 }
 

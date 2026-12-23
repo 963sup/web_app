@@ -41,3 +41,12 @@ FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:19099、FIRESTORE_EMULATOR_HOST=127.0.0.1:
 部署時分別設定 WEB_APP_ENV 為 preview 或 production，以 WEB_APP_FIREBASE_PROJECT
 指向各自獨立的 Firebase 專案。由執行環境提供 Application Default Credentials。
 雲端不得設定模擬器位址。部署前由營運者核對專案與服務身分的對應關係。
+
+## 架構與擴充
+
+先讀 [六區責任與目錄樹](ARCHITECTURE.md) 和目標目錄的 AGENTS.md。
+[架構設定](architecture.config.mjs) 管理合法位置、業務所有權和跨區相依。
+執行 `pnpm check:architecture` 檢查邊界，執行 `pnpm test` 驗證請求與授權行為。
+
+Platform 已提供請求契約、工作階段快照判定與授權閘門，尚未接上正式登入。
+租戶隔離及共用執行機制只保留規範。新增業務時先實作第一條用例，再依需要分群。

@@ -31,3 +31,7 @@ in tests/contracts/architecture.test.mjs and run pnpm check:architecture before 
 
 Use the responsibility tree in ARCHITECTURE.md to place new work. Fixed areas require scoped
 AGENTS.md guidance. Grow capabilities under their owner without parallel folders or forwarding files.
+
+Choose the owner using the six areas in ARCHITECTURE.md. Use platform for provider-neutral runtime
+mechanisms, contexts for policy and infrastructure for providers. Review src/platform/AGENTS.md
+before changing request handling. Exercise denial, expiry and concurrent request isolation.

@@ -79,6 +79,10 @@ await test('paths and ownership fail closed', () => {
     'src/interfaces/features/cart/helpers/x.ts',
     'src/interfaces/features/cart/hooks/items.ts',
     'tests/unit/cart/internal/items.test.ts',
+    'src/platform/utils/helper.server.ts',
+    'src/platform/session/store.ts',
+    'src/platform/request/principal.client.ts',
+    'src/platform/unknown/value.contract.ts',
     'src/utils/helper.ts',
     'src/services/user.ts',
     'src/contexts/unknown/domain/user.entity.ts',
@@ -104,6 +108,9 @@ await test('paths and ownership fail closed', () => {
     'src/contexts/orders/AGENTS.md',
     'src/interfaces/features/cart/components/row.tsx',
     'src/interfaces/features/cart/hooks/use-items.ts',
+    'src/platform/request/context.contract.ts',
+    'src/platform/session/store.port.ts',
+    'src/platform/authorization/gate.server.ts',
     'src/interfaces/components/ui/button.tsx',
     'src/interfaces/routes/$id.tsx',
     'src/contexts/orders/ports/inbound/order.port.ts',
@@ -176,7 +183,34 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
   const contract = 'contexts/catalog/contracts/item.query.contract'
   const reverse = 'contexts/orders/contracts/order.contract'
   const target = 'contexts/catalog/domain/item.entity'
+  const context = 'platform/request/context.contract'
+  const gate = 'platform/authorization/gate.server'
+  const store = 'platform/session/store.port'
   const edges = [
+    [domain, context, 'domain-boundary'],
+    [reverse, context, 'contracts-boundary'],
+    [command, context, null],
+    ['interfaces/app/leak', context, 'platform-data-only'],
+    ['interfaces/app/guard.server', 'composition/server/request.server', 'internal-request'],
+    [store, 'platform/session/unsafe.server', 'platform-port'],
+    [command, gate, 'platform-public'],
+    [adapter, context, null],
+    ['interfaces/app/start', context, null],
+    ['interfaces/app/guard.server', gate, 'platform-public'],
+    ['interfaces/components/ui/header', context, 'presentation-only'],
+    ['shared/kernel/id', context, 'shared-boundary'],
+    ['composition/server/access.server', gate, null],
+    [gate, context, null],
+    [gate, store, 'platform-authorization'],
+    [gate, 'firebase-admin/app', 'platform-boundary'],
+    [gate, 'infrastructure/redis/cache.server', 'platform-boundary'],
+    [gate, domain, 'platform-boundary'],
+    [context, 'platform/request/build.server', 'platform-contract'],
+    ['infrastructure/redis/cache.server', store, null],
+    ['infrastructure/redis/value.server', store, 'platform-port-type'],
+    ['infrastructure/redis/link.server', context, 'platform-port-only'],
+    ['platform/session/resolve.server', store, null],
+    ['platform/request/build.server', 'platform/session/state.contract', 'platform-request'],
     ['interfaces/app/bootstrap.client', 'composition/client/bootstrap.client', null],
     ['interfaces/app/bootstrap.client', 'composition/server/start.server', 'server-only'],
     ['interfaces/features/cart/hooks/use-items', contract, 'feature-private-ui'],
@@ -253,7 +287,12 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     const external = ['firebase-admin/app', '@line/bot-sdk', '@line/liff', 'grammy'].includes(to)
     if (!external && !files.has(to)) files.set(to, '')
     const specifier = external ? to : '@/' + to
-    const statement = from === reverse ? 'import type {Value} from ' : 'import '
+    const statement =
+      from === reverse ||
+      (to === context && from !== 'interfaces/app/leak') ||
+      (from === 'infrastructure/redis/cache.server' && to === store)
+        ? 'import type {Value} from '
+        : 'import '
     files.set(from, (files.get(from) ?? '') + statement + JSON.stringify(specifier) + ';\n')
   }
   for (const [path, source] of files) {

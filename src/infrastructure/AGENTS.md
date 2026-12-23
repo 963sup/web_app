@@ -8,3 +8,5 @@ Choose an existing area from architecture.config.mjs and read its AGENTS.md befo
 Keep modules flat inside that area. Inject configuration and cross-provider dependencies from composition.
 Add an area only for a distinct technical responsibility. Register its runtime, allowed imports and SDKs,
 write local guidance, then test a valid import and a rejected one. Run pnpm check:architecture.
+
+Implement platform ports through type-only imports. Keep provider-specific data behind the adapter.

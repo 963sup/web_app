@@ -3,6 +3,17 @@
 採模組化單體。先以一條可驗證的使用流程決定模組與交易邊界，避免預建空目錄。
 讀寫用例可以共用 Firestore。需要不同查詢模型時才拆分。
 
+## 六區責任
+
+| 區域 | 由誰負責 | 放置範例 |
+| --- | --- | --- |
+| contexts | 有權拒絕業務狀態轉換的所有者 | 停權、組織資格、退款政策 |
+| platform | 跨入口共用且不依賴供應商的執行機制 | 將已驗證的工作階段轉為本次請求的執行主體 |
+| interfaces | 接收輸入、轉換傳輸格式與呈現結果 | Web 路由、表單、訊息入口 |
+| infrastructure | 外部技術與連線 | Firebase Admin、LINE SDK、記錄輸出 |
+| composition | 依執行環境組裝服務與用例 | 伺服器把資格判定函式交給授權閘門 |
+| shared | 穩定且有多個直接使用者的純概念 | 無供應商依賴的通用值 |
+
 ## 責任樹與演進方式
 
 固定目錄以 AGENTS.md 保存局部規範。尖括號代表按需求建立的名稱，方括號代表可省略的分組。
@@ -24,6 +35,12 @@ src/
       adapters/
         inbound/
         outbound/
+  platform/
+    request/context.contract.ts
+    session/principal.server.ts
+    authorization/gate.server.ts
+    tenancy/
+    execution/
   interfaces/
     routes/
     app/
@@ -37,7 +54,9 @@ src/
       ui/
     hooks/
   composition/
-    server/root.server.ts
+    server/
+      root.server.ts
+      request.server.ts
     client/
   infrastructure/
     config/
@@ -68,7 +87,7 @@ tooling/oracle-lint/
 | --- | --- | --- |
 | 業務規則 | 由可拒絕操作的 Context 擁有 | 使用同一事實的模型與操作成群後，依 owns 分組。只有獨立決策權才拆 Context |
 | 新頁面 | routes 組合 features 下的單一畫面 | 先抽成功能內的 components 或 hooks，有跨功能需求再提到 interfaces 共用區 |
-| 新平台 | app/bootstrap.client.ts 接入 client 組裝 | 平台差異收在技術介面，入口重用伺服器用例 |
+| 新互動入口 | app/bootstrap.client.ts 接入 client 組裝 | 平台差異收在技術介面，入口重用伺服器用例 |
 | 新技術服務 | infrastructure 持有連線 | 在使用方的 outbound adapter 轉換資料，由 server 組裝依賴 |
 | 跨模組型別 | 先放在擁有者的 contracts | 相同語意與變更理由才可進 kernel。primitives 不得反向引用 kernel |
 | 新測試 | 依驗證行為選測試套件 | 同一能力有多個案例時可增加一層能力目錄。禁止互相匯入測試套件 |
@@ -83,6 +102,34 @@ tooling/oracle-lint/
 pnpm check 包含路徑、相依圖、治理反例、單元測試、一般契約測試與 Oracle 測試。
 架構契約由 Node 單獨執行。整合測試使用模擬器，端對端測試使用 Playwright。
 scripts、tooling 及工作流程有局部指引，檔案白名單與相依圖針對 src 與 tests。
+
+## 平台請求與信任邊界
+
+伺服器內部的 authorizeRequest 接收請求 ID、已驗證且已綁定內部使用者的 Session 快照、
+伺服器時間及業務所有者提供的判定函式。外部輸入不得直接提供這四項值。
+VerifiedSession 是 TypeScript 型別，無法證明資料來源。正式接線前必須完成供應商驗證、
+身分綁定與撤銷狀態查詢。此版本尚未簽發登入憑證，也未在首頁啟用登入。
+
+1. session 使用毫秒時間，以簽發時間為含、到期時間為不含的區間。無效、已撤銷或缺失的快照不觸發業務判定。
+2. request 只傳遞請求 ID 與最少的內部身分，逐次建立並凍結，避免共用可變狀態。
+3. authorization 只接受業務判定明確回傳 true。拒絕時回傳 null，例外向上傳遞。
+4. 寫入用例在交易內重新檢查可能變動的資格。請求時的許可不能替代寫入時的判定。
+
+### 相依規則
+
+| 來源 | 可使用的 Platform 能力 |
+| --- | --- |
+| Context domain、contracts、ports、Shared | 不可引用 |
+| Context application、adapters、一般介面、瀏覽器組裝 | 僅以 import type 匯入公開 *.contract.ts。純呈現元件及共用 hooks 不可引用 |
+| Infrastructure | 僅以 import type 匯入 *.port.ts |
+| Server Composition | 組裝 *.server.ts 實作與用例。介面不可直接引用內部 request.server.ts 或 root.server.ts |
+| Platform 各能力 | 本區、Shared、登錄允許的其他能力契約。不得依賴外部套件、業務模組或技術實作 |
+
+契約不引用 Port 或實作，Port 不引用實作。能力登錄與目錄規則共用 architecture.config.mjs。
+只有 request 提供目前其他能力所需的共用契約。
+tenancy 等待產品定義隔離單位，execution 等待重複出現的執行需求。兩者只有責任規範。
+新增能力先證明有跨入口或跨用例需求，再加入相依宣告、局部指引、合法案例與拒絕反例。
+設定、日誌、SDK 維持既有位置。避免為每個技術服務複製平台包裝層。
 
 ## 現有執行路徑
 
@@ -103,10 +150,6 @@ domain 只依賴本領域及純 shared。application 協調用例，透過 ports
 adapters/outbound 實作持久化與供應商轉換。跨 Context 僅引用 contracts，
 由組裝入口接線，不直接寫入其他 Context 的集合。共用型別需具備相同語意和變更理由。
 
-## 驗證
-
-dependency-cruiser 檢查來源相依方向和循環。Oxlint 限制外部 SDK 匯入。
-Vitest 驗證設定與日誌，模擬器整合測試涵蓋管理端操作和匿名讀取拒絕。
 Admin 讀寫前由用例驗證操作資格。不得將原始服務、憑證或例外回傳給用戶端。
 
 ## 目錄與相依治理

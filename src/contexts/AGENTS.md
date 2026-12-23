@@ -22,3 +22,6 @@ Register each decision once in decides. Its command and policy use that exact sl
 each occur once, including owned-fact subfolders. For refund-order, define canRefundOrder
 in refund-order.policy.ts only. Return its result to other consumers through projections.
 Test the threshold and both adjacent values against independent expected outcomes.
+
+Application and adapters may consume platform contract types. Keep domain, public contracts
+and ports independent of platform. The owner decides access and rechecks mutable facts on writes.

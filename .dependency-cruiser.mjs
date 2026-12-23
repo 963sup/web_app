@@ -3,6 +3,7 @@ import {
   contractPath,
   infrastructure,
   layers,
+  platform,
   validateRegistry,
 } from './architecture.config.mjs'
 
@@ -22,9 +23,15 @@ export function boundaries(registry = contexts) {
     },
     ...Object.entries(layers).map(([layer, [, , targets]]) =>
       rule(layer + '-boundary', match(layerPath(layer)), {
-        path: ['domain', 'shared', 'contracts', 'inbound', 'outbound', 'application'].includes(
-          layer,
-        )
+        path: [
+          'platform',
+          'domain',
+          'shared',
+          'contracts',
+          'inbound',
+          'outbound',
+          'application',
+        ].includes(layer)
           ? '.*'
           : '^(?:src|tests|scripts|tooling)/',
         pathNot: match(targets.map(layerPath).join('|')),
@@ -46,6 +53,43 @@ export function boundaries(registry = contexts) {
           ')',
       }),
     ),
+    ...Object.entries(platform).map(([area, peers]) =>
+      rule('platform-' + area, '^src/platform/' + area + '/', {
+        path: '^src/platform/',
+        pathNot:
+          '^src/platform/(?:' +
+          area +
+          '/' +
+          peers.map((peer) => '|' + peer + '/[^/]+[.]contract[.]ts$').join('') +
+          ')',
+      }),
+    ),
+    rule('platform-contract', '^src/platform/.*[.]contract[.]ts$', {
+      path: '^src/platform/.*[.](?:port|server)[.]ts$',
+    }),
+    rule('platform-port', '^src/platform/.*[.]port[.]ts$', {
+      path: '^src/platform/.*[.]server[.]ts$',
+    }),
+    rule(
+      'platform-public',
+      '^src/(?:contexts/|interfaces/|composition/client/|router[.]|routeTree[.])',
+      { path: '^src/platform/', pathNot: '[.]contract[.]ts$' },
+    ),
+    rule('platform-data-only', '^src/', {
+      path: '^src/platform/.*[.]contract[.]ts$',
+      dependencyTypesNot: ['type-only'],
+    }),
+    rule('internal-request', '^src/interfaces/', {
+      path: '^src/composition/server/request[.]server[.]ts$',
+    }),
+    rule('platform-port-only', '^src/infrastructure/', {
+      path: '^src/platform/',
+      pathNot: '[.]port[.]ts$',
+    }),
+    rule('platform-port-type', '^src/infrastructure/', {
+      path: '^src/platform/.*[.]port[.]ts$',
+      dependencyTypesNot: ['type-only'],
+    }),
     rule('client-composition', '^src/composition/client/', {
       path: '^src/(?:composition/server/|contexts/[^/]+/(?!contracts/)|infrastructure/.*[.]server[.])',
     }),
@@ -61,10 +105,10 @@ export function boundaries(registry = contexts) {
     }),
     rule('test-suite-isolation', '^tests/([^/]+)/', { path: '^tests/(?!$1/)' }),
     rule('e2e-public-surface', '^tests/e2e/', {
-      path: '^src/(?:contexts|composition|infrastructure)/',
+      path: '^src/(?:contexts|platform|composition|infrastructure)/',
     }),
     rule('feature-private-ui', '^src/interfaces/features/[^/]+/(?:components|hooks)/', {
-      path: '^src/(?:contexts|composition)/|[.]server[.]',
+      path: '^src/(?:contexts|platform|composition)/|[.]server[.]',
     }),
     rule('app-feature', '^src/interfaces/app/', { path: '^src/interfaces/features/' }),
     rule('feature-reach', '^src/interfaces/features/([^/]+)/', {
@@ -81,7 +125,7 @@ export function boundaries(registry = contexts) {
       path: '^src/interfaces/features/(?!$1/)',
     }),
     rule('presentation-only', '^src/interfaces/(?:components|hooks)/', {
-      path: '^src/(?:contexts|composition|interfaces/(?:features|routes))/',
+      path: '^src/(?:contexts|platform|composition|interfaces/(?:features|routes))/',
     }),
     rule('thin-client', '^src/interfaces/(?!app/bootstrap[.]client[.]ts$|.*[.]server[.])', {
       path: '^src/composition/',
