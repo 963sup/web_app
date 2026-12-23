@@ -23,3 +23,21 @@ pnpm dev
 - pnpm analyze:knip 納入 pnpm check。knip.json 逐項列出預留套件與間接載入的工具，新增依賴仍需通過檢查。
 - pnpm check:oracles 以隔離工作區執行 TanStack Oracle 規則。ESLint 的 TypeScript 解析器要求低於 6.1，因此只在此工具內使用 TypeScript 6。應用型別檢查維持 TypeScript 7。
 - skills-lock.json 管理六項本地技能。TanStack 套件透過 pnpm-workspace.yaml 另外提供技能。
+
+## 伺服器基礎設施
+
+參閱 [架構與責任](ARCHITECTURE.md)。首頁無需設定 Firebase。
+使用 JDK 25，先停止同一組連接埠上的模擬器，再執行以下任一指令。
+
+```sh
+pnpm firebase:exec 'pnpm test:integration'
+pnpm firebase:exec 'pnpm dev'
+```
+
+腳本設定 WEB_APP_ENV=local 和 WEB_APP_FIREBASE_PROJECT=demo-web-app。
+Firebase CLI 將模擬器位址傳給子程序。單獨啟動 dev:firebase 時，其他終端需自行設定上述值及
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:19099、FIRESTORE_EMULATOR_HOST=127.0.0.1:18080。
+
+部署時分別設定 WEB_APP_ENV 為 preview 或 production，以 WEB_APP_FIREBASE_PROJECT
+指向各自獨立的 Firebase 專案。由執行環境提供 Application Default Credentials。
+雲端不得設定模擬器位址。部署前由營運者核對專案與服務身分的對應關係。

@@ -9,7 +9,11 @@ export default defineConfig({
   overrides: [
     ...(tanstackConfig.overrides ?? []),
     {
-      files: ['src/interfaces/**/*.{ts,tsx,mts,cts}', 'src/contexts/*/domain/**/*.{ts,tsx}'],
+      files: [
+        'src/interfaces/**/*.{ts,tsx,mts,cts}',
+        'src/contexts/*/{domain,application,contracts,ports}/**/*.{ts,tsx,mts,cts}',
+        'src/shared/**/*.{ts,tsx,mts,cts}',
+      ],
       rules: {
         'no-restricted-imports': [
           'error',

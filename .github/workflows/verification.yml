@@ -22,4 +22,4 @@ jobs:
       - run: pnpm check
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
-      - run: pnpm firebase:exec 'echo ready'
+      - run: pnpm firebase:exec 'pnpm test:integration'
