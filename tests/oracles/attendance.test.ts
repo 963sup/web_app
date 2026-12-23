@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest'
-import { assess, point, step } from '../../src/contexts/operations/domain/attendance.aggregate'
+import {
+  assess,
+  point,
+} from '../../src/contexts/operations/domain/physical/work-location.aggregate'
+import { step } from '../../src/contexts/operations/domain/workforce/attendance.aggregate'
 
 test('independent legal edges across midnight', () => {
   const allowed: Record<string, Record<string, string>> = {

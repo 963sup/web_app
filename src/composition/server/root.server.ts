@@ -1,3 +1,4 @@
+import { resources } from '../../contexts/operations/adapters/outbound/resources.repository'
 import { scheduleStore } from '../../contexts/operations/adapters/outbound/schedule.repository'
 import { groups } from '../../contexts/enterprise/adapters/outbound/enterprise.repository'
 import { catalog } from '../../contexts/collaboration/adapters/outbound/catalog.repository'
@@ -30,7 +31,9 @@ export async function withIdentity<T>(
     organizations: ReturnType<typeof registry>,
     repositories: ReturnType<typeof catalog>,
     enterprises: ReturnType<typeof groups>,
-    schedules: (org: string) => ReturnType<typeof scheduleStore>,
+    schedules: (
+      org: string,
+    ) => ReturnType<typeof scheduleStore> & { resources: ReturnType<typeof resources> },
   ) => Promise<T>,
 ) {
   const db = getServices().firestore
@@ -41,7 +44,7 @@ export async function withIdentity<T>(
       registry(db, tx),
       catalog(db, tx),
       groups(db, tx),
-      (org) => scheduleStore(db, tx, org),
+      (org) => ({ ...scheduleStore(db, tx, org), resources: resources(db, tx, org) }),
     ),
   )
 }

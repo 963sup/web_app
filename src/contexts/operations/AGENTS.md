@@ -11,3 +11,9 @@ Operations also owns work locations, attendance and movement. Owner controls loc
 Only the linked worker changes duty. Use the same transaction for duty, immutable changes
 and replay receipts. Never project coordinates in history or chat. Keep exit possible
 with the entry fence after assignment expiry. Run attendance oracles, integration and E2E.
+
+Finance owns budgets and funding, Information owns documents and immutable revisions,
+Intangible owns licenses and membership-bound seats. Use resource ports within the same
+request transaction. Never trust client permissions or expose account rosters in lists.
+Preserve the observed document head, integer currency units and seat bounds under races.
+Run tests/oracles/resources.test.ts, tests/integration/resources.test.ts and operations E2E.

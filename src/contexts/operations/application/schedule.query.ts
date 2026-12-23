@@ -21,7 +21,7 @@ export async function browse(
   if (cursor && !/^[a-z0-9_-]{1,48}$/i.test(cursor)) throw Error('Invalid cursor')
   if (action === 'summary') {
     const { repositoryId } = await resolve(org, repoName)
-    const rows = await store.page('bookings', cursor, ['repositoryId', repositoryId])
+    const rows = await store.history(cursor, repositoryId)
     return page(
       rows.map(history).map(({ id, kind, start, end, status, closedAt }) => ({
         id,
@@ -34,9 +34,9 @@ export async function browse(
     )
   }
   if (action === 'mine') {
-    const link = await store.read('links', actor)
+    const link = await store.link(actor)
     if (!link) return { rows: [], next: '' }
-    const rows = await store.page('bookings', cursor, ['worker', link.worker])
+    const rows = await store.assignments(cursor, link.worker)
     return page(
       rows.map(history).map(({ id, start, end, status, closedAt, destination }) => ({
         id,
@@ -49,8 +49,12 @@ export async function browse(
     )
   }
   if (!owner) throw Error('Denied')
-  if (action === 'bookings') return page((await store.page('bookings', cursor)).map(history))
+  if (action === 'bookings') return page((await store.history(cursor)).map(history))
   if (action === 'assets' || action === 'workers' || action === 'terms')
-    return page(await store.page(action, cursor))
+    return action === 'assets'
+      ? page(await store.listAssets(cursor))
+      : action === 'terms'
+        ? page(await store.listTerms(cursor))
+        : page(await store.listWorkers(cursor))
   throw Error('Unknown query')
 }

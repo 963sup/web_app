@@ -1,7 +1,7 @@
 // Only activated business contexts belong here. See ARCHITECTURE.md.
 export const contexts = {
   operations: {
-    purpose: 'Manage workforce assignments and physical allocations',
+    purpose: 'Govern workforce, physical assets, budgets, documents and license seats',
     owns: [
       'worker',
       'engagement',
@@ -11,8 +11,25 @@ export const contexts = {
       'work-location',
       'attendance',
       'movement',
+      'workforce',
+      'physical',
+      'finance',
+      'budget',
+      'information',
+      'document',
+      'intangible',
+      'license',
     ],
-    decides: ['schedule', 'attendance'],
+    decides: [
+      'schedule',
+      'attendance',
+      'workforce',
+      'physical',
+      'work-location',
+      'budget',
+      'document',
+      'license',
+    ],
     consumes: ['organization/access.query', 'collaboration/repository-access.query'],
   },
   collaboration: {

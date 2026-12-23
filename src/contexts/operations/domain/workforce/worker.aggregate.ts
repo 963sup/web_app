@@ -1,5 +1,5 @@
-import { contains } from './effective-period.vo'
-import type { Period } from './effective-period.vo'
+import { contains } from '../effective-period.vo'
+import type { Period } from '../effective-period.vo'
 
 export type Worker = { id: string; name: string; account: string }
 export type Engagement = Period & {

@@ -1,16 +1,17 @@
 import type { Period } from './effective-period.vo'
 
-export type Booking = Period & {
+type Reservation = Period & {
   id: string
-  worker: string
   resource: string
-  kind: 'asset' | 'worker'
   repositoryId: string
   destination: string
   actor: string
   status: 'scheduled' | 'released' | 'cancelled' | 'completed'
   closedAt: number | null
 }
+export type AssetAllocation = Reservation & { kind: 'asset'; worker: '' }
+export type WorkAssignment = Reservation & { kind: 'worker'; worker: string }
+export type Booking = AssetAllocation | WorkAssignment
 type Slot = Pick<Booking, 'start' | 'end' | 'kind' | 'status'>
 export function displayStatus(row: Slot, now: number) {
   return row.status === 'scheduled' && now >= row.end ? 'expired' : row.status

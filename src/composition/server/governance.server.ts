@@ -1,7 +1,9 @@
+import type { ResourceInput } from '../../contexts/operations/ports/inbound/resources.port'
+import { resources } from '../../contexts/operations/application/resources.handler'
 import { attendance } from '../../contexts/operations/application/attendance.command'
-import type { AttendanceInput } from '../../contexts/operations/application/attendance.command'
+import type { AttendanceInput } from '../../contexts/operations/ports/inbound/attendance.port'
 import { schedule } from '../../contexts/operations/application/schedule.command'
-import type { ScheduleInput } from '../../contexts/operations/application/schedule.command'
+import type { ScheduleInput } from '../../contexts/operations/ports/inbound/schedule.port'
 import { repositoryAccess } from '../../contexts/collaboration/application/repository.query'
 import { enterprise } from '../../contexts/enterprise/application/enterprise.command'
 import type { EnterpriseInput } from '../../contexts/enterprise/application/enterprise.command'
@@ -34,7 +36,12 @@ export async function changeStatus(userId: string, status: 'active' | 'suspended
 }
 export async function manage(
   token: string,
-  input: Input & RepositoryInput & EnterpriseInput & ScheduleInput & AttendanceInput,
+  input: Input &
+    RepositoryInput &
+    EnterpriseInput &
+    ScheduleInput &
+    AttendanceInput &
+    ResourceInput,
 ) {
   const key = await digest(token)
   return withIdentity(
@@ -91,6 +98,19 @@ export async function manage(
         return { signedOut: op === 'logoutAll' || id === key }
       }
       const access = accessQuery(organizations)
+      if (op === 'resource') {
+        const org = access.scope(input.org ?? '')
+        return resources(
+          schedules(org).resources,
+          access,
+          repositoryAccess(repositories, access, actor, scopeQuery(enterprises, access)),
+          eligible,
+          org,
+          actor,
+          input,
+          Date.now(),
+        )
+      }
       if (op === 'attendance') {
         const org = access.scope(input.org ?? '')
         return attendance(

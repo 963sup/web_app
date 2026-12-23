@@ -1,0 +1,80 @@
+import type { WorkAssignment } from '../../domain/booking.aggregate'
+import { assignable } from '../../domain/workforce/worker.aggregate'
+import type { Schedule } from '../../domain/schedule.repository'
+import type { ScheduleInput } from '../../ports/inbound/schedule.port'
+import { label, uuid } from '../../domain/resource.vo'
+import { period } from '../../domain/effective-period.vo'
+
+export async function workforce(
+  store: Pick<
+    Schedule,
+    | 'worker'
+    | 'saveWorker'
+    | 'link'
+    | 'saveLink'
+    | 'engagement'
+    | 'saveEngagement'
+    | 'calendar'
+    | 'saveBooking'
+  >,
+  input: ScheduleInput,
+  eligible: (id: string) => Promise<boolean>,
+  now: number,
+) {
+  const { action, id = '', target = '' } = input
+  if (action === 'worker' || action === 'link') {
+    const worker =
+      action === 'worker'
+        ? { id: crypto.randomUUID(), name: label(input.name), account: '' }
+        : await store.worker(uuid(id))
+    if (!worker || worker.account || (action === 'link' && !target)) throw Error('Denied')
+    if (target) {
+      if (!(await eligible(uuid(target))) || (await store.link(target))) throw Error('Unavailable')
+      store.saveLink({ id: target, worker: worker.id })
+      worker.account = target
+    }
+    store.saveWorker(worker)
+    return { id: worker.id }
+  }
+  if (action === 'engage') {
+    if (!(await store.worker(uuid(target)))) throw Error('Unknown worker')
+    const term = {
+      id: crypto.randomUUID(),
+      worker: target,
+      ...period(input.start!, input.end!),
+      endedAt: null,
+      revision: 0,
+    }
+    if (term.end <= now) throw Error('Expired')
+    store.saveEngagement(term)
+    return { id: term.id }
+  }
+  if (action === 'terminate') {
+    const term = await store.engagement(uuid(id))
+    if (!term || term.endedAt !== null || (await store.calendar('worker', id, now)).length)
+      throw Error('Unavailable')
+    store.saveEngagement({ ...term, endedAt: now })
+    return { id }
+  }
+  throw Error('Unknown workforce operation')
+}
+
+export async function assignWorker(
+  store: Pick<
+    Schedule,
+    | 'worker'
+    | 'saveWorker'
+    | 'link'
+    | 'saveLink'
+    | 'engagement'
+    | 'saveEngagement'
+    | 'calendar'
+    | 'saveBooking'
+  >,
+  assignment: Omit<WorkAssignment, 'worker'>,
+) {
+  const term = await store.engagement(assignment.resource)
+  if (!term || !assignable(term, assignment)) throw Error('Invalid assignment')
+  store.saveEngagement({ ...term, revision: term.revision + 1 })
+  store.saveBooking({ ...assignment, worker: term.worker })
+}

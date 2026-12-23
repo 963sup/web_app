@@ -421,12 +421,13 @@ decides 中的 refund-order 對應 refund-order.command.ts 和 refund-order.poli
 ## Operations 資源與交易
 
 Operations 擁有組織範圍內的 Worker、Engagement、Assignment、Asset、Allocation。
-Workforce 與 Physical 共用半開期間及配置歷史。Finance、Information、Intangible
-保留為業務分類，尚未建立寫入模型。Account、Membership 與工作關係各自獨立。
+Workforce 與 Physical 共用半開期間及配置歷史。WorkAssignment 依工作關係判定資格，AssetAllocation 依設備狀態與排他時段判定。
+WorkLocation 管理圍欄，Attendance 保存場次及當時的地點證據。
+Account、Membership 與工作關係各自獨立。
 
 組裝端在既有請求交易內提供 organization/access.query 與
 collaboration/repository-access.query。只有組織 Owner 能異動資源配置，配置另需同組織
-Repository 的寫入或管理權。Internal 和其他讀取者只取得時段、類型、狀態與配置識別。
+Repository 的寫入或管理權。在配置摘要中，Internal 和其他讀取者只取得時段、類型、狀態與配置識別。
 本人指派依組織內的帳號連結查詢，不授予儲存庫資格。
 
 Collaboration 建立儲存庫時簽發 UUID。舊記錄以 legacy: 加既有唯一鍵補值，
@@ -447,3 +448,19 @@ Worker 為一致性邊界。登入請求與已驗證私訊共用 attendance 命�
 儲存庫權限與目的地圍欄後建立新場次。取消回到未出勤。簽退使用入場時的地點快照，
 允許有效帳號本人在指派失效後結束場次。停權仍由身分層拒絕。
 定位僅記錄於成功操作，歷史投影排除座標。正式上線前須確認保存期限與清理程序。
+
+### 五類資源的決策邊界
+
+Operations 透過具名操作讀寫，集合、日程索引與交易映射留在 outbound adapter。
+Composition 將授權查詢和寫入綁到同一筆交易。既有配置與出勤沿用原始資料格式。
+
+- Finance 由組織 Owner 建立 Budget，配置還要驗證目的儲存庫可寫。
+  預算餘額與 Funding 一同提交，解除只標記時間並返還額度，未結清不可關閉。
+- Information 以組織儲存庫穩定 ID 隔離 Document。讀取依有效讀權，建立與發布需寫權，
+  封存需管理權。每次發布比對前版號，原子新增不可覆寫的 Revision 並推進版本。
+- Intangible 由組織 Owner 管理 License。指派綁定成員資格版本，離開再加入不復活。
+  查詢本人權益時驗證登入資格、成員版本、有效期間及終止狀態。停權期間保留席次。
+  寫入前檢查已配置的成員版本，剔除失效占用。每張授權至多 100 席以限制交易讀取量。
+
+三類新寫入使用組織、行為人與請求 UUID 辨識重送。相同意圖回傳原識別，
+衝突意圖拒絕。收據與狀態同時提交，文件正文只存版本紀錄。清單每頁 25 筆。

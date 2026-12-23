@@ -53,3 +53,33 @@ test('owner retries the same allocation without a second command ID', async ({ p
   expect(ids[0]).toBeTruthy()
   expect(ids[0]).toBe(ids[1])
 })
+
+test('document reader selects a historical revision without management rights', async ({
+  page,
+}) => {
+  await page.route('**/api/identity', (route) => {
+    const { action, operation } = route.request().postDataJSON()
+    if (action === 'current')
+      return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
+    if (
+      operation.op === 'resource' &&
+      operation.action === 'version' &&
+      operation.version === 2 &&
+      operation.destination === 'site' &&
+      operation.org === 'studio'
+    )
+      return route.fulfill({ json: { id: 'doc', version: 2, body: '歷史文字' } })
+    return route.fulfill({ json: [] })
+  })
+  await page.goto('/')
+  await page.getByText('營運資源', { exact: true }).click()
+  await page.getByLabel('資源操作').selectOption('version')
+  const form = page.locator('details').filter({ hasText: '營運資源' }).last()
+  await form.getByLabel('組織代號').fill('studio')
+  await form.getByLabel('儲存庫名稱').fill('site')
+  await form.getByLabel('文件 ID').fill('doc')
+  await form.getByLabel('版本號').fill('2')
+  await form.getByRole('button', { name: '讀取文件版本' }).click()
+  await expect(form.getByText('歷史文字')).toBeVisible()
+  await expect(form.locator('option[value=budget]')).toHaveCount(0)
+})

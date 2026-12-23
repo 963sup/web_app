@@ -5,7 +5,7 @@ import {
   overlaps,
   period,
 } from '../../src/contexts/operations/domain/effective-period.vo'
-import { transition } from '../../src/contexts/operations/domain/asset.aggregate'
+import { transition } from '../../src/contexts/operations/domain/physical/asset.aggregate'
 
 test('half-open periods, containment and overlap in either order', () => {
   const a = period(10, 20)
