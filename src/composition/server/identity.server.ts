@@ -1,3 +1,7 @@
+import { attendance } from '../../contexts/operations/application/attendance.command'
+import { accessQuery } from '../../contexts/organization/application/access.query'
+import { scopeQuery } from '../../contexts/enterprise/application/scope.query'
+import { repositoryAccess } from '../../contexts/collaboration/application/repository.query'
 import { exchangeAccount } from '../../contexts/identity/application/exchange.command'
 import { currentAccount } from '../../contexts/identity/application/current-account.query'
 import { externalIdentity } from '../../contexts/identity/domain/external-identity.vo'
@@ -77,15 +81,43 @@ export async function logout(token: string) {
     return Promise.resolve()
   })
 }
-export async function botAccount(provider: 'line' | 'telegram', issuer: string, subject: string) {
+export async function botAccount(
+  provider: 'line' | 'telegram',
+  issuer: string,
+  subject: string,
+  command?: { action: string; org: string; id: string },
+) {
   const identity = externalIdentity(provider, issuer, subject)
   const key = await digest(identity.key)
-  return withIdentity(async (accounts) => {
-    const id = await accounts.ownerOf(key)
-    if (!id) return false
-    const account = await accounts.load(id)
-    return Boolean(
-      currentAccount(account, id) && account?.bindings.some((b) => b.identity.key === identity.key),
-    )
-  })
+  return withIdentity(
+    async (accounts, _store, organizations, repositories, enterprises, schedules) => {
+      const id = await accounts.ownerOf(key)
+      if (!id) return false
+      const account = await accounts.load(id)
+      const active = Boolean(
+        currentAccount(account, id) &&
+        account?.bindings.some((b) => b.identity.key === identity.key),
+      )
+      if (!command || !active) return active
+      const access = accessQuery(organizations)
+      const org = access.scope(command.org)
+      const result = await attendance(
+        schedules(org),
+        access,
+        repositoryAccess(repositories, access, id, scopeQuery(enterprises, access)),
+        org,
+        id,
+        command,
+        Date.now(),
+      )
+      if ('state' in result) return result.state
+      if (result.rows)
+        return (
+          result.rows
+            .map((r) => (r && 'at' in r ? new Date(r.at).toISOString() + ' ' + r.action : ''))
+            .join('\n') || '無紀錄'
+        )
+      return false
+    },
+  )
 }

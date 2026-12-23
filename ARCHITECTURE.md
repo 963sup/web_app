@@ -425,7 +425,7 @@ Workforce 與 Physical 共用半開期間及配置歷史。Finance、Information
 保留為業務分類，尚未建立寫入模型。Account、Membership 與工作關係各自獨立。
 
 組裝端在既有請求交易內提供 organization/access.query 與
-collaboration/repository-access.query。只有組織 Owner 能異動，配置另需同組織
+collaboration/repository-access.query。只有組織 Owner 能異動資源配置，配置另需同組織
 Repository 的寫入或管理權。Internal 和其他讀取者只取得時段、類型、狀態與配置識別。
 本人指派依組織內的帳號連結查詢，不授予儲存庫資格。
 
@@ -437,3 +437,13 @@ operations/{org} 下以設備代號或工作關係 ID 分隔日程，配置寫�
 設備或工作關係版本，讓並行異動在同一文件衝突。取消與提前結束只移除日程索引，
 保留歷史。自然到期以查詢時間推導。配置 ID 限定在組織內，重送須符合原行為人、
 目標、資源、類型與完整期間。直接清單以文件鍵分頁，每頁 25 筆。
+
+### 出勤與移動
+
+Physical 的工作地點由組織 Owner 配置至同組織儲存庫。Workforce 以組織內
+Worker 為一致性邊界。登入請求與已驗證私訊共用 attendance 命令。每次轉換
+在同一交易更新 duty、追加 changes、保存 receipts。活動區間由前次狀態和
+兩個伺服器時間點形成。開始移動同時結束來源場次，抵達重新驗證指派、工作關係、
+儲存庫權限與目的地圍欄後建立新場次。取消回到未出勤。簽退使用入場時的地點快照，
+允許有效帳號本人在指派失效後結束場次。停權仍由身分層拒絕。
+定位僅記錄於成功操作，歷史投影排除座標。正式上線前須確認保存期限與清理程序。

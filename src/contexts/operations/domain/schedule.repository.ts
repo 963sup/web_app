@@ -1,8 +1,14 @@
+import type { Change, Duty, Site } from './attendance.aggregate'
 import type { Asset } from './asset.aggregate'
 import type { Engagement, Worker } from './worker.aggregate'
 import type { Booking } from './booking.aggregate'
 
 export type Tables = {
+  places: Site
+  sites: { id: string; repositoryId: string; site: string; enabled: boolean }
+  duty: Duty
+  changes: Change
+  receipts: { id: string; intent: string; state: Duty['state'] }
   assets: Asset
   workers: Worker
   terms: Engagement

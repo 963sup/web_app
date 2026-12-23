@@ -39,7 +39,7 @@ export async function verifyLineWebhook(raw: string, signature: string, secret: 
   )
 }
 
-export async function replyStatus(accessToken: string, replyToken: string, active: boolean) {
+export async function replyStatus(accessToken: string, replyToken: string, text: string) {
   const reply = await fetch('https://api.line.me/v2/bot/message/reply', {
     method: 'POST',
     redirect: 'error',
@@ -50,7 +50,7 @@ export async function replyStatus(accessToken: string, replyToken: string, activ
     },
     body: JSON.stringify({
       replyToken,
-      messages: [{ type: 'text', text: active ? '帳號已啟用' : '請先登入並綁定帳號' }],
+      messages: [{ type: 'text', text }],
     }),
   })
   if (!reply.ok) throw Error('Reply failed')

@@ -2,8 +2,17 @@
 export const contexts = {
   operations: {
     purpose: 'Manage workforce assignments and physical allocations',
-    owns: ['worker', 'engagement', 'assignment', 'asset', 'allocation'],
-    decides: ['schedule'],
+    owns: [
+      'worker',
+      'engagement',
+      'assignment',
+      'asset',
+      'allocation',
+      'work-location',
+      'attendance',
+      'movement',
+    ],
+    decides: ['schedule', 'attendance'],
     consumes: ['organization/access.query', 'collaboration/repository-access.query'],
   },
   collaboration: {

@@ -1,3 +1,4 @@
+import { Attendance } from './attendance'
 import { Resources } from './resources'
 import { Enterprises } from './enterprises'
 import { Repositories } from './repositories'
@@ -97,6 +98,12 @@ export function Panel({ userId }: { userId: string }) {
     >
       <small>我的帳號 ID　{userId}</small>
       <Enterprises post={post} user={userId} />
+      <Attendance
+        key={'duty:' + org + owner}
+        org={selected ? org : ''}
+        admin={selected && owner}
+        post={post}
+      />
       <Resources
         key={'ops:' + org + owner}
         org={selected ? org : ''}

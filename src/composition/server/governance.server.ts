@@ -1,3 +1,5 @@
+import { attendance } from '../../contexts/operations/application/attendance.command'
+import type { AttendanceInput } from '../../contexts/operations/application/attendance.command'
 import { schedule } from '../../contexts/operations/application/schedule.command'
 import type { ScheduleInput } from '../../contexts/operations/application/schedule.command'
 import { repositoryAccess } from '../../contexts/collaboration/application/repository.query'
@@ -32,7 +34,7 @@ export async function changeStatus(userId: string, status: 'active' | 'suspended
 }
 export async function manage(
   token: string,
-  input: Input & RepositoryInput & EnterpriseInput & ScheduleInput,
+  input: Input & RepositoryInput & EnterpriseInput & ScheduleInput & AttendanceInput,
 ) {
   const key = await digest(token)
   return withIdentity(
@@ -89,6 +91,18 @@ export async function manage(
         return { signedOut: op === 'logoutAll' || id === key }
       }
       const access = accessQuery(organizations)
+      if (op === 'attendance') {
+        const org = access.scope(input.org ?? '')
+        return attendance(
+          schedules(org),
+          access,
+          repositoryAccess(repositories, access, actor, scopeQuery(enterprises, access)),
+          org,
+          actor,
+          input,
+          Date.now(),
+        )
+      }
       if (op === 'operations') {
         const org = access.scope(input.org ?? '')
         return schedule(

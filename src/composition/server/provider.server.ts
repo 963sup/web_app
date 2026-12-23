@@ -47,11 +47,18 @@ export async function botStatus(provider: string, raw: string, headers: Headers)
       if (
         event.type !== 'message' ||
         event.source?.type !== 'user' ||
-        event.message?.text !== '/me' ||
+        typeof event.message?.text !== 'string' ||
         !event.source.userId
       )
         continue
-      const active = await botAccount('line', required('LINE_CHANNEL_ID'), event.source.userId)
+      const active = await respond(
+        'line',
+        required('LINE_CHANNEL_ID'),
+        event.source.userId,
+        event.message.text,
+        event.message.id,
+      )
+      if (!active) continue
       await replyStatus(required('LINE_ACCESS_TOKEN'), event.replyToken, active)
     }
     return {}
@@ -64,19 +71,54 @@ export async function botStatus(provider: string, raw: string, headers: Headers)
   const { message } = JSON.parse(raw)
   if (
     message?.chat?.type !== 'private' ||
-    message.text !== '/me' ||
+    typeof message.text !== 'string' ||
     !Number.isSafeInteger(message.from?.id) ||
     message.from.id !== message.chat.id
   )
     return {}
-  const active = await botAccount(
+  const active = await respond(
     'telegram',
     required('TELEGRAM_BOT_TOKEN').split(':')[0],
     String(message.from.id),
+    message.text,
+    String(message.message_id),
   )
+  if (!active) return {}
   return {
     method: 'sendMessage',
     chat_id: message.chat.id,
-    text: active ? '帳號已啟用' : '請先登入並綁定帳號',
+    text: active,
+  }
+}
+async function respond(
+  provider: 'line' | 'telegram',
+  issuer: string,
+  subject: string,
+  text: string,
+  messageId: string,
+) {
+  const [verb, org] = text.trim().split(/\s+/)
+  const actions = new Map([
+    ['目前狀態', 'status'],
+    ['出勤', 'history'],
+    ['休息', 'pause'],
+    ['結束休息', 'resume'],
+    ['取消移動', 'abort'],
+  ])
+  if (['簽到', '簽退', '移動', '抵達'].includes(verb))
+    return '請開啟 Mini App 的「出勤與地點」完成定位。'
+  const action = actions.get(verb)
+  if (!action && text !== '/me') return ''
+  if (action && (!org || !messageId || messageId === 'undefined')) return '請輸入指令及組織代號'
+  try {
+    const result = await botAccount(
+      provider,
+      issuer,
+      subject,
+      action ? { action, org, id: provider + '-' + subject + '-' + messageId } : undefined,
+    )
+    return typeof result === 'string' ? result : result ? '帳號已啟用' : '請先登入並綁定帳號'
+  } catch {
+    return '請確認組織、指派與出勤狀態'
   }
 }
