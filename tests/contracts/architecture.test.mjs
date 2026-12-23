@@ -288,6 +288,11 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
   const files = new Map()
   for (const [from, to] of edges) {
     const external = ['firebase-admin/app', '@line/bot-sdk', '@line/liff', 'grammy'].includes(to)
+    if (external) {
+      const stub = join(cwd, 'node_modules', to, 'index.js')
+      mkdirSync(dirname(stub), { recursive: true })
+      writeFileSync(stub, 'export const stub = true')
+    }
     if (!external && !files.has(to)) files.set(to, '')
     const specifier = external ? to : '@/' + to
     const statement =
@@ -371,6 +376,15 @@ await test('the CI entry rejects raw services and accepts a clean boundary', (t)
   assert.equal(invalidTest.status, 1)
   assert.match(invalidTest.stderr, /e2e-public-surface/)
   rmSync(join(browser, 'home.spec.ts'))
+  writeFileSync(
+    handler,
+    "import '../../../architecture.config.mjs';import 'node:fs';import 'unregistered-module'",
+  )
+  const outside = check()
+  assert.equal(outside.status, 1)
+  for (const target of ['architecture.config.mjs', 'fs', 'unregistered-module'])
+    assert.ok(outside.stderr.includes('-> ' + target), outside.stderr)
+  writeFileSync(handler, 'export {}')
   const accepted = check()
   assert.equal(accepted.status, 0, accepted.stderr)
 })

@@ -50,3 +50,11 @@ FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:19099、FIRESTORE_EMULATOR_HOST=127.0.0.1:
 
 Platform 已提供請求契約、工作階段快照判定與授權閘門，尚未接上正式登入。
 租戶隔離及共用執行機制只保留規範。新增業務時先實作第一條用例，再依需要分群。
+
+## 相依治理
+
+- `pnpm check:dependencies` 核對目錄、實際匯入、使用情況和架構文件的生成區。
+- `pnpm architecture:sync` 在檢視跨區變更後更新 ARCHITECTURE.md 的原始碼方向圖與矩陣。
+- `pnpm check:architecture` 另執行語法規則、獨立反例、矩陣和變異測試。提交前執行 `pnpm check`。
+
+套件已安裝不代表所有區域可以匯入。新服務需明確指定其技術區與執行環境。

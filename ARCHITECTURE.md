@@ -71,27 +71,57 @@ flowchart TD
 箭頭由匯入方指向被匯入方。實線是目前手寫 src 的跨區匯入，虛線是允許但尚未使用的方向。
 圖只列跨區關係，個別檔案仍受下方相依規則及執行環境限制。
 
+<!-- architecture:begin -->
+
 ```mermaid
 flowchart TD
-    I["Interfaces"] -.->|公開操作或啟動| C["Composition"]
-    I -.->|公開契約| X["Contexts"]
-    C -.->|組裝用例| X
-    C -->|伺服器請求| P["Platform"]
-    C -->|設定與服務| F["Infrastructure"]
-    X -.->|Outbound Adapter| F
-    I -.->|契約型別| P
-    X -.->|契約型別| P
-    F -.->|Port 型別| P
-    P -.-> S["Shared"]
-    C -.-> S
-    X -.-> S
-    I -.-> S
-    F -.-> S
+    composition -.-> contexts
+    composition --> infrastructure
+    composition --> platform
+    composition -.-> shared
+    contexts -.-> infrastructure
+    contexts -.-> platform
+    contexts -.-> shared
+    infrastructure -.-> platform
+    infrastructure -.-> shared
+    interfaces -.-> composition
+    interfaces -.-> contexts
+    interfaces -.-> platform
+    interfaces -.-> shared
+    platform -.-> shared
 ```
 
-介面中只有伺服器處理函式與 app/bootstrap.client.ts 可依執行環境引用組裝入口。
-瀏覽器組裝只能使用 Context 公開契約。Shared 不反向依賴其他區域。
-審查時以實際匯入判斷實線，以 architecture.config.mjs 和 .dependency-cruiser.mjs 判斷允許方向。
+### 直接相依矩陣
+
+每列是匯入方。未列出的目標預設拒絕，列出的方向仍受契約、執行環境及個別能力限制。
+
+| 責任層 | 可引用的內部層 | 可引用的外部套件或範圍 |
+| --- | --- | --- |
+| platform | platform、shared | 無 |
+| domain | domain、shared | 無 |
+| application | application、domain、contracts、inbound、outbound、platform、shared | 無 |
+| contracts | contracts、shared | 無 |
+| inbound | inbound、contracts、shared | 無 |
+| outbound | outbound、domain、contracts、shared | 無 |
+| inputAdapter | inputAdapter、inbound、application、contracts、platform、shared | 無 |
+| outputAdapter | outputAdapter、outbound、domain、contracts、infrastructure、platform、shared | 無 |
+| infrastructure | infrastructure、platform、shared | firebase、@firebase、firebase-admin、@upstash/redis、@line、grammy、@grammyjs、@upstash/qstash、@opentelemetry |
+| composition | composition、application、domain、contracts、inbound、outbound、inputAdapter、outputAdapter、infrastructure、platform、shared | 無 |
+| shared | shared | 無 |
+| interfaces | interfaces、contracts、composition、platform、shared | react、react-dom、@tanstack/react-router、@tanstack/react-start |
+
+<!-- architecture:end -->
+
+上圖與表格由 `pnpm architecture:sync` 依政策與手寫來源的相依圖更新。CI 只核對，不改寫。
+前兩張流程圖描述執行順序，改動用例時須人工審查其流程與目標狀態。
+
+- 平台公開契約與基礎設施所需的平台 Port 只允許型別匯入。Domain、Shared 不得引用平台。
+- 跨 Context 限定已登錄的消費契約。供應商套件仍受區域與伺服器、瀏覽器限制。
+- 介面僅由伺服器處理函式與指定的瀏覽器啟動入口組裝操作。組裝層另禁止動態匯入與轉匯。
+- 未解析的 src 匯入、未登錄外部套件、Node 內建模組與根目錄工具預設拒絕。
+- 矩陣測試在獨立資料夾建立每層的代表檔案，逐對驗證直接、型別、延遲及轉匯相依。
+  這是圖層的覆蓋範圍。條件式限制、業務所有權、間接路徑與 AST 另有獨立反例。
+- 測試暫時放寬 Domain 與收緊 Application 規則，驗證兩種方向錯誤都能被偵測。
 
 ## 責任樹與演進方式
 

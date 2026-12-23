@@ -40,3 +40,7 @@ When a flow or cross-area import changes, review the three diagrams in ARCHITECT
 Trace calls separately from imports. Mark target wiring explicitly and verify implemented
 edges against hand-written src imports. Check allowed edges against architecture.config.mjs
 and .dependency-cruiser.mjs. Never add a dependency just to match a diagram.
+
+Review new imports against the generated matrix. Change layer grants only in architecture.config.mjs.
+Never edit the generated direction diagram or matrix by hand. Run pnpm architecture:sync after
+reviewing a changed cross-area edge and commit the reviewed diff. Preserve independent negative cases.

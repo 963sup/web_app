@@ -1,5 +1,6 @@
 import { tanstackConfig } from '@tanstack/oxlint-config'
 import { defineConfig } from 'oxlint'
+import { providerPattern } from './architecture.config.mjs'
 
 export default defineConfig({
   ...tanstackConfig,
@@ -12,6 +13,7 @@ export default defineConfig({
       files: [
         'src/interfaces/**/*.{ts,tsx,mts,cts}',
         'src/contexts/*/{domain,application,contracts,ports}/**/*.{ts,tsx,mts,cts}',
+        'src/platform/**/*.{ts,tsx,mts,cts}',
         'src/shared/**/*.{ts,tsx,mts,cts}',
       ],
       rules: {
@@ -20,8 +22,7 @@ export default defineConfig({
           {
             patterns: [
               {
-                regex:
-                  '^(?:firebase(?:-admin)?|@firebase|@google-cloud|@line|grammy|@grammyjs|@tanstack/ai)(?:/|$)',
+                regex: providerPattern,
                 message: 'Access external providers through adapters.',
               },
             ],

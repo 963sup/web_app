@@ -18,7 +18,7 @@ export const platform = {
 // An area can always use its own files. List only additional technical dependencies.
 export const infrastructure = {
   config: { uses: [], serverOnly: true },
-  firebase: { uses: [], sdk: 'firebase|@firebase' },
+  firebase: { uses: [], sdk: 'firebase|@firebase|firebase-admin' },
   redis: { uses: [], serverOnly: true, sdk: '@upstash/redis' },
   line: { uses: ['http'], sdk: '@line' },
   telegram: { uses: ['http'], sdk: 'grammy|@grammyjs' },
@@ -166,6 +166,31 @@ export const layers = {
   ],
 }
 
+// Positive grants only. All unlisted layers and packages are closed.
+export const external = {
+  interfaces: ['react', 'react-dom', '@tanstack/react-router', '@tanstack/react-start'],
+  infrastructure: Object.values(infrastructure).flatMap((area) => area.sdk?.split('|') ?? []),
+}
+export const providerPattern =
+  '^(?:' + [...external.infrastructure, '@google-cloud', '@tanstack/ai'].join('|') + ')(?:/|$)'
+export const frameworkFiles = ['src/router.tsx', 'src/routeTree.gen.ts']
+export const layerPath = (id) =>
+  id === 'interfaces'
+    ? '(?:src/interfaces/|' +
+      frameworkFiles.map((file) => file.replaceAll('.', '[.]') + '$').join('|') +
+      ')'
+    : layers[id][0]
+export function grants(id) {
+  const targets = layers[id][2].map(layerPath)
+  if (external[id])
+    targets.push(
+      '(?:node_modules/|node_modules/[.]pnpm/[^/]+/node_modules/)(?:' +
+        external[id].join('|') +
+        ')(?:/|$)',
+    )
+  return '^(?:' + targets.join('|') + ')'
+}
+
 const identifier = new RegExp('^' + slug + '$')
 const interaction = new RegExp(
   '^' + slug + '/' + slug + '[.](?:query|command|projection|integration-event)$',
@@ -280,8 +305,11 @@ export function allowed(path, registry = contexts) {
     return false
   if (guidance.has(path)) return true
   if (top === 'tests')
-    return testFiles.test(path) || path === 'tests/contracts/architecture.test.mjs'
-  if (path === 'src/router.tsx' || path === 'src/routeTree.gen.ts') return true
+    return (
+      testFiles.test(path) ||
+      ['tests/contracts/architecture.test.mjs', 'tests/contracts/matrix.test.mjs'].includes(path)
+    )
+  if (frameworkFiles.includes(path)) return true
   if (top === 'src' && area === 'contexts') {
     const parts = path.split('/')
     if (parts.length === 4 && parts[3] === 'AGENTS.md') return true

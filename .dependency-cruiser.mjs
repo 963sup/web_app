@@ -1,15 +1,15 @@
 import {
   contexts,
   contractPath,
+  grants,
   infrastructure,
+  layerPath,
   layers,
   platform,
   validateRegistry,
 } from './architecture.config.mjs'
 
 const packagePath = (pattern) => '(?:^|^node_modules/|/node_modules/)(?:' + pattern + ')(?:/|$)'
-const layerPath = (id) =>
-  id === 'interfaces' ? 'src/(?:interfaces/|router[.]tsx$|routeTree[.]gen[.]ts$)' : layers[id][0]
 const rule = (name, path, to) => ({ name, severity: 'error', from: { path }, to })
 const match = (pattern) => '^(?:' + pattern + ')'
 export function boundaries(registry = contexts) {
@@ -21,21 +21,8 @@ export function boundaries(registry = contexts) {
       from: {},
       to: { circular: true, viaOnly: { dependencyTypesNot: ['type-only'] } },
     },
-    ...Object.entries(layers).map(([layer, [, , targets]]) =>
-      rule(layer + '-boundary', match(layerPath(layer)), {
-        path: [
-          'platform',
-          'domain',
-          'shared',
-          'contracts',
-          'inbound',
-          'outbound',
-          'application',
-        ].includes(layer)
-          ? '.*'
-          : '^(?:src|tests|scripts|tooling)/',
-        pathNot: match(targets.map(layerPath).join('|')),
-      }),
+    ...Object.keys(layers).map((layer) =>
+      rule(layer + '-boundary', match(layerPath(layer)), { pathNot: grants(layer) }),
     ),
     ...Object.entries(registry).map(([id, { consumes }]) =>
       rule('context-' + id, '^src/contexts/' + id + '/', {
@@ -170,13 +157,17 @@ export function boundaries(registry = contexts) {
     rule('server-only', '^src/(?:interfaces/(?!.*[.]server[.])|router[.]|.*[.]client[.])', {
       path: '[.]server[.]|(?:^|/)firebase-admin(?:/|$)',
     }),
-    rule('no-unresolved-local', '^src/', { couldNotResolve: true, path: '^(?:[.]|@/)' }),
+    rule('no-unresolved', '^src/', { couldNotResolve: true }),
   ]
 }
 export default {
   forbidden: boundaries(),
   options: {
     tsPreCompilationDeps: true,
+    enhancedResolveOptions: {
+      exportsFields: ['exports'],
+      conditionNames: ['import', 'node', 'default'],
+    },
     doNotFollow: { path: 'node_modules' },
     tsConfig: { fileName: 'tsconfig.json' },
   },

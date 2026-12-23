@@ -22,6 +22,7 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "allowJs": true,
     "incremental": true,
     "tsBuildInfoFile": "./.data/dev/typecheck.tsbuildinfo",
     "allowImportingTsExtensions": true,
