@@ -13,7 +13,10 @@ export default defineConfig(async ({ command }) => ({
       : []),
     paraglideVitePlugin({ project: './project.inlang' }),
     tailwindcss(),
-    tanstackStart({ router: { routesDirectory: 'interfaces/routes' } }),
+    tanstackStart({
+      server: { entry: 'interfaces/app/entry.server.ts' },
+      router: { routesDirectory: 'interfaces/routes' },
+    }),
     react(),
     ...(process.env.VERCEL ? [nitro({ preset: 'vercel' })] : []),
   ],

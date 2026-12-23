@@ -1,12 +1,15 @@
 {
   "workspaces": {
     ".": {
-      "entry": ["project.inlang/paraglide.config.ts", "src/interfaces/routes/**/*.tsx"],
+      "entry": [
+        "src/interfaces/app/entry.server.ts",
+        "project.inlang/paraglide.config.ts",
+        "src/interfaces/routes/**/*.tsx"
+      ],
       "ignoreDependencies": [
         "@ast-grep/cli",
         "@inlang/plugin-message-format",
         "@line/bot-sdk",
-        "@line/liff",
         "@line/liff-mock",
         "@shadcn/react",
         "@tanstack/ai",
@@ -28,7 +31,6 @@
         "@tanstack/react-virtual",
         "@tanstack/router-cli",
         "fast-check",
-        "firebase",
         "firebase-tools",
         "grammy",
         "shadcn"

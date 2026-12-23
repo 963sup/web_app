@@ -1,3 +1,5 @@
+import { accounts } from '../../contexts/identity/adapters/outbound/account.repository'
+import { sessions } from '../../infrastructure/firebase/session.server'
 import { readConfig } from '../../infrastructure/config/env.server'
 import { connectFirebase } from '../../infrastructure/firebase/admin.server'
 import { logStartup } from '../../infrastructure/observability/logging.server'
@@ -15,4 +17,11 @@ export function getServices() {
     logStartup('firebase.failed')
     throw error
   }
+}
+
+export async function withIdentity<T>(
+  run: (repository: ReturnType<typeof accounts>, store: ReturnType<typeof sessions>) => Promise<T>,
+) {
+  const db = getServices().firestore
+  return db.runTransaction((tx) => run(accounts(db, tx), sessions(db, tx)))
 }

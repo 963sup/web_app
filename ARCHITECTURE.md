@@ -16,8 +16,8 @@
 
 ## 多入口應用流程
 
-已實作的 Web 首頁只呈現本地化標題。下圖是受保護操作的目標流程，箭頭表示執行順序與結果傳遞。
-LINE、Telegram、Bot 與業務用例尚未接線。公開頁面可直接呈現。
+Web、LINE MINI App、Telegram Mini App 共用首頁和登入操作。Bot 私訊只提供 /me 帳號狀態。
+下圖描述一般受保護操作的目標流程。註冊與登入先驗證外部身分，尚未登入時不需要現有 Session。
 
 ```mermaid
 flowchart TD
@@ -44,16 +44,18 @@ flowchart TD
 
 ## 身分與授權流程
 
-虛線是待接線的信任來源，實線是已實作的伺服器內部流程。
-目標由 Infrastructure 驗證來源，業務所有者負責身分綁定與帳號資格。
-Webhook 驗證只確認訊息來源，仍需解析行為人。尚未決定 Bot 的工作階段策略。
+實線代表已實作的程式路徑。正式入口仍需設定供應商與 HTTPS 網域。
+下圖分開描述首次交換、恢復本人資料與 Bot 單次請求。
 
 ```mermaid
 flowchart TD
-    A["Web、LINE、Telegram 或 Bot"] -.-> V["驗證登入憑證或 Webhook"]
-    V -.-> B["綁定內部使用者並檢查帳號"]
-    B -.-> S["取得 Session 並查核撤銷狀態"]
-    S -.-> C["Composition · authorizeRequest"]
+    A["Google、LINE 或 Telegram"] --> V["驗證外部身分"]
+    V --> B["Identity 查核綁定與帳號資格"]
+    B -->|允許| S["交易內簽發 Session"]
+    S --> H["HttpOnly Cookie"]
+    H -->|讀取本人資料| C["載入快照並呼叫 authorizeRequest"]
+    W["Bot 私訊"] --> T["驗證 Webhook 與行為人"]
+    T --> Q["查詢已綁定帳號狀態"]
     C --> P["Platform · resolvePrincipal"]
     P --> F["Composition 凍結 RequestContext"]
     F --> G{"Platform · isAuthorized 有主體嗎？"}
@@ -63,8 +65,8 @@ flowchart TD
     D -->|否| N
 ```
 
-圖中假設請求 ID 有效。空白 ID 會拋錯。回呼機制已實作，具體業務政策尚未接入。
-成功後由呼叫者啟動用例，閘門不匯入業務模組。
+圖中假設請求 ID 有效。空白 ID 會拋錯。本人查詢在授權回呼內重讀帳號狀態。
+閘門不匯入業務模組。新增身分時，交易內另驗證近期工作階段與帳號所有權。
 
 ## 六區原始碼相依方向
 
@@ -75,16 +77,16 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    composition -.-> contexts
+    composition --> contexts
     composition --> infrastructure
     composition --> platform
     composition -.-> shared
-    contexts -.-> infrastructure
+    contexts --> infrastructure
     contexts -.-> platform
     contexts -.-> shared
-    infrastructure -.-> platform
+    infrastructure --> platform
     infrastructure -.-> shared
-    interfaces -.-> composition
+    interfaces --> composition
     interfaces -.-> contexts
     interfaces -.-> platform
     interfaces -.-> shared
@@ -216,8 +218,7 @@ scripts、tooling 及工作流程有局部指引，檔案白名單與相依圖�
 
 伺服器內部的 authorizeRequest 接收請求 ID、已驗證且已綁定內部使用者的 Session 快照、
 伺服器時間及業務所有者提供的判定函式。外部輸入不得直接提供這四項值。
-VerifiedSession 是 TypeScript 型別，無法證明資料來源。正式接線前必須完成供應商驗證、
-身分綁定與撤銷狀態查詢。此版本尚未簽發登入憑證，也未在首頁啟用登入。
+VerifiedSession 是 TypeScript 型別，無法證明資料來源。伺服器只接受由供應商驗證流程建立的身分及 Firestore 中的 Session。
 
 1. session 使用毫秒時間，以簽發時間為含、到期時間為不含的區間。無效、已撤銷或缺失的快照不觸發業務判定。
 2. request 只傳遞請求 ID 與最少的內部身分，逐次建立並凍結，避免共用可變狀態。
@@ -242,15 +243,30 @@ tenancy 等待產品定義隔離單位，execution 等待重複出現的執行�
 
 ## 現有執行路徑
 
-首頁不依賴 Firebase。伺服器操作首次呼叫 getServices() 才讀取設定並建立具名 Admin App。
+匿名首頁渲染不依賴 Firebase。伺服器操作首次呼叫 getServices() 才讀取設定並建立具名 Admin App。
 同一程序重用 Auth 與 Firestore。更換環境或專案需重啟程序。
 初始化日誌只記錄時間、層級與事件。初始化成功不代表已有雲端存取權限。
 
 | 位置 | 責任 |
 | --- | --- |
 | src/interfaces/routes | 路由、輸入轉換與呈現。透過伺服器處理函式呼叫用例 |
-| src/composition/server/root.server.ts | 組裝伺服器依賴。未來將具體 Adapter 注入用例 |
+| src/composition/server/root.server.ts | 組裝伺服器依賴。在同一交易中注入帳號與 Session 儲存實作 |
 | src/infrastructure | 設定、日誌與供應商連線。集合名稱與業務映射由使用它的 Context 管理 |
+
+## Identity 邊界與交易
+
+Account 是聚合根，AccountId 使用 UUID v4。IdentityBinding 在帳號內以 ExternalIdentity 識別。
+外部身分以 provider、issuer、subject 完整比較。issuer 表示 Firebase 專案、LINE Login Channel 或 Telegram Bot ID。
+不同來源即使顯示名稱或信箱相同也不自動合併。僅本人明確註冊時建立帳號。
+
+- Identity 擁有 accounts、identities 唯一索引、proofs 交換紀錄和 links 短效綁定碼。
+- Platform 使用 SessionStore。Firebase 實作只在 sessions 儲存憑證雜湊所指向的快照。
+- Server Composition 在同一 Firestore 交易中讀取資格、寫入索引與聚合、消耗證明、輪替 Session。
+  重送同一證明失敗。新的有效證明可登入同一帳號。停權會阻止讀取及綁定。
+- 綁定碼只能由尚未綁定的來源取得。領取者需要五分鐘內簽發的有效 Session。
+  兩分鐘內成功使用一次即刪除。登出刪除當前 Session。其他裝置各自登入。
+- 移除最後一個登入身分的拒絕規則已在聚合測試。尚未開放解除綁定與管理員停權 API。
+- Bot 僅讀取本人狀態，不建立瀏覽器 Session。其他業務操作仍需由其所有者授權。
 
 ## 新增業務時
 
@@ -285,7 +301,7 @@ layers 每列依序為路徑前綴、檔名規則及可直接引用的目標層�
 
 新增技術區需同步提供責任規範、可接受相依及拒絕案例。目錄存在不代表服務已啟用。
 
-contexts 初始為空。新增 Context 時以 kebab-case 識別字登錄，在同一變更提供首個實際用例。
+目前只啟用 identity。新增 Context 時以 kebab-case 識別字登錄，在同一變更提供首個實際用例。
 例如訂單模組可以登錄以下內容。
 
 ```js

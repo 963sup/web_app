@@ -10,3 +10,6 @@ export function connectFirebase(projectId: string) {
     throw new Error('Firebase project changed during runtime')
   return { auth: getAuth(app), firestore: getFirestore(app) }
 }
+
+export type Database = ReturnType<typeof connectFirebase>['firestore']
+export type Transaction = Parameters<Parameters<Database['runTransaction']>[0]>[0]

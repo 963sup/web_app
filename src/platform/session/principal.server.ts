@@ -1,12 +1,8 @@
+import type { Snapshot } from './store.port'
 import type { Principal } from '../request/context.contract'
 
 // Supplied by the server after verification and identity binding, never parsed from a request body.
-export type VerifiedSession = Readonly<{
-  userId: string
-  issuedAtMs: number
-  expiresAtMs: number
-  revoked: boolean
-}>
+export type VerifiedSession = Snapshot
 
 export function resolvePrincipal(session: VerifiedSession | null, nowMs: number): Principal | null {
   if (

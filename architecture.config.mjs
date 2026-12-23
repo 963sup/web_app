@@ -1,5 +1,12 @@
 // Only activated business contexts belong here. See ARCHITECTURE.md.
-export const contexts = {}
+export const contexts = {
+  identity: {
+    purpose: 'Own account eligibility and login methods',
+    owns: ['account', 'identity-binding'],
+    decides: ['exchange'],
+    consumes: [],
+  },
+}
 const slug = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*'
 const name = '(?!(?:utils|helpers|common|misc)[.])' + slug
 const root = 'src/contexts/[^/]+/'

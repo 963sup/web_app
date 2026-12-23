@@ -48,7 +48,7 @@ FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:19099、FIRESTORE_EMULATOR_HOST=127.0.0.1:
 [架構設定](architecture.config.mjs) 管理合法位置、業務所有權和跨區相依。
 執行 `pnpm check:architecture` 檢查邊界，執行 `pnpm test` 驗證請求與授權行為。
 
-Platform 已提供請求契約、工作階段快照判定與授權閘門，尚未接上正式登入。
+登入、本人查詢與綁定由 Identity 和 Platform 共同處理。
 租戶隔離及共用執行機制只保留規範。新增業務時先實作第一條用例，再依需要分群。
 
 ## 相依治理
@@ -58,3 +58,25 @@ Platform 已提供請求契約、工作階段快照判定與授權閘門，尚�
 - `pnpm check:architecture` 另執行語法規則、獨立反例、矩陣和變異測試。提交前執行 `pnpm check`。
 
 套件已安裝不代表所有區域可以匯入。新服務需明確指定其技術區與執行環境。
+
+## 登入設定
+
+請使用獨立的測試或正式專案。機密只放在伺服器部署環境。所有 VITE_ 變數皆為公開建置設定。
+
+| 入口 | 設定 |
+| --- | --- |
+| 共用 | WEB_APP_ORIGIN 設為完整 HTTPS origin，不含尾斜線。配置 WEB_APP_ENV、WEB_APP_FIREBASE_PROJECT 和 Admin 預設憑證 |
+| Google | 啟用 Firebase Google 登入並授權網域。VITE_FIREBASE_API_KEY、VITE_FIREBASE_AUTH_DOMAIN、VITE_FIREBASE_PROJECT 必須對應同一專案 |
+| LINE | VITE_LIFF_ID、WEB_APP_LINE_CHANNEL_ID，啟用 openid。Bot 與登入 Channel 必須在同一 LINE Provider |
+| Telegram | WEB_APP_TELEGRAM_BOT_TOKEN，從官方 Mini App 啟動並保留 tgWebAppData |
+| LINE Bot | POST /api/hooks/line，使用 WEB_APP_LINE_CHANNEL_SECRET、WEB_APP_LINE_DESTINATION、WEB_APP_LINE_ACCESS_TOKEN |
+| Telegram Bot | POST /api/hooks/telegram，設定 webhook secret_token 與 WEB_APP_TELEGRAM_WEBHOOK_SECRET 一致 |
+
+首頁首次註冊請勾選同意建立帳號。已綁定者直接登入。切換裝置時，在未登入的新入口選「跨裝置綁定」取得碼，
+再到剛登入的原帳號選同一功能貼上本人取得的碼。請勿代輸他人的碼。完成後重新開啟新入口取得新證明登入。
+Bot 在私人對話使用 /me。登入端點 POST /api/identity 僅接受指定來源的 JSON。
+外部證明採五分鐘時效並拒絕重送，逾時請重新驗證。Session 有效七天，登出僅撤銷本裝置。
+供應商撤銷在重新交換時檢查，應用程式帳號停權在每次受保護操作檢查。
+
+在 Firestore 為 sessions、links、proofs 的 expiresAt 設定 TTL 清除過期文件。存取判定不依賴背景清除時間。
+測試使用 demo-web-app，正式環境需逐一驗證 Google 彈窗、LIFF、Telegram WebView 與兩個 Bot 私訊。
