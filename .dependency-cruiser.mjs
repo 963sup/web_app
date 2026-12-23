@@ -1,4 +1,4 @@
-import { contexts, layers, validateRegistry } from './architecture.config.mjs'
+import { contexts, contractPath, layers, validateRegistry } from './architecture.config.mjs'
 
 const layerPath = (id) =>
   id === 'interfaces' ? 'src/(?:interfaces/|router[.]tsx$|routeTree[.]gen[.]ts$)' : layers[id][0]
@@ -23,17 +23,33 @@ export function boundaries(registry = contexts) {
         pathNot: match(targets.map(layerPath).join('|')),
       }),
     ),
-    ...Object.entries(registry).map(([id, { dependsOn }]) =>
+    ...Object.entries(registry).map(([id, { consumes }]) =>
       rule('context-' + id, '^src/contexts/' + id + '/', {
         path: '^src/contexts/',
         pathNot:
           '^src/contexts/(?:' +
           id +
           '/' +
-          dependsOn.map((target) => '|' + target + '/contracts/').join('') +
+          consumes
+            .map(
+              (ref) =>
+                '|' + contractPath(ref).slice('src/contexts/'.length).replaceAll('.', '[.]') + '$',
+            )
+            .join('') +
           ')',
       }),
     ),
+    rule('feature-isolation', '^src/interfaces/features/([^/]+)/', {
+      path: '^src/interfaces/features/(?!$1/)',
+    }),
+    rule('presentation-only', '^src/interfaces/(?:components|hooks)/', {
+      path: '^src/(?:contexts|composition|interfaces/(?:features|routes))/',
+    }),
+    rule('thin-client', '^src/interfaces/(?!.*[.]server[.])', { path: '^src/composition/' }),
+    rule('no-raw-services', '^src/interfaces/', { path: '^src/composition/root[.]server[.]ts$' }),
+    rule('ui-contract', '^src/interfaces/', {
+      path: '^src/contexts/[^/]+/contracts/.*[.]integration-event[.]ts$',
+    }),
     rule('private-context', '^src/contexts/([^/]+)/', {
       path: '^src/contexts/(?!$1/)[^/]+/(?!contracts/)',
     }),

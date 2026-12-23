@@ -4,16 +4,24 @@ import { spawnSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { allowed, validateRegistry } from '../../architecture.config.mjs'
+import { allowed, validateRegistry, validateUsage } from '../../architecture.config.mjs'
 import config, { boundaries } from '../../.dependency-cruiser.mjs'
 
 const registry = {
-  orders: { purpose: 'Place orders', owns: ['order'], dependsOn: ['catalog'] },
-  catalog: { purpose: 'List products', owns: ['product'], dependsOn: [] },
+  orders: {
+    purpose: 'Place orders',
+    owns: ['order'],
+    decides: ['place'],
+    consumes: ['catalog/item.query', 'catalog/price-changed.integration-event'],
+  },
+  catalog: { purpose: 'List products', owns: ['product'], decides: ['publish'], consumes: [] },
 }
 await test('paths and ownership fail closed', () => {
   validateRegistry(registry)
   for (const path of [
+    'src/contexts/orders/application/product/place.command.ts',
+    'src/contexts/orders/application/publish.command.ts',
+    'src/contexts/orders/domain/order/nested/id.vo.ts',
     'src/utils/helper.ts',
     'src/services/user.ts',
     'src/contexts/unknown/domain/user.entity.ts',
@@ -27,6 +35,8 @@ await test('paths and ownership fail closed', () => {
   }
   for (const path of [
     'src/contexts/orders/domain/order.aggregate.ts',
+    'src/contexts/orders/application/order/place.command.ts',
+    'src/contexts/orders/domain/order/order-id.vo.ts',
     'src/interfaces/components/ui/button.tsx',
     'src/interfaces/routes/$id.tsx',
     'src/contexts/orders/ports/inbound/order.port.ts',
@@ -35,7 +45,11 @@ await test('paths and ownership fail closed', () => {
   }
   for (const change of [
     { owns: ['product'] },
-    { dependsOn: ['missing'] },
+    { consumes: ['missing/item.query'] },
+    { consumes: ['orders/item.query'] },
+    { consumes: ['catalog/*'] },
+    { decides: ['publish'] },
+    { consumes: ['catalog/item.query', 'catalog/item.query'] },
     { dependsOn: ['orders'] },
     { purpose: '' },
   ]) {
@@ -43,6 +57,42 @@ await test('paths and ownership fail closed', () => {
       validateRegistry({ ...registry, orders: { ...registry.orders, ...change } }),
     )
   }
+})
+
+await test('context cycles and unused permissions fail even when files are acyclic', () => {
+  assert.throws(
+    () =>
+      validateRegistry({
+        ...registry,
+        catalog: { ...registry.catalog, consumes: ['orders/place.command'] },
+      }),
+    /cycle/,
+  )
+  assert.throws(() => validateUsage([], registry), /Unused/)
+  const edge = (source) => ({ source, dependencies: [{ resolved: 'src/shared/kernel/key.ts' }] })
+  const first = edge('src/contexts/orders/domain/order.entity.ts')
+  assert.throws(
+    () =>
+      validateUsage(
+        [
+          { source: 'src/shared/kernel/key.ts', dependencies: [] },
+          first,
+          edge('src/contexts/orders/application/place.command.ts'),
+        ],
+        {},
+      ),
+    /Shared/,
+  )
+  assert.doesNotThrow(() =>
+    validateUsage(
+      [
+        { source: 'src/shared/kernel/key.ts', dependencies: [] },
+        first,
+        edge('src/contexts/catalog/domain/item.entity.ts'),
+      ],
+      {},
+    ),
+  )
 })
 
 await test('real dependency graph rejects forbidden edges and accepts declared contracts', (t) => {
@@ -56,7 +106,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
   const domain = 'contexts/orders/domain/order.aggregate'
   const command = 'contexts/orders/application/place.command'
   const adapter = 'contexts/orders/adapters/outbound/store.adapter'
-  const contract = 'contexts/catalog/contracts/item.contract'
+  const contract = 'contexts/catalog/contracts/item.query.contract'
   const reverse = 'contexts/orders/contracts/order.contract'
   const target = 'contexts/catalog/domain/item.entity'
   const edges = [
@@ -74,6 +124,23 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [command, target, 'private-context'],
     [contract, reverse, 'context-catalog'],
     [command, contract, null],
+    [command, 'contexts/catalog/contracts/other.query.contract', 'context-orders'],
+    [command, 'contexts/catalog/contracts/price-changed.integration-event', null],
+    ['interfaces/features/cart/view', 'interfaces/features/catalog/view', 'feature-isolation'],
+    ['interfaces/components/button', 'interfaces/features/cart/view', 'presentation-only'],
+    [
+      'interfaces/features/cart/view',
+      'contexts/orders/ports/inbound/place.port',
+      'interfaces-boundary',
+    ],
+    ['interfaces/features/cart/view', 'contexts/orders/contracts/cart.projection.contract', null],
+    [
+      'interfaces/features/cart/view',
+      'contexts/orders/contracts/placed.integration-event',
+      'ui-contract',
+    ],
+    ['interfaces/features/cart/view', 'composition/root.client', 'thin-client'],
+    ['interfaces/app/handler.server', 'composition/root.server', 'no-raw-services'],
     ['shared/kernel/amount', domain, 'shared-boundary'],
     ['interfaces/app/view.client', 'composition/root.server', 'server-only'],
     ['interfaces/app/view.client', 'firebase-admin/app', 'server-sdk'],
@@ -113,4 +180,49 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
       assert.ok(names.includes(rule), from + ' -> ' + to + ' expected ' + rule + ' got ' + names)
     else assert.deepEqual(names, [])
   }
+})
+
+await test('the CI entry rejects raw services and accepts a clean boundary', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'web-ci-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  for (const path of ['tests', 'src/interfaces/app', 'src/composition', 'scripts'])
+    mkdirSync(join(cwd, path), { recursive: true })
+  for (const file of ['scripts/check-structure.mjs', '.dependency-cruiser.mjs', 'tsconfig.json'])
+    copyFileSync(file, join(cwd, file))
+  // Isolate the fixture from any contexts activated by the application later.
+  writeFileSync(
+    join(cwd, 'architecture.config.mjs'),
+    [
+      'import * as policy from ' +
+        JSON.stringify(new URL('../../architecture.config.mjs', import.meta.url).href),
+      'export * from ' +
+        JSON.stringify(new URL('../../architecture.config.mjs', import.meta.url).href),
+      'export const contexts = ' + JSON.stringify(registry),
+      'export const allowed = path => policy.allowed(path,contexts)',
+      'export const validateUsage = modules => policy.validateUsage(modules,contexts)',
+    ].join('\n'),
+  )
+  for (const dir of ['orders/application', 'catalog/contracts'])
+    mkdirSync(join(cwd, 'src/contexts', dir), { recursive: true })
+  for (const file of ['item.query.contract', 'price-changed.integration-event'])
+    writeFileSync(join(cwd, 'src/contexts/catalog/contracts/' + file + '.ts'), 'export {}')
+  writeFileSync(
+    join(cwd, 'src/contexts/orders/application/place.command.ts'),
+    "import '../../catalog/contracts/item.query.contract'; import '../../catalog/contracts/price-changed.integration-event'",
+  )
+  const check = () =>
+    spawnSync(process.execPath, ['scripts/check-structure.mjs'], {
+      cwd,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: resolve('node_modules/.bin') + ':' + process.env.PATH },
+    })
+  writeFileSync(join(cwd, 'src/composition/root.server.ts'), 'export {}')
+  const handler = join(cwd, 'src/interfaces/app/handler.server.ts')
+  writeFileSync(handler, "import '../../composition/root.server'")
+  const rejected = check()
+  assert.equal(rejected.status, 1)
+  assert.match(rejected.stderr, /no-raw-services/)
+  writeFileSync(handler, 'export {}')
+  const accepted = check()
+  assert.equal(accepted.status, 0, accepted.stderr)
 })

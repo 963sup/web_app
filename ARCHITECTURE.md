@@ -37,10 +37,32 @@ layers 每列依序為路徑前綴、檔名規則及可直接引用的目標層�
 既有 config、firebase、logging 保持扁平，新供應商使用已列出的技術目錄。
 
 contexts 初始為空。新增 Context 時以 kebab-case 識別字登錄，在同一變更提供首個實際用例。
-例如訂單模組的登錄值可寫為
-`{ purpose: '接受訂單', owns: ['order'], dependsOn: ['catalog'] }`。
-此例要求 catalog 已登錄，且只有訂單模組擁有 order。跨界必須同時符合層級、直接依賴與契約限制。
-登錄不會自動授予資料庫權限。事實名稱是否同義仍由審查者確認。
+例如訂單模組可以登錄以下內容。
+
+```js
+orders: {
+  purpose: '接受訂單',
+  owns: ['order'],
+  decides: ['place-order'],
+  consumes: ['catalog/item.query', 'catalog/price-changed.integration-event'],
+}
+```
+
+owns 是權威事實，decides 是可拒絕的命令。兩者分別全庫唯一。
+place-order.command.ts 只能放在該模組 application。domain 和 application 可按已擁有的事實
+分群一層，例如 domain/order/order.aggregate.ts。僅在變更原因一致時分群。
+
+consumes 是跨界依賴的唯一登錄。上例必須直接引用 catalog/contracts 下的
+item.query.contract.ts 與 price-changed.integration-event.ts。
+命令和投影分別採用 *.command.contract.ts 與 *.projection.contract.ts。
+契約依賴圖必須無環。事件描述已成立事實，投影需標明可接受的延遲。
+登錄不會授予資料庫權限，命令執行時須重新驗證資格。
+審查者仍須核對資料庫寫入、同義事實及決策是否真正集中。
+
+前端以路由組合功能，各功能不得直接引用其他功能。元件與 hooks 僅接受呈現資料或回呼。
+伺服器入口只呼叫組裝好的操作。畫面依投影呈現可用操作，不自行推導角色權限。
+Shared 檔案需有兩個獨立直接使用方，同一 Context 或同一技術層的多個檔案只算一次。
+共用語意與變更理由由審查確認。
 
 pnpm check:architecture 先檢查檔案路徑，再以 dependency-cruiser 檢查實際匯入，
 最後在暫存目錄驗證正反例。型別匯入同樣接受邊界檢查，循環檢查只針對執行期依賴。

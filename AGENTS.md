@@ -16,3 +16,15 @@ Keep emulator ports aligned with firebase.json. Never log credentials, tokens, u
 Use architecture.config.mjs as the source of truth for paths, registered ownership and layer targets.
 Read the applicable nested AGENTS.md. For policy changes update both accepted and rejected examples
 in tests/contracts/architecture.test.mjs and run pnpm check:architecture before the full check.
+
+## Default change workflow
+
+1. Identify the user action, the facts it changes and who can reject it. Find that owner's existing
+   use case, callers and tests before creating files. For a display change try a projection first.
+2. Reuse operations across Web, LINE and Telegram. Add a port only for a real external capability.
+   Prefer the existing provider and dependency set. Split a context only for independent decisions.
+3. Trace affected imports and consumers with TypeScript references. Use Graphify or Repomix for
+   unclear cross-module impact. For authorization, concurrency or replay risks first record the
+   invariant and independent expected outcome, then exercise a counterexample with tests or Oracles.
+4. Review the diff for duplicate decisions, mirrored UI state, unused contracts and premature shared
+   abstractions. Remove superseded paths. Report behavior verified and residual risks.

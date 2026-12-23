@@ -4,3 +4,10 @@ Register purpose, owned facts and direct dependencies before adding the first us
 Document vocabulary and invariants with the decision that owns them. Test each rejected transition.
 Keep domain decisions pure. Application orchestrates ports. Publish only stable contracts across boundaries.
 Keep persistence mappings in outbound adapters. Never write another context's collections.
+
+Ask who may reject a transition. Record that owner's command in decides and facts in owns.
+Start flat. Group domain or application files one level by an owned fact only when they change together.
+Declare each consumed provider operation in consumes. Use a command for a requested change,
+a query for authoritative facts, a projection for display, an integration event for an accepted fact.
+Check freshness inside sensitive transactions. Specify replay and failure behavior for async delivery.
+Keep translation at the consumer boundary. Never re-export a provider's private model.
