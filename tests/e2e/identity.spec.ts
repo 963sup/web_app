@@ -44,3 +44,31 @@ test('signed-in member opens an invitation and accepts only the displayed revisi
   await page.getByRole('button', { name: '接受' }).click()
   await expect(page.getByText(/team · accepted/)).toBeVisible()
 })
+
+test('child maintainer sees direct controls only on the child', async ({ page }) => {
+  await page.route('**/api/identity', async (route) => {
+    const { action, operation } = route.request().postDataJSON()
+    if (action === 'current')
+      return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
+    if (operation.op === 'mine')
+      return route.fulfill({ json: [{ org: 'studio', role: 'member', userId: 'demo' }] })
+    if (operation.action === 'list')
+      return route.fulfill({
+        json: [
+          { team: 'design', parent: '', role: 'inherited', owner: false },
+          { team: 'mobile', parent: 'design', role: 'maintainer', owner: false },
+        ],
+      })
+    return route.fulfill({ json: [] })
+  })
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name })
+  await button('studio · member').click()
+  await button('組織團隊').click()
+  await button('design · 繼承成員').click()
+  await expect(page.getByText('design · 直接成員')).toBeVisible()
+  await expect(button('加入團隊')).toHaveCount(0)
+  await button('design → mobile').click()
+  await expect(button('加入團隊')).toBeVisible()
+  await expect(button('刪除空團隊')).toHaveCount(0)
+})

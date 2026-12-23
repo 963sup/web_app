@@ -1,4 +1,15 @@
+import { Teams } from './teams'
 import { useEffect, useState } from 'react'
+
+async function post(operation: Record<string, string>) {
+  const res = await fetch('/api/identity', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'manage', operation }),
+  })
+  if (!res.ok) throw Error('Denied')
+  return res.json()
+}
 
 const tabs = {
   mine: '我的組織',
@@ -37,15 +48,6 @@ export function Panel({ userId }: { userId: string }) {
   async function run(view: Tab, scope = '', change?: Record<string, string>, cursor = '') {
     setBusy(true)
     setNote('')
-    async function post(operation: Record<string, string>) {
-      const res = await fetch('/api/identity', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'manage', operation }),
-      })
-      if (!res.ok) throw Error('Denied')
-      return res.json()
-    }
     try {
       if (change) {
         const result = await post(change)
@@ -120,6 +122,7 @@ export function Panel({ userId }: { userId: string }) {
           <button>建立組織</button>
         </form>
       )}
+      {selected && <Teams key={org} org={org} owner={owner} post={post} />}
       {selected && owner && (
         <>
           <button onClick={() => run(tab === 'sent' ? 'members' : 'sent', org)}>

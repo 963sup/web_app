@@ -1,9 +1,11 @@
+import type { Teams } from './team.repository'
 import type { Membership } from './membership.aggregate'
 import type { Invitation } from './invitation.aggregate'
 
 import type { Organization } from './organization.aggregate'
 
 export type Registry = {
+  teams: (org: string) => Teams
   load: (org: string) => Promise<Organization | undefined>
   member: (org: string, user: string) => Promise<Membership | undefined>
   invitation: (org: string, target: string) => Promise<Invitation | undefined>

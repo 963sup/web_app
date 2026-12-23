@@ -2,8 +2,8 @@
 export const contexts = {
   organization: {
     purpose: 'Govern organizations and invitations',
-    owns: ['organization', 'membership', 'invitation'],
-    decides: ['govern'],
+    owns: ['organization', 'membership', 'invitation', 'team', 'team-membership'],
+    decides: ['govern', 'team'],
     consumes: [],
   },
   identity: {

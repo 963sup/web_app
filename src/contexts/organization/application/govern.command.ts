@@ -1,3 +1,5 @@
+import { manageTeam } from './team.command'
+import type { TeamInput } from './team.command'
 import { directory } from './directory.query'
 import { create } from '../domain/organization.aggregate'
 import { login } from '../domain/login.vo'
@@ -5,7 +7,7 @@ import { transition } from '../domain/membership.aggregate'
 import { respond } from '../domain/invitation.aggregate'
 import type { Registry } from '../domain/organization.repository'
 
-export type Input = {
+export type Input = TeamInput & {
   op: string
   org?: string
   name?: string
@@ -43,6 +45,7 @@ export async function govern(
     return { org }
   }
   if (!self) throw Error('Denied')
+  if (op === 'team') return manageTeam(repo, self, input, eligible)
   if (self.role !== 'owner') throw Error('Denied')
   if (typeof target !== 'string' || !/^[-a-f0-9]{36}$/.test(target)) throw Error('Invalid target')
   const member = await repo.member(org, target)
@@ -62,6 +65,10 @@ export async function govern(
   if (!member || (op !== 'owner' && op !== 'member' && op !== 'remove')) throw Error('Denied')
   if (op === 'owner' && !(await eligible(target))) throw Error('Denied')
   const owners = transition(self.role, member.role, op, record.owners)
+  if (op === 'remove') {
+    const teams = repo.teams(org)
+    for (const entry of await teams.assignments(target)) teams.drop(entry.team, target)
+  }
   if (owners !== record.owners) repo.save({ ...record, owners })
   if (op === 'remove') repo.remove(org, target)
   else repo.join({ ...member, role: op })

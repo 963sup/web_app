@@ -1,3 +1,4 @@
+import { teams } from './team.repository'
 import type { Database, Transaction } from '../../../../infrastructure/firebase/admin.server'
 import type { Organization } from '../../domain/organization.aggregate'
 import type { Registry } from '../../domain/organization.repository'
@@ -14,6 +15,7 @@ export function registry(db: Database, tx: Transaction): Registry {
     return (await tx.get(cursor ? query.startAfter(cursor) : query)).docs.map((d) => d.data() as T)
   }
   return {
+    teams: (org) => teams(db, tx, org),
     async load(org) {
       return (await tx.get(orgs.doc(org))).data() as Organization | undefined
     },

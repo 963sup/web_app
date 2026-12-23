@@ -281,6 +281,20 @@ Owner 數量代表角色筆數，帳號停權不會移轉所有權。
 移除成員後重送舊邀請不恢復資格。清單依文件鍵每頁 25 筆。
 驗證見 tests/oracles/organization.test.ts 與 tests/integration/governance.test.ts。
 
+### 組織內的團隊
+
+Organization 擁有 Team 與 Team Membership，沿用本人 Session 與同一筆 Firestore 交易。
+每個組織文件下的 teams 以正規化團隊代號為鍵，只保存一個父代號，空字串代表頂層。
+建立或移動由 Owner 執行。交易沿目的父鏈讀取，拒絕不存在的父節點、自指與間接循環。
+刪除必須同時確認無直屬子團隊和直接成員。子團隊由父代號反查。
+
+teamMemberships 以團隊代號與帳號 ID 為鍵，只保存直接 member 或 maintainer。
+一般成員資格向祖先推導，直接角色優先。維護權不繼承，只有 Owner 可任免維護者。
+Owner 保留管理權，因此空團隊與無維護者團隊皆合法。新增與升任需有效組織成員。
+移出組織時在同一交易清除該帳號在此組織的所有直接資格，重新加入不復原。
+開啟團隊清單讀取該組織的團隊節點與本人的直接資格，直接名冊每頁 25 人。
+驗證見 tests/oracles/team.test.ts、tests/integration/team.test.ts 與 tests/e2e/identity.spec.ts。
+
 ## 新增業務時
 
 在 src/contexts 下依業務決策權建立 Context。以同一交易必須維護的規則決定聚合。
