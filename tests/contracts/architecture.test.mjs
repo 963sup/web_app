@@ -607,3 +607,18 @@ await test('renaming a foreign policy cannot relocate its decision predicate', a
   visit('/src/interfaces/features/orders/view.tsx').FunctionDeclaration(predicate)
   assert.equal(findings.length, 2)
 })
+
+await test('Collaboration consumes only the public Organization access query', () => {
+  const rule = boundaries().find((r) => r.name === 'context-collaboration')
+  assert.ok(rule)
+  const allowedTarget = new RegExp(rule.to.pathNot)
+  assert.match('src/contexts/organization/contracts/access.query.contract.ts', allowedTarget)
+  for (const path of [
+    'organization/domain/team.aggregate.ts',
+    'organization/application/access.query.ts',
+    'identity/domain/account.aggregate.ts',
+    'organization/contracts/unregistered.query.contract.ts',
+  ]) {
+    assert.doesNotMatch('src/contexts/' + path, allowedTarget)
+  }
+})

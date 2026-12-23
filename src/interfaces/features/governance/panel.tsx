@@ -1,3 +1,4 @@
+import { Repositories } from './repositories'
 import { Teams } from './teams'
 import { useEffect, useState } from 'react'
 
@@ -93,6 +94,13 @@ export function Panel({ userId }: { userId: string }) {
       className="grid min-w-0 gap-3 break-all border-b border-slate-600 pb-5 [&_button]:rounded [&_button]:bg-slate-700 [&_button]:px-3 [&_button]:py-2 [&_input]:w-full [&_input]:rounded [&_input]:border [&_input]:p-2"
     >
       <small>我的帳號 ID　{userId}</small>
+      <Repositories
+        key={selected ? org : userId + ':'}
+        org={selected ? org : ''}
+        user={userId}
+        owner={owner}
+        post={post}
+      />
       <nav className="flex flex-wrap gap-2">
         {(['mine', 'inbox', 'sessions', 'methods'] as const).map((t) => (
           <button key={t} onClick={() => run(t)}>

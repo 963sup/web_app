@@ -295,6 +295,20 @@ Owner 保留管理權，因此空團隊與無維護者團隊皆合法。新增�
 開啟團隊清單讀取該組織的團隊節點與本人的直接資格，直接名冊每頁 25 人。
 驗證見 tests/oracles/team.test.ts、tests/integration/team.test.ts 與 tests/e2e/identity.spec.ts。
 
+## Collaboration 邊界與交易
+
+Collaboration 擁有 repositories 與 repositoryGrants，Organization 透過 access.query
+提供組織角色、團隊存在性及本人有效團隊。Composition 在同一筆交易內注入查詢與帳號資格。
+禁止使用客戶端提供的角色。Owner 類型、帳號 ID 或組織代號與正規化名稱組成唯一鍵。
+首版僅支援私人儲存庫。個人本人及當前組織 Owner 管理其擁有的儲存庫。
+外部協作者是組織儲存庫的直接協作者且當下沒有組織資格，不建立重複身分記錄。
+
+每個對象每庫一筆授權。直接帳號與同組織有效團隊分別授權，取最高等級。
+父團隊授權適用子團隊成員，維護者無額外管理權。讀寫單庫以文件鍵批次查核授權。
+移除組織成員或刪除團隊前先讀取該組織相關授權，治理命令成功後在同筆交易內撤銷。
+重新加入或重建同名團隊不恢復舊授權。跨組織與個人儲存庫的授權保留。
+驗證見 tests/oracles/repository.test.ts、tests/integration/repository.test.ts 和 tests/e2e/repository.spec.ts。
+
 ## 新增業務時
 
 在 src/contexts 下依業務決策權建立 Context。以同一交易必須維護的規則決定聚合。
@@ -328,7 +342,7 @@ layers 每列依序為路徑前綴、檔名規則及可直接引用的目標層�
 
 新增技術區需同步提供責任規範、可接受相依及拒絕案例。目錄存在不代表服務已啟用。
 
-目前只啟用 identity。新增 Context 時以 kebab-case 識別字登錄，在同一變更提供首個實際用例。
+已啟用的業務邊界以 architecture.config.mjs 的 contexts 登錄為準。新增 Context 時以 kebab-case 識別字登錄，在同一變更提供首個實際用例。
 例如訂單模組可以登錄以下內容。
 
 ```js

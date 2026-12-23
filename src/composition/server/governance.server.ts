@@ -1,3 +1,9 @@
+import {
+  prepareDeparture,
+  repository,
+} from '../../contexts/collaboration/application/repository.command'
+import type { RepositoryInput } from '../../contexts/collaboration/application/repository.command'
+import { accessQuery } from '../../contexts/organization/application/access.query'
 import { govern } from '../../contexts/organization/application/govern.command'
 import { lifecycle, unlink } from '../../contexts/identity/application/lifecycle.command'
 import { currentAccount } from '../../contexts/identity/application/current-account.query'
@@ -18,9 +24,9 @@ export async function changeStatus(userId: string, status: 'active' | 'suspended
     accounts.save(lifecycle(account, status))
   })
 }
-export async function manage(token: string, input: Input) {
+export async function manage(token: string, input: Input & RepositoryInput) {
   const key = await digest(token)
-  return withIdentity(async (accounts, store, organizations) => {
+  return withIdentity(async (accounts, store, organizations, repositories) => {
     const snapshot = await store.read(key)
     const eligible = async (id: string) =>
       Boolean(currentAccount(await accounts.load(accountId(id)), id))
@@ -71,6 +77,19 @@ export async function manage(token: string, input: Input) {
       if (op === 'end' && !entries.some((e) => e.key === id)) throw Error('Denied')
       for (const e of entries) if (op === 'logoutAll' || id === e.key) store.revoke(e.key)
       return { signedOut: op === 'logoutAll' || id === key }
+    }
+    const access = accessQuery(organizations)
+    if (op === 'repository') return repository(repositories, access, actor, input, eligible)
+    if (op === 'remove' || (op === 'team' && input.action === 'delete')) {
+      const org = access.scope(input.org ?? '')
+      if ((await access.role(org, actor)) !== 'owner') throw Error('Denied')
+      const cleanup =
+        op === 'remove'
+          ? await prepareDeparture(repositories, org, 'user', input.target ?? '')
+          : await prepareDeparture(repositories, org, 'team', access.scope(input.team ?? ''))
+      const result = await govern(organizations, actor, input, eligible)
+      cleanup()
+      return result
     }
     return govern(organizations, actor, input, eligible)
   })

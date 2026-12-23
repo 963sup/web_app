@@ -1,0 +1,169 @@
+import { useState } from 'react'
+
+type Entry = { owner: string; name: string; permission: 'admin' | 'write' | 'read' }
+type Detail = Entry & {
+  description: string
+  relationship: 'owner' | 'outside' | 'team' | 'collaborator'
+}
+type Grant = { type: 'user' | 'outside' | 'team'; target: string; level: 'read' | 'write' }
+type Props = {
+  org: string
+  user: string
+  owner: boolean
+  post: (data: Record<string, string>) => Promise<unknown>
+}
+const levels = { admin: '管理', write: '寫入', read: '讀取' }
+const relationships = {
+  owner: '擁有者',
+  outside: '外部協作者',
+  team: '團隊',
+  collaborator: '協作者',
+}
+function field(form: HTMLFormElement, name: string) {
+  const value = new FormData(form).get(name)
+  return typeof value === 'string' ? value.trim() : ''
+}
+export function Repositories({ org, user, owner, post }: Props) {
+  const [entries, setEntries] = useState<Array<Entry>>([])
+  const [mode, setMode] = useState('')
+  const [detail, setDetail] = useState<Detail | null>(null)
+  const [grants, setGrants] = useState<Array<Grant>>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const scope = org ? 'organization:' + org : 'personal:' + user
+  async function run(action: string, key = scope, name = '', args: Record<string, string> = {}) {
+    setBusy(true)
+    setError('')
+    const [kind, ownerId] = key.split(':')
+    const base = { op: 'repository', kind, ownerId, name }
+    try {
+      if (action === 'list' || action === 'shared') {
+        setEntries((await post({ ...base, action })) as Array<Entry>)
+        setMode(action)
+        setDetail(null)
+        return
+      }
+      if (action !== 'view') await post({ ...base, action, ...args })
+      const result = (await post({ ...base, action: 'view' })) as Detail
+      const rights =
+        result.permission === 'admin'
+          ? ((await post({ ...base, action: 'access' })) as Array<Grant>)
+          : []
+      setDetail(result)
+      setGrants(rights)
+      setMode('detail')
+    } catch {
+      setDetail(null)
+      setEntries([])
+      setMode('')
+      setError('無法完成操作，請確認名稱、帳號或團隊代號及存取資格。')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <fieldset disabled={busy} className="grid min-w-0 gap-2 border-b border-slate-600 pb-3">
+      <div className="flex flex-wrap gap-2">
+        <button onClick={() => run('list')}>{org ? org + ' 的儲存庫' : '個人儲存庫'}</button>
+        <button onClick={() => run('shared')}>直接分享給我</button>
+      </div>
+      {mode === 'list' && (!org || owner) && (
+        <form
+          className="grid gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void run('create', scope, field(e.currentTarget, 'name'))
+          }}
+        >
+          <input required maxLength={100} name="name" placeholder="儲存庫名稱" />
+          <button>建立私人儲存庫</button>
+        </form>
+      )}
+      {(mode === 'list' || mode === 'shared') &&
+        (entries.length ? (
+          entries.map((r) => (
+            <button key={r.owner + '/' + r.name} onClick={() => run('view', r.owner, r.name)}>
+              {r.owner.split(':')[1]} / {r.name} · {levels[r.permission]}
+            </button>
+          ))
+        ) : (
+          <small>尚無儲存庫</small>
+        ))}
+      {detail && (
+        <>
+          <strong>
+            {detail.owner.split(':')[1]} / {detail.name}
+          </strong>
+          <span>
+            {relationships[detail.relationship]} · {levels[detail.permission]}
+          </span>
+          {detail.permission === 'read' ? (
+            <p>{detail.description || '尚無說明'}</p>
+          ) : (
+            <form
+              key={detail.name + detail.description}
+              onSubmit={(e) => {
+                e.preventDefault()
+                void run('edit', detail.owner, detail.name, {
+                  description: field(e.currentTarget, 'description'),
+                })
+              }}
+            >
+              <input
+                maxLength={500}
+                name="description"
+                aria-label="儲存庫說明"
+                defaultValue={detail.description}
+              />
+              <button>儲存說明</button>
+            </form>
+          )}
+          {detail.permission === 'admin' && (
+            <>
+              <form
+                className="grid gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const form = e.currentTarget
+                  void run(field(form, 'action'), detail.owner, detail.name, {
+                    target: field(form, 'target'),
+                    level: field(form, 'level'),
+                  })
+                }}
+              >
+                <select name="action" aria-label="授權對象" className="bg-slate-800 p-2">
+                  <option value="grant">帳號 ID（可授權組織外人員）</option>
+                  {detail.owner.startsWith('organization:') && (
+                    <option value="team">同組織團隊代號</option>
+                  )}
+                </select>
+                <input name="target" required placeholder="帳號 ID 或團隊代號" />
+                <select name="level" aria-label="權限" className="bg-slate-800 p-2">
+                  <option value="read">讀取</option>
+                  <option value="write">寫入</option>
+                </select>
+                <button>新增或更新授權</button>
+              </form>
+              {grants.map((g) => (
+                <div key={g.type + g.target}>
+                  {g.type === 'user' ? '協作者' : relationships[g.type]} · {g.target} ·{' '}
+                  {levels[g.level]}{' '}
+                  <button
+                    onClick={() =>
+                      run(g.type === 'team' ? 'unteam' : 'revoke', detail.owner, detail.name, {
+                        target: g.target,
+                      })
+                    }
+                  >
+                    撤銷授權
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+        </>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </fieldset>
+  )
+}
