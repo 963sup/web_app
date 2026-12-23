@@ -29,7 +29,7 @@ export async function govern(
   if (op === 'create') {
     if (record) throw Error('Already exists')
     repo.save(create(org, input.name))
-    repo.join({ org, userId: actor, role: 'owner' })
+    repo.join({ org, userId: actor, revision: crypto.randomUUID(), role: 'owner' })
     return { org }
   }
   if (!record) throw Error('Denied')
@@ -40,7 +40,8 @@ export async function govern(
     if (op === 'accept' && invite.status === 'accepted' && self) return { org }
     const status = respond(invite, actor, Date.now(), op)
     if (self) throw Error('Already joined')
-    if (status === 'accepted') repo.join({ org, userId: actor, role: 'member' })
+    if (status === 'accepted')
+      repo.join({ org, userId: actor, revision: crypto.randomUUID(), role: 'member' })
     repo.send({ ...invite, status })
     return { org }
   }

@@ -1,0 +1,169 @@
+import { expect, test } from 'vitest'
+import { exchange } from '../../src/composition/server/identity.server'
+import { manage } from '../../src/composition/server/governance.server'
+import { getServices } from '../../src/composition/server/root.server'
+
+test('enterprise isolation, approval, teams, withdrawal and re-affiliation', async () => {
+  expect(process.env.WEB_APP_ENV).toBe('local')
+  const db = getServices().firestore
+  const subject = crypto.randomUUID()
+  const proof = (id = subject) => ({
+    provider: 'firebase' as const,
+    issuer: 'demo',
+    subject: id,
+    proof: crypto.randomUUID(),
+  })
+  const a = await exchange('register', proof(), null)
+  const b = await exchange('register', proof(crypto.randomUUID()), null)
+  const c = await exchange('register', proof(crypto.randomUUID()), null)
+  const org = 'o' + subject.slice(0, 12)
+  const other = org + 'x'
+
+  async function join() {
+    const { id } = (await manage(b.token, { op: 'invite', org: other, target: c.userId })) as {
+      id: string
+    }
+    await manage(c.token, { op: 'accept', org: other, id })
+  }
+  const group = 'g' + org
+  const foreign = org + 'z'
+  const second = group + 'z'
+  const isolated = (action: string, id = '') =>
+    manage(c.token, {
+      op: 'enterprise',
+      enterprise: second,
+      action,
+      org: foreign,
+      id,
+      name: 'Other group',
+      team: 'ops',
+      target: c.userId,
+    })
+  const ent = (token: string, action: string, scope = org, id = '', target = b.userId) =>
+    manage(token, {
+      op: 'enterprise',
+      enterprise: group,
+      action,
+      org: scope,
+      id,
+      target,
+      team: 'ops',
+      name: 'Group',
+    })
+  const repo = (token: string, action: string, target = '', level = 'read') =>
+    manage(token, {
+      op: 'repository',
+      action,
+      kind: 'organization',
+      ownerId: org,
+      name: 'plan',
+      target,
+      level,
+    })
+  async function link(token: string, scope: string) {
+    const request = (await ent(token, 'request', scope)) as { id: string }
+    await ent(a.token, 'approve', scope, request.id)
+    return request.id
+  }
+  try {
+    await manage(a.token, { op: 'create', org, name: 'A' })
+    await manage(b.token, { op: 'create', org: other, name: 'B' })
+    await ent(a.token, 'create')
+    await manage(c.token, { op: 'create', org: foreign, name: 'C' })
+    await isolated('create')
+    const request = (await isolated('request')) as { id: string }
+    await isolated('approve', request.id)
+    await isolated('createTeam')
+    await isolated('add')
+    await expect(ent(c.token, 'request', foreign)).rejects.toThrow()
+    await expect(ent(c.token, 'details')).rejects.toThrow()
+    await repo(a.token, 'create')
+    await expect(repo(a.token, 'visibility', 'internal')).rejects.toThrow()
+    await expect(ent(a.token, 'request', other)).rejects.toThrow()
+    const first = await link(a.token, org)
+    await repo(a.token, 'visibility', 'internal')
+    const pending = (await ent(b.token, 'request', other)) as { id: string }
+    await expect(ent(b.token, 'approve', other, pending.id)).rejects.toThrow()
+    await expect(repo(b.token, 'view')).rejects.toThrow()
+    const retries = await Promise.allSettled([
+      ent(a.token, 'approve', other, pending.id),
+      ent(a.token, 'approve', other, pending.id),
+    ])
+    expect(retries.filter((x) => x.status === 'fulfilled')).toHaveLength(1)
+    await expect(repo(c.token, 'view')).rejects.toThrow()
+    await repo(a.token, 'grant', c.userId)
+    expect(await repo(c.token, 'view')).toMatchObject({
+      relationship: 'outside',
+      permission: 'read',
+    })
+    await repo(a.token, 'revoke', c.userId)
+    await expect(repo(c.token, 'view')).rejects.toThrow()
+    await expect(
+      manage(a.token, { op: 'enterprise', action: 'request', enterprise: group, org }),
+    ).rejects.toThrow()
+    expect(await repo(b.token, 'view')).toMatchObject({
+      permission: 'read',
+      relationship: 'internal',
+    })
+    expect(await repo(b.token, 'list')).toHaveLength(1)
+    await expect(repo(b.token, 'edit')).rejects.toThrow()
+    await expect(repo(b.token, 'visibility', 'private')).rejects.toThrow()
+    await expect(ent(b.token, 'createTeam')).rejects.toThrow()
+    await ent(a.token, 'createTeam')
+    await ent(a.token, 'add', other)
+    await repo(a.token, 'enterpriseTeam', 'ops', 'write')
+    await repo(a.token, 'visibility', 'private')
+    expect(await repo(b.token, 'view')).toMatchObject({ permission: 'write' })
+    await expect(repo(c.token, 'view')).rejects.toThrow()
+    await join()
+    await ent(a.token, 'add', other, '', c.userId)
+    expect(await repo(c.token, 'view')).toMatchObject({ permission: 'write' })
+    await manage(b.token, { op: 'remove', org: other, target: c.userId })
+    await join()
+    await expect(repo(c.token, 'view')).rejects.toThrow()
+    expect(await ent(a.token, 'roster')).toHaveLength(1)
+    await repo(a.token, 'unenterprise', 'ops')
+    await expect(repo(b.token, 'view')).rejects.toThrow()
+    await repo(a.token, 'enterpriseTeam', 'ops', 'write')
+    await ent(a.token, 'drop', other)
+    await expect(repo(b.token, 'view')).rejects.toThrow()
+    await ent(a.token, 'add', other)
+    await ent(b.token, 'detach', other, pending.id)
+    await expect(repo(b.token, 'view')).rejects.toThrow()
+    await link(b.token, other)
+    await expect(repo(b.token, 'view')).rejects.toThrow()
+    await ent(a.token, 'add', other)
+    await repo(a.token, 'visibility', 'internal')
+    await ent(a.token, 'detach', org, first)
+    await link(a.token, org)
+    await expect(repo(b.token, 'view')).rejects.toThrow()
+    expect(await repo(b.token, 'list')).toEqual([])
+  } finally {
+    for (const scope of [org, other, foreign]) {
+      await db.collection('affiliations').doc(scope).delete()
+      await db.collection('organizations').doc(scope).delete()
+    }
+    await db.recursiveDelete(db.collection('enterprises').doc(second))
+    await db.recursiveDelete(db.collection('enterprises').doc(group))
+    for (const col of ['repositories', 'repositoryGrants']) {
+      for (const d of (
+        await db
+          .collection(col)
+          .where('owner', '==', 'organization:' + org)
+          .get()
+      ).docs)
+        await d.ref.delete()
+    }
+    await db
+      .collection('invitations')
+      .doc(other + '_' + c.userId)
+      .delete()
+    for (const userId of [a.userId, b.userId, c.userId]) {
+      for (const col of ['sessions', 'identities', 'proofs', 'memberships']) {
+        const docs = await db.collection(col).where('userId', '==', userId).get()
+        await Promise.all(docs.docs.map((d) => d.ref.delete()))
+      }
+      await db.collection('accounts').doc(userId).delete()
+    }
+  }
+}, 60000)

@@ -15,6 +15,11 @@ export function catalog(db: Database, tx: Transaction): Catalog {
     async load(owner, name) {
       return (await tx.get(records.doc(id(owner, name)))).data() as Repository | undefined
     },
+    async internal(link) {
+      return (await tx.get(records.where('internal', '==', link))).docs.map(
+        (d) => d.data() as Repository,
+      )
+    },
     async owned(owner) {
       return (await tx.get(records.where('owner', '==', owner))).docs.map(
         (doc) => doc.data() as Repository,

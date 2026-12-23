@@ -1,3 +1,6 @@
+import { enterprise } from '../../contexts/enterprise/application/enterprise.command'
+import type { EnterpriseInput } from '../../contexts/enterprise/application/enterprise.command'
+import { scopeQuery } from '../../contexts/enterprise/application/scope.query'
 import {
   prepareDeparture,
   repository,
@@ -24,9 +27,9 @@ export async function changeStatus(userId: string, status: 'active' | 'suspended
     accounts.save(lifecycle(account, status))
   })
 }
-export async function manage(token: string, input: Input & RepositoryInput) {
+export async function manage(token: string, input: Input & RepositoryInput & EnterpriseInput) {
   const key = await digest(token)
-  return withIdentity(async (accounts, store, organizations, repositories) => {
+  return withIdentity(async (accounts, store, organizations, repositories, enterprises) => {
     const snapshot = await store.read(key)
     const eligible = async (id: string) =>
       Boolean(currentAccount(await accounts.load(accountId(id)), id))
@@ -79,7 +82,16 @@ export async function manage(token: string, input: Input & RepositoryInput) {
       return { signedOut: op === 'logoutAll' || id === key }
     }
     const access = accessQuery(organizations)
-    if (op === 'repository') return repository(repositories, access, actor, input, eligible)
+    if (op === 'enterprise') return enterprise(enterprises, access, actor, input, eligible)
+    if (op === 'repository')
+      return repository(
+        repositories,
+        access,
+        actor,
+        input,
+        eligible,
+        scopeQuery(enterprises, access),
+      )
     if (op === 'remove' || (op === 'team' && input.action === 'delete')) {
       const org = access.scope(input.org ?? '')
       if ((await access.role(org, actor)) !== 'owner') throw Error('Denied')

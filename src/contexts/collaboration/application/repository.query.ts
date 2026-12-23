@@ -1,11 +1,13 @@
+import type { EnterpriseScope } from '../../enterprise/contracts/scope.query.contract'
 import type { repositoryOwner } from '../domain/owner.vo'
-import { permission } from '../domain/repository.aggregate'
+import { internalRead, permission } from '../domain/repository.aggregate'
 import type { Catalog } from '../domain/repository.repository'
 import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
 
 export async function authority(
   access: OrganizationAccess,
   actor: string,
+  enterprise: EnterpriseScope,
   owner: ReturnType<typeof repositoryOwner>,
 ) {
   const { kind, scope } = owner
@@ -15,7 +17,18 @@ export async function authority(
   const subjects = new Set(['user:' + actor])
   if (role === 'member')
     for (const team of await access.teams(scope, actor)) subjects.add('team:' + scope + ':' + team)
-  return { admin, subjects, member: Boolean(role), organization }
+  const affiliation = organization ? await enterprise.resolve(scope, actor) : null
+  if (affiliation?.member)
+    for (const team of affiliation.teams)
+      subjects.add('enterprise:' + affiliation.link + ':' + team)
+  return {
+    admin,
+    subjects,
+    member: Boolean(role),
+    organization,
+    link: affiliation?.link,
+    insider: affiliation?.member ?? false,
+  }
 }
 export async function view(
   repo: Catalog,
@@ -26,28 +39,41 @@ export async function view(
   const record = await repo.load(owner, name)
   if (!record) throw Error('Denied')
   const paths = rights.admin ? [] : await repo.matching(owner, name, [...rights.subjects])
-  const level = permission(
-    rights.admin,
-    paths.map((g) => g.level),
-  )
+  const levels = paths.map((g) => g.level)
+  if (internalRead(record.internal, rights.link, rights.insider)) levels.push('read')
+  const level = permission(rights.admin, levels)
   if (!level) throw Error('Denied')
   const direct = paths.some((g) => g.subject.startsWith('user:'))
   const relationship = rights.admin
     ? 'owner'
-    : !direct
-      ? 'team'
-      : rights.organization && !rights.member
-        ? 'outside'
-        : 'collaborator'
-  return { ...record, permission: level, relationship } as const
+    : !paths.length
+      ? 'internal'
+      : !direct
+        ? 'team'
+        : rights.organization && !rights.member
+          ? 'outside'
+          : 'collaborator'
+  return {
+    owner,
+    name,
+    description: record.description,
+    permission: level,
+    relationship,
+    affiliated: Boolean(rights.link),
+    visibility: internalRead(record.internal, rights.link, true) ? 'internal' : 'private',
+  } as const
 }
 export async function directory(
   repo: Catalog,
   owner: string,
   rights: Awaited<ReturnType<typeof authority>>,
 ) {
-  if (rights.admin) return (await repo.owned(owner)).map((r) => ({ ...r, permission: 'admin' }))
+  if (rights.admin)
+    return (await repo.owned(owner)).map((r) => ({ owner, name: r.name, permission: 'admin' }))
   const levels = new Map<string, Array<'read' | 'write'>>()
+  if (rights.link && rights.insider)
+    for (const record of await repo.internal(rights.link))
+      if (record.owner === owner) levels.set(record.name, ['read'])
   for (const subject of rights.subjects) {
     for (const g of await repo.assigned(subject, owner)) {
       levels.set(g.name, [...(levels.get(g.name) ?? []), g.level])

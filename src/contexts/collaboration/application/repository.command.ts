@@ -1,3 +1,4 @@
+import type { EnterpriseScope } from '../../enterprise/contracts/scope.query.contract'
 import { account, repositoryOwner } from '../domain/owner.vo'
 import { createRepository, edit } from '../domain/repository.aggregate'
 import { repositoryName } from '../domain/repository-name.vo'
@@ -20,6 +21,7 @@ export async function repository(
   actor: string,
   input: RepositoryInput,
   eligible: (id: string) => Promise<boolean>,
+  enterprise: EnterpriseScope,
 ) {
   const { action, kind, ownerId = '', target = '', level } = input
   if (action === 'shared')
@@ -30,7 +32,7 @@ export async function repository(
     }))
   const identity = repositoryOwner(kind, kind === 'organization' ? access.scope(ownerId) : ownerId)
   const { scope, key: owner } = identity
-  const rights = await authority(access, actor, identity)
+  const rights = await authority(access, actor, enterprise, identity)
   if (action === 'list') return directory(repo, owner, rights)
   const name = repositoryName(input.name ?? '')
   if (action === 'create') {
@@ -42,31 +44,61 @@ export async function repository(
     const result = await view(repo, owner, name, rights)
     if (action === 'view') return result
     const record = edit(
-      { owner, name, description: result.description },
+      {
+        owner,
+        name,
+        description: result.description,
+        ...(rights.link && result.visibility === 'internal' ? { internal: rights.link } : {}),
+      },
       result.permission,
       input.description,
     )
     repo.save(record)
-    return record
+    return { owner, name, description: record.description }
   }
-  if (!rights.admin || !(await repo.load(owner, name))) throw Error('Denied')
+  const record = rights.admin ? await repo.load(owner, name) : null
+  if (!record) throw Error('Denied')
+  if (action === 'visibility') {
+    if (
+      kind !== 'organization' ||
+      (target !== 'internal' && target !== 'private') ||
+      (target === 'internal' && !rights.link)
+    )
+      throw Error('Denied')
+    const updated = { ...record }
+    if (target === 'internal') updated.internal = rights.link!
+    else delete updated.internal
+    repo.save(updated)
+    return { owner, name }
+  }
   if (action === 'access') {
     const grants = await repo.grants(owner, name)
     return Promise.all(
-      grants.map(async (g) => {
-        const [type, id, team] = g.subject.split(':')
-        const outside =
-          type === 'user' && kind === 'organization' && !(await access.role(scope, id))
-        return {
-          type: outside ? 'outside' : type,
-          target: type === 'team' ? team : id,
-          level: g.level,
-        }
-      }),
+      grants
+        .filter(
+          (g) =>
+            !g.subject.startsWith('enterprise:') ||
+            Boolean(rights.link && g.subject.startsWith('enterprise:' + rights.link + ':')),
+        )
+        .map(async (g) => {
+          const [type, id, team] = g.subject.split(':')
+          const outside =
+            type === 'user' && kind === 'organization' && !(await access.role(scope, id))
+          return {
+            type: outside ? 'outside' : type,
+            target: type === 'user' ? id : team,
+            level: g.level,
+          }
+        }),
     )
   }
   let subject: string
-  if (action === 'team' || action === 'unteam') {
+  if (action === 'enterpriseTeam' || action === 'unenterprise') {
+    if (!rights.link) throw Error('Not affiliated')
+    const team = await enterprise.team(scope, target)
+    if (!team) throw Error('Unknown enterprise team')
+    subject = 'enterprise:' + rights.link + ':' + team
+  } else if (action === 'team' || action === 'unteam') {
     if (kind !== 'organization') throw Error('Invalid scope')
     const team = await access.team(scope, target)
     if (!team) throw Error('Unknown team')
@@ -81,7 +113,8 @@ export async function repository(
     )
       throw Error('Denied')
   } else throw Error('Unknown operation')
-  if (action === 'revoke' || action === 'unteam') repo.revoke(owner, name, subject)
+  if (action === 'revoke' || action === 'unteam' || action === 'unenterprise')
+    repo.revoke(owner, name, subject)
   else {
     if (level !== 'read' && level !== 'write') throw Error('Invalid level')
     repo.grant({ owner, name, subject, level })

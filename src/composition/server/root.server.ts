@@ -1,3 +1,4 @@
+import { groups } from '../../contexts/enterprise/adapters/outbound/enterprise.repository'
 import { catalog } from '../../contexts/collaboration/adapters/outbound/catalog.repository'
 import { registry } from '../../contexts/organization/adapters/outbound/organization.repository'
 import { accounts } from '../../contexts/identity/adapters/outbound/account.repository'
@@ -27,10 +28,11 @@ export async function withIdentity<T>(
     store: ReturnType<typeof sessions>,
     organizations: ReturnType<typeof registry>,
     repositories: ReturnType<typeof catalog>,
+    enterprises: ReturnType<typeof groups>,
   ) => Promise<T>,
 ) {
   const db = getServices().firestore
   return db.runTransaction((tx) =>
-    run(accounts(db, tx), sessions(db, tx), registry(db, tx), catalog(db, tx)),
+    run(accounts(db, tx), sessions(db, tx), registry(db, tx), catalog(db, tx), groups(db, tx)),
   )
 }

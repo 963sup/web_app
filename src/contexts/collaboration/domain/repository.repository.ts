@@ -2,6 +2,7 @@ import type { Grant, Repository } from './repository.aggregate'
 
 export type Catalog = {
   load: (owner: string, name: string) => Promise<Repository | undefined>
+  internal: (link: string) => Promise<Array<Repository>>
   owned: (owner: string) => Promise<Array<Repository>>
   save: (record: Repository) => void
   matching: (owner: string, name: string, subjects: Array<string>) => Promise<Array<Grant>>

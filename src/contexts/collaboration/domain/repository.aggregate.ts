@@ -1,7 +1,7 @@
 import { repositoryName } from './repository-name.vo'
 
 export type Level = 'read' | 'write'
-export type Repository = { owner: string; name: string; description: string }
+export type Repository = { owner: string; name: string; description: string; internal?: string }
 export type Grant = { owner: string; name: string; subject: string; level: Level }
 export function createRepository(owner: string, name: string): Repository {
   return { owner, name: repositoryName(name), description: '' }
@@ -23,4 +23,12 @@ export function edit(
   )
     throw Error('Denied')
   return { ...record, description: description.trim() }
+}
+
+export function internalRead(
+  internal: string | undefined,
+  link: string | undefined,
+  member: boolean,
+) {
+  return Boolean(internal && internal === link && member)
 }

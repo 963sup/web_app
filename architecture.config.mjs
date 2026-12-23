@@ -1,9 +1,15 @@
 // Only activated business contexts belong here. See ARCHITECTURE.md.
 export const contexts = {
   collaboration: {
-    purpose: 'Own private repositories and explicit access',
+    purpose: 'Own repository visibility and explicit access',
     owns: ['repository', 'collaborator', 'team-repository-grant'],
     decides: ['repository'],
+    consumes: ['organization/access.query', 'enterprise/scope.query'],
+  },
+  enterprise: {
+    purpose: 'Own enterprise affiliation and cross-organization teams',
+    owns: ['enterprise', 'affiliation', 'enterprise-team'],
+    decides: ['enterprise'],
     consumes: ['organization/access.query'],
   },
   organization: {

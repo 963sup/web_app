@@ -3,9 +3,15 @@ import { useState } from 'react'
 type Entry = { owner: string; name: string; permission: 'admin' | 'write' | 'read' }
 type Detail = Entry & {
   description: string
-  relationship: 'owner' | 'outside' | 'team' | 'collaborator'
+  visibility: 'internal' | 'private'
+  affiliated: boolean
+  relationship: 'owner' | 'outside' | 'team' | 'collaborator' | 'internal'
 }
-type Grant = { type: 'user' | 'outside' | 'team'; target: string; level: 'read' | 'write' }
+type Grant = {
+  type: 'user' | 'outside' | 'team' | 'enterprise'
+  target: string
+  level: 'read' | 'write'
+}
 type Props = {
   org: string
   user: string
@@ -15,6 +21,8 @@ type Props = {
 const levels = { admin: '管理', write: '寫入', read: '讀取' }
 const relationships = {
   owner: '擁有者',
+  internal: '企業內部',
+  enterprise: '企業團隊',
   outside: '外部協作者',
   team: '團隊',
   collaborator: '協作者',
@@ -95,6 +103,7 @@ export function Repositories({ org, user, owner, post }: Props) {
             {detail.owner.split(':')[1]} / {detail.name}
           </strong>
           <span>
+            {detail.visibility === 'internal' ? 'Internal · ' : ''}
             {relationships[detail.relationship]} · {levels[detail.permission]}
           </span>
           {detail.permission === 'read' ? (
@@ -120,6 +129,20 @@ export function Repositories({ org, user, owner, post }: Props) {
           )}
           {detail.permission === 'admin' && (
             <>
+              {detail.affiliated && (
+                <button
+                  onClick={() => {
+                    const target = detail.visibility === 'internal' ? 'private' : 'internal'
+                    if (
+                      target === 'private' ||
+                      window.confirm('企業內所有關聯組織的成員都能讀取，確定開放？')
+                    )
+                      void run('visibility', detail.owner, detail.name, { target })
+                  }}
+                >
+                  {detail.visibility === 'internal' ? '改為私人' : '開放企業內部讀取'}
+                </button>
+              )}
               <form
                 className="grid gap-2"
                 onSubmit={(e) => {
@@ -132,6 +155,7 @@ export function Repositories({ org, user, owner, post }: Props) {
                 }}
               >
                 <select name="action" aria-label="授權對象" className="bg-slate-800 p-2">
+                  {detail.affiliated && <option value="enterpriseTeam">企業團隊代號</option>}
                   <option value="grant">帳號 ID（可授權組織外人員）</option>
                   {detail.owner.startsWith('organization:') && (
                     <option value="team">同組織團隊代號</option>
@@ -150,9 +174,18 @@ export function Repositories({ org, user, owner, post }: Props) {
                   {levels[g.level]}{' '}
                   <button
                     onClick={() =>
-                      run(g.type === 'team' ? 'unteam' : 'revoke', detail.owner, detail.name, {
-                        target: g.target,
-                      })
+                      run(
+                        g.type === 'enterprise'
+                          ? 'unenterprise'
+                          : g.type === 'team'
+                            ? 'unteam'
+                            : 'revoke',
+                        detail.owner,
+                        detail.name,
+                        {
+                          target: g.target,
+                        },
+                      )
                     }
                   >
                     撤銷授權

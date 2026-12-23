@@ -295,12 +295,28 @@ Owner 保留管理權，因此空團隊與無維護者團隊皆合法。新增�
 開啟團隊清單讀取該組織的團隊節點與本人的直接資格，直接名冊每頁 25 人。
 驗證見 tests/oracles/team.test.ts、tests/integration/team.test.ts 與 tests/e2e/identity.spec.ts。
 
+## Enterprise 邊界與交易
+
+Enterprise 擁有 enterprises、affiliations 與企業下的 teams、seats。
+組織代號作為歸屬文件鍵，最多一筆申請中或有效關係。組織 Owner 提出申請，
+企業 Owner 核准指定版本時重查申請者的帳號與組織角色。任一方 Owner 可解除關係。
+企業 Owner 管理企業團隊，不自動成為組織 Owner 或取得任何儲存庫權限。
+
+Enterprise 透過 Organization 的 access.query 取得組織角色和資格版本。
+企業團隊成員綁定來源組織的歸屬版本及成員版本，任一失效即停止授權。
+既有無版本成員沿用原始資格標記，重新加入取得新版本。
+Collaboration 透過 Enterprise 的 scope.query 取得目前歸屬與有效企業團隊。
+Internal 僅在儲存庫記錄的歸屬版本與現行版本相同時，賦予同企業組織成員讀取權。
+企業團隊授權綁定目的組織歸屬版本，與直接和組織團隊授權取最高權限。
+版本不符的舊資料不再參與授權，採邏輯失效，未做背景清除。
+驗證見 tests/oracles/enterprise.test.ts、tests/integration/enterprise.test.ts、tests/e2e/repository.spec.ts。
+
 ## Collaboration 邊界與交易
 
 Collaboration 擁有 repositories 與 repositoryGrants，Organization 透過 access.query
 提供組織角色、團隊存在性及本人有效團隊。Composition 在同一筆交易內注入查詢與帳號資格。
 禁止使用客戶端提供的角色。Owner 類型、帳號 ID 或組織代號與正規化名稱組成唯一鍵。
-首版僅支援私人儲存庫。個人本人及當前組織 Owner 管理其擁有的儲存庫。
+新儲存庫預設私人。個人儲存庫只能是私人。個人本人及當前組織 Owner 管理其擁有的儲存庫。
 外部協作者是組織儲存庫的直接協作者且當下沒有組織資格，不建立重複身分記錄。
 
 每個對象每庫一筆授權。直接帳號與同組織有效團隊分別授權，取最高等級。

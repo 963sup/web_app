@@ -6,6 +6,20 @@ import type { OrganizationAccess } from '../contracts/access.query.contract'
 export function accessQuery(repo: Registry): OrganizationAccess {
   return {
     scope: login,
+    async membership(org, user) {
+      const m = await repo.member(org, user)
+      return m ? (m.revision ?? 'original') : null
+    },
+    async organizations(user) {
+      const result: Array<string> = []
+      let cursor = ''
+      for (;;) {
+        const page = await repo.list('userId', user, cursor)
+        for (const m of page) result.push(m.org)
+        if (page.length < 25) return result
+        cursor = page[24].org + '_' + user
+      }
+    },
     async role(org, user) {
       return (await repo.member(org, user))?.role ?? null
     },

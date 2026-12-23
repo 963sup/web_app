@@ -10,3 +10,6 @@ Team belongs to one organization. Store only direct assignments and a single par
 Reject cycles, foreign membership and inherited administration. Owners manage structure
 and maintainers. Direct maintainers manage ordinary members only. Remove assignments on
 organization exit in the same transaction. Verify tests/{oracles,integration}/team.test.ts.
+
+Issue a new membership revision on every join and preserve it on role changes.
+Enterprise checks uninterrupted membership through access.query, never direct collection reads.
