@@ -4,6 +4,7 @@ import {
   changeStatus,
   manage,
   salaryBandOperation,
+  workforceOperation,
 } from '../../src/interfaces/web/governance.server'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
@@ -32,14 +33,27 @@ test('transactional membership and account lifecycle', async () => {
     await expect(salaryBandOperation(a.token, { ...band, action: 'get' })).resolves.toEqual({
       band: null,
     })
-    await salaryBandOperation(a.token, { ...band, action: 'set' })
-    await salaryBandOperation(a.token, { ...band, action: 'set', midpoint: 25 })
-    await expect(salaryBandOperation(a.token, { ...band, action: 'list' })).resolves.toEqual({
-      bands: [{ ...band, midpoint: 25 }],
-    })
+    await expect(salaryBandOperation(a.token, { ...band, action: 'set' })).rejects.toThrow()
+    const grade = (await workforceOperation(a.token, {
+      action: 'createGrade',
+      organizationId: org,
+      code: 'L1',
+      name: 'L1',
+      rank: 1,
+    })) as { id: string }
+    const proposal = (await workforceOperation(a.token, {
+      ...band,
+      action: 'proposeSalaryBand',
+    })) as { id: string }
     await expect(
-      salaryBandOperation(a.token, { ...band, action: 'set', maximum: 1 }),
+      workforceOperation(a.token, {
+        action: 'decideSalaryBand',
+        id: proposal.id,
+        status: 'approved',
+        reason: 'ok',
+      }),
     ).rejects.toThrow()
+    expect(await salaryBandOperation(a.token, { ...band, action: 'get' })).toEqual({ band: null })
 
     const { id } = (await run(a.token, 'invite', b.userId)) as { id: string }
     expect(await run(b.token, 'inbox')).toHaveLength(1)
@@ -61,6 +75,37 @@ test('transactional membership and account lifecycle', async () => {
     expect(await run(a.token, 'members')).toHaveLength(2)
     await expect(run(b.token, 'owner', b.userId)).rejects.toThrow()
     await run(a.token, 'owner', b.userId)
+    await workforceOperation(b.token, {
+      action: 'decideSalaryBand',
+      id: proposal.id,
+      status: 'approved',
+      reason: 'ok',
+    })
+    expect(await salaryBandOperation(a.token, { ...band, action: 'get' })).toEqual({ band })
+    await expect(
+      workforceOperation(b.token, {
+        action: 'decideSalaryBand',
+        id: proposal.id,
+        status: 'approved',
+        reason: 'again',
+      }),
+    ).rejects.toThrow()
+    const compensation = (await workforceOperation(a.token, {
+      action: 'proposeCompensation',
+      organizationId: org,
+      accountId: b.userId,
+      jobGradeId: grade.id,
+      code: 'L1',
+      rate: 20,
+      effectiveFrom: Date.now() + 60000,
+    })) as { id: string }
+    await workforceOperation(b.token, {
+      action: 'decideCompensation',
+      id: compensation.id,
+      status: 'approved',
+      reason: 'ok',
+    })
+
     const race = await Promise.allSettled([
       run(a.token, 'member', a.userId),
       run(b.token, 'member', b.userId),

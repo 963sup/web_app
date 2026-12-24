@@ -1,4 +1,3 @@
-import { salaryBand } from '../domain/operations-salary-band.aggregates'
 import type { SalaryBandStore } from '../ports/operations-salary-band.ports'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 
@@ -18,12 +17,5 @@ export async function manageSalaryBand(
   const level = row.level.trim()
   if (!level || level.length > 100) throw Error('Invalid level')
   if (row.action === 'get') return { band: await store.load(org, level) }
-  if (row.action !== 'set') throw Error('Invalid salary band operation')
-  const { minimum, midpoint, maximum } = row
-  if (typeof minimum !== 'number' || typeof midpoint !== 'number' || typeof maximum !== 'number')
-    throw Error('Invalid salary band')
-  const band = salaryBand({ organizationId: org, level, minimum, midpoint, maximum })
-  await store.load(org, level)
-  store.save(band)
-  return { band }
+  throw Error('Use salary band approval')
 }

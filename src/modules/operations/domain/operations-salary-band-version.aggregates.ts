@@ -1,6 +1,6 @@
 import { salaryBand } from './operations-salary-band.aggregates'
 import type { SalaryBand } from './operations-salary-band.aggregates'
-import { requestApproval, decideApproval } from './operations-approval.value-objects'
+import { decideApproval, requestApproval } from './operations-approval.value-objects'
 import type { Approval } from './operations-approval.value-objects'
 
 export type SalaryBandVersion = Readonly<{ id: string; band: SalaryBand; approval: Approval }>

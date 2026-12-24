@@ -154,8 +154,6 @@ export async function issueContribution(token: string, transactionId: string, am
 
 // Salary bands use the same verified session and organization authority in one transaction.
 export async function salaryBandOperation(token: string, input: unknown) {
-  if (input && typeof input === 'object' && 'action' in input && input.action === 'set')
-    throw Error('Use salary band approval')
   const key = await digest(token)
   return firebaseTransaction(async (db, tx) => {
     const principal = resolvePrincipal(await sessions(db, tx).read(key), Date.now())

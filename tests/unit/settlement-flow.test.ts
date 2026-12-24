@@ -2,8 +2,8 @@ import { expect, it } from 'vitest'
 import { settlementOperations } from '../../src/modules/operations/application/operations-settlement.services'
 import { jobGrade } from '../../src/modules/operations/domain/operations-job-grade.aggregates'
 import {
-  proposeCompensation,
   decideCompensation,
+  proposeCompensation,
 } from '../../src/modules/operations/domain/operations-compensation.aggregates'
 import {
   clockIn,

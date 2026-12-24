@@ -1,6 +1,6 @@
 import {
-  proposeSalaryBand,
   decideSalaryBand,
+  proposeSalaryBand,
 } from '../domain/operations-salary-band-version.aggregates'
 import type { SalaryBand } from '../domain/operations-salary-band.aggregates'
 import type { SalaryBandVersionStore } from '../ports/operations-salary-band-version.ports'

@@ -4,8 +4,8 @@ import {
   proposeSettlement,
 } from '../domain/operations-settlement.aggregates'
 import type { CompensationStore } from '../ports/operations-compensation.ports'
-import type { SettlementStore, SettlementAuthorization } from '../ports/operations-settlement.ports'
-import type { WalletStore, WalletAuthorization } from '../ports/operations-wallet.ports'
+import type { SettlementAuthorization, SettlementStore } from '../ports/operations-settlement.ports'
+import type { WalletAuthorization, WalletStore } from '../ports/operations-wallet.ports'
 import { walletOperations } from './operations-wallet.services'
 
 // All stores and authorization must share one transaction; no public entry.

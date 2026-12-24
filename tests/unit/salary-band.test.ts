@@ -29,13 +29,8 @@ test('salary bands are unique per organization and level, owner-only and validat
   await expect(run('member', 'list')).rejects.toThrow('Denied')
   await expect(run('other', 'get')).rejects.toThrow('Denied')
   expect(await run('acme', 'get')).toEqual({ band: null })
-  await run('acme', 'set')
-  await run('acme', 'set', { midpoint: 25 })
-  await run('other', 'set', { organizationId: 'other' })
-  await expect(run('acme', 'set', { maximum: 1 })).rejects.toThrow()
-  await expect(run('acme', 'set', { minimum: '10' })).rejects.toThrow()
-  expect(rows.size).toBe(2)
-  expect(await run('acme', 'list')).toEqual({
-    bands: [{ ...band, organizationId: 'acme', level: 'L1', midpoint: 25 }],
-  })
+  await expect(run('acme', 'set')).rejects.toThrow('Use salary band approval')
+  expect(rows.size).toBe(0)
+  store.save({ organizationId: 'acme', level: 'L1', minimum: 10, midpoint: 20, maximum: 30 })
+  expect(await run('acme', 'list')).toEqual({ bands: [...rows.values()] })
 })

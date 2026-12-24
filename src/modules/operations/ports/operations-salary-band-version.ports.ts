@@ -1,4 +1,5 @@
 import type { SalaryBandVersion } from '../domain/operations-salary-band-version.aggregates'
+
 export type SalaryBandVersionStore = {
   load: (id: string) => Promise<SalaryBandVersion | null>
   create: (value: SalaryBandVersion) => void

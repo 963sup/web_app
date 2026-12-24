@@ -1,5 +1,5 @@
 import { contribution } from './operations-contribution.value-objects'
-import { requestApproval, decideApproval } from './operations-approval.value-objects'
+import { decideApproval, requestApproval } from './operations-approval.value-objects'
 import type { Approval } from './operations-approval.value-objects'
 import type { JobGrade } from './operations-job-grade.aggregates'
 import { salaryBand } from './operations-salary-band.aggregates'

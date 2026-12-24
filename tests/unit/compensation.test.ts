@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { jobGrade } from '../../src/modules/operations/domain/operations-job-grade.aggregates'
 import {
-  proposeCompensation,
   decideCompensation,
+  proposeCompensation,
 } from '../../src/modules/operations/domain/operations-compensation.aggregates'
 import {
   clockIn,
   clockOut,
 } from '../../src/modules/operations/domain/operations-attendance.aggregates'
 import {
-  proposeSettlement,
   decideSettlement,
+  proposeSettlement,
 } from '../../src/modules/operations/domain/operations-settlement.aggregates'
 
 const grade = jobGrade({

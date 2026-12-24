@@ -1,7 +1,7 @@
 import type { Attendance } from './operations-attendance.aggregates'
 import type { Compensation } from './operations-compensation.aggregates'
 import { contribution } from './operations-contribution.value-objects'
-import { requestApproval, decideApproval } from './operations-approval.value-objects'
+import { decideApproval, requestApproval } from './operations-approval.value-objects'
 import type { Approval } from './operations-approval.value-objects'
 
 export type Settlement = Readonly<{

@@ -2,6 +2,7 @@ import type { Database, Transaction } from '../../../infrastructure/firebase/adm
 import type { SalaryBandVersionStore } from '../ports/operations-salary-band-version.ports'
 import type { SalaryBandVersion } from '../domain/operations-salary-band-version.aggregates'
 import { salaryBand } from '../domain/operations-salary-band.aggregates'
+
 export function salaryBandVersions(db: Database, tx: Transaction): SalaryBandVersionStore {
   const records = db.collection('operationsSalaryBandVersions')
   function ref(id: string) {

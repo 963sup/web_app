@@ -8,7 +8,7 @@ export type CompensationStore = {
   load: (id: string) => Promise<Compensation | null>
   create: (value: Compensation) => void
   save: (value: Compensation) => void
-  versions: (organizationId: string, accountId: string) => Promise<readonly Compensation[]>
+  versions: (organizationId: string, accountId: string) => Promise<ReadonlyArray<Compensation>>
   attendance: (id: string) => Promise<Attendance | null>
 }
 export type CompensationAuthorization = (request: {

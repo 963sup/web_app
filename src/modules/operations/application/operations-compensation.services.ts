@@ -1,13 +1,13 @@
 import { jobGrade } from '../domain/operations-job-grade.aggregates'
 import {
-  proposeCompensation,
   decideCompensation,
+  proposeCompensation,
 } from '../domain/operations-compensation.aggregates'
 import type { Compensation } from '../domain/operations-compensation.aggregates'
 import type { JobGrade } from '../domain/operations-job-grade.aggregates'
 import type {
-  CompensationStore,
   CompensationAuthorization,
+  CompensationStore,
 } from '../ports/operations-compensation.ports'
 import type { SalaryBandStore } from '../ports/operations-salary-band.ports'
 
