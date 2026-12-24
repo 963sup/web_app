@@ -127,9 +127,11 @@ const sharedAreas = ['kernel', 'primitives']
 const interfaces = {
   routes: '(?:__root|[a-z0-9_$-]+(?:[.][a-z0-9_$-]+)*)[.]tsx?',
   app: ui,
-  web: name + '[.]client[.]ts',
+  web: ui,
   'line/mini-app': name + '[.]client[.]ts',
   'telegram/mini-app': name + '[.]client[.]ts',
+  'line/webhook': name + '[.]server[.]ts',
+  'telegram/webhook': name + '[.]server[.]ts',
   'app/server': name + '[.]server[.]ts',
   styles: name + '[.]css',
   i18n: 'generated/(?:[.](?:gitignore|prettierignore)|README[.]md|messages/package[.]json|(?:messages|registry|runtime|server|messages/[a-zA-Z0-9_-]+)(?:[.]d[.]ts|[.]js))',
@@ -299,10 +301,10 @@ export const providerPattern =
 export const frameworkFiles = ['src/router.tsx', 'src/routeTree.gen.ts']
 export const layerPath = (id) => {
   if (id === 'wiring')
-    return 'src/interfaces/(?:app/server/[^/]+[.]server[.]ts$|(?:app|web|line/mini-app|telegram/mini-app)/[^/]+[.]client[.]ts$)'
+    return 'src/interfaces/(?:(?:app/server|line/webhook|telegram/webhook)/[^/]+[.]server[.]ts$|(?:app|web|line/mini-app|telegram/mini-app)/[^/]+[.]client[.]ts$)'
   if (id === 'interfaces')
     return (
-      '(?:src/interfaces/(?!(?:app/server/[^/]+[.]server[.]ts$|(?:app|web|line/mini-app|telegram/mini-app)/[^/]+[.]client[.]ts$))|' +
+      '(?:src/interfaces/(?!(?:(?:app/server|line/webhook|telegram/webhook)/[^/]+[.]server[.]ts$|(?:app|web|line/mini-app|telegram/mini-app)/[^/]+[.]client[.]ts$))|' +
       frameworkFiles.map((file) => file.replaceAll('.', '[.]') + '$').join('|') +
       ')'
     )

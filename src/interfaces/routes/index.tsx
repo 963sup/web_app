@@ -9,7 +9,7 @@ import { Attendance } from '../../modules/operations/presentation/operations-att
 import { Resources } from '../../modules/operations/presentation/operations-resources.components'
 import { OrganizationGovernancePanel } from '../../modules/organization/presentation/organization-governance.components'
 import { title } from '../i18n/generated/messages.js'
-import { callWorkspace } from '../app/workspace-api'
+import { callWorkspace } from '../web/workspace-api'
 import type { ReactNode } from 'react'
 import { useWorkspace } from './__root'
 

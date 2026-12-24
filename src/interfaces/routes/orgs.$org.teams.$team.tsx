@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { OrganizationTeamDetail } from '../../modules/organization/presentation/organization-team-detail.components'
 import type { TeamView } from '../../modules/organization/presentation/organization-team-detail.components'
-import { callWorkspace } from '../app/workspace-api'
+import { callWorkspace } from '../web/workspace-api'
 import { Shell } from './__root'
 import { useWorkspace } from './__root'
 

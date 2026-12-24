@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { ProjectBoard } from '../../modules/project/presentation/project-board.components'
 import type { ProjectView } from '../../modules/project/presentation/project-board.components'
-import { callWorkspace } from '../app/workspace-api'
+import { callWorkspace } from '../web/workspace-api'
 import { Shell } from './__root'
 import { useWorkspace } from './__root'
 

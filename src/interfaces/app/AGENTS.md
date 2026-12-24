@@ -20,3 +20,5 @@ Application-wide entry points, provider setup, server entry handlers (`entry.ser
 
 - `pnpm check:architecture`
 - `pnpm test:e2e`
+
+- HTTP entry and workspace transport now belong to `interfaces/web/`; this transitional directory retains only server composition pending extraction.

@@ -6,7 +6,7 @@ import { OrganizationOwnerTeamsSection } from '../../modules/organization/presen
 import type { OwnerTeamItem } from '../../modules/organization/presentation/organization-team-detail.components'
 import { ProjectOwnerSection } from '../../modules/project/presentation/project-list.components'
 import type { OwnerProjectItem } from '../../modules/project/presentation/project-list.components'
-import { callWorkspace } from '../app/workspace-api'
+import { callWorkspace } from '../web/workspace-api'
 import { Shell } from './__root'
 import { useWorkspace } from './__root'
 

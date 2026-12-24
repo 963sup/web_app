@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { ProjectRepoList } from '../../modules/project/presentation/project-list.components'
 import type { RepoProjectsView } from '../../modules/project/presentation/project-list.components'
-import { callWorkspace } from '../app/workspace-api'
+import { callWorkspace } from '../web/workspace-api'
 import { useWorkspace } from './__root'
 
 export const Route = createFileRoute('/$owner/$repo/projects/')({

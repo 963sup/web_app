@@ -1,8 +1,11 @@
-import { manage } from './server/governance.server'
-import { flushNotificationOutbox } from './server/notifications.server'
-import { workspace } from './server/workspace.server'
-import { current, exchange, logout } from './server/identity.server'
-import { botStatus, verifyLogin } from './server/provider.server'
+import { manage } from '../app/server/governance.server'
+import { flushNotificationOutbox } from '../app/server/notifications.server'
+import { workspace } from '../app/server/workspace.server'
+import { current, exchange, logout } from '../app/server/identity.server'
+import { verifyLogin } from '../app/server/provider.server'
+
+import { receiveLineWebhook } from '../line/webhook/receive.server'
+import { receiveTelegramWebhook } from '../telegram/webhook/receive.server'
 
 const name = '__Host-web-app'
 function cookie(token: string) {
@@ -29,9 +32,11 @@ export async function identityRequest(request: Request) {
       return json(await flushNotificationOutbox())
     }
     if (url.pathname !== '/api/identity') {
-      return json(
-        await botStatus(url.pathname.split('/').pop() ?? '', await request.text(), request.headers),
-      )
+      const provider = url.pathname.split('/').pop() ?? ''
+      const raw = await request.text()
+      if (provider === 'line') return json(await receiveLineWebhook(raw, request.headers))
+      if (provider === 'telegram') return json(await receiveTelegramWebhook(raw, request.headers))
+      throw Error('Invalid webhook')
     }
     const origin = process.env.WEB_APP_ORIGIN
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()

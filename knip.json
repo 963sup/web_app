@@ -2,7 +2,7 @@
   "workspaces": {
     ".": {
       "entry": [
-        "src/interfaces/app/entry.server.ts",
+        "src/interfaces/web/entry.server.ts",
         "project.inlang/paraglide.config.ts",
         "src/interfaces/routes/**/*.tsx"
       ],

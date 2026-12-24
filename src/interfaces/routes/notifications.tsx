@@ -5,7 +5,7 @@ import type {
   InboxView,
   PreferenceView,
 } from '../../modules/notifications/presentation/notifications-inbox.components'
-import { callWorkspace } from '../app/workspace-api'
+import { callWorkspace } from '../web/workspace-api'
 import { Shell } from './__root'
 import { useWorkspace } from './__root'
 

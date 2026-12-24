@@ -81,7 +81,7 @@ flowchart TD
     interfaces --> infrastructure
     interfaces --> modules
     interfaces --> platform
-    interfaces --> shared
+    interfaces -.-> shared
     modules --> infrastructure
     modules --> platform
     modules --> shared

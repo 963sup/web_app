@@ -14,7 +14,7 @@ export default defineConfig(async ({ command }) => ({
     paraglideVitePlugin({ project: './project.inlang' }),
     tailwindcss(),
     tanstackStart({
-      server: { entry: 'interfaces/app/entry.server.ts' },
+      server: { entry: 'interfaces/web/entry.server.ts' },
       router: { routesDirectory: 'interfaces/routes' },
     }),
     react(),

@@ -206,6 +206,20 @@ export function parseBotCommand(rawText: string, chatType: ChatType) {
     return { kind: 'unbindSlot', slot } as const
   }
 
+  return (
+    parseIssueCommand(firstLine, restLines, tokens, headLower) ??
+    parseDiscussionCommand(firstLine, restLines, tokens, headLower) ??
+    parseProjectCommand(firstLine, restLines, tokens, headLower) ??
+    (chatType === 'group' ? ({ kind: 'unknown' } as const) : ({ kind: 'ignore' } as const))
+  )
+}
+
+function parseIssueCommand(
+  firstLine: string,
+  restLines: string,
+  tokens: string[],
+  headLower: string,
+) {
   if (tokens.length === 1 && !restLines) {
     const directIssue = parseNumberedRef(firstLine)
     if (directIssue) {
@@ -304,6 +318,15 @@ export function parseBotCommand(rawText: string, chatType: ChatType) {
     } as const
   }
 
+  return undefined
+}
+
+function parseDiscussionCommand(
+  firstLine: string,
+  restLines: string,
+  tokens: string[],
+  headLower: string,
+) {
   if (['discussions', '/discussions', '討論清單'].includes(headLower)) {
     if (tokens.length === 1) return { kind: 'listDiscussions', owner: null, repo: null } as const
     const ref = parseRepoRef(tokens[1] ?? '')
@@ -392,6 +415,15 @@ export function parseBotCommand(rawText: string, chatType: ChatType) {
     } as const
   }
 
+  return undefined
+}
+
+function parseProjectCommand(
+  firstLine: string,
+  restLines: string,
+  tokens: string[],
+  headLower: string,
+) {
   if (['proj', 'project', '/proj', '專案'].includes(headLower)) {
     const explicitProj = parseProjectRef(tokens[1] ?? '')
     const subIdx = explicitProj ? 2 : 1
@@ -434,7 +466,7 @@ export function parseBotCommand(rawText: string, chatType: ChatType) {
     } as const
   }
 
-  return chatType === 'group' ? ({ kind: 'unknown' } as const) : ({ kind: 'ignore' } as const)
+  return undefined
 }
 
 export function botHelpText(chatType: ChatType) {
