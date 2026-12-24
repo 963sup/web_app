@@ -1,6 +1,7 @@
 import { getApps, initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { Firestore, getFirestore } from 'firebase-admin/firestore'
+import { getStorage } from 'firebase-admin/storage'
 import { getVercelOidcToken } from '@vercel/oidc'
 import { IdentityPoolClient } from 'google-auth-library'
 
@@ -21,6 +22,7 @@ function workloadIdentity(projectId: string, number: string) {
     scopes: [
       'https://www.googleapis.com/auth/datastore',
       'https://www.googleapis.com/auth/identitytoolkit',
+      'https://www.googleapis.com/auth/devstorage.read_write',
     ],
   })
   const credential = {
@@ -40,7 +42,10 @@ export function connectFirebase(projectId: string, projectNumber?: string) {
   const name = federation ? 'web-app-wif-' + projectNumber : 'web-app'
   const app =
     getApps().find((candidate) => candidate.name === name) ??
-    initializeApp({ projectId, ...federation?.options }, name)
+    initializeApp(
+      { projectId, storageBucket: projectId + '.appspot.com', ...federation?.options },
+      name,
+    )
   if (app.options.projectId !== projectId)
     throw new Error('Firebase project changed during runtime')
   return {
@@ -48,8 +53,10 @@ export function connectFirebase(projectId: string, projectNumber?: string) {
     firestore: federation
       ? new Firestore({ projectId, authClient: federation.client })
       : getFirestore(app),
+    storage: () => getStorage(app),
   }
 }
 
 export type Database = ReturnType<typeof connectFirebase>['firestore']
 export type Transaction = Parameters<Parameters<Database['runTransaction']>[0]>[0]
+export type StorageService = ReturnType<typeof getStorage>

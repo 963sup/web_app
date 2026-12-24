@@ -11,6 +11,7 @@
 ## Data Ownership
 
 All collections live under `operations/{org}/`:
+
 - **Workforce & Physical**: `workers`, `terms` (engagements), `links`, `assets`, `bookings`, `calendars/{scope}/entries`
 - **Locations & Attendance**: `places`, `sites`, `duty`, `changes`, `receipts`
 - **Finance / Information / Intangible**: `budgets`, `funding`, `documents`, `revisions`, `licenses`, `resourceChanges`

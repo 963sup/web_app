@@ -146,7 +146,9 @@ src/
     request/context.contract.ts
     session/{principal.server.ts,session.server.ts,store.port.ts}
     authorization/gate.server.ts
-    execution/{sequence.contract.ts,sequence.port.ts,bot.port.ts}
+    execution/{sequence.*,idempotency.*,outbox.*,rate-limit.*,bot.port.ts}
+    audit/{sink.contract.ts,sink.port.ts,record.server.ts}
+    storage/{blob.contract.ts,blob.port.ts,policy.server.ts}
     tenancy/                       # 預留，僅規範
   interfaces/
     routes/
@@ -219,8 +221,10 @@ tooling/oracle-lint/
 2. `request`：僅攜帶請求 ID 與最少內部身分，逐次建立並凍結（`Object.freeze`），避免共用可變狀態。
 3. `authorization`：僅在業務判定明確回傳 `true` 時放行；拒絕時回傳 `null`，例外向上傳遞。
 4. **寫入重查**：所有寫入用例須於交易內重新檢查可能變動的資格；請求當下的許可不得取代寫入交易內的判定。
-5. `execution`：提供跨 Context 共用的交易序號（`sequence.contract.ts` / `sequence.port.ts`，由 `infrastructure/firebase/sequence.server.ts` 以 `counters` 集合實作）與 Bot 執行狀態 Port（`bot.port.ts`，由 `infrastructure/firebase/bot.server.ts` 以 `botReceipts`、`botGroups` 集合實作）。
-6. `tenancy`：預留區，等待產品定義隔離單位，目前僅保留責任規範。
+5. `execution`：提供跨 Context 共用的交易序號（`sequence.*` → `counters`）、Bot 執行狀態 Port（`bot.port.ts` → `botReceipts`、`botGroups`）、冪等防重送（`idempotency.*` → `idempotencyReceipts`）、交易內事件箱（`outbox.*` → `outboxEvents`）與精確整數滑動視窗限流（`rate-limit.*` → `rateLimits`）。
+6. `audit`：只寫、不可竄改的交易內稽核匯入介面（`sink.contract.ts` / `sink.port.ts` / `record.server.ts` → `auditLogs`，以 `tx.create` 確保只增不改，強制阻擋憑證／個資／座標鍵名）；查詢與權限仍由業務 Context 擁有。
+7. `storage`：受控檔案／附件契約、Port 與安全政策（`blob.contract.ts` / `blob.port.ts` / `policy.server.ts` → Firebase Storage），強制防路徑穿越鍵名、安全 MIME 白名單、SHA-256 完整性、已驗證主體與短效簽名授權（`<= 15 分鐘`）。
+8. `tenancy`：預留區，等待產品定義隔離單位，目前僅保留責任規範。
 
 ### Platform 相依規則
 

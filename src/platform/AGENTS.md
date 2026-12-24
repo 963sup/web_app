@@ -2,7 +2,7 @@
 
 ## Role
 
-Provider-independent runtime mechanisms shared across entry points (`request`, `session`, `authorization`, `execution`, `tenancy`).
+Provider-independent runtime mechanisms shared across entry points (`request`, `session`, `authorization`, `execution`, `audit`, `storage`, `tenancy`).
 
 ## Rules
 

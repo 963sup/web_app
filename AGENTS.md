@@ -8,7 +8,7 @@ Primary operating manual for AI agents working in this repository. Keep all chan
 | --- | --- | --- |
 | `architecture.config.mjs` | Legal file paths, layer grants, context ownership (`owns`/`decides`/`consumes`), platform/infrastructure registries | Edit only when adding/changing registered boundaries; update tests together |
 | `ARCHITECTURE.md` | Six-area model, flowcharts, trust boundaries, all 8 context contracts & transactions, generated dependency matrix | Never hand-edit between `<!-- architecture:begin -->` and `<!-- architecture:end -->`; run `pnpm architecture:sync` |
-| `**/AGENTS.md` (50 scoped files) | Local rules, invariants, rejected transitions, and test entry points per directory | Always read the target directory's `AGENTS.md` before editing files inside it |
+| `**/AGENTS.md` (52 scoped files) | Local rules, invariants, rejected transitions, and test entry points per directory | Always read the target directory's `AGENTS.md` before editing files inside it |
 | `package.json` | Pinned toolchain (`node 26.15.0`, `pnpm 12.29.0`) and canonical verification commands | Install with `pnpm install --frozen-lockfile` |
 | `src/routeTree.gen.ts`, `src/interfaces/app/i18n/generated/*` | Build-generated route tree and Paraglide i18n outputs | Never edit by hand; regenerate via build or `pnpm i18n:compile` |
 
@@ -33,7 +33,7 @@ Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 | Area | Path | Owns | Local Guide |
 | --- | --- | --- | --- |
 | Contexts | `src/contexts/<context>/` | Business facts (`owns`), policy decisions (`decides`), aggregates, use cases, outbound persistence adapters | `src/contexts/AGENTS.md` |
-| Platform | `src/platform/<capability>/` | Provider-neutral cross-entry runtime mechanisms (`request`, `session`, `authorization`, `execution`, `tenancy`) | `src/platform/AGENTS.md` |
+| Platform | `src/platform/<capability>/` | Provider-neutral cross-entry runtime mechanisms (`request`, `session`, `authorization`, `execution`, `audit`, `storage`, `tenancy`) | `src/platform/AGENTS.md` |
 | Interfaces | `src/interfaces/` | TanStack routes, features, reusable UI components, hooks, app shell, i18n, global styles | `src/interfaces/AGENTS.md` |
 | Infrastructure | `src/infrastructure/<area>/` | External SDKs, config validation, Firebase/LINE/Telegram/HTTP/Redis/Messaging/Observability clients | `src/infrastructure/AGENTS.md` |
 | Composition | `src/composition/{server,client}/` | Environment-specific wiring of providers, adapters, transactions, and narrow operations | `src/composition/AGENTS.md` |

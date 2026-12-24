@@ -113,6 +113,12 @@ await test('paths and ownership fail closed', () => {
     'src/platform/request/context.contract.ts',
     'src/platform/session/store.port.ts',
     'src/platform/authorization/gate.server.ts',
+    'src/platform/audit/sink.contract.ts',
+    'src/platform/audit/sink.port.ts',
+    'src/platform/audit/record.server.ts',
+    'src/platform/storage/blob.contract.ts',
+    'src/platform/storage/blob.port.ts',
+    'src/platform/storage/policy.server.ts',
     'src/interfaces/components/ui/button.tsx',
     'src/interfaces/routes/$id.tsx',
     'src/contexts/orders/ports/inbound/order.port.ts',
@@ -216,6 +222,14 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['infrastructure/redis/link.server', context, 'platform-port-only'],
     ['platform/session/resolve.server', store, null],
     ['platform/request/build.server', 'platform/session/state.contract', 'platform-request'],
+    ['platform/audit/record.server', context, null],
+    ['platform/audit/record.server', 'platform/storage/blob.contract', 'platform-audit'],
+    ['platform/storage/policy.server', context, null],
+    ['platform/storage/policy.server', 'platform/audit/sink.contract', 'platform-storage'],
+    [command, 'platform/audit/sink.contract', null],
+    [command, 'platform/audit/record.server', 'platform-public'],
+    ['infrastructure/firebase/audit.server', 'platform/audit/sink.port', null],
+    ['infrastructure/firebase/storage.server', 'platform/storage/blob.port', null],
     ['interfaces/app/bootstrap.client', 'composition/client/bootstrap.client', null],
     ['interfaces/app/bootstrap.client', 'composition/server/start.server', 'server-only'],
     ['interfaces/features/cart/hooks/use-items', contract, 'feature-private-ui'],
@@ -310,8 +324,11 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     const specifier = external ? to : '@/' + to
     const statement =
       from === reverse ||
-      (to === context && from !== 'interfaces/app/leak') ||
-      (from === 'infrastructure/redis/cache.server' && to === store)
+      (to.startsWith('platform/') && to.endsWith('.contract') && from !== 'interfaces/app/leak') ||
+      (from.startsWith('infrastructure/') &&
+        from !== 'infrastructure/redis/value.server' &&
+        to.startsWith('platform/') &&
+        to.endsWith('.port'))
         ? 'import type {Value} from '
         : 'import '
     files.set(from, (files.get(from) ?? '') + statement + JSON.stringify(specifier) + ';\n')

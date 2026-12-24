@@ -7,9 +7,14 @@ import { groups } from '../../contexts/enterprise/adapters/outbound/enterprise.r
 import { catalog } from '../../contexts/collaboration/adapters/outbound/catalog.repository'
 import { registry } from '../../contexts/organization/adapters/outbound/organization.repository'
 import { accounts } from '../../contexts/identity/adapters/outbound/account.repository'
+import { auditSink } from '../../infrastructure/firebase/audit.server'
 import { botStore } from '../../infrastructure/firebase/bot.server'
+import { idempotencyStore } from '../../infrastructure/firebase/idempotency.server'
+import { outboxStore, outboxWriter } from '../../infrastructure/firebase/outbox.server'
+import { rateLimitStore } from '../../infrastructure/firebase/rate-limit.server'
 import { sequences } from '../../infrastructure/firebase/sequence.server'
 import { sessions } from '../../infrastructure/firebase/session.server'
+import { blobStore } from '../../infrastructure/firebase/storage.server'
 import { readConfig } from '../../infrastructure/config/env.server'
 import { connectFirebase } from '../../infrastructure/firebase/admin.server'
 import { logStartup } from '../../infrastructure/observability/logging.server'
@@ -62,4 +67,33 @@ export async function withIdentity<T>(
       discussionStore(db, tx),
     ),
   )
+}
+
+export async function withPlatform<T>(
+  run: (platform: {
+    audit: ReturnType<typeof auditSink>
+    idempotency: ReturnType<typeof idempotencyStore>
+    outbox: ReturnType<typeof outboxWriter>
+    rateLimits: ReturnType<typeof rateLimitStore>
+    sequence: ReturnType<typeof sequences>
+  }) => Promise<T>,
+) {
+  const db = getServices().firestore
+  return db.runTransaction((tx) =>
+    run({
+      audit: auditSink(db, tx),
+      idempotency: idempotencyStore(db, tx),
+      outbox: outboxWriter(db, tx),
+      rateLimits: rateLimitStore(db, tx),
+      sequence: sequences(db, tx),
+    }),
+  )
+}
+
+export function platformOutbox() {
+  return outboxStore(getServices().firestore)
+}
+
+export function platformStorage(bucketName?: string) {
+  return blobStore(getServices().storage(), bucketName)
 }

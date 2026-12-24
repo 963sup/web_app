@@ -88,6 +88,8 @@ export const platform = {
   authorization: ['request'],
   tenancy: ['request'],
   execution: ['request'],
+  audit: ['request'],
+  storage: ['request'],
 }
 
 // An area can always use its own files. List only additional technical dependencies.
