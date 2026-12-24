@@ -112,7 +112,7 @@ Wallet 是 Contribution 的資產持有模型，由 Operations 的 Finance 邏�
 
 - MVP 以 (OrganizationId, Level) 唯一識別現行薪資帶；Level 為去除首尾空白、區分大小寫的 1–100 字元字串。
 - 僅有效帳號且為當前 Organization Owner 可設定、查詢及列出薪資帶；授權與持久化在同一交易。
-- SetSalaryBand、GetSalaryBand、ListSalaryBands 已接入 Firestore operationsSalaryBands；透過既有 POST /api/identity 的 salaryBand action 使用，尚無 UI。
+- GetSalaryBand、ListSalaryBands 透過 salaryBand action 查詢 operationsSalaryBands；直接設定已禁止。workforce action 提供薪資帶申請與獨立 Owner 審核，核准時原子更新 operationsSalaryBandVersions 與現行薪資帶。尚無 UI。
 - Minimum、Midpoint、Maximum 為非負整數，Minimum <= Midpoint <= Maximum。
 - 每個組織可獨立設定不同職級的薪資帶；不同職級的區間可以重疊。
 - 薪資帶是薪酬參考區間，不代表實際應付薪資或已持有的代幣餘額。
@@ -120,7 +120,7 @@ Wallet 是 Contribution 的資產持有模型，由 Operations 的 Finance 邏�
 
 ### Attendance（出勤）
 
-已建立 Firestore 持久化及可信組裝入口：operationsAttendances 保存紀錄，operationsActiveAttendances 以 AccountId 唯一鎖定進行中出勤；打卡、切換、結束與指標更新原子完成。實際成員及 Repository 資格政策尚未接入，未開放公開 API。
+已建立 Firestore 持久化及可信組裝入口：operationsAttendances 保存紀錄，operationsActiveAttendances 以 AccountId 唯一鎖定進行中出勤；打卡、切換、結束與指標更新原子完成。workforce action 已提供出勤入口；開始及切換須具備成員資格及 Repository 寫入權限，結束出勤仍須有效帳號。
 
 Repository 是打卡及工作的發生場域，Organization 是人力管理與出勤治理的歸屬。Operations 擁有唯一的權威出勤紀錄；個人、Organization 與 Repository 的查詢及統計均由該紀錄推導。
 

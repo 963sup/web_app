@@ -50,17 +50,17 @@ it('settles completed attendance, rejects premature payment, and pays only once'
   )
   const attendance = clockOut(clockIn('at', 'o', 'a', 's', 'r', 10), 28800010)
   const source: CompensationStore = {
-    grade: async () => grade,
+    grade: () => Promise.resolve(grade),
     createGrade: () => {},
-    load: async () => compensation,
+    load: () => Promise.resolve(compensation),
     create: () => {},
     save: () => {},
-    versions: async () => [compensation],
-    attendance: async () => attendance,
+    versions: () => Promise.resolve([compensation]),
+    attendance: () => Promise.resolve(attendance),
   }
   let settlement: Settlement | null = null
   const store = {
-    load: async () => settlement,
+    load: () => Promise.resolve(settlement),
     create: (v: Settlement) => {
       settlement = v
     },
@@ -76,8 +76,8 @@ it('settles completed attendance, rejects premature payment, and pays only once'
   ])
   const transactions = new Map<string, Parameters<WalletStore['record']>[0]>()
   const walletStore: WalletStore = {
-    load: async (id) => balances.get(id) ?? null,
-    loadTransaction: async (id) => transactions.get(id) ?? null,
+    load: (id) => Promise.resolve(balances.get(id) ?? null),
+    loadTransaction: (id) => Promise.resolve(transactions.get(id) ?? null),
     create: (v) => {
       balances.set(v.id, v)
     },
@@ -91,16 +91,16 @@ it('settles completed attendance, rejects premature payment, and pays only once'
   const manager = settlementOperations(
     store,
     walletStore,
-    async () => true,
-    async () => true,
+    () => Promise.resolve(true),
+    () => Promise.resolve(true),
     'manager',
     source,
   )
   const owner = settlementOperations(
     store,
     walletStore,
-    async () => true,
-    async () => true,
+    () => Promise.resolve(true),
+    () => Promise.resolve(true),
     'owner',
     source,
   )

@@ -17,7 +17,3 @@ export function jobGrade(input: Omit<JobGrade, 'archived'>): JobGrade {
     throw Error('Invalid job grade')
   return { ...input, code: input.code.trim(), archived: false }
 }
-
-export function archiveJobGrade(grade: JobGrade): JobGrade {
-  return { ...grade, archived: true }
-}

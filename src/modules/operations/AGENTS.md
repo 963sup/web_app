@@ -3,17 +3,17 @@
 ## Registry
 
 - Purpose: Own contribution assets, salary bands, attendance and operational documents.
-- Owns: wallet, transaction, salary-band, attendance, document.
-- Decides: issuance, transfer, salary-band, attendance, document.
+- Owns: wallet, transaction, salary-band, attendance, document, job-grade, compensation, settlement.
+- Decides: issuance, transfer, salary-band, attendance, document, compensation, settlement.
 - Consumes: organization/access.ports.
 
 ## Data Ownership
 
-Finance, Workforce and Information are logical areas in one context. See SPEC.md. Wallet persistence owns operationsWallets and operationsTransactions. Salary bands own operationsSalaryBands; only active organization owners may set, get or list through the authenticated Web entry. Wallet has no public entry. Document owns operationsDocuments and operationsDocumentRevisions; immutable revisions and current pointer commit atomically. No public Document entry until actual scope and actor authorization are confirmed.
+Finance, Workforce and Information are logical areas in one context. See SPEC.md. Wallet persistence owns operationsWallets and operationsTransactions. Salary bands own operationsSalaryBands; active organization owners may query current bands; changes require independent owner approval through workforce operations. Versions are stored in operationsSalaryBandVersions. Job grades, compensation and settlements own operationsJobGrades, operationsCompensations and operationsSettlements. Settlement payment is exposed through workforce operations; general wallet funding is not exposed. Document owns operationsDocuments and operationsDocumentRevisions; immutable revisions and current pointer commit atomically. No public Document entry until actual scope and actor authorization are confirmed.
 
 ## Vocabulary & Invariants
 
-Follow SPEC.md. Reuse existing account, organization, enterprise and repository identities. Domain transitions are pure; Wallet operations enforce unique owner keys, replay protection and atomic persistence through Firestore transactions. Issuance uses the verified active Account and server-only WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID, recording the actor atomically. Other wallet operations still require actual actor-bound authorization and owner eligibility before exposure. Attendance uses operationsAttendances and operationsActiveAttendances with atomic account-wide uniqueness; actual repository and membership authorization must be supplied before public exposure. First authorized issuance initializes the Platform Wallet atomically if absent.
+Follow SPEC.md. Reuse existing account, organization, enterprise and repository identities. Domain transitions are pure; Wallet operations enforce unique owner keys, replay protection and atomic persistence through Firestore transactions. Issuance uses the verified active Account and server-only WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID, recording the actor atomically. Other wallet operations still require actual actor-bound authorization and owner eligibility before exposure. Attendance uses operationsAttendances and operationsActiveAttendances with atomic account-wide uniqueness; the authenticated workforce entry verifies membership and repository write access for clock-in and transfer. First authorized issuance initializes the Platform Wallet atomically if absent.
 
 ## Rejected Transitions
 
