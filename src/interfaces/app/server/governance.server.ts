@@ -12,7 +12,6 @@ import {
   isEligibleAccount,
 } from '../../../modules/identity/application/identity-account.services'
 import { createUserDirectory } from '../../../modules/identity/application/identity-directory.services'
-import type { IdentitySessionPort } from '../../../modules/identity/ports/identity-session.ports'
 import { handleOperationsGovernance } from '../../../modules/operations/adapters/operations-governance.inbound'
 import type { AttendanceInput } from '../../../modules/operations/ports/operations-attendance.ports'
 import type { ResourceInput } from '../../../modules/operations/ports/operations-resources-input.ports'
@@ -21,29 +20,9 @@ import { handleOrganizationGovernance } from '../../../modules/organization/adap
 import { accessQuery } from '../../../modules/organization/application/organization-access.queries'
 import type { Input } from '../../../modules/organization/application/organization-govern.commands'
 import { login } from '../../../modules/organization/domain/organization-login.value-objects'
-import { resolvePrincipal } from '../../../platform/session/principal.server'
-import { digest, issue, recentActor } from '../../../platform/session/session.server'
-import type { SessionStore } from '../../../platform/session/store.port'
+import { digest } from '../../../platform/session/session.server'
 import { authorizeRequest } from './request.server'
-import { withIdentity } from './root.server'
-
-function sessionPort(store: SessionStore): IdentitySessionPort {
-  return {
-    async list(userId, nowMs) {
-      const entries = await store.list(userId)
-      return entries.map((e) => ({
-        key: e.key,
-        issuedAtMs: e.value.issuedAtMs,
-        expiresAtMs: e.value.expiresAtMs,
-        active: Boolean(resolvePrincipal(e.value, nowMs)),
-      }))
-    },
-    issue: (userId, nowMs) => issue(store, userId, nowMs),
-    revoke: (key) => store.revoke(key),
-    recentActor: (key, nowMs) => recentActor(store, key, nowMs),
-    digest,
-  }
-}
+import { withIdentity, sessionPort } from './root.server'
 
 // Trusted operations only. No public route accepts status changes.
 export async function changeStatus(userId: string, status: 'active' | 'suspended') {

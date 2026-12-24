@@ -10,9 +10,9 @@ import { Resources } from '../../modules/operations/presentation/operations-reso
 import { OrganizationGovernancePanel } from '../../modules/organization/presentation/organization-governance.components'
 import { title } from '../app/i18n/generated/messages.js'
 import { callWorkspace } from '../app/workspace-api'
-import { HomeSummaryBar } from '../components/home-summary'
-import type { HomeSummary } from '../components/home-summary'
-import { useWorkspace } from '../hooks/use-workspace'
+import { HomeSummaryBar } from './-home-summary'
+import type { HomeSummary } from './-home-summary'
+import { useWorkspace } from './-use-workspace'
 
 const loginProof = createClientOnlyFn(async (provider: LoginProvider, used?: ReadonlySet<string>) =>
   (await import('../app/bootstrap.client')).loginProof(provider, used),

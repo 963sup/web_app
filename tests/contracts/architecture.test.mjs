@@ -95,7 +95,10 @@ await test('paths and ownership fail closed', () => {
     'src/composition/client/identity.client.ts',
     'src/interfaces/app/server/admin.client.ts',
     'src/interfaces/styles/other.css',
-    'src/interfaces/components/ui/data.server.ts',
+    'src/interfaces/routes/-ui/data.server.ts',
+    'src/interfaces/components/shell.tsx',
+    'src/interfaces/hooks/use-items.ts',
+    'src/interfaces/components/ui/button.tsx',
     'src/shared/helpers/date.ts',
     'tests/contracts/missing.test.mjs',
     'tests/e2e/home.test.ts',
@@ -159,8 +162,8 @@ await test('paths and ownership fail closed', () => {
     'tests/e2e/cart/checkout.spec.ts',
     'tests/unit/orders/place.test.ts',
     'src/modules/orders/AGENTS.md',
-    'src/interfaces/components/shell.tsx',
-    'src/interfaces/hooks/use-items.ts',
+    'src/interfaces/routes/-shell.tsx',
+    'src/interfaces/routes/-use-items.ts',
     'src/platform/request/context.contract.ts',
     'src/platform/session/store.port.ts',
     'src/platform/authorization/gate.server.ts',
@@ -170,7 +173,7 @@ await test('paths and ownership fail closed', () => {
     'src/platform/storage/blob.contract.ts',
     'src/platform/storage/blob.port.ts',
     'src/platform/storage/policy.server.ts',
-    'src/interfaces/components/ui/button.tsx',
+    'src/interfaces/routes/-ui/button.tsx',
     'src/interfaces/routes/$id.tsx',
   ]) {
     assert.equal(allowed(path, registry), true, path)
@@ -276,7 +279,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [adapter, context, null],
     ['interfaces/app/start', context, null],
     ['interfaces/app/guard.server', gate, 'platform-public'],
-    ['interfaces/components/ui/header', context, 'presentation-only'],
+    ['interfaces/routes/-ui/header', context, 'presentation-only'],
     ['shared/kernel/id', context, 'shared-boundary'],
     ['interfaces/app/server/access.server', gate, null],
     [gate, context, null],
@@ -300,15 +303,15 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['infrastructure/firebase/storage.server', 'platform/storage/blob.port', null],
     ['interfaces/routes/index', 'interfaces/app/bootstrap.client', null],
     ['interfaces/app/bootstrap.client', 'interfaces/app/server/start.server', 'server-only'],
-    ['interfaces/hooks/use-items', contract, 'presentation-only'],
+    ['interfaces/routes/-use-items', contract, 'presentation-only'],
     ['interfaces/app/start.client', 'infrastructure/firebase/admin.server', 'client-wiring'],
     ['interfaces/app/start.client', 'infrastructure/line/liff.client', null],
     ['interfaces/app/server/start.server', 'interfaces/app/start.client', 'server-wiring'],
     ['shared/primitives/token', 'shared/kernel/id', 'primitive-isolation'],
     ['shared/kernel/id', 'shared/primitives/value', null],
-    ['interfaces/components/ui/card', 'interfaces/components/list', 'ui-isolation'],
+    ['interfaces/routes/-ui/card', 'interfaces/routes/-list', 'ui-isolation'],
     ['interfaces/app/view', 'interfaces/routes/details', 'route-direction'],
-    ['interfaces/components/ui/card', 'interfaces/components/ui/button', null],
+    ['interfaces/routes/-ui/card', 'interfaces/routes/-ui/button', null],
     ['infrastructure/telegram/bridge.client', 'grammy', 'bot-server-only'],
     ['infrastructure/line/liff.client', '@line/bot-sdk', 'bot-server-only'],
     ['infrastructure/line/bot.server', '@line/liff', 'liff-client-only'],
@@ -350,7 +353,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [command, contract, null],
     [command, 'modules/catalog/ports/catalog-other.ports', 'context-orders'],
     [command, 'modules/catalog/domain/catalog-price-changed.events', null],
-    ['interfaces/components/button', 'interfaces/routes/details', 'presentation-only'],
+    ['interfaces/routes/-button', 'interfaces/routes/details', 'presentation-only'],
     ['interfaces/routes/index', port, 'interfaces-boundary'],
     ['interfaces/app/start', 'modules/orders/application/orders-cart.dtos', 'routes-only-modules'],
     ['interfaces/app/start', uiComp, 'routes-only-modules'],
@@ -554,7 +557,7 @@ await test('transitive isolation survives removal of direct boundary rules', (t)
     'interfaces/app/module-relay',
     "export {schema} from '../../modules/orders/presentation/orders-card.schemas'",
   )
-  put('interfaces/components/card', "export {schema} from '../app/module-relay'")
+  put('interfaces/routes/-card', "export {schema} from '../app/module-relay'")
   assert.ok(run('routes-only-modules').includes('routes-only-presentation-reach'))
 })
 

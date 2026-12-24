@@ -83,8 +83,8 @@ export function boundaries(registry = contexts) {
       path: '^src/(?:interfaces/app/[^/]+[.]client[.]ts$|infrastructure/.*[.]client[.])',
     }),
     rule('primitive-isolation', '^src/shared/primitives/', { path: '^src/shared/kernel/' }),
-    rule('ui-isolation', '^src/interfaces/components/ui/', {
-      path: '^src/interfaces/(?!components/ui/)',
+    rule('ui-isolation', '^src/interfaces/routes/-ui/', {
+      path: '^src/interfaces/(?!routes/-ui/)',
     }),
     rule('route-direction', '^src/interfaces/(?!routes/)', {
       path: '^src/(?:interfaces/routes/|router[.]tsx|routeTree[.]gen[.]ts)',
@@ -106,8 +106,8 @@ export function boundaries(registry = contexts) {
       '^src/modules/([^/]+)/(?:ports/[^/]+[.]ports[.]ts$|application/[^/]+[.]dtos[.]ts$|domain/[^/]+[.]events[.]ts$)',
       { path: '^src/modules/(?!$1/)' },
     ),
-    rule('presentation-only', '^src/interfaces/(?:components|hooks)/', {
-      path: '^src/(?:modules|platform|infrastructure|interfaces/(?:routes|app/server)/|interfaces/app/[^/]+[.]client[.]ts$)',
+    rule('presentation-only', '^src/interfaces/routes/-', {
+      path: '^src/(?:modules|platform|infrastructure|interfaces/(?:routes/(?!-)|app/server/)|interfaces/app/[^/]+[.]client[.]ts$)',
     }),
     rule(
       'thin-client',
@@ -122,10 +122,10 @@ export function boundaries(registry = contexts) {
     rule('ui-contract', '^src/(?:interfaces/(?!app/server/)|modules/[^/]+/presentation/)', {
       path: '^src/modules/[^/]+/domain/.*[.]events[.]ts$',
     }),
-    rule('routes-only-modules', '^src/interfaces/(?!routes/|app/server/)', {
+    rule('routes-only-modules', '^src/interfaces/(?!routes/(?!-)|app/server/)', {
       path: '^src/modules/',
     }),
-    rule('routes-only-presentation-reach', '^src/interfaces/(?!routes/)', {
+    rule('routes-only-presentation-reach', '^src/interfaces/(?!routes/(?!-))', {
       reachable: true,
       path: '^src/modules/[^/]+/presentation/',
     }),

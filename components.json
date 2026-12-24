@@ -12,11 +12,11 @@
   "iconLibrary": "lucide",
   "rtl": false,
   "aliases": {
-    "components": "@/interfaces/components",
-    "utils": "@/interfaces/components/ui/utils",
-    "ui": "@/interfaces/components/ui",
-    "lib": "@/interfaces/components/ui",
-    "hooks": "@/interfaces/hooks"
+    "components": "@/interfaces/routes/-ui",
+    "utils": "@/interfaces/routes/-ui/utils",
+    "ui": "@/interfaces/routes/-ui",
+    "lib": "@/interfaces/routes/-ui",
+    "hooks": "@/interfaces/routes/-ui"
   },
   "menuColor": "default",
   "menuAccent": "subtle",

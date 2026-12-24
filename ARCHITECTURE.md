@@ -146,6 +146,7 @@ src/
     tenancy/                       # 預留，僅規範
   interfaces/
     routes/
+      -ui/
     app/
       bootstrap.client.ts
       entry.server.ts
@@ -157,9 +158,6 @@ src/
         {identity,governance,workspace,notifications,bot,bot-command,provider}.server.ts
       i18n/generated/              # 自動生成，禁止手改
       styles/
-    components/
-      ui/
-    hooks/
   infrastructure/
     config/
     firebase/
@@ -375,7 +373,7 @@ orders: {
 
 ### 前端、間接相依與動態載入限制
 
-- **前端邊界**：UI 介面層中**僅有 `interfaces/routes/`** 可直接引用 `src/modules/`（僅保留薄路由轉接，透過 slot／callback 組合多個模組的 `presentation/` 與 `*.dtos.ts`）；所有單模組頁面與表單畫面一律收斂至 `modules/<module>/presentation/`；`interfaces/app`（不含 `app/server/`）、`interfaces/components`、`interfaces/hooks` 禁止直接引用 `src/modules/`，且 `interfaces/routes/` 以外皆禁止直接或間接抵達 `modules/*/presentation/`（`interfaces/features/` 與 `src/composition/` 已廢除）。`modules/<module>/presentation/` 彼此完全禁止互引，僅允許引用本模組的 `presentation/`、本模組 `application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達其他模組、`domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。`components/` 與 `hooks/` 僅接受呈現資料或回呼；`components/ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
+- **前端邊界**：UI 介面層中**僅有 `interfaces/routes/`** 可直接引用 `src/modules/`（僅保留薄路由轉接，透過 slot／callback 組合多個模組的 `presentation/` 與 `*.dtos.ts`）；所有單模組頁面與表單畫面一律收斂至 `modules/<module>/presentation/`；`interfaces/app`（不含 `app/server/`）、`interfaces/routes/-*` 禁止直接引用 `src/modules/`，且 `interfaces/routes/` 以外皆禁止直接或間接抵達 `modules/*/presentation/`（`interfaces/components/`、`interfaces/hooks/`、`interfaces/features/` 與 `src/composition/` 已廢除）。`modules/<module>/presentation/` 彼此完全禁止互引，僅允許引用本模組的 `presentation/`、本模組 `application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達其他模組、`domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。路由輔助檔 `routes/-*.tsx` 與 `routes/-*.ts` 僅接受呈現資料或回呼；`routes/-ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
 - **Shared 門檻**：`src/shared/` 每個檔案須至少有 2 個獨立直接消費方（同一模組或同一技術層多檔僅計 1 次），且相依路徑不可離開 `shared/`。
 - **瀏覽器隔離**：`interfaces/app/*.client.ts`、`modules/*/presentation/` 與 `interfaces` 中的 client 模組不可直接或經中介抵達任何 `.server.ts`。
 - **跨模組契約**：`modules/A` 僅可引用已登錄 `consumes` 的 `modules/B` `*.ports.ts` 與 `*.events.ts`；消費者在內部轉換外部契約，禁止在自己的 `*.ports.ts`、`*.dtos.ts` 或 `*.events.ts` 轉匯其他模組的契約。

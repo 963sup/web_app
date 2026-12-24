@@ -6,32 +6,11 @@ import {
   resolveActiveBotAccount,
 } from '../../../modules/identity/application/identity-account.services'
 import type { Action, VerifiedProof } from '../../../modules/identity/ports/identity-exchange.ports'
-import type { IdentitySessionPort } from '../../../modules/identity/ports/identity-session.ports'
 import { handleOperationsBotAttendance } from '../../../modules/operations/adapters/operations-governance.inbound'
 import { accessQuery } from '../../../modules/organization/application/organization-access.queries'
-import { resolvePrincipal } from '../../../platform/session/principal.server'
-import { digest, issue, recentActor } from '../../../platform/session/session.server'
-import type { SessionStore } from '../../../platform/session/store.port'
+import { digest } from '../../../platform/session/session.server'
 import { authorizeRequest } from './request.server'
-import { withIdentity } from './root.server'
-
-function sessionPort(store: SessionStore): IdentitySessionPort {
-  return {
-    async list(userId, nowMs) {
-      const entries = await store.list(userId)
-      return entries.map((e) => ({
-        key: e.key,
-        issuedAtMs: e.value.issuedAtMs,
-        expiresAtMs: e.value.expiresAtMs,
-        active: Boolean(resolvePrincipal(e.value, nowMs)),
-      }))
-    },
-    issue: (userId, nowMs) => issue(store, userId, nowMs),
-    revoke: (key) => store.revoke(key),
-    recentActor: (key, nowMs) => recentActor(store, key, nowMs),
-    digest,
-  }
-}
+import { withIdentity, sessionPort } from './root.server'
 
 export async function exchange(action: Action, input: VerifiedProof, previous: string | null) {
   return withIdentity((accounts, store) =>

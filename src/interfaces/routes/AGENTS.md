@@ -6,6 +6,7 @@ Flat TanStack Router file-based route definitions (`__root.tsx`, `index.tsx`, `$
 
 ## Rules
 
+- Keep cross-module layout helpers in `-*.tsx` and `-*.ts` files ignored by the router; they must not import modules, server code, or route definitions. Keep portable UI primitives in `-ui/`. Do not create `interfaces/components/` or `interfaces/hooks/`. Keep module-specific hooks and components in the owning module presentation layer.
 - Keep route filenames flat and compliant with TanStack Router naming conventions.
 - Keep route files thin: parse route params/search inputs, call workspace/server loaders, mount `Shell`, and compose one or more modules' `presentation/` views via props/slots (`routes/` is the only directory in `src/interfaces/` permitted to import `src/modules/`).
 - Place all single-module page bodies, forms, and interactive views in `src/modules/<module>/presentation/<module>-<name>.components.tsx` rather than inlining them in route files.

@@ -124,7 +124,6 @@ export const infrastructure = {
 }
 // Each fixed directory declares the filenames it owns. Dynamic segments stay local.
 const sharedAreas = ['kernel', 'primitives']
-const hook = 'use-' + slug + '[.]ts'
 const component = name + '[.]tsx?'
 const interfaces = {
   routes: '(?:__root|[a-z0-9_$-]+(?:[.][a-z0-9_$-]+)*)[.]tsx?',
@@ -133,9 +132,7 @@ const interfaces = {
   'app/styles': name + '[.]css',
   'app/i18n':
     'generated/(?:[.](?:gitignore|prettierignore)|README[.]md|messages/package[.]json|(?:messages|registry|runtime|server|messages/[a-zA-Z0-9_-]+)(?:[.]d[.]ts|[.]js))',
-  components: component,
-  'components/ui': '(?:' + component + '|utils[.]ts)',
-  hooks: hook,
+  'routes/-ui': '(?:' + component + '|utils[.]ts)',
 }
 const areaPaths = (areas) =>
   '(?:' +

@@ -2,7 +2,7 @@
 
 ## Role
 
-Transport and UI boundary (`routes/`, `app/`, `components/`, `hooks/`) that parses inputs, invokes composed server operations, and composes module `presentation/` views across Web, LINE MINI App, and Telegram Mini App.
+Transport and UI boundary (`routes/`, `app/`) that parses inputs, invokes composed server operations, and composes module `presentation/` views across Web, LINE MINI App, and Telegram Mini App.
 
 ## Rules
 
@@ -10,7 +10,7 @@ Transport and UI boundary (`routes/`, `app/`, `components/`, `hooks/`) that pars
 - Delegate all business decisions and authorization to server use cases through narrow composed operations; render allowed actions from returned projections.
 - Validate form inputs for immediate user feedback, while rechecking permissions, pricing, and state transitions in the owning server use case.
 - Place state in its canonical home: URL state in TanStack Router, remote data in TanStack Query, drafts in Form, local interaction in React state, shared transient UI state in Store, and DB only for real local collections.
-- Reuse shared layout/UI primitives in `components/` and generic hooks in `hooks/`; initialize platform SDKs lazily via `app/bootstrap.client.ts`.
+- Keep single-module views in module `presentation/`; compose cross-module layouts in route-local `-*.tsx` helpers and portable UI primitives in `routes/-ui/` ; keep module hooks in module `presentation/` and cross-module route coordination in route-local `-*.ts` helpers; initialize platform SDKs lazily via `app/bootstrap.client.ts`.
 - Follow `components.json` aliases for shadcn/ui components.
 
 ## Must Not

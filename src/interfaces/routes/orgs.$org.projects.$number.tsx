@@ -2,8 +2,8 @@ import { createFileRoute } from '@tanstack/react-router'
 import { ProjectBoard } from '../../modules/project/presentation/project-board.components'
 import type { ProjectView } from '../../modules/project/presentation/project-board.components'
 import { callWorkspace } from '../app/workspace-api'
-import { Shell } from '../components/workspace-shell'
-import { useWorkspace } from '../hooks/use-workspace'
+import { Shell } from './-workspace-shell'
+import { useWorkspace } from './-use-workspace'
 
 export const Route = createFileRoute('/orgs/$org/projects/$number')({ component: OrgProjectPage })
 

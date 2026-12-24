@@ -1,3 +1,7 @@
+import type { IdentitySessionPort } from '../../../modules/identity/ports/identity-session.ports'
+import { resolvePrincipal } from '../../../platform/session/principal.server'
+import { digest, issue, recentActor } from '../../../platform/session/session.server'
+import type { SessionStore } from '../../../platform/session/store.port'
 import { notificationStore } from '../../../modules/notifications/adapters/notifications-notification.outbound'
 import { projectStore } from '../../../modules/project/adapters/project-project.outbound'
 import { discussionStore } from '../../../modules/discussions/adapters/discussions-discussion.outbound'
@@ -98,4 +102,22 @@ export function platformOutbox() {
 
 export function platformStorage(bucketName?: string) {
   return blobStore(getServices().storage(), bucketName)
+}
+
+export function sessionPort(store: SessionStore): IdentitySessionPort {
+  return {
+    async list(userId, nowMs) {
+      const entries = await store.list(userId)
+      return entries.map((e) => ({
+        key: e.key,
+        issuedAtMs: e.value.issuedAtMs,
+        expiresAtMs: e.value.expiresAtMs,
+        active: Boolean(resolvePrincipal(e.value, nowMs)),
+      }))
+    },
+    issue: (userId, nowMs) => issue(store, userId, nowMs),
+    revoke: (key) => store.revoke(key),
+    recentActor: (key, nowMs) => recentActor(store, key, nowMs),
+    digest,
+  }
 }

@@ -13,12 +13,11 @@ import {
   login,
   teamSlug,
 } from '../../../modules/organization/domain/organization-login.value-objects'
-import { exchangeAccount } from '../../../modules/identity/application/identity-exchange.commands'
+import { registerBotAccount } from '../../../modules/identity/application/identity-account.services'
+import { createUserDirectory } from '../../../modules/identity/application/identity-directory.services'
 import { currentAccount } from '../../../modules/identity/application/identity-current-account.queries'
-import { claimHandle, register } from '../../../modules/identity/domain/identity-account.aggregates'
 import { accountId } from '../../../modules/identity/domain/identity-account-id.value-objects'
 import { externalIdentity } from '../../../modules/identity/domain/identity-external-identity.value-objects'
-import { handle } from '../../../shared/primitives/handle'
 import { digest } from '../../../platform/session/session.server'
 import type { BotGroupContext } from '../../../platform/execution/bot.port'
 import { botHelpText, parseBotCommand } from './bot-command.server'
@@ -26,7 +25,6 @@ import { botAccount } from './identity.server'
 import { withIdentity } from './root.server'
 
 const receiptTtlMs = 24 * 60 * 60 * 1000
-const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 type BotMessageInput = {
   provider: 'line' | 'telegram'
@@ -169,71 +167,50 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         }
 
         if (parsed.kind === 'register') {
-          let nextHandle: ReturnType<typeof handle> | null = null
-          if (parsed.handle) {
-            try {
-              nextHandle = handle(parsed.handle)
-            } catch {
-              return '代號格式無效或為保留字，請使用英數字與連字號（例如：註冊 alice）。'
-            }
-          }
-          const repo = await accounts.claim(bindingKey)
-          if (repo.owner) {
-            const existing = await accounts.load(accountId(repo.owner))
-            if (!existing || !currentAccount(existing, repo.owner)) {
-              return '此帳號目前無法使用，請聯絡管理員。'
-            }
-            if (!nextHandle) {
-              return existing.handle
-                ? '你已完成註冊（@' + existing.handle + '）。\n輸入「指令」查看可用功能。'
-                : '你已完成註冊。\n若要設定個人代號，請輸入：註冊 你的代號（例如：註冊 alice）'
-            }
-            if (existing.handle === nextHandle) {
-              return '你已完成註冊（@' + nextHandle + '）。\n輸入「指令」查看可用功能。'
-            }
-            const taken =
-              Boolean(await accounts.resolveHandle(nextHandle)) ||
-              Boolean(await organizations.load(login(nextHandle)))
-            if (taken) {
-              return '代號 @' + nextHandle + ' 已被使用，請換一個代號再試。'
-            }
-            if (existing.handle) accounts.releaseHandle(existing.handle)
-            accounts.claimHandle(nextHandle, 'user', existing.id)
-            accounts.save(claimHandle(existing, accountId(existing.id), nextHandle))
-            return remember(
-              '已更新個人代號為 @' +
-                nextHandle +
-                '\n個人首頁：' +
-                makeUrl(origin, '/' + nextHandle) +
-                '\n輸入「指令」查看可用功能。',
-            )
-          }
-          if (nextHandle) {
-            const taken =
-              Boolean(await accounts.resolveHandle(nextHandle)) ||
-              Boolean(await organizations.load(login(nextHandle)))
-            if (taken) {
-              return (
-                '代號 @' + nextHandle + ' 已被使用，請換一個代號再試（或先輸入「註冊」建立帳號）。'
-              )
-            }
-          }
-          const createdId = await exchangeAccount(repo, 'register', identity, null, now)
-          if (nextHandle) {
-            const id = accountId(createdId)
-            accounts.claimHandle(nextHandle, 'user', createdId)
-            accounts.save(claimHandle(register(id, identity, now), id, nextHandle))
-            return remember(
-              '註冊完成！已建立帳號並設定個人代號 @' +
-                nextHandle +
-                '\n個人首頁：' +
-                makeUrl(origin, '/' + nextHandle) +
-                '\n輸入「指令」查看可用功能。',
-            )
-          }
-          return remember(
-            '註冊完成！已建立並啟用你的帳號。\n可接著輸入「註冊 你的代號」（例如：註冊 alice）設定個人網址代號，或輸入「指令」查看可用功能。',
+          const result = await registerBotAccount(
+            accounts,
+            async (slug) => (await organizations.load(login(slug))) ?? null,
+            identity,
+            bindingKey,
+            parsed.handle,
+            now,
           )
+          switch (result.kind) {
+            case 'invalid':
+              return '代號格式無效或為保留字，請使用英數字與連字號（例如：註冊 alice）。'
+            case 'inactive':
+              return '此帳號目前無法使用，請聯絡管理員。'
+            case 'existing':
+              return result.handle
+                ? '你已完成註冊（@' + result.handle + '）。\n輸入「指令」查看可用功能。'
+                : '你已完成註冊。\n若要設定個人代號，請輸入：註冊 你的代號（例如：註冊 alice）'
+            case 'taken':
+              return (
+                '代號 @' +
+                result.handle +
+                (result.existing
+                  ? ' 已被使用，請換一個代號再試。'
+                  : ' 已被使用，請換一個代號再試（或先輸入「註冊」建立帳號）。')
+              )
+            case 'updated':
+              return remember(
+                '已更新個人代號為 @' +
+                  result.handle +
+                  '\n個人首頁：' +
+                  makeUrl(origin, '/' + result.handle) +
+                  '\n輸入「指令」查看可用功能。',
+              )
+            case 'created':
+              return remember(
+                result.handle
+                  ? '註冊完成！已建立帳號並設定個人代號 @' +
+                      result.handle +
+                      '\n個人首頁：' +
+                      makeUrl(origin, '/' + result.handle) +
+                      '\n輸入「指令」查看可用功能。'
+                  : '註冊完成！已建立並啟用你的帳號。\n可接著輸入「註冊 你的代號」（例如：註冊 alice）設定個人網址代號，或輸入「指令」查看可用功能。',
+              )
+          }
         }
 
         const resolvedActor = await accounts.ownerOf(bindingKey)
@@ -263,42 +240,10 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         const repoAccess = anyRepositoryAccess(repositories, access, actor, enterpriseScope)
         const lookupIssue = issueLookup(issues, repoAccess)
 
-        async function resolveOwner(raw: string) {
-          const trimmed = raw.trim()
-          if (!trimmed) throw Error('Not found')
-          if (uuidRegex.test(trimmed)) {
-            const found = await accounts.load(accountId(trimmed))
-            if (!found || found.status !== 'active') throw Error('Not found')
-            return {
-              kind: 'personal' as const,
-              targetId: found.id,
-              slug: found.handle ?? found.id,
-            }
-          }
-          const normalized = handle(trimmed)
-          const entry = await accounts.resolveHandle(normalized)
-          if (entry) {
-            if (entry.kind === 'user') {
-              const found = await accounts.load(accountId(entry.targetId))
-              if (!found || found.status !== 'active') throw Error('Not found')
-            }
-            return {
-              kind:
-                entry.kind === 'organization' ? ('organization' as const) : ('personal' as const),
-              targetId: entry.targetId,
-              slug: normalized,
-            }
-          }
-          const legacyOrg = await organizations.load(login(normalized))
-          if (legacyOrg) {
-            return {
-              kind: 'organization' as const,
-              targetId: legacyOrg.org,
-              slug: legacyOrg.org,
-            }
-          }
-          throw Error('Not found')
-        }
+        const { resolveOwner } = createUserDirectory(
+          accounts,
+          async (slug) => (await organizations.load(login(slug))) ?? null,
+        )
 
         let cachedCtx: BotGroupContext | null = null
         async function getContext(): Promise<BotGroupContext> {

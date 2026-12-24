@@ -12,6 +12,8 @@ Server-side runtime wiring (`*.server.ts`) inside `interfaces/app/` that binds H
 - Delegate single-module workspace/governance/delivery dispatch and view shaping to `src/modules/<module>/adapters/<module>-*.inbound.ts` using registered `ports/*.ports.ts`; keep `interfaces/app/server/` focused on transaction boundaries, cross-module aggregations, and post-commit event fan-out.
 - Recheck mutable authorization and eligibility facts inside the Firestore write transaction (`withIdentity` / `withPlatform`).
 
+- Treat this directory as a composition boundary, not a business module. Extract existing single-module use cases and dispatch into the owning module before moving transport code; keep only necessary transaction, dependency injection and cross-module orchestration here.
+
 ## Must Not
 
 - Inline single-module domain mutations or query/view assembly here when it belongs in a module's `application/` or `adapters/*.inbound.ts`.

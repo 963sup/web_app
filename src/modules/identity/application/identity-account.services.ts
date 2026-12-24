@@ -1,3 +1,8 @@
+import { handle } from '../../../shared/primitives/handle'
+import { claimHandle, register } from '../domain/identity-account.aggregates'
+import type { Identity } from '../domain/identity-external-identity.value-objects'
+import type { HandleDirectoryStore } from './identity-directory.services'
+import type { OrganizationLookupPort } from '../ports/identity-directory.ports'
 import type { Account } from '../domain/identity-account.aggregates'
 import { accountId } from '../domain/identity-account-id.value-objects'
 import type { AccountId } from '../domain/identity-account-id.value-objects'
@@ -146,4 +151,47 @@ export async function handleAccountSessions(
   if (op === 'end' && !entries.some((e) => e.key === id)) throw Error('Denied')
   for (const e of entries) if (op === 'logoutAll' || id === e.key) sessions.revoke(e.key)
   return { signedOut: op === 'logoutAll' || id === currentKey }
+}
+
+export async function registerBotAccount(
+  accounts: AccountExchangeStore & HandleDirectoryStore,
+  lookupOrganization: OrganizationLookupPort,
+  identity: Identity,
+  bindingKey: string,
+  rawHandle: string | null,
+  now: number,
+) {
+  let nextHandle: ReturnType<typeof handle> | null = null
+  if (rawHandle) {
+    try {
+      nextHandle = handle(rawHandle)
+    } catch {
+      return { kind: 'invalid' } as const
+    }
+  }
+  const repo = await accounts.claim(bindingKey)
+  if (repo.owner) {
+    const existing = await accounts.load(accountId(repo.owner))
+    if (!existing || !currentAccount(existing, repo.owner)) return { kind: 'inactive' } as const
+    if (!nextHandle || existing.handle === nextHandle)
+      return { kind: 'existing', handle: existing.handle } as const
+    if ((await accounts.resolveHandle(nextHandle)) || (await lookupOrganization(nextHandle)))
+      return { kind: 'taken', handle: nextHandle, existing: true } as const
+    if (existing.handle) accounts.releaseHandle(existing.handle)
+    accounts.claimHandle(nextHandle, 'user', existing.id)
+    accounts.save(claimHandle(existing, accountId(existing.id), nextHandle))
+    return { kind: 'updated', handle: nextHandle } as const
+  }
+  if (
+    nextHandle &&
+    ((await accounts.resolveHandle(nextHandle)) || (await lookupOrganization(nextHandle)))
+  )
+    return { kind: 'taken', handle: nextHandle, existing: false } as const
+  const createdId = await exchangeAccount(repo, 'register', identity, null, now)
+  if (nextHandle) {
+    const id = accountId(createdId)
+    accounts.claimHandle(nextHandle, 'user', createdId)
+    accounts.save(claimHandle(register(id, identity, now), id, nextHandle))
+  }
+  return { kind: 'created', handle: nextHandle } as const
 }

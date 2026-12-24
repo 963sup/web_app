@@ -48,7 +48,7 @@ Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 | --- | --- | --- | --- |
 | Modules | `src/modules/<module>/` | Business facts (`owns`), policy decisions (`decides`), aggregates, ports, use cases, adapters, presentation, single-module DI/config, tests | `src/modules/AGENTS.md` |
 | Platform | `src/platform/<capability>/` | Provider-neutral cross-entry runtime mechanisms (`request`, `session`, `authorization`, `execution`, `audit`, `storage`, `tenancy`) | `src/platform/AGENTS.md` |
-| Interfaces | `src/interfaces/` | TanStack routes (sole multi-module UI composer), app entry & server/client runtime wiring (`app/server/`, `app/bootstrap.client.ts`), reusable UI components, hooks, i18n, global styles | `src/interfaces/AGENTS.md` |
+| Interfaces | `src/interfaces/` | TanStack routes (sole multi-module UI composer), app entry & server/client runtime wiring (`app/server/`, `app/bootstrap.client.ts`), route-local cross-module composition helpers, i18n, global styles | `src/interfaces/AGENTS.md` |
 | Infrastructure | `src/infrastructure/<area>/` | External SDKs, config validation, Firebase/LINE/Telegram/HTTP/Redis/Messaging/Observability clients | `src/infrastructure/AGENTS.md` |
 | Shared | `src/shared/{primitives,kernel}/` | Pure values and agreed kernel concepts with `>= 2` independent direct consumers | `src/shared/AGENTS.md` |
 

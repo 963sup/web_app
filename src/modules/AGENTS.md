@@ -17,9 +17,11 @@ Bounded business modules that own authoritative facts (`owns`), policy decisions
   - `tests/<module>-<name>.{unit|integration|contract}.test.ts`
 - Register each decision slug once in `decides`; its `application/<module>-<slug>.commands.ts` and `domain/<module>-<slug>.policies.ts` may each exist at most once.
 - Declare every cross-module dependency in `consumes` using `ports/*.ports` or `domain/*.events` only (never `*.dtos` or any other foreign module file), and translate foreign types at the consumer boundary.
-- Keep `domain/`, `ports/`, and `application/*.dtos.ts` pure; `application/` orchestrates ports and rechecks mutable authorization/freshness facts inside write transactions; `adapters/*.inbound.ts` owns single-module workspace/governance/delivery dispatch via registered `ports/*.ports.ts`; `adapters/*.outbound.ts` owns persistence mapping and snapshot validation; `presentation/` owns all single-module UI views and stays client-safe; `infrastructure/*.di.ts` wires single-module dependencies for `interfaces/app/server/`.
+- Keep `domain/`, `ports/`, and `application/*.dtos.ts` pure; `application/` orchestrates ports and rechecks mutable authorization/freshness facts inside write transactions; `adapters/*.inbound.ts` owns single-module workspace/governance/delivery dispatch via registered `ports/*.ports.ts`; `adapters/*.outbound.ts` owns persistence mapping and snapshot validation; `presentation/` owns all single-module UI views, components, hooks, query options, and schemas and stays client-safe; `infrastructure/*.di.ts` wires single-module dependencies for `interfaces/app/server/`.
 - Every activated module must include `AGENTS.md` with sections: `Registry`, `Data Ownership`, `Vocabulary & Invariants`, `Rejected Transitions`, and `Verification`.
 - Instantiate only layers required by the vertical slice; test each rejected transition and boundary threshold against independent expected outcomes.
+
+- Move single-module business orchestration out of `interfaces/app/server/` into the owning module application or inbound adapter; retain only cross-module composition, transaction wiring and transport-specific concerns at the interface boundary. Routes compose module views and invoke narrow operations, not business rules.
 
 ## Must Not
 
