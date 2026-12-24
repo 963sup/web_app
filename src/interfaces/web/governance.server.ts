@@ -3,7 +3,10 @@ import {
   salaryBandVersions,
 } from '../../modules/operations/adapters/operations-salary-band-version.outbound'
 import { salaryBandVersionOperations } from '../../modules/operations/application/operations-salary-band-version.services'
-import { attendances } from '../../modules/operations/adapters/operations-attendance.outbound'
+import {
+  attendanceLocations,
+  attendances,
+} from '../../modules/operations/adapters/operations-attendance.outbound'
 import { attendanceOperations } from '../../modules/operations/application/operations-attendance.services'
 import { anyRepositoryAccess } from '../../modules/collaboration/application/collaboration-repository.queries'
 import {
@@ -317,6 +320,9 @@ export async function workforceOperation(token: string, input: unknown) {
             .filter((entry) => !settlementRows.some((record) => record.attendanceId === entry.id))
             .map((entry) => ({ ...entry, label: memberLabel(entry.accountId) })),
           members,
+          activeLocationPolicy: active
+            ? await attendanceLocations(db, tx).policy(active.segments.at(-1)!.repositoryId)
+            : null,
           attendance: active
             ? { organizationId: active.organizationId, clockInAt: active.clockInAt }
             : null,
@@ -373,6 +379,23 @@ export async function workforceOperation(token: string, input: unknown) {
           now,
         )
       }
+      case 'locationPolicy':
+      case 'configureLocationPolicy': {
+        const org = access.scope(str('organizationId'))
+        const repoAccess = anyRepositoryAccess(
+          catalog(db, tx),
+          access,
+          actor,
+          scopeQuery(groups(db, tx), access),
+        )
+        const target = await repoAccess('organization', org, str('repositoryName'))
+        if (target.permission === 'read' || !(await access.membership(org, actor)))
+          throw Error('Denied')
+        const locations = attendanceLocations(db, tx)
+        if (row.action === 'locationPolicy') return locations.policy(target.repositoryId)
+        if ((await access.role(org, actor)) !== 'owner') throw Error('Denied')
+        return locations.configure(target.repositoryId, row.policy)
+      }
       case 'clockIn':
       case 'transferAttendance':
       case 'clockOut': {
@@ -400,12 +423,22 @@ export async function workforceOperation(token: string, input: unknown) {
             target.permission !== 'read'
           )
         })
-        if (row.action === 'clockOut') return operations.clockOut(now)
+        const repositoryId =
+          row.action === 'clockOut' ? current?.segments.at(-1)?.repositoryId : target?.repositoryId
+        if (!repositoryId) throw Error('Denied')
+        const locations = attendanceLocations(db, tx)
+        const policy = await locations.policy(repositoryId)
+        const evidence = locations.verify(policy, row.location, now)
+        if (row.action === 'clockOut') {
+          const result = await operations.clockOut(now)
+          locations.record(result.id, 'clockOut', repositoryId, now, policy, evidence)
+          return result
+        }
         if (!target) throw Error('Denied')
         if (row.action === 'clockIn') {
           const membershipRevision = await access.membership(org, actor)
           if (!membershipRevision) throw Error('Denied')
-          return operations.clockIn(
+          const result = await operations.clockIn(
             crypto.randomUUID(),
             org,
             crypto.randomUUID(),
@@ -413,8 +446,12 @@ export async function workforceOperation(token: string, input: unknown) {
             now,
             membershipRevision,
           )
+          locations.record(result.id, 'clockIn', repositoryId, now, policy, evidence)
+          return result
         }
-        return operations.transfer(crypto.randomUUID(), target.repositoryId, now)
+        const result = await operations.transfer(crypto.randomUUID(), target.repositoryId, now)
+        locations.record(result.id, 'transferAttendance', repositoryId, now, policy, evidence)
+        return result
       }
       case 'createGrade':
         return compensation.createGrade({

@@ -22,3 +22,5 @@ Reject non-platform issuance destinations, invalid amounts, overdrafts, overlapp
 ## Verification
 
 Run pnpm check:architecture and pnpm check. Exercise domain counterexamples in tests/unit/operations.test.ts.
+
+Attendance location policies are repository-scoped and owner-managed. Unconfigured repositories are unrestricted; configured location-required or geofence-required events require fresh device evidence and server-side accuracy/distance validation. Evidence and attendance transitions commit atomically. No continuous tracking; coordinates are not exposed in ordinary workforce views.

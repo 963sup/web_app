@@ -64,10 +64,19 @@ function formatFieldDisplay(field: ProjectFieldView, value: string | number | un
 export function ProjectBoard({
   data,
   onMutate,
+  repositories,
+  loadIssues,
 }: {
   data: ProjectView
+  repositories: ReadonlyArray<{ owner: string; name: string }>
+  loadIssues: (owner: string, repo: string) => Promise<Array<{ number: number; title: string }>>
   onMutate: (payload: Record<string, unknown>, op?: string) => Promise<void>
 }) {
+  const [adding, setAdding] = useState<'draft' | 'issue' | null>(null)
+  const [external, setExternal] = useState(false)
+  const [repoIndex, setRepoIndex] = useState('')
+  const [issueChoices, setIssueChoices] = useState<Array<{ number: number; title: string }>>([])
+  const [fieldKind, setFieldKind] = useState('single_select')
   const [viewMode, setViewMode] = useState<'board' | 'table'>('board')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
@@ -146,65 +155,158 @@ export function ProjectBoard({
       </div>
 
       {data.canWrite && (
-        <div className="grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-2">
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const form = e.currentTarget
-              void mutate({ action: 'addDraft', title: formValue(form, 'title') })
-              form.reset()
-            }}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            aria-pressed={adding === 'draft'}
+            onClick={() => setAdding(adding === 'draft' ? null : 'draft')}
           >
-            <Input
-              name="title"
-              required
-              maxLength={120}
-              placeholder="新增草稿項目"
-              className="min-w-0 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
-            />
-            <Button
-              type="submit"
-              disabled={busy}
-              className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
-            >
-              加入
-            </Button>
-          </form>
-          <form
-            className="flex flex-wrap gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const form = e.currentTarget
-              const ref = formValue(form, 'ref')
-              const match = /^([^/\s]+)\/([^#\s]+)#(\d+)$/.exec(ref)
-              if (!match) {
-                setNote('請使用格式：owner/repo#1')
-                return
-              }
-              void mutate({
-                action: 'addIssue',
-                issueOwner: match[1],
-                issueRepo: match[2],
-                issueNumber: Number(match[3]),
-              })
-              form.reset()
-            }}
+            新增草稿
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            aria-pressed={adding === 'issue'}
+            onClick={() => setAdding(adding === 'issue' ? null : 'issue')}
           >
-            <Input
-              name="ref"
-              required
-              placeholder="連結議題（owner/repo#1）"
-              className="min-w-0 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
-            />
-            <Button
-              type="submit"
-              disabled={busy}
-              className="rounded bg-secondary px-3 py-1.5 text-sm text-foreground hover:bg-accent"
+            連結既有議題
+          </Button>
+        </div>
+      )}
+      {data.canWrite && adding && (
+        <div className="grid gap-3 rounded-xl border border-border bg-card p-4">
+          {adding === 'draft' && (
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const form = e.currentTarget
+                void mutate({ action: 'addDraft', title: formValue(form, 'title') })
+                form.reset()
+              }}
             >
-              連結議題
-            </Button>
-          </form>
+              <Input
+                name="title"
+                required
+                maxLength={120}
+                placeholder="新增草稿項目"
+                className="min-w-0 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
+              />
+              <Button
+                type="submit"
+                disabled={busy}
+                className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
+              >
+                加入
+              </Button>
+            </form>
+          )}
+          {adding === 'issue' && (
+            <form
+              className="grid gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const form = e.currentTarget
+                if (external) {
+                  const match = /^([^/\s]+)\/([^#\s]+)#(\d+)$/.exec(formValue(form, 'externalRef'))
+                  if (!match) {
+                    setNote('請使用 owner/repo#編號')
+                    return
+                  }
+                  void mutate({
+                    action: 'addIssue',
+                    issueOwner: match[1],
+                    issueRepo: match[2],
+                    issueNumber: Number(match[3]),
+                  })
+                  return
+                }
+                const chosen = repoIndex ? repositories[Number(repoIndex)] : undefined
+                const number = Number(formValue(form, 'issueNumber'))
+                if (!chosen || !issueChoices.some((issue) => issue.number === number)) return
+                void mutate({
+                  action: 'addIssue',
+                  issueOwner: chosen.owner,
+                  issueRepo: chosen.name,
+                  issueNumber: number,
+                })
+                form.reset()
+              }}
+            >
+              <Button type="button" variant="ghost" onClick={() => setExternal((value) => !value)}>
+                {external ? '選擇目前範圍儲存庫' : '連結其他儲存庫'}
+              </Button>
+              {external ? (
+                <Input name="externalRef" required placeholder="owner/repo#編號" />
+              ) : (
+                <>
+                  <NativeSelect
+                    aria-label="選擇儲存庫"
+                    value={repoIndex}
+                    disabled={busy}
+                    onChange={async (event) => {
+                      const index = event.target.value
+                      setRepoIndex(index)
+                      setIssueChoices([])
+                      if (!index) return
+                      const chosen = repositories[Number(index)]
+                      setBusy(true)
+                      try {
+                        setIssueChoices(await loadIssues(chosen.owner, chosen.name))
+                      } catch {
+                        setNote('無法載入議題。')
+                      } finally {
+                        setBusy(false)
+                      }
+                    }}
+                    className="w-full"
+                  >
+                    <NativeSelectOption value="">選擇儲存庫</NativeSelectOption>
+                    {repositories.map((repo, index) => (
+                      <NativeSelectOption key={repo.owner + '/' + repo.name} value={String(index)}>
+                        {repo.owner}/{repo.name}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                  <NativeSelect
+                    key={repoIndex}
+                    name="issueNumber"
+                    aria-label="選擇議題"
+                    required
+                    defaultValue=""
+                    disabled={busy || !issueChoices.length}
+                    className="w-full"
+                  >
+                    <NativeSelectOption value="">選擇議題</NativeSelectOption>
+                    {issueChoices
+                      .filter(
+                        (issue) =>
+                          !data.items.some(
+                            (item) =>
+                              item.issueRef?.ownerHandle ===
+                                repositories[Number(repoIndex)]?.owner &&
+                              item.issueRef.repo === repositories[Number(repoIndex)]?.name &&
+                              item.issueRef.number === issue.number,
+                          ),
+                      )
+                      .map((issue) => (
+                        <NativeSelectOption key={issue.number} value={issue.number}>
+                          #{issue.number} {issue.title}
+                        </NativeSelectOption>
+                      ))}
+                  </NativeSelect>
+                </>
+              )}
+              <Button
+                type="submit"
+                disabled={busy}
+                className="rounded bg-secondary px-3 py-1.5 text-sm text-foreground hover:bg-accent"
+              >
+                連結議題
+              </Button>
+            </form>
+          )}
         </div>
       )}
 
@@ -246,7 +348,8 @@ export function ProjectBoard({
               />
               <NativeSelect
                 name="fieldKind"
-                defaultValue="single_select"
+                value={fieldKind}
+                onChange={(event) => setFieldKind(event.target.value)}
                 className="rounded border border-border bg-background px-2 py-1"
               >
                 <NativeSelectOption value="single_select">單選</NativeSelectOption>
@@ -255,11 +358,13 @@ export function ProjectBoard({
                 <NativeSelectOption value="number">數字</NativeSelectOption>
                 <NativeSelectOption value="date">日期</NativeSelectOption>
               </NativeSelect>
-              <Input
-                name="options"
-                placeholder="單選初始選項（逗號分隔）"
-                className="min-w-36 flex-1 rounded border border-border bg-background px-2.5 py-1"
-              />
+              {fieldKind === 'single_select' && (
+                <Input
+                  name="options"
+                  placeholder="單選初始選項（逗號分隔）"
+                  className="min-w-36 flex-1 rounded border border-border bg-background px-2.5 py-1"
+                />
+              )}
               <Button
                 type="submit"
                 disabled={busy}

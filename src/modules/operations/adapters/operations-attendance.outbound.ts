@@ -1,6 +1,15 @@
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
-import { clockIn, transferAttendance } from '../domain/operations-attendance.aggregates'
-import type { Attendance } from '../domain/operations-attendance.aggregates'
+import {
+  clockIn,
+  transferAttendance,
+  validateLocationPolicy,
+  verifyAttendanceLocation,
+} from '../domain/operations-attendance.aggregates'
+import type {
+  Attendance,
+  LocationEvidence,
+  LocationPolicy,
+} from '../domain/operations-attendance.aggregates'
 import type { AttendanceStore } from '../ports/operations-attendance.ports'
 
 export function attendances(db: Database, tx: Transaction): AttendanceStore {
@@ -59,5 +68,41 @@ export function attendances(db: Database, tx: Transaction): AttendanceStore {
       tx.set(records.doc(key(attendance.id)), attendance)
       if (attendance.clockOutAt !== undefined) tx.delete(active.doc(key(attendance.accountId)))
     },
+  }
+}
+
+export function attendanceLocations(db: Database, tx: Transaction) {
+  const policies = db.collection('operationsAttendanceLocationPolicies')
+  const evidence = db.collection('operationsAttendanceLocationEvidence')
+  return {
+    async policy(repositoryId: string) {
+      const row = (await tx.get(policies.doc(repositoryId))).data()
+      return row
+        ? validateLocationPolicy(row)
+        : validateLocationPolicy({ mode: 'unrestricted', maxAccuracy: 100 })
+    },
+    configure(repositoryId: string, raw: unknown) {
+      const policy = validateLocationPolicy(raw)
+      tx.set(policies.doc(repositoryId), policy)
+      return policy
+    },
+    record(
+      attendanceId: string,
+      action: string,
+      repositoryId: string,
+      at: number,
+      policy: LocationPolicy,
+      location: LocationEvidence | null,
+    ) {
+      tx.create(evidence.doc(crypto.randomUUID()), {
+        attendanceId,
+        action,
+        repositoryId,
+        at,
+        policy,
+        location,
+      })
+    },
+    verify: verifyAttendanceLocation,
   }
 }

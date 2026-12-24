@@ -16,6 +16,9 @@ function UserProjectPage() {
     () => callWorkspace<ProjectView>({ op: 'project', owner, action: 'view', number }),
   )
 
+  const home = useWorkspace<{ repos: Array<{ name: string }> }>('project-repos:' + owner, () =>
+    callWorkspace({ op: 'owner', owner: owner }),
+  )
   return (
     <PageLayout
       crumbs={[{ label: owner, to: '/' + owner }, { label: 'Project #' + number }]}
@@ -25,6 +28,17 @@ function UserProjectPage() {
       {data && (
         <ProjectBoard
           data={data}
+          repositories={(home.data?.repos ?? []).map((repo) => ({ owner: owner, name: repo.name }))}
+          loadIssues={async (issueOwner, repo) =>
+            (
+              await callWorkspace<{ items: Array<{ number: number; title: string }> }>({
+                op: 'issue',
+                owner,
+                repo,
+                action: 'list',
+              })
+            ).items
+          }
           onMutate={async (payload, op = 'project') => {
             await callWorkspace({ op, owner, number, ...payload })
             reload()

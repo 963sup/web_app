@@ -9,7 +9,36 @@ type Post = (
   action: 'workforce' | 'salaryBand',
   operation: Record<string, unknown>,
 ) => Promise<unknown>
+type LocationPolicy = {
+  mode: 'unrestricted' | 'location_required' | 'geofence_required'
+  maxAccuracy: number
+  latitude?: number
+  longitude?: number
+  radius?: number
+}
+function captureLocation() {
+  return new Promise<{ latitude: number; longitude: number; accuracy: number; capturedAt: number }>(
+    (resolve, reject) => {
+      if (!('geolocation' in navigator)) {
+        reject(Error('此裝置不支援定位'))
+        return
+      }
+      navigator.geolocation.getCurrentPosition(
+        ({ coords, timestamp }) =>
+          resolve({
+            latitude: coords.latitude,
+            longitude: coords.longitude,
+            accuracy: coords.accuracy,
+            capturedAt: Math.round(timestamp),
+          }),
+        () => reject(Error('無法取得定位，請確認定位授權並重試。')),
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
+      )
+    },
+  )
+}
 type WorkforceView = {
+  activeLocationPolicy: LocationPolicy | null
   settlementRows: Array<{
     attendanceId: string
     label: string
@@ -105,6 +134,8 @@ export function OperationsWorkforce({
   repositories: ReadonlyArray<{ name: string; permission: string }>
   post: Post
 }) {
+  const [policyRepo, setPolicyRepo] = useState('')
+  const [policy, setPolicy] = useState<LocationPolicy | null>(null)
   const [action, setAction] = useState('')
   const [view, setView] = useState<WorkforceView | null>(null)
   const [viewError, setViewError] = useState(false)
@@ -197,6 +228,27 @@ export function OperationsWorkforce({
     if (key.startsWith('decide')) operation.status = form.get('status')
     setOutcome({ kind: 'busy' })
     try {
+      if (['clockIn', 'transferAttendance', 'clockOut'].includes(key)) {
+        const currentPolicy =
+          key === 'clockOut'
+            ? view?.activeLocationPolicy
+            : ((await post('workforce', {
+                action: 'locationPolicy',
+                organizationId,
+                repositoryName: operation.repositoryName,
+              })) as LocationPolicy)
+        if (currentPolicy && currentPolicy.mode !== 'unrestricted') {
+          try {
+            operation.location = await captureLocation()
+          } catch (cause) {
+            setOutcome({
+              kind: 'error',
+              message: cause instanceof Error ? cause.message : '定位失敗',
+            })
+            return
+          }
+        }
+      }
       const response = await post(key === 'list' ? 'salaryBand' : 'workforce', operation)
       if (key === 'list') setBands((response as { bands: typeof bands }).bands)
       setOutcome({ kind: 'success', message: config.label + '完成' })
@@ -403,6 +455,140 @@ export function OperationsWorkforce({
             {busy ? '處理中' : '確認' + selected[1].label}
           </Button>
         </form>
+      )}
+      {canAdmin && (
+        <details className="rounded border p-3">
+          <summary>工作場域定位政策</summary>
+          <div className="grid gap-2 pt-3">
+            <NativeSelect
+              aria-label="設定場域"
+              value={policyRepo}
+              disabled={busy}
+              onChange={async (event) => {
+                const repositoryName = event.target.value
+                setPolicyRepo(repositoryName)
+                setPolicy(null)
+                if (!repositoryName) return
+                setOutcome({ kind: 'busy' })
+                try {
+                  setPolicy(
+                    (await post('workforce', {
+                      action: 'locationPolicy',
+                      organizationId,
+                      repositoryName,
+                    })) as LocationPolicy,
+                  )
+                  setOutcome({ kind: 'idle' })
+                } catch {
+                  setOutcome({ kind: 'error', message: '無法載入定位政策' })
+                }
+              }}
+            >
+              <NativeSelectOption value="">選擇場域</NativeSelectOption>
+              {writable.map((repo) => (
+                <NativeSelectOption key={repo.name} value={repo.name}>
+                  {repo.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            {policy && (
+              <>
+                <NativeSelect
+                  aria-label="定位政策"
+                  value={policy.mode}
+                  disabled={busy}
+                  onChange={(event) =>
+                    setPolicy({ ...policy, mode: event.target.value as LocationPolicy['mode'] })
+                  }
+                >
+                  <NativeSelectOption value="unrestricted">遠端／不要求定位</NativeSelectOption>
+                  <NativeSelectOption value="location_required">要求定位</NativeSelectOption>
+                  <NativeSelectOption value="geofence_required">地理圍欄</NativeSelectOption>
+                </NativeSelect>
+                {policy.mode !== 'unrestricted' && (
+                  <Label>
+                    最大定位誤差（公尺）
+                    <Input
+                      type="number"
+                      min={1}
+                      max={10000}
+                      value={policy.maxAccuracy}
+                      onChange={(event) =>
+                        setPolicy({ ...policy, maxAccuracy: Number(event.target.value) })
+                      }
+                    />
+                  </Label>
+                )}
+                {policy.mode === 'geofence_required' && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={async () => {
+                        setOutcome({ kind: 'busy' })
+                        try {
+                          const location = await captureLocation()
+                          setPolicy({
+                            ...policy,
+                            latitude: location.latitude,
+                            longitude: location.longitude,
+                            radius: policy.radius ?? 150,
+                          })
+                          setOutcome({ kind: 'idle' })
+                        } catch {
+                          setOutcome({ kind: 'error', message: '無法取得場域定位' })
+                        }
+                      }}
+                    >
+                      使用目前位置設定場域中心
+                    </Button>
+                    <p className="text-sm">
+                      {policy.latitude === undefined ? '尚未設定中心' : '已設定場域中心'}
+                    </p>
+                    <Label>
+                      圍欄半徑（公尺）
+                      <Input
+                        type="number"
+                        min={1}
+                        max={100000}
+                        value={policy.radius ?? 150}
+                        onChange={(event) =>
+                          setPolicy({ ...policy, radius: Number(event.target.value) })
+                        }
+                      />
+                    </Label>
+                  </>
+                )}
+                <Button
+                  type="button"
+                  disabled={
+                    busy || (policy.mode === 'geofence_required' && policy.latitude === undefined)
+                  }
+                  onClick={async () => {
+                    setOutcome({ kind: 'busy' })
+                    try {
+                      setPolicy(
+                        (await post('workforce', {
+                          action: 'configureLocationPolicy',
+                          organizationId,
+                          repositoryName: policyRepo,
+                          policy,
+                        })) as LocationPolicy,
+                      )
+                      setOutcome({ kind: 'success', message: '定位政策已儲存' })
+                      setRefresh((n) => n + 1)
+                    } catch {
+                      setOutcome({ kind: 'error', message: '定位政策儲存失敗' })
+                    }
+                  }}
+                >
+                  儲存定位政策
+                </Button>
+              </>
+            )}
+          </div>
+        </details>
       )}
       {error && <p role="alert">{error}</p>}
       {result && (
