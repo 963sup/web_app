@@ -1,15 +1,15 @@
 import { decodeSubject, encodeSubject } from '../domain/collaboration-grant-subject.value-objects'
-import type { EnterpriseScope } from '../../enterprise/contracts/scope.query.contract'
+import type { EnterpriseScope } from '../../enterprise/application/enterprise-scope.ports'
 import type {
   AnyRepositoryAccess,
   RepositoryAccess,
   RepositoryAssigneeEligibility,
-} from '../contracts/repository-access.query.contract'
+} from './collaboration-repository-access.ports'
 import { repositoryName } from '../domain/collaboration-repository-name.value-objects'
 import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
 import { internalRead, permission } from '../domain/collaboration-repository.aggregates'
 import type { Catalog } from '../domain/collaboration-repository.repositories'
-import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
+import type { OrganizationAccess } from '../../organization/application/organization-access.ports'
 
 export async function authority(
   access: OrganizationAccess,

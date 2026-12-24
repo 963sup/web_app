@@ -6,7 +6,7 @@
 - **Owns**: `organization`, `membership`, `invitation`, `team`, `team-membership`
 - **Decides**: `govern`, `team`
 - **Consumes**: none
-- **Publishes**: `organization/access.query` (`contracts/access.query.contract.ts`)
+- **Publishes**: `organization/access.ports` (`application/organization-access.ports.ts`)
 
 ## Data Ownership
 
@@ -22,7 +22,7 @@
 - Immutable lowercase login identifies an organization; creation atomically writes the first `owner`.
 - Composition supplies active account checks inside the same Firestore transaction.
 - Every join issues a new `membershipRevision`; role changes preserve the existing revision.
-- `Enterprise` and `Collaboration` verify uninterrupted membership exclusively via `organization/access.query`, never direct collection reads.
+- `Enterprise` and `Collaboration` verify uninterrupted membership exclusively via `organization/access.ports`, never direct collection reads.
 - Team membership propagates upward to ancestors (direct role takes precedence), while `maintainer` authority never inherits.
 - Owners retain administrative rights over all teams, so empty teams and maintainer-less teams are valid.
 - Removing an organization member atomically clears all of their direct `teamMemberships` in that organization; rejoining does not restore them.

@@ -59,18 +59,18 @@ Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 | --- | --- | --- | --- |
 | `identity` | Account eligibility, external login bindings, handle ownership | — | `src/modules/identity/AGENTS.md` |
 | `organization` | Organizations, memberships, invitations, hierarchical teams | — | `src/modules/organization/AGENTS.md` |
-| `enterprise` | Enterprises, organization affiliations, cross-org enterprise teams | `organization/access.query` | `src/modules/enterprise/AGENTS.md` |
-| `collaboration` | Repository visibility (`private`/`internal`) and explicit access grants | `organization/access.query`, `enterprise/scope.query` | `src/modules/collaboration/AGENTS.md` |
-| `operations` | Workforce, physical assets, work locations, attendance, budgets, documents, licenses | `organization/access.query`, `collaboration/repository-access.query` | `src/modules/operations/AGENTS.md` |
-| `issues` | Repository-scoped numbered issues (`#N`) and comments | `collaboration/repository-access.query` | `src/modules/issues/AGENTS.md` |
-| `discussions` | Repository-scoped numbered discussions (`#N`), categories, locks, Q&A answers, replies | `collaboration/repository-access.query` | `src/modules/discussions/AGENTS.md` |
-| `project` | Owner-scoped numbered planning projects (`#N`), draft items, linked issue items | `organization/access.query`, `issues/issue-access.query` | `src/modules/project/AGENTS.md` |
-| `notifications` | User notification inbox, thread subscriptions, and channel delivery preferences | `issues/issue-activity.integration-event`, `discussions/discussion-activity.integration-event`, `collaboration/repository-access.query`, `identity/channel-binding.query` | `src/modules/notifications/AGENTS.md` |
+| `enterprise` | Enterprises, organization affiliations, cross-org enterprise teams | `organization/access.ports` | `src/modules/enterprise/AGENTS.md` |
+| `collaboration` | Repository visibility (`private`/`internal`) and explicit access grants | `organization/access.ports`, `enterprise/scope.ports` | `src/modules/collaboration/AGENTS.md` |
+| `operations` | Workforce, physical assets, work locations, attendance, budgets, documents, licenses | `organization/access.ports`, `collaboration/repository-access.ports` | `src/modules/operations/AGENTS.md` |
+| `issues` | Repository-scoped numbered issues (`#N`) and comments | `collaboration/repository-access.ports` | `src/modules/issues/AGENTS.md` |
+| `discussions` | Repository-scoped numbered discussions (`#N`), categories, locks, Q&A answers, replies | `collaboration/repository-access.ports` | `src/modules/discussions/AGENTS.md` |
+| `project` | Owner-scoped numbered planning projects (`#N`), draft items, linked issue items | `organization/access.ports`, `issues/issue-access.ports` | `src/modules/project/AGENTS.md` |
+| `notifications` | User notification inbox, thread subscriptions, and channel delivery preferences | `issues/issue-activity.events`, `discussions/discussion-activity.events`, `collaboration/repository-access.ports`, `identity/channel-binding.ports` | `src/modules/notifications/AGENTS.md` |
 
 ## Non-Negotiable Rules
 
 1. **Flat context layers**: Keep `domain/` and `application/` files directly under their layer directory without subdirectories.
-2. **Pure domain & contracts**: Keep `domain/`, `contracts/`, and `ports/` independent of UI, infrastructure, and `platform/`.
+2. **Pure domain & contracts**: Keep `domain/`, `application/*.dtos.ts`, and `application/*.ports.ts` independent of UI, infrastructure, and `platform/`.
 3. **Explicit cross-context contracts**: Cross-context reads/writes go only through registered `consumes` contracts in `architecture.config.mjs`. Never read or write another context's Firestore collections.
 4. **Server/client isolation**: Keep provider clients in `src/infrastructure/` and wire them lazily in `src/composition/server/root.server.ts`. Never import Admin SDKs from routes or expose server services to browser code.
 5. **No secret or PII logging**: Never commit credentials or emulator data. Never log credentials, tokens, user data, or raw SDK errors.

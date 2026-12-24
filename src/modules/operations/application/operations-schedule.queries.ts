@@ -1,7 +1,7 @@
 import { displayStatus } from '../domain/operations-booking.aggregates'
 import type { Booking } from '../domain/operations-booking.aggregates'
 import type { Schedule } from '../domain/operations-schedule.repositories'
-import type { RepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
+import type { RepositoryAccess } from '../../collaboration/application/collaboration-repository-access.ports'
 
 function page<T extends { id: string }>(rows: Array<T>) {
   return { rows: rows.slice(0, 25), next: rows.length > 25 ? rows[24].id : '' }

@@ -1,4 +1,4 @@
-import type { AccountChannelLookup } from '../contracts/channel-binding.query.contract'
+import type { AccountChannelLookup } from './identity-channel-binding.ports'
 import { accountId } from '../domain/identity-account-id.value-objects'
 import type { AccountRepository } from '../domain/identity-account.repositories'
 

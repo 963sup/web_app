@@ -1,5 +1,5 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
-import type { IssueLookup } from '../contracts/issue-access.query.contract'
+import type { AnyRepositoryAccess } from '../../collaboration/application/collaboration-repository-access.ports'
+import type { IssueLookup } from './issues-issue-access.ports'
 import { issueNumber } from '../domain/issues-issue.aggregates'
 import type { IssueStore } from '../domain/issues-issue.repositories'
 

@@ -1,4 +1,4 @@
-import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
+import type { OrganizationAccess } from '../../organization/application/organization-access.ports'
 import { projectNumber } from '../domain/project-project.aggregates'
 import type { ProjectOwnerKind } from '../domain/project-project.aggregates'
 import {

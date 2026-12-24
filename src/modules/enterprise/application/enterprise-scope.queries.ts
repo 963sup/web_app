@@ -1,8 +1,8 @@
 import { teamId, validSeat } from '../domain/enterprise-enterprise.aggregates'
 import type { EnterpriseTeamMembership } from '../domain/enterprise-enterprise.aggregates'
 import type { GroupStore } from '../domain/enterprise-enterprise.repositories'
-import type { EnterpriseScope } from '../contracts/scope.query.contract'
-import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
+import type { EnterpriseScope } from './enterprise-scope.ports'
+import type { OrganizationAccess } from '../../organization/application/organization-access.ports'
 
 export async function live(
   repo: GroupStore,

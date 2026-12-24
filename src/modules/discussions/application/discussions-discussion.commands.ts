@@ -1,6 +1,6 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
+import type { AnyRepositoryAccess } from '../../collaboration/application/collaboration-repository-access.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
-import type { DiscussionActivityEvent } from '../contracts/discussion-activity.integration-event'
+import type { DiscussionActivityEvent } from '../domain/discussions-discussion-activity.events'
 import {
   createDiscussionComment,
   discussionNumber,

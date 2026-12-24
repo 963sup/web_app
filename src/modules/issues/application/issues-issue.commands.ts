@@ -1,9 +1,9 @@
 import type {
   AnyRepositoryAccess,
   RepositoryAssigneeEligibility,
-} from '../../collaboration/contracts/repository-access.query.contract'
+} from '../../collaboration/application/collaboration-repository-access.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
-import type { IssueActivityEvent } from '../contracts/issue-activity.integration-event'
+import type { IssueActivityEvent } from '../domain/issues-issue-activity.events'
 import {
   cleanAssignees,
   createComment,

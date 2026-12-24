@@ -5,7 +5,7 @@
 - **Purpose**: Govern workforce, physical assets, budgets, documents and license seats
 - **Owns**: `worker`, `engagement`, `assignment`, `asset`, `allocation`, `work-location`, `attendance`, `movement`, `workforce`, `physical`, `finance`, `budget`, `information`, `document`, `intangible`, `license`
 - **Decides**: `schedule`, `attendance`, `workforce`, `physical`, `work-location`, `budget`, `document`, `license`
-- **Consumes**: `organization/access.query`, `collaboration/repository-access.query`
+- **Consumes**: `organization/access.ports`, `collaboration/repository-access.ports`
 - **Publishes**: none
 
 ## Data Ownership

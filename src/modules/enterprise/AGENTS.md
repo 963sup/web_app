@@ -5,8 +5,8 @@
 - **Purpose**: Own enterprise affiliation and cross-organization teams
 - **Owns**: `enterprise`, `affiliation`, `enterprise-team`
 - **Decides**: `enterprise`
-- **Consumes**: `organization/access.query`
-- **Publishes**: `enterprise/scope.query` (`contracts/scope.query.contract.ts`)
+- **Consumes**: `organization/access.ports`
+- **Publishes**: `enterprise/scope.ports` (`application/enterprise-scope.ports.ts`)
 
 ## Data Ownership
 
@@ -20,7 +20,7 @@
 - An organization owner requests affiliation; an enterprise owner approves the exact pending revision (rechecking both roles in the same transaction).
 - Either the organization owner or the enterprise owner may cancel a pending request or withdraw an active affiliation revision.
 - Enterprise team seats require uninterrupted source organization membership and affiliation; mismatched revisions become logically invalid without background cleanup.
-- Publish `enterprise/scope.query` only; `collaboration` owns all repository visibility and grant decisions.
+- Publish `enterprise/scope.ports` only; `collaboration` owns all repository visibility and grant decisions.
 
 ## Rejected Transitions
 

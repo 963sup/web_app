@@ -1,5 +1,5 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
-import type { IssueActivityEvent } from '../contracts/issue-activity.integration-event'
+import type { AnyRepositoryAccess } from '../../collaboration/application/collaboration-repository-access.ports'
+import type { IssueActivityEvent } from '../domain/issues-issue-activity.events'
 import { issueNumber } from '../domain/issues-issue.aggregates'
 import { createDependency, createSublink } from '../domain/issues-issue-relation.entities'
 import type { IssueEndpointRef } from '../domain/issues-issue-relation.entities'

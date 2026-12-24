@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import type {
   AnyRepositoryAccess,
   RepositoryAssigneeEligibility,
-} from '../../src/modules/collaboration/contracts/repository-access.query.contract'
+} from '../../src/modules/collaboration/application/collaboration-repository-access.ports'
 import {
   claimHandle,
   register,
@@ -13,7 +13,7 @@ import { issue } from '../../src/modules/issues/application/issues-issue.command
 import { issueLookup } from '../../src/modules/issues/application/issues-issue-access.queries'
 import { issueRelation } from '../../src/modules/issues/application/issues-issue-relation.commands'
 import { milestone } from '../../src/modules/issues/application/issues-milestone.commands'
-import type { IssueActivityEvent } from '../../src/modules/issues/contracts/issue-activity.integration-event'
+import type { IssueActivityEvent } from '../../src/modules/issues/domain/issues-issue-activity.events'
 import type { Issue, IssueComment } from '../../src/modules/issues/domain/issues-issue.aggregates'
 import type { IssueStore } from '../../src/modules/issues/domain/issues-issue.repositories'
 import type {

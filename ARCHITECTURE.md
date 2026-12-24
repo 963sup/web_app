@@ -101,17 +101,17 @@ flowchart TD
 | --- | --- | --- |
 | platform | platform、shared | 無 |
 | domain | domain、shared | 無 |
-| ports | ports、domain、contracts、shared | 無 |
-| application | application、domain、contracts、ports、platform、shared | 無 |
-| contracts | contracts、shared | 無 |
-| inputAdapter | inputAdapter、ports、application、contracts、platform、shared | 無 |
-| outputAdapter | outputAdapter、ports、domain、contracts、infrastructure、platform、shared | 無 |
-| presentation | presentation、contracts、platform、shared | react、react-dom、@tanstack/react-router、@tanstack/react-start、@tanstack/react-query、@tanstack/react-form |
-| moduleInfra | moduleInfra、domain、application、ports、contracts、inputAdapter、outputAdapter、infrastructure、platform、shared | 無 |
+| dtos | dtos、shared | 無 |
+| ports | ports、domain、dtos、shared | 無 |
+| application | application、domain、dtos、ports、platform、shared | 無 |
+| inputAdapter | inputAdapter、ports、application、dtos、platform、shared | 無 |
+| outputAdapter | outputAdapter、ports、domain、dtos、infrastructure、platform、shared | 無 |
+| presentation | presentation、dtos、platform、shared | react、react-dom、@tanstack/react-router、@tanstack/react-start、@tanstack/react-query、@tanstack/react-form |
+| moduleInfra | moduleInfra、domain、application、ports、dtos、inputAdapter、outputAdapter、infrastructure、platform、shared | 無 |
 | infrastructure | infrastructure、platform、shared | firebase、@firebase、firebase-admin、@vercel/oidc、google-auth-library、@upstash/redis、@line、grammy、@grammyjs、@upstash/qstash、@opentelemetry |
-| composition | composition、application、domain、contracts、ports、inputAdapter、outputAdapter、moduleInfra、infrastructure、platform、shared | 無 |
+| composition | composition、application、domain、dtos、ports、inputAdapter、outputAdapter、moduleInfra、infrastructure、platform、shared | 無 |
 | shared | shared | 無 |
-| interfaces | interfaces、presentation、contracts、composition、platform、shared | react、react-dom、@tanstack/react-router、@tanstack/react-start |
+| interfaces | interfaces、presentation、dtos、composition、platform、shared | react、react-dom、@tanstack/react-router、@tanstack/react-start |
 
 <!-- architecture:end -->
 
@@ -140,7 +140,6 @@ src/
       presentation/                # 扁平結構，<module>-<name>.{components.tsx|hooks.ts|query-options.ts|schemas.ts}
       infrastructure/              # 扁平結構，<module>-<name>.{config|di|migrations}.ts
       tests/                       # 扁平結構，<module>-<name>.{unit|integration|contract}.test.ts
-      contracts/
   platform/
     request/context.contract.ts
     session/{principal.server.ts,session.server.ts,store.port.ts}
@@ -199,7 +198,7 @@ tooling/oracle-lint/
 | 新頁面 | `routes` 組合 `features` 下的單一畫面 | 先抽為該功能內的 `components/` 或 `hooks/`；跨功能共用需求確認後再提升至 `interfaces` 共用區 |
 | 新互動入口 | `app/bootstrap.client.ts` 接入 `composition/client` | 平台差異收在技術介面，入口重用伺服器用例 |
 | 新技術服務 | `infrastructure/<area>` 持有連線 | 在使用方的 `adapters/outbound` 轉換資料，由 `composition/server` 組裝依賴 |
-| 跨模組型別 | 先放在擁有者的 `contracts/` | 確認 `>= 2` 個獨立直接消費方且具相同語意與變更理由才進 `shared/kernel`；`primitives` 不可反向引用 `kernel` |
+| 跨模組型別 | 先放在擁有者的 `application/<module>-<name>.{dtos,ports}.ts` 或 `domain/<module>-<name>.events.ts` | 確認 `>= 2` 個獨立直接消費方且具相同語意與變更理由才進 `shared/kernel`；`primitives` 不可反向引用 `kernel` |
 | 新測試 | 依驗證行為選測試套件 | 同一能力多案例時可加一層能力目錄；禁止測試套件互相匯入 |
 
 > **範例**：顯示訂單金額時，先在 `features/orders/summary.tsx` 呈現查詢投影，專屬列元件放 `features/orders/components/row.tsx`；能否退款由訂單用例重新驗證。新增 Telegram 入口僅轉換輸入與輸出，不複製退款規則。（此例為說明用途，非已啟用模組。）
@@ -229,7 +228,7 @@ tooling/oracle-lint/
 
 | 來源 | 可使用的 Platform 能力 |
 | --- | --- |
-| Module `domain`、`contracts`、`application/*.ports.ts`、`shared` | 不可引用 |
+| Module `domain`、`application/*.{dtos,ports}.ts`、`shared` | 不可引用 |
 | Module `application`、`adapters`、`presentation`、`infrastructure`、一般介面、瀏覽器組裝 | 僅以 `import type` 匯入公開 `*.contract.ts`；純呈現元件及共用 `hooks` 不可引用 |
 | `infrastructure` | 僅以 `import type` 匯入 `*.port.ts` |
 | `composition/server` | 組裝 `*.server.ts` 實作與用例；介面不可直接引用內部 `request.server.ts` 或 `root.server.ts` |
@@ -272,7 +271,7 @@ tooling/oracle-lint/
 
 ### 2. Organization (`src/modules/organization`)
 
-- **擁有事實與集合**：`organizations`、`handles`（組織代號唯一預留）、`memberships`、`invitations`，以及組織文件下的 `teams` 與 `teamMemberships`。公開查詢契約：`organization/access.query`。
+- **擁有事實與集合**：`organizations`、`handles`（組織代號唯一預留）、`memberships`、`invitations`，以及組織文件下的 `teams` 與 `teamMemberships`。公開查詢契約：`organization/access.ports`。
 - **成員與邀請**：
   - 不可變小寫代號識別組織。Composition 於同一交易解析 Session、查核 Identity 有效帳號並注入受邀者資格查詢。
   - 建立組織時原子寫入第一名 Owner；僅 Owner 可邀請、改角色與移除成員。
@@ -285,7 +284,7 @@ tooling/oracle-lint/
 
 ### 3. Enterprise (`src/modules/enterprise`)
 
-- **擁有事實與集合**：`enterprises`、`affiliations`、以及企業文件下的 `teams`、`seats`。消費：`organization/access.query`；公開查詢契約：`enterprise/scope.query`。
+- **擁有事實與集合**：`enterprises`、`affiliations`、以及企業文件下的 `teams`、`seats`。消費：`organization/access.ports`；公開查詢契約：`enterprise/scope.ports`。
 - **核心規則與交易**：
   - 以組織代號為歸屬文件鍵，每個組織至多一筆申請中或有效歸屬關係。組織 Owner 提出申請，企業 Owner 核准指定版本時重查申請者帳號與組織角色；任一方 Owner 可撤回或解除關係。
   - 企業 Owner 管理企業團隊，不自動成為組織 Owner 或取得任何儲存庫權限。
@@ -294,7 +293,7 @@ tooling/oracle-lint/
 
 ### 4. Collaboration (`src/modules/collaboration`)
 
-- **擁有事實與集合**：`repositories`、`repositoryGrants`。消費：`organization/access.query`、`enterprise/scope.query`；公開查詢契約：`collaboration/repository-access.query`。
+- **擁有事實與集合**：`repositories`、`repositoryGrants`。消費：`organization/access.ports`、`enterprise/scope.ports`；公開查詢契約：`collaboration/repository-access.ports`。
 - **核心規則與交易**：
   - 禁止使用客戶端提供的角色。`(ownerKind, ownerId, normalizedName)` 組成唯一鍵；建立時簽發 UUID `RepositoryId`。
   - 新儲存庫預設 `private`；個人儲存庫僅能為 `private`。個人本人及當前組織 Owner 管理其所屬儲存庫。外部協作者由組織儲存庫直接授權且當下非組織成員即時推導，不另建重複身分記錄。
@@ -304,7 +303,7 @@ tooling/oracle-lint/
 
 ### 5. Operations (`src/modules/operations`)
 
-- **擁有事實與集合**：`operations/{org}` 下的 `workers`、`terms`（工作關係）、`links`、`assets`、`bookings`、`calendars/*/entries`（日程索引）、`places`、`sites`、`duty`、`changes`、`receipts`、`budgets`、`funding`、`documents`、`revisions`、`licenses`、`resourceChanges`。消費：`organization/access.query`、`collaboration/repository-access.query`。
+- **擁有事實與集合**：`operations/{org}` 下的 `workers`、`terms`（工作關係）、`links`、`assets`、`bookings`、`calendars/*/entries`（日程索引）、`places`、`sites`、`duty`、`changes`、`receipts`、`budgets`、`funding`、`documents`、`revisions`、`licenses`、`resourceChanges`。消費：`organization/access.ports`、`collaboration/repository-access.ports`。
 - **排程與人員／設備（Workforce & Physical）**：
   - 帳號、組織成員資格與工作關係各自獨立；人員可無登入帳號，指派不授予儲存庫存取權。僅組織 Owner 可異動資源配置，且需同組織儲存庫寫入或管理權。
   - Workforce 與 Physical 共用半開期間 `[start, end)` 與配置歷史。配置寫入同步更新設備或工作關係版本，讓並行異動在同一文件衝突。取消與提前結束只移除日程索引、保留歷史；自然到期依查詢時間推導。重送須符合原行為人、目標、資源、類型與完整期間。
@@ -322,28 +321,28 @@ tooling/oracle-lint/
 
 ### 6. Issues (`src/modules/issues`)
 
-- **擁有事實與集合**：`issues`（鍵 `repositoryId + '_' + number`）、`issueComments`。消費：`collaboration/repository-access.query`；公開查詢契約：`issues/issue-access.query`。
+- **擁有事實與集合**：`issues`（鍵 `repositoryId + '_' + number`）、`issueComments`。消費：`collaboration/repository-access.ports`；公開查詢契約：`issues/issue-access.ports`。
 - **核心規則與交易**：
   - 擁有儲存庫範圍的單調遞增編號議題（`#1, #2, #3`）與留言；編號經 `platform/execution/sequence.contract` 交易分配（scope `repo:<repositoryId>:issue`），永不重用。
-  - 所有讀寫皆於同一交易透過 `collaboration/repository-access.query` 授權：具讀取權即可列表、檢視與留言；建立、編輯與變更狀態（`open` / `closed`，原因 `completed` / `not_planned`）需寫入或管理權。
+  - 所有讀寫皆於同一交易透過 `collaboration/repository-access.ports` 授權：具讀取權即可列表、檢視與留言；建立、編輯與變更狀態（`open` / `closed`，原因 `completed` / `not_planned`）需寫入或管理權。
   - 標題 1–200 字元、正文上限 8,000 字元、正規化標籤至多 10 個。
 - **驗證**：`tests/oracles/issues.test.ts`。
 
 ### 7. Discussions (`src/modules/discussions`)
 
-- **擁有事實與集合**：`discussions`（鍵 `repositoryId + '_' + number`）、`discussionComments`。消費：`collaboration/repository-access.query`。
+- **擁有事實與集合**：`discussions`（鍵 `repositoryId + '_' + number`）、`discussionComments`。消費：`collaboration/repository-access.ports`。
 - **核心規則與交易**：
   - 擁有儲存庫範圍的單調遞增編號討論（`#1, #2, #3`）、分類（`general` / `qna` / `ideas` / `announcements`）、鎖定狀態、Q&A 最佳解答（`answerCommentId`）與回覆；編號經 `platform/execution/sequence.contract` 交易分配（scope `repo:<repositoryId>:discussion`），永不重用。
-  - 所有讀寫皆於同一交易透過 `collaboration/repository-access.query` 授權：`announcements` 分類建立／編輯、鎖定／解鎖與版主管理需寫入或管理權；鎖定後僅具管理／寫入權者可回覆；編輯討論限作者或具寫入／管理權者；Q&A 最佳解答僅適用於 `qna` 分類且須指向本討論的既有回覆。
+  - 所有讀寫皆於同一交易透過 `collaboration/repository-access.ports` 授權：`announcements` 分類建立／編輯、鎖定／解鎖與版主管理需寫入或管理權；鎖定後僅具管理／寫入權者可回覆；編輯討論限作者或具寫入／管理權者；Q&A 最佳解答僅適用於 `qna` 分類且須指向本討論的既有回覆。
 - **驗證**：`tests/oracles/discussions.test.ts`。
 
 ### 8. Project (`src/modules/project`)
 
-- **擁有事實與集合**：`projects`（鍵 `ownerKind + ':' + ownerId + ':' + number`）、`projectItems`。消費：`organization/access.query`、`issues/issue-access.query`。
+- **擁有事實與集合**：`projects`（鍵 `ownerKind + ':' + ownerId + ':' + number`）、`projectItems`。消費：`organization/access.ports`、`issues/issue-access.ports`。
 - **核心規則與交易**：
   - 擁有擁有者範圍（個人或組織）的單調遞增編號規劃專案（`#1, #2, #3`）與追蹤項目（`draft` 草稿或 `issue` 關聯議題，狀態 `todo` / `in_progress` / `done`）；編號經 `platform/execution/sequence.contract` 交易分配（scope `owner:<kind>:<ownerId>:project`），永不重用。
-  - 個人專案限本人存取；組織專案透過 `organization/access.query` 驗證有效組織成員資格。
-  - **雙重授權防洩漏**：關聯儲存庫議題於加入及檢視時，均透過 `issues/issue-access.query` 以當前行為人即時重驗該儲存庫讀權；若檢視者無權讀取該儲存庫，項目內容強制遮罩（`redacted: true`）且不洩漏標題或參照。
+  - 個人專案限本人存取；組織專案透過 `organization/access.ports` 驗證有效組織成員資格。
+  - **雙重授權防洩漏**：關聯儲存庫議題於加入及檢視時，均透過 `issues/issue-access.ports` 以當前行為人即時重驗該儲存庫讀權；若檢視者無權讀取該儲存庫，項目內容強制遮罩（`redacted: true`）且不洩漏標題或參照。
 - **驗證**：`tests/oracles/projects.test.ts`。
 
 ## 新增業務與目錄治理
@@ -352,7 +351,7 @@ tooling/oracle-lint/
 
 1. 在 `architecture.config.mjs` 的 `contexts` 以 kebab-case 登錄 `purpose`、`owns`、`decides`、`consumes`，並於同一變更提供首個實際用例與 `src/modules/<module>/AGENTS.md`。
 2. `owns`（權威事實）與 `decides`（可拒絕命令）皆全庫唯一；所有模組的 `domain/`、`application/`、`adapters/`、`presentation/`、`infrastructure/`、`tests/` 維持扁平結構（不可建子目錄）並以 `<module>-` 為檔名前綴。
-3. `consumes` 僅能直接引用提供方 `contracts/` 下的 `*.query.contract.ts`、`*.command.contract.ts`、`*.projection.contract.ts` 或 `*.integration-event.ts`。契約依賴圖必須無環。
+3. `consumes` 僅能直接引用提供方的 `application/<provider>-<name>.{ports|dtos}.ts` 或 `domain/<provider>-<name>.events.ts`。契約依賴圖必須無環。
 4. `decides` 登錄的 `<slug>` 對應 `application/<module>-<slug>.commands.ts` 與 `domain/<module>-<slug>.policies.ts`（各自至多一份）。登錄不授予資料庫權限，命令執行時須重新驗證資格。
 
 ```js
@@ -361,7 +360,7 @@ orders: {
   purpose: '接受訂單',
   owns: ['order'],
   decides: ['place-order'],
-  consumes: ['catalog/item.query', 'catalog/price-changed.integration-event'],
+  consumes: ['catalog/item.ports', 'catalog/price-changed.events'],
 }
 ```
 
@@ -382,9 +381,9 @@ orders: {
 
 ### 前端、間接相依與動態載入限制
 
-- **前端邊界**：路由組合多個功能或模組專屬 `presentation/`；`modules/<module>/presentation/` 可使用 React 與 TanStack UI／Query／Form 套件，僅允許引用本層、`contracts/`（禁止 `*.integration-event.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達 `domain/`、`application/`、`adapters/`、`infrastructure/`、`composition/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。`interfaces/app` 不可引用功能；功能不得直接或經中介抵達其他功能；`components/` 與 `hooks/` 僅接受呈現資料或回呼；`components/ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
+- **前端邊界**：路由組合多個功能或模組專屬 `presentation/`；`modules/<module>/presentation/` 可使用 React 與 TanStack UI／Query／Form 套件，僅允許引用本層、`application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達 `domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/`、`composition/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。`interfaces/app` 不可引用功能；功能不得直接或經中介抵達其他功能；`components/` 與 `hooks/` 僅接受呈現資料或回呼；`components/ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
 - **Shared 門檻**：`src/shared/` 每個檔案須至少有 2 個獨立直接消費方（同一模組或同一技術層多檔僅計 1 次），且相依路徑不可離開 `shared/`。
 - **瀏覽器隔離**：`composition/client`、`modules/*/presentation/` 與 `interfaces` 中的 client 模組不可直接或經中介抵達任何 `.server.ts`。
-- **跨 Context 契約**：消費者在內部轉換外部契約，禁止從自己的 `contracts/` 轉匯其他 Context 的契約。
+- **跨模組契約**：消費者在內部轉換外部契約，禁止在自己的 `*.ports.ts`、`*.dtos.ts` 或 `*.events.ts` 轉匯其他模組的契約。
 - **動態載入與服務綁定**：手寫 TypeScript 禁止計算式模組路徑、`require` 與 `import.meta.glob`；需要延遲載入時以靜態鍵映射字面匯入（例如 `{ details: () => import('./details') }`）。Composition 僅以具名靜態匯入與具名函式宣告提供操作，ESLint 追蹤 `getServices()` 綁定（含別名），禁止轉匯、預設匯出或直接回傳服務／SDK 實例。
 - **治理驗證**：`pnpm check:architecture` 依序執行檔案白名單、dependency-cruiser、`ARCHITECTURE.md` 同步核對、Oracle ESLint 及暫存目錄隔離正反例與變異測試。

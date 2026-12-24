@@ -2,13 +2,13 @@ import { describe, expect, test } from 'vitest'
 import type {
   AnyRepositoryAccess,
   RepositoryAssigneeEligibility,
-} from '../../src/modules/collaboration/contracts/repository-access.query.contract'
-import type { DiscussionActivityEvent } from '../../src/modules/discussions/contracts/discussion-activity.integration-event'
+} from '../../src/modules/collaboration/application/collaboration-repository-access.ports'
+import type { DiscussionActivityEvent } from '../../src/modules/discussions/domain/discussions-discussion-activity.events'
 import type {
   AccountChannelInfo,
   AccountChannelLookup,
-} from '../../src/modules/identity/contracts/channel-binding.query.contract'
-import type { IssueActivityEvent } from '../../src/modules/issues/contracts/issue-activity.integration-event'
+} from '../../src/modules/identity/application/identity-channel-binding.ports'
+import type { IssueActivityEvent } from '../../src/modules/issues/domain/issues-issue-activity.events'
 import {
   handleDiscussionActivity,
   handleIssueActivity,

@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
+import type { AnyRepositoryAccess } from '../../collaboration/application/collaboration-repository-access.ports'
 import { repositoryId } from '../../../shared/kernel/repository-id'
 import { uuidV4 } from '../../../shared/primitives/values'
 import {

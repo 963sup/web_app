@@ -1,5 +1,5 @@
-import type { IssueLookup } from '../../issues/contracts/issue-access.query.contract'
-import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
+import type { IssueLookup } from '../../issues/application/issues-issue-access.ports'
+import type { OrganizationAccess } from '../../organization/application/organization-access.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import {
   createDraftItem,

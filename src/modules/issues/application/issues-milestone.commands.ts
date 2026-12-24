@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
+import type { AnyRepositoryAccess } from '../../collaboration/application/collaboration-repository-access.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import {
   createMilestone,

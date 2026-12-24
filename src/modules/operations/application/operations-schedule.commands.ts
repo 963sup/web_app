@@ -8,8 +8,8 @@ import {
   engagementId,
   uuid,
 } from '../domain/operations-resource.value-objects'
-import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
-import type { RepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
+import type { OrganizationAccess } from '../../organization/application/organization-access.ports'
+import type { RepositoryAccess } from '../../collaboration/application/collaboration-repository-access.ports'
 import { closeBooking } from '../domain/operations-booking.aggregates'
 import type { Schedule } from '../domain/operations-schedule.repositories'
 import { assetCode } from '../domain/operations-asset.aggregates'

@@ -5,8 +5,8 @@
 - **Purpose**: Own repository visibility and explicit access
 - **Owns**: `repository`, `collaborator`, `team-repository-grant`
 - **Decides**: `repository`
-- **Consumes**: `organization/access.query`, `enterprise/scope.query`
-- **Publishes**: `collaboration/repository-access.query` (`contracts/repository-access.query.contract.ts`)
+- **Consumes**: `organization/access.ports`, `enterprise/scope.ports`
+- **Publishes**: `collaboration/repository-access.ports` (`application/collaboration-repository-access.ports.ts`)
 
 ## Data Ownership
 
@@ -20,7 +20,7 @@
 - Only personal owners or current organization owners administer repository visibility and grants.
 - Outside collaborator status is derived live from non-membership in the owning organization; never persist derived roles or inherited grants.
 - Effective permission combines direct grants, active organization teams (including parent team inheritance), active enterprise teams (bound to destination affiliation revision), and `internal` visibility (read-only, bound to affiliation revision) by highest privilege level.
-- All authorization checks run inside the write transaction via `organization/access.query` and `enterprise/scope.query`.
+- All authorization checks run inside the write transaction via `organization/access.ports` and `enterprise/scope.ports`.
 - Removing an organization member or deleting a team revokes that organization's affected repository grants in the same transaction.
 
 ## Rejected Transitions

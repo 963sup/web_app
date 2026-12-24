@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import type { IssueLookup } from '../../src/modules/issues/contracts/issue-access.query.contract'
-import type { OrganizationAccess } from '../../src/modules/organization/contracts/access.query.contract'
+import type { IssueLookup } from '../../src/modules/issues/application/issues-issue-access.ports'
+import type { OrganizationAccess } from '../../src/modules/organization/application/organization-access.ports'
 import { project } from '../../src/modules/project/application/project-project.commands'
 import { projectField } from '../../src/modules/project/application/project-project-field.commands'
 import type {

@@ -18,7 +18,7 @@ const registry = {
     purpose: 'Place orders',
     owns: ['order'],
     decides: ['place'],
-    consumes: ['catalog/item.query', 'catalog/price-changed.integration-event'],
+    consumes: ['catalog/item.ports', 'catalog/price-changed.events'],
   },
   catalog: { purpose: 'List products', owns: ['product'], decides: ['publish'], consumes: [] },
 }
@@ -78,6 +78,7 @@ await test('paths and ownership fail closed', () => {
     'src/modules/orders/infrastructure/catalog-store.di.ts',
     'src/modules/orders/tests/order.unit.test.ts',
     'src/modules/orders/tests/catalog-order.unit.test.ts',
+    'src/modules/orders/contracts/order.contract.ts',
     'src/modules/orders/domain/order/nested/orders-id.value-objects.ts',
     'src/modules/orders/domain/order.aggregates.ts',
     'src/modules/orders/domain/catalog-order.aggregates.ts',
@@ -174,11 +175,11 @@ await test('paths and ownership fail closed', () => {
   }
   for (const change of [
     { owns: ['product'] },
-    { consumes: ['missing/item.query'] },
-    { consumes: ['orders/item.query'] },
+    { consumes: ['missing/item.ports'] },
+    { consumes: ['orders/item.ports'] },
     { consumes: ['catalog/*'] },
     { decides: ['publish'] },
-    { consumes: ['catalog/item.query', 'catalog/item.query'] },
+    { consumes: ['catalog/item.ports', 'catalog/item.ports'] },
     { dependsOn: ['orders'] },
     { purpose: '' },
   ]) {
@@ -193,7 +194,7 @@ await test('context cycles and unused permissions fail even when files are acycl
     () =>
       validateRegistry({
         ...registry,
-        catalog: { ...registry.catalog, consumes: ['orders/place.command'] },
+        catalog: { ...registry.catalog, consumes: ['orders/place.ports'] },
       }),
     /cycle/,
   )
@@ -252,15 +253,15 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
   const uiHookBad = 'modules/orders/presentation/orders-bad.hooks'
   const moduleDi = 'modules/orders/infrastructure/orders-store.di'
   const moduleTest = 'modules/orders/tests/orders-order.unit.test'
-  const contract = 'modules/catalog/contracts/item.query.contract'
-  const reverse = 'modules/orders/contracts/order.contract'
+  const contract = 'modules/catalog/application/catalog-item.ports'
+  const reverse = 'modules/orders/application/orders-order.dtos'
   const target = 'modules/catalog/domain/catalog-item.entities'
   const context = 'platform/request/context.contract'
   const gate = 'platform/authorization/gate.server'
   const store = 'platform/session/store.port'
   const edges = [
     [domain, context, 'domain-boundary'],
-    [reverse, context, 'contracts-boundary'],
+    [reverse, context, 'dtos-boundary'],
     [command, context, null],
     ['interfaces/app/leak', context, 'platform-data-only'],
     ['interfaces/app/guard.server', 'composition/server/access.server', null],
@@ -344,17 +345,13 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [command, target, 'private-context'],
     [contract, reverse, 'context-catalog'],
     [command, contract, null],
-    [command, 'modules/catalog/contracts/other.query.contract', 'context-orders'],
-    [command, 'modules/catalog/contracts/price-changed.integration-event', null],
+    [command, 'modules/catalog/application/catalog-other.ports', 'context-orders'],
+    [command, 'modules/catalog/domain/catalog-price-changed.events', null],
     ['interfaces/features/cart/view', 'interfaces/features/catalog/view', 'feature-isolation'],
     ['interfaces/components/button', 'interfaces/features/cart/view', 'presentation-only'],
     ['interfaces/features/cart/view', port, 'interfaces-boundary'],
-    ['interfaces/features/cart/view', 'modules/orders/contracts/cart.projection.contract', null],
-    [
-      'interfaces/features/cart/view',
-      'modules/orders/contracts/placed.integration-event',
-      'ui-contract',
-    ],
+    ['interfaces/features/cart/view', 'modules/orders/application/orders-cart.dtos', null],
+    ['interfaces/features/cart/view', 'modules/orders/domain/orders-placed.events', 'ui-contract'],
     ['interfaces/features/cart/view', 'composition/client/root.client', 'thin-client'],
     ['interfaces/app/handler.server', 'composition/server/root.server', 'no-raw-services'],
     ['shared/kernel/amount', domain, 'shared-boundary'],
@@ -362,7 +359,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['interfaces/app/view.client', 'firebase-admin/app', 'server-sdk'],
     ['shared/kernel/one', 'shared/kernel/two', 'no-cycles'],
     ['shared/kernel/two', 'shared/kernel/one', 'no-cycles'],
-    [reverse, domain, 'contracts-boundary'],
+    [reverse, domain, 'dtos-boundary'],
     [adapter, 'infrastructure/firebase/admin.server', null],
     [domainVo, domain, 'domain-value-objects'],
     [domainVo, domainErr, null],
@@ -373,8 +370,8 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [uiComp, uiHook, null],
     [uiHook, uiQuery, null],
     [uiQuery, uiSchema, null],
-    [uiComp, 'modules/orders/contracts/cart.projection.contract', null],
-    [uiComp, 'modules/orders/contracts/placed.integration-event', 'ui-contract'],
+    [uiComp, 'modules/orders/application/orders-cart.dtos', null],
+    [uiComp, 'modules/orders/domain/orders-placed.events', 'ui-contract'],
     [uiComp, domain, 'presentation-boundary'],
     [uiComp, command, 'presentation-boundary'],
     [uiComp, adapter, 'presentation-boundary'],
@@ -463,13 +460,16 @@ await test('the CI entry rejects raw services and accepts a clean boundary', (t)
       'export const validateUsage = modules => policy.validateUsage(modules,contexts)',
     ].join('\n'),
   )
-  for (const dir of ['orders/application', 'catalog/contracts'])
+  for (const dir of ['orders/application', 'catalog/application', 'catalog/domain'])
     mkdirSync(join(cwd, 'src/modules', dir), { recursive: true })
-  for (const file of ['item.query.contract', 'price-changed.integration-event'])
-    writeFileSync(join(cwd, 'src/modules/catalog/contracts/' + file + '.ts'), 'export {}')
+  writeFileSync(join(cwd, 'src/modules/catalog/application/catalog-item.ports.ts'), 'export {}')
+  writeFileSync(
+    join(cwd, 'src/modules/catalog/domain/catalog-price-changed.events.ts'),
+    'export {}',
+  )
   writeFileSync(
     join(cwd, 'src/modules/orders/application/orders-place.commands.ts'),
-    "import '../../catalog/contracts/item.query.contract'; import '../../catalog/contracts/price-changed.integration-event'",
+    "import '../../catalog/application/catalog-item.ports'; import '../../catalog/domain/catalog-price-changed.events'",
   )
   const check = () =>
     spawnSync(process.execPath, ['scripts/check-structure.mjs'], {
@@ -644,7 +644,7 @@ await test('Identity eligibility drives a membership command through a public co
       purpose: 'Manage membership',
       owns: ['membership'],
       decides: ['join'],
-      consumes: ['identity/eligible.query'],
+      consumes: ['identity/eligible.ports'],
     },
   }
   const put = (path, code) => {
@@ -659,7 +659,7 @@ await test('Identity eligibility drives a membership command through a public co
     'export default ' + JSON.stringify({ ...config, forbidden: boundaries(map) }),
   )
   put(
-    'src/modules/identity/contracts/eligible.query.contract.ts',
+    'src/modules/identity/application/identity-eligible.ports.ts',
     'export type Eligible = (id:string)=>boolean',
   )
   put(
@@ -669,7 +669,7 @@ await test('Identity eligibility drives a membership command through a public co
   put(
     'src/modules/organization/application/organization-join.commands.ts',
     [
-      "import type {Eligible} from '../../identity/contracts/eligible.query.contract.ts'",
+      "import type {Eligible} from '../../identity/application/identity-eligible.ports.ts'",
       'export function join(id:string,eligible:Eligible,members:Set<string>){',
       'if(!eligible(id))return false',
       'members.add(id);return true}',
@@ -699,8 +699,8 @@ await test('Identity eligibility drives a membership command through a public co
   assert.equal(request('active', members), true)
   assert.deepEqual([...members], ['active'])
   put(
-    'src/modules/organization/contracts/bridge.contract.ts',
-    "export type {Eligible} from '../../identity/contracts/eligible.query.contract.ts'",
+    'src/modules/organization/application/organization-bridge.dtos.ts',
+    "export type {Eligible} from '../../identity/application/identity-eligible.ports.ts'",
   )
   const invalid = graph()
   assert.ok(invalid.stdout, invalid.stderr)
@@ -727,8 +727,8 @@ await test('Collaboration consumes public Organization and Enterprise queries', 
   const rule = boundaries().find((r) => r.name === 'context-collaboration')
   assert.ok(rule)
   const allowedTarget = new RegExp(rule.to.pathNot)
-  assert.match('src/modules/organization/contracts/access.query.contract.ts', allowedTarget)
-  assert.match('src/modules/enterprise/contracts/scope.query.contract.ts', allowedTarget)
+  assert.match('src/modules/organization/application/organization-access.ports.ts', allowedTarget)
+  assert.match('src/modules/enterprise/application/enterprise-scope.ports.ts', allowedTarget)
   assert.doesNotMatch(
     'src/modules/enterprise/application/enterprise-scope.queries.ts',
     allowedTarget,
@@ -736,7 +736,7 @@ await test('Collaboration consumes public Organization and Enterprise queries', 
   const enterprise = new RegExp(
     boundaries().find((r) => r.name === 'context-enterprise').to.pathNot,
   )
-  assert.match('src/modules/organization/contracts/access.query.contract.ts', enterprise)
+  assert.match('src/modules/organization/application/organization-access.ports.ts', enterprise)
   assert.doesNotMatch('src/modules/organization/domain/organization-team.aggregates.ts', enterprise)
   assert.doesNotMatch(
     'src/modules/collaboration/domain/collaboration-repository.aggregates.ts',
@@ -746,7 +746,7 @@ await test('Collaboration consumes public Organization and Enterprise queries', 
     'organization/domain/organization-team.aggregates.ts',
     'organization/application/organization-access.queries.ts',
     'identity/domain/identity-account.aggregates.ts',
-    'organization/contracts/unregistered.query.contract.ts',
+    'organization/application/organization-unregistered.ports.ts',
   ]) {
     assert.doesNotMatch('src/modules/' + path, allowedTarget)
   }
@@ -757,15 +757,15 @@ await test('Operations reads only registered access contracts', () => {
     boundaries().find((r) => r.name === 'context-operations').to.pathNot,
   )
   assert.match(
-    'src/modules/collaboration/contracts/repository-access.query.contract.ts',
+    'src/modules/collaboration/application/collaboration-repository-access.ports.ts',
     accessPaths,
   )
-  assert.match('src/modules/organization/contracts/access.query.contract.ts', accessPaths)
+  assert.match('src/modules/organization/application/organization-access.ports.ts', accessPaths)
   assert.doesNotMatch(
     'src/modules/collaboration/application/collaboration-repository.queries.ts',
     accessPaths,
   )
-  assert.doesNotMatch('src/modules/enterprise/contracts/scope.query.contract.ts', accessPaths)
+  assert.doesNotMatch('src/modules/enterprise/application/enterprise-scope.ports.ts', accessPaths)
 })
 
 await test('domain, application, adapters and presentation stay flat even for registered facts', () => {

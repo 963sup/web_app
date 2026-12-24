@@ -12,7 +12,7 @@ export default defineConfig({
     {
       files: [
         'src/interfaces/**/*.{ts,tsx,mts,cts}',
-        'src/modules/*/{domain,application,contracts,presentation}/**/*.{ts,tsx,mts,cts}',
+        'src/modules/*/{domain,application,presentation}/**/*.{ts,tsx,mts,cts}',
         'src/platform/**/*.{ts,tsx,mts,cts}',
         'src/shared/**/*.{ts,tsx,mts,cts}',
       ],

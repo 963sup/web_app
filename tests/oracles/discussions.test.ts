@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import type { AnyRepositoryAccess } from '../../src/modules/collaboration/contracts/repository-access.query.contract'
+import type { AnyRepositoryAccess } from '../../src/modules/collaboration/application/collaboration-repository-access.ports'
 import { discussion } from '../../src/modules/discussions/application/discussions-discussion.commands'
-import type { DiscussionActivityEvent } from '../../src/modules/discussions/contracts/discussion-activity.integration-event'
+import type { DiscussionActivityEvent } from '../../src/modules/discussions/domain/discussions-discussion-activity.events'
 import type {
   Discussion,
   DiscussionComment,

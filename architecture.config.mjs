@@ -30,19 +30,19 @@ export const contexts = {
       'document',
       'license',
     ],
-    consumes: ['organization/access.query', 'collaboration/repository-access.query'],
+    consumes: ['organization/access.ports', 'collaboration/repository-access.ports'],
   },
   collaboration: {
     purpose: 'Own repository visibility and explicit access',
     owns: ['repository', 'collaborator', 'team-repository-grant'],
     decides: ['repository'],
-    consumes: ['organization/access.query', 'enterprise/scope.query'],
+    consumes: ['organization/access.ports', 'enterprise/scope.ports'],
   },
   enterprise: {
     purpose: 'Own enterprise affiliation and cross-organization teams',
     owns: ['enterprise', 'affiliation', 'enterprise-team'],
     decides: ['enterprise'],
-    consumes: ['organization/access.query'],
+    consumes: ['organization/access.ports'],
   },
   organization: {
     purpose: 'Govern organizations and invitations',
@@ -55,30 +55,30 @@ export const contexts = {
       'Own cross-repository numbered planning projects, custom fields, iterations and tracked items',
     owns: ['project', 'project-item', 'project-field'],
     decides: ['project', 'project-field'],
-    consumes: ['organization/access.query', 'issues/issue-access.query'],
+    consumes: ['organization/access.ports', 'issues/issue-access.ports'],
   },
   discussions: {
     purpose: 'Own repository-scoped numbered discussions, Q&A answers and replies',
     owns: ['discussion', 'discussion-comment'],
     decides: ['discussion'],
-    consumes: ['collaboration/repository-access.query'],
+    consumes: ['collaboration/repository-access.ports'],
   },
   issues: {
     purpose:
       'Own repository-scoped numbered issues, milestones, assignees, sub-issues, dependencies and comments',
     owns: ['issue', 'issue-comment', 'milestone', 'issue-relation'],
     decides: ['issue', 'milestone', 'issue-relation'],
-    consumes: ['collaboration/repository-access.query'],
+    consumes: ['collaboration/repository-access.ports'],
   },
   notifications: {
     purpose: 'Own user notification inbox, thread subscriptions and channel delivery preferences',
     owns: ['notification', 'subscription', 'notification-preference'],
     decides: ['notification', 'subscription'],
     consumes: [
-      'issues/issue-activity.integration-event',
-      'discussions/discussion-activity.integration-event',
-      'collaboration/repository-access.query',
-      'identity/channel-binding.query',
+      'issues/issue-activity.events',
+      'discussions/discussion-activity.events',
+      'collaboration/repository-access.ports',
+      'identity/channel-binding.ports',
     ],
   },
   identity: {
@@ -190,7 +190,7 @@ export const guidance = new Set([
 
 const domainRoles =
   'aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions'
-const applicationRoles = 'commands|queries|sagas|event-handlers|dtos|mappers|services|validators'
+const applicationRoles = 'commands|queries|sagas|event-handlers|mappers|services|validators'
 const presentationRoles = 'components[.]tsx|(?:hooks|query-options|schemas)[.]ts'
 const moduleInfraRoles = 'config|di|migrations'
 
@@ -208,35 +208,31 @@ export const layers = {
     slug + '-' + name + '[.](?:' + domainRoles + ')[.]ts',
     ['domain', 'shared'],
   ],
+  dtos: [root + 'application/', slug + '-' + name + '[.]dtos[.]ts', ['dtos', 'shared']],
   ports: [
     root + 'application/',
     slug + '-' + name + '[.]ports[.]ts',
-    ['ports', 'domain', 'contracts', 'shared'],
+    ['ports', 'domain', 'dtos', 'shared'],
   ],
   application: [
     root + 'application/',
     slug + '-' + name + '[.](?:' + applicationRoles + ')[.]ts',
-    ['application', 'domain', 'contracts', 'ports', 'platform', 'shared'],
-  ],
-  contracts: [
-    root + 'contracts/',
-    role('contract|(?:command|query|projection)[.]contract|integration-event'),
-    ['contracts', 'shared'],
+    ['application', 'domain', 'dtos', 'ports', 'platform', 'shared'],
   ],
   inputAdapter: [
     root + 'adapters/',
     slug + '-' + name + '[.]inbound[.]ts',
-    ['inputAdapter', 'ports', 'application', 'contracts', 'platform', 'shared'],
+    ['inputAdapter', 'ports', 'application', 'dtos', 'platform', 'shared'],
   ],
   outputAdapter: [
     root + 'adapters/',
     slug + '-' + name + '[.]outbound[.]ts',
-    ['outputAdapter', 'ports', 'domain', 'contracts', 'infrastructure', 'platform', 'shared'],
+    ['outputAdapter', 'ports', 'domain', 'dtos', 'infrastructure', 'platform', 'shared'],
   ],
   presentation: [
     root + 'presentation/',
     slug + '-' + name + '[.](?:' + presentationRoles + ')',
-    ['presentation', 'contracts', 'platform', 'shared'],
+    ['presentation', 'dtos', 'platform', 'shared'],
   ],
   moduleInfra: [
     root + 'infrastructure/',
@@ -246,7 +242,7 @@ export const layers = {
       'domain',
       'application',
       'ports',
-      'contracts',
+      'dtos',
       'inputAdapter',
       'outputAdapter',
       'infrastructure',
@@ -268,7 +264,7 @@ export const layers = {
       'composition',
       'application',
       'domain',
-      'contracts',
+      'dtos',
       'ports',
       'inputAdapter',
       'outputAdapter',
@@ -282,7 +278,7 @@ export const layers = {
   interfaces: [
     'src/interfaces/',
     areaPaths(interfaces),
-    ['interfaces', 'presentation', 'contracts', 'composition', 'platform', 'shared'],
+    ['interfaces', 'presentation', 'dtos', 'composition', 'platform', 'shared'],
   ],
 }
 
@@ -309,6 +305,7 @@ export const layerPath = (id) => {
       frameworkFiles.map((file) => file.replaceAll('.', '[.]') + '$').join('|') +
       ')'
     )
+  if (id === 'dtos') return root + 'application/[^/]+[.]dtos[.]ts$'
   if (id === 'ports') return root + 'application/[^/]+[.]ports[.]ts$'
   if (id === 'application') return root + 'application/[^/]+[.](?:' + applicationRoles + ')[.]ts$'
   if (id === 'inputAdapter') return root + 'adapters/[^/]+[.]inbound[.]ts$'
@@ -327,17 +324,16 @@ export function grants(id) {
 }
 
 const identifier = new RegExp('^' + slug + '$')
-const interaction = new RegExp(
-  '^' + slug + '/' + slug + '[.](?:query|command|projection|integration-event)$',
-)
+const interaction = new RegExp('^' + slug + '/' + slug + '[.](?:ports|dtos|events)$')
 export function contractPath(ref) {
   const [provider, operation] = ref.split('/')
   return (
     'src/modules/' +
     provider +
-    '/contracts/' +
+    (operation.endsWith('.events') ? '/domain/' : '/application/') +
+    provider +
+    '-' +
     operation +
-    (operation.endsWith('.integration-event') ? '' : '.contract') +
     '.ts'
   )
 }
@@ -447,7 +443,7 @@ export function validateUsage(modules, registry = contexts) {
 
 const moduleScopedPatterns = {
   domain: '[.](?:' + domainRoles + ')[.]ts$',
-  application: '[.](?:' + applicationRoles + '|ports)[.]ts$',
+  application: '[.](?:' + applicationRoles + '|dtos|ports)[.]ts$',
   adapters: '[.](?:inbound|outbound)[.]ts$',
   presentation: '[.](?:' + presentationRoles + ')$',
   infrastructure: '[.](?:' + moduleInfraRoles + ')[.]ts$',
