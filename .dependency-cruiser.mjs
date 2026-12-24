@@ -71,7 +71,7 @@ export function boundaries(registry = contexts) {
     ),
     rule(
       'firebase-runtime-scope',
-      '^src/(?!interfaces/(?:web/(?:provider|notifications|governance|workspace)|messaging/bot(?:-account)?)[.]server[.]ts$|modules/identity/infrastructure/identity-store[.]di[.]ts$|infrastructure/firebase/)',
+      '^src/(?!interfaces/(?:web/(?:provider|notifications|governance|workspace)|messaging/bot(?:-account)?)[.]server[.]ts$|modules/(?:identity/infrastructure/identity-store|operations/infrastructure/operations-wallet)[.]di[.]ts$|infrastructure/firebase/)',
       {
         path: '^src/infrastructure/firebase/runtime[.]server[.]ts$',
       },

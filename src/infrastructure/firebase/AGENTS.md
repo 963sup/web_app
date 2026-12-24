@@ -9,7 +9,7 @@ Firebase Admin and Web SDK connections plus platform port implementations (`admi
 - Use `runtime.server.ts` for lazy runtime lifecycle and `admin.server.ts` for named Admin App initialization, WIF/ADC credentials, and `demo-web-app` emulator wiring.
 - Keep browser Firebase Web SDK imports strictly inside `*.client.ts` (e.g. `auth.client.ts`).
 - Implement platform ports (`session/store.port.ts`, `execution/sequence.port.ts`, `execution/bot.port.ts`) via `import type` only.
-- Keep business collection names, domain converters, and authorization inside the owning context's `adapters/outbound/`.
+- Keep business collection names, domain converters, and authorization inside the owning context's `adapters/*.outbound.ts`.
 
 ## Must Not
 

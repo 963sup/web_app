@@ -1,4 +1,4 @@
-# Context: Notifications (`src/contexts/notifications`)
+# Context: Notifications (`src/modules/notifications`)
 
 ## Registry
 

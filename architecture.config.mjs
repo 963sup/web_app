@@ -196,6 +196,9 @@ export const serverScopes = {
     'src/platform/session/store.port.ts',
   ],
   'src/interfaces/web/governance.server.ts': [
+    'src/modules/operations/adapters/operations-wallet.outbound.ts',
+    'src/modules/operations/application/operations-wallet.services.ts',
+    'src/modules/operations/domain/operations-issuance.policies.ts',
     'src/infrastructure/firebase/runtime.server.ts',
     'src/infrastructure/firebase/session.server.ts',
     'src/interfaces/web/session.server.ts',

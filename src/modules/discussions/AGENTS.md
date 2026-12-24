@@ -1,4 +1,4 @@
-# Context: Discussions (`src/contexts/discussions`)
+# Context: Discussions (`src/modules/discussions`)
 
 ## Registry
 
@@ -33,3 +33,11 @@
 
 - `tests/oracles/discussions.test.ts`
 - Run `pnpm test`
+
+## Domain reference
+
+- **擁有事實與集合**：`discussions`（鍵 `repositoryId + '_' + number`）、`discussionComments`。消費：`collaboration/repository-access.ports`。
+- **核心規則與交易**：
+  - 擁有儲存庫範圍的單調遞增編號討論（`#1, #2, #3`）、分類（`general` / `qna` / `ideas` / `announcements`）、鎖定狀態、Q&A 最佳解答（`answerCommentId`）與回覆；編號經 `platform/execution/sequence.contract` 交易分配（scope `repo:<repositoryId>:discussion`），永不重用。
+  - 所有讀寫皆於同一交易透過 `collaboration/repository-access.ports` 授權：`announcements` 分類建立／編輯、鎖定／解鎖與版主管理需寫入或管理權；鎖定後僅具管理／寫入權者可回覆；編輯討論限作者或具寫入／管理權者；Q&A 最佳解答僅適用於 `qna` 分類且須指向本討論的既有回覆。
+- **驗證**：`tests/oracles/discussions.test.ts`。

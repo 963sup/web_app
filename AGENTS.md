@@ -21,7 +21,7 @@ Primary operating manual for AI agents working in this repository. Keep all chan
 | Artifact | Purpose | Edit Rule |
 | --- | --- | --- |
 | `architecture.config.mjs` | Legal file paths, layer grants, context ownership (`owns`/`decides`/`consumes`), platform/infrastructure registries | Edit only when adding/changing registered boundaries; update tests together |
-| `ARCHITECTURE.md` | Five-area model, flowcharts, trust boundaries, all 9 module contracts & transactions, generated dependency matrix | Never hand-edit between `<!-- architecture:begin -->` and `<!-- architecture:end -->`; run `pnpm architecture:sync` |
+| `ARCHITECTURE.md` | Five-area model, flowcharts, trust boundaries, cross-module relationships, generated dependency matrix | Never hand-edit between `<!-- architecture:begin -->` and `<!-- architecture:end -->`; run `pnpm architecture:sync` |
 | `**/AGENTS.md` | Local rules, invariants, rejected transitions, and test entry points per directory | Always read the target directory's `AGENTS.md` before editing files inside it |
 | `package.json` | Pinned toolchain (`node 26.15.0`, `pnpm 12.29.0`) and canonical verification commands | Install with `pnpm install --frozen-lockfile` |
 | `src/routeTree.gen.ts`, `src/interfaces/i18n/generated/*` | Build-generated route tree and Paraglide i18n outputs | Never edit by hand; regenerate via build or `pnpm i18n:compile` |
@@ -52,18 +52,9 @@ Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 | Infrastructure | `src/infrastructure/<area>/` | External SDKs, config validation, Firebase/LINE/Telegram/HTTP/Redis/Messaging/Observability clients | `src/infrastructure/AGENTS.md` |
 | Shared | `src/shared/{primitives,kernel}/` | Pure values and agreed kernel concepts with `>= 2` independent direct consumers | `src/shared/AGENTS.md` |
 
-### Registered Business Modules
+## Business ownership
 
-| Module | Purpose | Consumes | Local Guide |
-| --- | --- | --- | --- |
-| `identity` | Account eligibility, external login bindings, handle ownership | — | `src/modules/identity/AGENTS.md` |
-| `organization` | Organizations, memberships, invitations, hierarchical teams | — | `src/modules/organization/AGENTS.md` |
-| `enterprise` | Enterprises, organization affiliations, cross-org enterprise teams | `organization/access.ports` | `src/modules/enterprise/AGENTS.md` |
-| `collaboration` | Repository visibility (`private`/`internal`) and explicit access grants | `organization/access.ports`, `enterprise/scope.ports` | `src/modules/collaboration/AGENTS.md` |
-| `issues` | Repository-scoped numbered issues (`#N`) and comments | `collaboration/repository-access.ports` | `src/modules/issues/AGENTS.md` |
-| `discussions` | Repository-scoped numbered discussions (`#N`), categories, locks, Q&A answers, replies | `collaboration/repository-access.ports` | `src/modules/discussions/AGENTS.md` |
-| `project` | Owner-scoped numbered planning projects (`#N`), draft items, linked issue items | `organization/access.ports`, `issues/issue-access.ports` | `src/modules/project/AGENTS.md` |
-| `notifications` | User notification inbox, thread subscriptions, and channel delivery preferences | `issues/issue-activity.events`, `discussions/discussion-activity.events`, `collaboration/repository-access.ports`, `identity/channel-binding.ports` | `src/modules/notifications/AGENTS.md` |
+Use the live `contexts` registry in `architecture.config.mjs` and the owning module’s `AGENTS.md`. Do not maintain a parallel module list. Read local SPEC.md when present.
 
 ## Non-Negotiable Rules
 
@@ -73,7 +64,7 @@ Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 4. **Server/client isolation**: Keep provider clients in `src/infrastructure/` and wire them lazily at trusted server entry boundaries. Never import Admin SDKs from routes or expose server services to browser code.
 5. **No secret or PII logging**: Never commit credentials or emulator data. Never log credentials, tokens, user data, or raw SDK errors.
 6. **Authorized write transactions**: Recheck mutable authorization and eligibility facts inside the write transaction; never trust client roles or UI projections.
-7. **Emulator alignment**: Use `demo-web-app` emulators locally and keep ports aligned with `firebase.json`.
+7. **Emulator alignment**: Use JDK 25 LTS for Firebase emulators in local, Box and CI environments; allow Java 25 patch updates only. If Java is missing in Box, install JDK 25 under `.data/dev/java25/` (git-ignored) and verify the version before running emulator tests. Use `demo-web-app` emulators locally and keep ports aligned with `firebase.json`.
 8. **No generated edits or speculative abstractions**: Never hand-edit `src/routeTree.gen.ts`, `src/interfaces/i18n/generated/*`, or the generated block in `ARCHITECTURE.md`. Grow capabilities under their owner without parallel folders or forwarding barrels.
 
 ## Default Change Workflow

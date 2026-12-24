@@ -1,4 +1,4 @@
-# Context: Project (`src/contexts/project`)
+# Context: Project (`src/modules/project`)
 
 ## Registry
 
@@ -34,3 +34,12 @@
 
 - `tests/oracles/projects.test.ts`
 - Run `pnpm test`
+
+## Domain reference
+
+- **擁有事實與集合**：`projects`（鍵 `ownerKind + ':' + ownerId + ':' + number`）、`projectItems`。消費：`organization/access.ports`、`issues/issue-access.ports`。
+- **核心規則與交易**：
+  - 擁有擁有者範圍（個人或組織）的單調遞增編號規劃專案（`#1, #2, #3`）與追蹤項目（`draft` 草稿或 `issue` 關聯議題，狀態 `todo` / `in_progress` / `done`）；編號經 `platform/execution/sequence.contract` 交易分配（scope `owner:<kind>:<ownerId>:project`），永不重用。
+  - 個人專案限本人存取；組織專案透過 `organization/access.ports` 驗證有效組織成員資格。
+  - **雙重授權防洩漏**：關聯儲存庫議題於加入及檢視時，均透過 `issues/issue-access.ports` 以當前行為人即時重驗該儲存庫讀權；若檢視者無權讀取該儲存庫，項目內容強制遮罩（`redacted: true`）且不洩漏標題或參照。
+- **驗證**：`tests/oracles/projects.test.ts`。

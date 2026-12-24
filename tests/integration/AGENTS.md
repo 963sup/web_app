@@ -6,6 +6,7 @@ Firebase Emulator integration suites (`*.test.ts`, `*.test.tsx`) verifying real 
 
 ## Rules
 
+- Use JDK 25 LTS for all Firebase Emulator integration runs; verify the Java major version before execution.
 - Run exclusively via `pnpm firebase:exec 'pnpm test:integration'` (Auth `19099`, Firestore `18080`, Storage `19199`).
 - Assert emulator identity (`demo-web-app` + emulator host env vars) before executing any writes.
 - Clean up created documents and users in `afterEach`/`afterAll` even when a test fails.

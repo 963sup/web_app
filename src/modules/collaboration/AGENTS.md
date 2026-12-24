@@ -1,4 +1,4 @@
-# Context: Collaboration (`src/contexts/collaboration`)
+# Context: Collaboration (`src/modules/collaboration`)
 
 ## Registry
 
@@ -37,3 +37,13 @@
 - `tests/integration/repository.test.ts`
 - `tests/e2e/repository.spec.ts`
 - Run `pnpm test` and `pnpm firebase:exec 'pnpm test:integration'`
+
+## Domain reference
+
+- **擁有事實與集合**：`repositories`、`repositoryGrants`。消費：`organization/access.ports`、`enterprise/scope.ports`；公開查詢契約：`collaboration/repository-access.ports`。
+- **核心規則與交易**：
+  - 禁止使用客戶端提供的角色。`(ownerKind, ownerId, normalizedName)` 組成唯一鍵；建立時簽發 UUID `RepositoryId`。
+  - 新儲存庫預設 `private`；個人儲存庫僅能為 `private`。個人本人及當前組織 Owner 管理其所屬儲存庫。外部協作者由組織儲存庫直接授權且當下非組織成員即時推導，不另建重複身分記錄。
+  - 每個對象每庫一筆授權；直接帳號、同組織有效團隊（含父團隊繼承，維護者無額外管理權）、與綁定目的組織歸屬版本的企業團隊授權合併取最高等級。`internal` 僅在儲存庫記錄的歸屬版本與現行版本一致時，賦予同企業組織成員讀取權。
+  - 移除組織成員或刪除團隊前先讀取該組織相關授權，治理命令成功後於同筆交易撤銷；重新加入或重建同名團隊不恢復舊授權。跨組織與個人儲存庫授權保留。
+- **驗證**：`tests/oracles/repository.test.ts`、`tests/integration/repository.test.ts`、`tests/e2e/repository.spec.ts`。

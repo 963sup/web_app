@@ -1,3 +1,6 @@
+import { wallets } from '../../modules/operations/adapters/operations-wallet.outbound'
+import { walletOperations } from '../../modules/operations/application/operations-wallet.services'
+import { canIssueContribution } from '../../modules/operations/domain/operations-issuance.policies'
 import { sessionPort } from './session.server'
 import { withIdentityStores } from '../../modules/identity/infrastructure/identity-store.di'
 import { handleCollaborationGovernance } from '../../modules/collaboration/adapters/collaboration-governance.inbound'
@@ -114,5 +117,26 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
       actor,
       input,
     )
+  })
+}
+
+// Trusted server entry only; no public route exposes issuance.
+export async function issueContribution(token: string, transactionId: string, amount: number) {
+  const key = await digest(token)
+  return firebaseTransaction(async (db, tx) => {
+    const principal = resolvePrincipal(await sessions(db, tx).read(key), Date.now())
+    const actor = principal?.userId
+    if (
+      !actor ||
+      !canIssueContribution(
+        process.env.WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID,
+        actor,
+        await isEligibleAccount(accountStore(db, tx), actor),
+      )
+    )
+      throw Error('Denied')
+    return walletOperations(wallets(db, tx), (request) =>
+      Promise.resolve(request.action === 'issue' && request.actorAccountId === actor),
+    ).issue(transactionId, amount, actor)
   })
 }

@@ -1,4 +1,4 @@
-# Context: Issues (`src/contexts/issues`)
+# Context: Issues (`src/modules/issues`)
 
 ## Registry
 
@@ -32,3 +32,12 @@
 
 - `tests/oracles/issues.test.ts`
 - Run `pnpm test`
+
+## Domain reference
+
+- **擁有事實與集合**：`issues`（鍵 `repositoryId + '_' + number`）、`issueComments`。消費：`collaboration/repository-access.ports`；公開查詢契約：`issues/issue-access.ports`。
+- **核心規則與交易**：
+  - 擁有儲存庫範圍的單調遞增編號議題（`#1, #2, #3`）與留言；編號經 `platform/execution/sequence.contract` 交易分配（scope `repo:<repositoryId>:issue`），永不重用。
+  - 所有讀寫皆於同一交易透過 `collaboration/repository-access.ports` 授權：具讀取權即可列表、檢視與留言；建立、編輯與變更狀態（`open` / `closed`，原因 `completed` / `not_planned`）需寫入或管理權。
+  - 標題 1–200 字元、正文上限 8,000 字元、正規化標籤至多 10 個。
+- **驗證**：`tests/oracles/issues.test.ts`。

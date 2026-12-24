@@ -2,13 +2,13 @@
 
 基於 TanStack Start 的模組化單體開發基座，整合 LINE、Telegram、Firebase、shadcn/ui、TanStack、Vitest、Playwright 與 ast-grep。預裝 SDK 預設不連接正式服務。
 
-> **AI Agent 與開發者導覽**：操作規範見 [`AGENTS.md`](AGENTS.md)，系統架構與八大業務邊界見 [`ARCHITECTURE.md`](ARCHITECTURE.md)，機器執行的路徑與相依白名單見 [`architecture.config.mjs`](architecture.config.mjs)。
+> **AI Agent 與開發者導覽**：操作規範見 [`AGENTS.md`](AGENTS.md)，系統架構與業務邊界見 [`ARCHITECTURE.md`](ARCHITECTURE.md)，機器執行的路徑與相依白名單見 [`architecture.config.mjs`](architecture.config.mjs)。
 
 ## 環境需求與初次使用
 
 - **Node.js**：`26.15.0`（見 `.node-version` 與 `package.json`）
 - **pnpm**：`12.29.0`
-- **JDK**：`25`（僅執行 Firebase 本機模擬器時需要）
+- **JDK**：`25` LTS（Firebase Emulator 的統一版本；本機、Box 與 CI 均使用 Java 25，允許同主版本安全更新）。若 Box 未安裝，將符合 CPU 架構的 JDK 25 安裝至 `.data/dev/java25/`，既有腳本會自動使用；先以 `java -version` 或 `.data/dev/java25/bin/java -version` 確認主版本為 25。此目錄不提交 Git。
 
 ```sh
 npm install -g pnpm@12.29.0
@@ -53,7 +53,7 @@ pnpm firebase:exec 'pnpm dev'
 ## 架構與相依治理
 
 - 新增或修改任何模組前，先讀 [`ARCHITECTURE.md`](ARCHITECTURE.md) 與目標目錄的 `AGENTS.md`。
-- [`architecture.config.mjs`](architecture.config.mjs) 統一管理合法路徑、8 個已啟用 Context 的所有權與跨區相依。
+- [`architecture.config.mjs`](architecture.config.mjs) 統一管理合法路徑、已啟用 Context 的所有權與跨區相依。
 - 套件已安裝不代表所有區域可匯入；新服務須明確宣告技術區與執行環境，新增業務時 `domain/` 與 `application/` 維持扁平。
 
 ## 登入與入口設定

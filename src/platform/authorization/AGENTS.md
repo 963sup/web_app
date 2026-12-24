@@ -13,7 +13,7 @@ Provider-neutral authorization gate (`gate.server.ts`) that enforces an owner-su
 ## Must Not
 
 - Infer permissions from session fields, role strings, or UI projections.
-- Import `contexts/`, `platform/session/`, or `infrastructure/`.
+- Import `modules/`, `platform/session/`, or `infrastructure/`.
 
 ## Verification
 

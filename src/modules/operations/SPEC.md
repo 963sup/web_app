@@ -1,6 +1,6 @@
 # Operations
 
-狀態：最小純領域模型基線；未確認的業務政策仍為草案。尚未提供持久化、授權、全域唯一性或交易防重放的應用層實作。
+狀態：最小領域模型及 Wallet 持久化基線；未確認的業務政策仍為草案。Wallet 提供交易內授權契約、唯一識別及防重放；已接入最小發行授權；其他 Wallet 操作授權及公開入口尚未接入。
 
 Finance、Workforce、Information 為同一 Bounded Context 內的邏輯領域，不代表獨立模組或實體目錄。
 
@@ -19,7 +19,7 @@ Contribution 是可持有的資產型數位代幣，也是薪資帶的計價單�
 - 發行權與分配權為不同的業務權責。
 - Contribution 不直接代表法定貨幣或實際應付薪資。
 
-相關邏輯概念：Issuance（發行）、Balance（餘額）、Transaction（交易）。具體帳本及交易規則待確認。
+相關邏輯概念：Issuance（發行）、Balance（餘額）、Transaction（交易）。目前使用 Firestore 中心化交易紀錄；進階帳本政策待確認。
 
 ### Issuance（發行）與資產來源
 
@@ -44,17 +44,31 @@ Distribution 是具有分配用途的 Transfer，不必預先建立獨立模型�
 - 在未引入銷毀等供應量減少機制前，總供應量等於累計成功發行數量，亦等於所有 Wallet 餘額總和（包含 Platform Wallet）。
 - 建立 Account、Enterprise、Organization、Team、EnterpriseTeam、Repository、Wallet、Document，設定 SalaryBand，出勤或完成 Issue／Project 等行為本身不得創造 Contribution；未來獎勵或薪酬分配必須使用既有資產。
 
-發行總量上限、發行時機、平台內部發行授權、銷毀及兌換政策待確認。此處只確立資產來源及守恆約束，不預先決定帳本技術或交易資料結構。
+發行總量上限、發行時機、銷毀及兌換政策待確認。
+
+#### 發行授權（Issuance Authorization）
+
+Platform 為發行權及初始資產的歸屬主體；Authorized Issuer（Treasury Operator）為代表 Platform 執行發行決策的既有 Account；Service Account 為實際執行伺服器端交易的機器身分。三者權責分離。
+
+- MVP 由平台創辦人或指定管理者的既有 Account 擔任唯一初始 Authorized Issuer，以受保護的伺服器端設定指定 AccountId。
+- Authorized Issuer 是授權能力，不是新的 Account 類型或 Aggregate；不新增 PlatformAdmin、Role、Permission 或 IAM 模型。
+- 發行請求必須驗證既有 Account 的可信身分及有效狀態，並在執行交易時核對其 AccountId 是否為目前指定的 Issuer。不得信任客戶端傳入的操作者身分。
+- 未設定 Issuer、身分無效或 AccountId 不符時，預設拒絕發行；企業、組織、團隊管理權限及 Wallet 所有權不自動授予發行權。
+- Service Account 僅負責執行已授權的發行交易，不因具有伺服器端或資料庫存取能力而取得業務發行授權。
+- 發行 Transaction 必須記錄 ActorAccountId（實際發行操作人員），與交易識別碼、發行數量及 Platform Wallet 入帳原子保存；重試不得重複入帳或覆寫原始操作者。
+- 發行授權不等於 Wallet 轉移授權；兩者分別驗證。
+
+初始 Issuer 的實際 AccountId 尚待指定，不在規格中保存帳戶值。多位 Issuer、授權委派、額度、審批及職責分離延後；最小發行授權及 ActorAccountId 持久化已實作。伺服器設定鍵為 WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID；未設定時拒絕發行。尚未開放公開入口。
 
 ### Wallet（錢包）
 
 Wallet 是 Contribution 的資產持有模型，由 Operations 的 Finance 邏輯領域擁有。Wallet 表達資產歸屬及餘額，不建立新的使用者身分，也不具有代幣發行權。
 
-| 屬性     | 說明                                                                                                                                                  |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| WalletId | 錢包識別碼                                                                                                                                            |
-| Owner    | 資產持有主體；Platform、Enterprise、Team、EnterpriseTeam 為已確認主體；企業及團隊引用既有權威識別碼，Account、Organization 及其他主體的持有資格待確認 |
-| Balance  | 持有的 Contribution 數量；具體帳本與餘額儲存方式待確認                                                                                                |
+| 屬性     | 說明                                                                                                                           |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| WalletId | 錢包識別碼                                                                                                                     |
+| Owner    | 資產持有主體；Platform、Enterprise、Team、EnterpriseTeam、Account、Organization、Repository 為合法持有主體，引用既有權威識別碼 |
+| Balance  | 持有的 Contribution 數量；目前由 Firestore Wallet 文件保存，與交易紀錄原子更新                                                                         |
 
 #### 基本規則
 
@@ -69,7 +83,7 @@ Wallet 是 Contribution 的資產持有模型，由 Operations 的 Finance 邏�
 - Wallet 的資產變動必須來自合法的發行或交易等資產變動行為，不得任意修改餘額。
 - 一般 Wallet 間轉移不得改變代幣總供應量；只有平台方具有發行權。
 - SalaryBand 與 Attendance 不直接改變 Wallet 餘額。
-- Wallet 的持有資格、數量限制、建立時機、轉移授權及生命週期待確認。
+- 每個合法主體僅有一個 Wallet，以主體類型及完整識別碼推導唯一 WalletId；建立操作可重試且不重設餘額。建立時機、具體轉移授權及生命週期待確認。
 
 ## Workforce
 
@@ -190,10 +204,10 @@ Document 是具有獨立識別及生命週期的營運資訊載體，由 Operati
 - Transfer 是否允許跨 Organization；建議 MVP 僅允許同一組織內轉移，跨組織須先 ClockOut 再 ClockIn。
 - 出勤休息區段、更正流程、資格細則及權限異動後的結束出勤規則。
 
-- Wallet 持有主體：Platform、Enterprise、Team、EnterpriseTeam 已確認；Account、Organization 或其他主體的持有資格待確認。各主體可持有的 Wallet 數量、建立時機及生命週期待確認。
+- Wallet 持有主體及唯一性已確認：Platform、Enterprise、Team、EnterpriseTeam、Account、Organization、Repository 各一個 Wallet。建立時機及生命週期待確認。
 - 分配路徑：所有新發行資產必須先進入 Platform Wallet（已確認）；後續分配至企業、組織、團隊或個人的路徑及授權仍待確認。
-- 發行總量上限、發行時機、平台內部發行授權、代幣銷毀、兌換、交易授權及帳本與餘額實作規則。
+- 發行總量上限、發行時機、初始 Issuer 的實際 AccountId、代幣銷毀、兌換、轉移授權及帳本與餘額實作規則；MVP 發行授權設計已確認。
 - 是否限制同一組織內每個職級僅有一個現行薪資帶。
 - 個人薪酬的定義、分配與支付規則。
 
-不以區塊鏈或智能合約為必要條件；中心化帳本為候選實作方向，尚未決定技術方案。
+目前採 Firestore 中心化帳本基線；不以區塊鏈或智能合約為必要條件。

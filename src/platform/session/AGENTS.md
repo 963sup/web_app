@@ -12,7 +12,7 @@ Server-side session resolution (`principal.server.ts`, `session.server.ts`, `sto
 
 ## Must Not
 
-- Place account lifecycle rules or external provider verification here (those belong in `src/contexts/identity` and `src/infrastructure/`).
+- Place account lifecycle rules or external provider verification here (those belong in `src/modules/identity` and `src/infrastructure/`).
 - Trust unverified client payloads as `VerifiedSession`.
 
 ## Verification

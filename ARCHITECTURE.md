@@ -8,7 +8,7 @@
 
 | 區域 | 路徑 | 責任 | 放置範例 |
 | --- | --- | --- | --- |
-| `modules` | `src/modules/<module>/` | 有權拒絕業務狀態轉換的業務模組（含領域、Ports、用例、轉接器、專屬前端呈現、單模組 DI/設定與測試） | 停權、組織資格、儲存庫授權、議題編號、資源排程 |
+| `modules` | `src/modules/<module>/` | 有權拒絕業務狀態轉換的業務模組（含領域、Ports、用例、轉接器、專屬前端呈現、單模組 DI/設定與測試） | 停權、組織資格、儲存庫授權、議題編號、資產交易 |
 | `platform` | `src/platform/<capability>/` | 跨入口共用且不依賴供應商的執行機制 | 將已驗證的工作階段轉為本次請求的執行主體、單調遞增序號 |
 | `interfaces` | `src/interfaces/` | 薄路由轉接、多模組畫面組合、通用版面、應用入口與執行期接線（Web、Messaging、Webhook 與各通道 client adapter） | TanStack 薄路由、共用 `Shell`、伺服器交易注入、跨模組聚合與事件扇出 |
 | `infrastructure` | `src/infrastructure/<area>/` | 外部技術、設定驗證與供應商連線 | Firebase Admin、LINE SDK、Telegram Bot、結構化日誌 |
@@ -135,7 +135,7 @@ src/
   router.tsx
   routeTree.gen.ts                 # 自動生成，禁止手改
   modules/
-    <module>/                      # identity | organization | enterprise | collaboration | issues | discussions | project | notifications
+    <module>/                      # 依 contexts 登錄
       AGENTS.md
       domain/                      # 扁平結構，<module>-<name>.{aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions}.ts
       ports/                       # 扁平結構，六邊形進出埠契約 <module>-<name>.ports.ts
@@ -251,80 +251,12 @@ tooling/oracle-lint/
 
 - `Identity` 擁有帳號識別（UUID v4）；`Organization` 與 `Enterprise` 各自擁有不可改名的正規化自然鍵（小寫代號）。`Identity` 的 `@handle` 與 `Organization` 的登入代號共用 `handles` 唯一命名空間，防止路由與提及衝突（保留字定義於 `src/shared/primitives/handle.ts`）。相同字串不代表相同領域型別。
 - `Collaboration` 簽發 `RepositoryId`（定義於 `src/shared/kernel/repository-id.ts`），`Issues`、`Discussions` 以此識別目標儲存庫，授權仍統一由 `Collaboration` 判定。舊紀錄缺少識別時以 `legacy:` 加既有唯一鍵補值；未來若開放改名，須先固定原識別。
-- 讀取端由 `adapters/outbound` 透過 `shared/primitives/snapshot.ts` 驗證文件鍵、欄位與值物件，再交由聚合及政策判斷；**損壞的紀錄不得視為不存在**。
+- 讀取端由 `adapters/*.outbound.ts` 透過 `shared/primitives/snapshot.ts` 驗證文件鍵、欄位與值物件，再交由聚合及政策判斷；**損壞的紀錄不得視為不存在**。
 - 授權對象與可見性在領域中使用可區辨聯集（discriminated union），僅由 adapter 轉換儲存格式；讀取投影不充當寫入授權。
 
-## 八大 Context 邊界與交易
+## Context 邊界與交易
 
-### 1. Identity (`src/modules/identity`)
-
-- **擁有事實與集合**：`accounts`（`Account` 聚合根，UUID v4 `AccountId`）、`identities`（唯一索引）、`handles`（個人 `@handle` 唯一預留）、`proofs`（外部交換收據）、`links`（短效跨裝置綁定碼）。公開查詢契約：`identity/channel-binding.ports`、`identity/directory.ports`。Platform 的 `SessionStore` 於 `sessions` 僅存憑證雜湊指向的快照。
-- **核心規則與交易**：
-  - 外部身分以 `(provider, issuer, subject)` 完整比較（`issuer` 為 Firebase 專案、LINE Login Channel 或 Telegram Bot ID）。不同來源即使顯示名稱或信箱相同亦不自動合併；僅本人明確註冊時建立帳號。
-  - Server Composition 在同一 Firestore 交易內讀取資格、寫入索引與聚合、消耗證明、輪替 Session。重送同一證明失敗；新的有效證明可登入同一帳號；停權阻止讀取與綁定。
-  - 綁定碼僅由未綁定來源取得；領取者須具 5 分鐘內簽發的有效 Session；2 分鐘內成功使用一次即刪除。登出僅刪除當前 Session。
-  - 解除綁定要求 5 分鐘內簽發的本人 Session，禁止移除最後一種登入方式，並同步刪除唯一索引與本人所有 Session。
-  - 停權與恢復僅供可信伺服器操作（`changeStatus`），切換狀態時清除所有 Session。
-  - Bot 僅驗證發言者外部身分執行單次請求，不建立瀏覽器 Session。
-- **驗證**：`tests/oracles/identity.test.ts`、`tests/integration/identity.test.ts`、`tests/integration/login.test.ts`、`tests/e2e/identity.spec.ts`。
-
-### 2. Organization (`src/modules/organization`)
-
-- **擁有事實與集合**：`organizations`、`handles`（組織代號唯一預留）、`memberships`、`invitations`，以及組織文件下的 `teams` 與 `teamMemberships`。公開查詢契約：`organization/access.ports`。
-- **成員與邀請**：
-  - 不可變小寫代號識別組織。Composition 於同一交易解析 Session、查核 Identity 有效帳號並注入受邀者資格查詢。
-  - 建立組織時原子寫入第一名 Owner；僅 Owner 可邀請、改角色與移除成員。
-  - 角色變更僅在 Owner 數量變動時更新組織，拒絕最後一名 Owner 降級或退出；帳號停權不自動移轉所有權。
-  - 成員與邀請皆以 `(org, accountId)` 為鍵，每組保留最新邀請（重送有效邀請沿用識別，重新邀請另發識別）。僅受邀者於 7 天內可接受或拒絕；重複接受不改寫角色；移出成員後重送舊邀請不恢復資格。每次加入簽發新成員資格版本（`membershipRevision`），變更角色保留原版本。清單每頁 25 筆。
-- **組織內的團隊**：
-  - `teams` 以正規化團隊代號為鍵，僅保存單一父代號（空字串為頂層）。Owner 建立或移動團隊時沿目的父鏈讀取，拒絕不存在父節點、自指與間接循環。刪除須確認無直屬子團隊且無直接成員。
-  - `teamMemberships` 以 `(teamSlug, accountId)` 為鍵，僅存直接 `member` 或 `maintainer`。一般成員資格向祖先推導（直接角色優先），維護權不繼承且僅 Owner 可任免。移出組織時於同筆交易清除該帳號於此組織的所有直接團隊資格，重新加入不復原。直接名冊每頁 25 人。
-- **驗證**：`tests/oracles/organization.test.ts`、`tests/oracles/team.test.ts`、`tests/integration/governance.test.ts`、`tests/integration/team.test.ts`、`tests/e2e/identity.spec.ts`。
-
-### 3. Enterprise (`src/modules/enterprise`)
-
-- **擁有事實與集合**：`enterprises`、`affiliations`、以及企業文件下的 `teams`、`seats`。消費：`organization/access.ports`；公開查詢契約：`enterprise/scope.ports`。
-- **核心規則與交易**：
-  - 以組織代號為歸屬文件鍵，每個組織至多一筆申請中或有效歸屬關係。組織 Owner 提出申請，企業 Owner 核准指定版本時重查申請者帳號與組織角色；任一方 Owner 可撤回或解除關係。
-  - 企業 Owner 管理企業團隊，不自動成為組織 Owner 或取得任何儲存庫權限。
-  - 企業團隊成員綁定來源組織的歸屬版本與成員資格版本，任一失效即停止授權（採邏輯失效，無背景清除）。既有無版本成員沿用原始標記，重新加入取得新版本。
-- **驗證**：`tests/oracles/enterprise.test.ts`、`tests/integration/enterprise.test.ts`、`tests/e2e/repository.spec.ts`。
-
-### 4. Collaboration (`src/modules/collaboration`)
-
-- **擁有事實與集合**：`repositories`、`repositoryGrants`。消費：`organization/access.ports`、`enterprise/scope.ports`；公開查詢契約：`collaboration/repository-access.ports`。
-- **核心規則與交易**：
-  - 禁止使用客戶端提供的角色。`(ownerKind, ownerId, normalizedName)` 組成唯一鍵；建立時簽發 UUID `RepositoryId`。
-  - 新儲存庫預設 `private`；個人儲存庫僅能為 `private`。個人本人及當前組織 Owner 管理其所屬儲存庫。外部協作者由組織儲存庫直接授權且當下非組織成員即時推導，不另建重複身分記錄。
-  - 每個對象每庫一筆授權；直接帳號、同組織有效團隊（含父團隊繼承，維護者無額外管理權）、與綁定目的組織歸屬版本的企業團隊授權合併取最高等級。`internal` 僅在儲存庫記錄的歸屬版本與現行版本一致時，賦予同企業組織成員讀取權。
-  - 移除組織成員或刪除團隊前先讀取該組織相關授權，治理命令成功後於同筆交易撤銷；重新加入或重建同名團隊不恢復舊授權。跨組織與個人儲存庫授權保留。
-- **驗證**：`tests/oracles/repository.test.ts`、`tests/integration/repository.test.ts`、`tests/e2e/repository.spec.ts`。
-
-### 5. Issues (`src/modules/issues`)
-
-- **擁有事實與集合**：`issues`（鍵 `repositoryId + '_' + number`）、`issueComments`。消費：`collaboration/repository-access.ports`；公開查詢契約：`issues/issue-access.ports`。
-- **核心規則與交易**：
-  - 擁有儲存庫範圍的單調遞增編號議題（`#1, #2, #3`）與留言；編號經 `platform/execution/sequence.contract` 交易分配（scope `repo:<repositoryId>:issue`），永不重用。
-  - 所有讀寫皆於同一交易透過 `collaboration/repository-access.ports` 授權：具讀取權即可列表、檢視與留言；建立、編輯與變更狀態（`open` / `closed`，原因 `completed` / `not_planned`）需寫入或管理權。
-  - 標題 1–200 字元、正文上限 8,000 字元、正規化標籤至多 10 個。
-- **驗證**：`tests/oracles/issues.test.ts`。
-
-### 6. Discussions (`src/modules/discussions`)
-
-- **擁有事實與集合**：`discussions`（鍵 `repositoryId + '_' + number`）、`discussionComments`。消費：`collaboration/repository-access.ports`。
-- **核心規則與交易**：
-  - 擁有儲存庫範圍的單調遞增編號討論（`#1, #2, #3`）、分類（`general` / `qna` / `ideas` / `announcements`）、鎖定狀態、Q&A 最佳解答（`answerCommentId`）與回覆；編號經 `platform/execution/sequence.contract` 交易分配（scope `repo:<repositoryId>:discussion`），永不重用。
-  - 所有讀寫皆於同一交易透過 `collaboration/repository-access.ports` 授權：`announcements` 分類建立／編輯、鎖定／解鎖與版主管理需寫入或管理權；鎖定後僅具管理／寫入權者可回覆；編輯討論限作者或具寫入／管理權者；Q&A 最佳解答僅適用於 `qna` 分類且須指向本討論的既有回覆。
-- **驗證**：`tests/oracles/discussions.test.ts`。
-
-### 7. Project (`src/modules/project`)
-
-- **擁有事實與集合**：`projects`（鍵 `ownerKind + ':' + ownerId + ':' + number`）、`projectItems`。消費：`organization/access.ports`、`issues/issue-access.ports`。
-- **核心規則與交易**：
-  - 擁有擁有者範圍（個人或組織）的單調遞增編號規劃專案（`#1, #2, #3`）與追蹤項目（`draft` 草稿或 `issue` 關聯議題，狀態 `todo` / `in_progress` / `done`）；編號經 `platform/execution/sequence.contract` 交易分配（scope `owner:<kind>:<ownerId>:project`），永不重用。
-  - 個人專案限本人存取；組織專案透過 `organization/access.ports` 驗證有效組織成員資格。
-  - **雙重授權防洩漏**：關聯儲存庫議題於加入及檢視時，均透過 `issues/issue-access.ports` 以當前行為人即時重驗該儲存庫讀權；若檢視者無權讀取該儲存庫，項目內容強制遮罩（`redacted: true`）且不洩漏標題或參照。
-- **驗證**：`tests/oracles/projects.test.ts`。
+模組登錄以 `architecture.config.mjs` 的 `contexts` 為唯一來源。各模組的資料所有權、業務不變量、交易與驗證由 `src/modules/<module>/AGENTS.md` 維護；需要持續演進的領域規格按需建立 `SPEC.md`。跨模組交易只在可信組裝邊界協調。
 
 ## 新增業務與目錄治理
 

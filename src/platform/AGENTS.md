@@ -8,7 +8,7 @@ Provider-independent runtime mechanisms shared across entry points (`request`, `
 
 - Use strict role suffixes: `*.contract.ts` for public types, `*.port.ts` for capabilities implemented by `infrastructure/`, and `*.server.ts` for private runtime logic.
 - Maintain unidirectional dependency order: `*.contract.ts` -> nothing in `platform/` (except registered peer contracts); `*.port.ts` -> contracts only; `*.server.ts` -> contracts and ports.
-- Keep business decisions and stored domain facts inside `src/contexts/`, never in `platform/`.
+- Keep business decisions and stored domain facts inside `src/modules/`, never in `platform/`.
 - Register any new capability in `architecture.config.mjs` only after proving a concrete cross-entry consumer, with peer dependency declarations plus accepted and rejected tests.
 
 ## Must Not
