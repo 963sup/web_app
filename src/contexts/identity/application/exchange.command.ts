@@ -12,7 +12,7 @@ export async function exchangeAccount(
   now: number,
 ) {
   const owner = repo.owner
-  if (action === 'register' && !owner) {
+  if ((action === 'login' || action === 'register') && !owner) {
     const created = register(accountId(crypto.randomUUID()), identity, now)
     repo.save(created)
     return created.id

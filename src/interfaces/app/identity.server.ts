@@ -1,11 +1,5 @@
 import { manage } from '../../composition/server/governance.server'
-import {
-  acceptLink,
-  current,
-  exchange,
-  logout,
-  prepareLink,
-} from '../../composition/server/identity.server'
+import { current, exchange, logout } from '../../composition/server/identity.server'
 import { botStatus, verifyLogin } from '../../composition/server/provider.server'
 
 const name = '__Host-web-app'
@@ -33,11 +27,12 @@ export async function identityRequest(request: Request) {
       )
     }
     const origin = process.env.WEB_APP_ORIGIN
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
     if (
       !origin ||
       request.headers.get('origin') !== origin ||
       !origin.startsWith('https://') ||
-      request.headers.get('content-type') !== 'application/json'
+      contentType !== 'application/json'
     )
       return json(null, 403)
     const token =
@@ -56,12 +51,6 @@ export async function identityRequest(request: Request) {
     if (action === 'logout') {
       if (token) await logout(token)
       return json(null, 200, '')
-    }
-    if (action === 'prepare' && !token)
-      return json({ code: await prepareLink(await verifyLogin(provider, credential)) })
-    if (action === 'accept' && token) {
-      const result = await acceptLink(credential, token)
-      return json({ userId: result.userId }, 200, result.token)
     }
     if (action !== 'login' && action !== 'register' && action !== 'bind') return json(null, 400)
     const proof = await verifyLogin(provider, credential)

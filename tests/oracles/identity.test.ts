@@ -7,6 +7,8 @@ import {
   register,
   unbind,
 } from '../../src/contexts/identity/domain/account.aggregate'
+import { exchangeAccount } from '../../src/contexts/identity/application/exchange.command'
+import type { Account } from '../../src/contexts/identity/domain/account.aggregate'
 
 const a = accountId('7e12fa58-6eee-4caa-8d49-576bf09266cb')
 const b = accountId('a84ee8fa-2a10-4c93-a0f5-bcd47ad53ec0')
@@ -34,4 +36,21 @@ test('owner only, active only, retain one credential, retries preserve binding',
       if (status === 'suspended') expect(() => bind(account, actor, y, 101)).toThrow()
     }
   }
+})
+test('login auto-creates an account on first use, reuses existing owner, and rejects suspended accounts', async () => {
+  const rows = new Map<string, Account>()
+  let owner: ReturnType<typeof accountId> | null = null
+  const repo = () => ({
+    owner,
+    load: (id: ReturnType<typeof accountId>) => Promise.resolve(rows.get(id) ?? null),
+    save: (account: Account) => {
+      owner ??= account.id
+      rows.set(account.id, account)
+    },
+  })
+  const created = await exchangeAccount(repo(), 'login', x, null, 100)
+  expect(owner).toBe(created)
+  expect(await exchangeAccount(repo(), 'login', x, null, 101)).toBe(created)
+  rows.set(created, { ...rows.get(created)!, status: 'suspended' })
+  await expect(exchangeAccount(repo(), 'login', x, null, 102)).rejects.toThrow()
 })

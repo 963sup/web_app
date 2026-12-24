@@ -1,17 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createClientOnlyFn } from '@tanstack/react-start'
 
-const loginProof = createClientOnlyFn(async (provider: Provider) =>
-  (await import('../../app/bootstrap.client')).loginProof(provider),
+const loginProof = createClientOnlyFn(async (provider: Provider, used?: ReadonlySet<string>) =>
+  (await import('../../app/bootstrap.client')).loginProof(provider, used),
 )
 const labels = { firebase: 'Google', line: 'LINE', telegram: 'Telegram' }
+const clientErrors = {
+  missing_config: '此登入入口尚未完成設定，請確認環境變數後重試。',
+  not_mini_app: '請從 Telegram 官方 Mini App 開啟此頁面登入。',
+  expired_or_used: '登入憑證已使用或超過 5 分鐘時效，請關閉並重新開啟 Mini App 後再試。',
+  popup_closed: '登入視窗已關閉或遭瀏覽器封鎖，請允許彈出視窗後重試。',
+  auth_failed: '無法完成外部驗證，請確認入口與網域設定後重試。',
+}
 type Provider = keyof typeof labels
 type Account = { userId: string; providers: Array<Provider> }
-async function send<T = Account>(
+async function send(
   action: string,
   provider?: Provider,
   credential?: string,
-): Promise<T | null> {
+): Promise<Account | null> {
   const response = await fetch('/api/identity', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -24,9 +31,7 @@ export function Login({ panel }: { panel: (userId: string) => React.ReactNode })
   const [account, setAccount] = useState<Account | null>(null)
   const [busy, setBusy] = useState(true)
   const [message, setMessage] = useState('')
-  const [pair, setPair] = useState(false)
-  const [code, setCode] = useState('')
-  const [register, setRegister] = useState(false)
+  const usedProofs = useRef<Set<string>>(new Set())
   useEffect(() => {
     let alive = true
     send('current')
@@ -47,27 +52,22 @@ export function Login({ panel }: { panel: (userId: string) => React.ReactNode })
     setBusy(true)
     setMessage('')
     try {
-      if (!provider && account && pair) {
-        await send('accept', undefined, code.trim())
-        setPair(false)
-        setCode('')
-        setAccount(await send('current'))
-        return
-      }
       if (!provider) {
         await send('logout')
         setAccount(null)
-        setRegister(false)
         return
       }
-      const proof = await loginProof(provider)
-      if (!proof) throw Error('No credential')
-      if (pair && !account) {
-        const result = await send<{ code: string }>('prepare', provider, proof)
-        setMessage('兩分鐘內在本人已登入的裝置輸入，切勿分享。綁定碼 ' + result?.code)
+      const proof = await loginProof(provider, usedProofs.current)
+      if (proof.status === 'redirect') {
+        setMessage('正在前往 LINE 登入…')
         return
       }
-      await send(account ? 'bind' : register ? 'register' : 'login', provider, proof)
+      if (proof.status === 'error') {
+        setMessage(clientErrors[proof.code])
+        return
+      }
+      await send(account ? 'bind' : 'login', provider, proof.credential)
+      usedProofs.current.add(proof.credential)
       const view = await send('current')
       if (!view) throw Error('No session')
       setAccount(view)
@@ -79,68 +79,24 @@ export function Login({ panel }: { panel: (userId: string) => React.ReactNode })
   }
   return (
     <section className="grid w-full max-w-sm gap-4 rounded-2xl border border-slate-700 bg-slate-900 p-6">
-      {account && !pair && panel(account.userId)}
+      {account && panel(account.userId)}
       <strong className="text-xl">{account ? '我的登入方式' : '登入帳號'}</strong>
-      <label>
-        <input
-          type="checkbox"
-          checked={pair}
-          disabled={busy}
-          onChange={(e) => {
-            setPair(e.target.checked)
-            setMessage('')
-            setRegister(false)
-          }}
-        />{' '}
-        跨裝置綁定
-      </label>
-      {pair && account && (
-        <>
-          <p>
-            請在登入後五分鐘內，貼上你在另一入口親自取得的綁定碼。輸入他人的碼會讓對方登入你的帳號。
-          </p>
-          <input
-            aria-label="綁定碼"
-            className="border p-2"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            autoComplete="off"
-          />
-          <button disabled={busy || code.trim().length !== 36} onClick={() => run()}>
-            確認綁定
+      {account && <p>已綁定 {account.providers.map((p) => labels[p]).join('、')}</p>}
+      {(Object.keys(labels) as Array<Provider>)
+        .filter((p) => !account?.providers.includes(p))
+        .map((p) => (
+          <button
+            className="rounded-lg bg-white p-3 text-slate-950 disabled:opacity-50"
+            key={p}
+            disabled={busy}
+            onClick={() => run(p)}
+          >
+            {account ? '綁定 ' : ''}
+            {labels[p]}
+            {account ? '' : ' 登入'}
           </button>
-        </>
-      )}
-      {!pair &&
-        (account ? (
-          <p>已綁定 {account.providers.map((p) => labels[p]).join('、')}</p>
-        ) : (
-          <label>
-            <input
-              type="checkbox"
-              checked={register}
-              disabled={busy}
-              onChange={(e) => setRegister(e.target.checked)}
-            />{' '}
-            首次使用，同意建立新帳號
-          </label>
         ))}
-      {!(pair && account) &&
-        (Object.keys(labels) as Array<Provider>)
-          .filter((p) => !account?.providers.includes(p))
-          .map((p) => (
-            <button
-              className="rounded-lg bg-white p-3 text-slate-950 disabled:opacity-50"
-              key={p}
-              disabled={busy}
-              onClick={() => run(p)}
-            >
-              {account ? '綁定 ' : ''}
-              {labels[p]}
-              {pair ? ' 取得綁定碼' : account ? '' : register ? ' 註冊' : ' 登入'}
-            </button>
-          ))}
-      {account && !pair && (
+      {account && (
         <button disabled={busy} onClick={() => run()}>
           登出
         </button>

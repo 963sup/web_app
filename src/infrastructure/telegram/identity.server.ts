@@ -36,7 +36,7 @@ export async function telegramIdentity(raw: string, token: string, now: number) 
   const user = JSON.parse(data.get('user') ?? 'null')
   if (
     !Number.isSafeInteger(time) ||
-    time > now ||
+    time > now + 30000 ||
     now - time >= 300000 ||
     !Number.isSafeInteger(user?.id) ||
     user.id <= 0

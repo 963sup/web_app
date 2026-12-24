@@ -21,7 +21,7 @@ export async function verifyLogin(provider: string, raw: string) {
       if (
         result.firebase.sign_in_provider !== 'google.com' ||
         !Number.isSafeInteger(age) ||
-        age < 0 ||
+        age < -30000 ||
         age >= 300000
       )
         throw Error('Reauthenticate')

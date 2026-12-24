@@ -15,7 +15,7 @@ export async function lineIdentity(raw: string, channel: string, now: number) {
     !Number.isSafeInteger(result.exp) ||
     !Number.isSafeInteger(result.iat) ||
     result.exp * 1000 <= now ||
-    result.iat * 1000 > now ||
+    result.iat * 1000 > now + 30000 ||
     now - result.iat * 1000 >= 300000
   )
     throw Error('Invalid identity')

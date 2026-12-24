@@ -27,36 +27,6 @@ export async function exchange(action: Action, input: VerifiedProof, previous: s
     return { userId, token }
   })
 }
-export async function prepareLink(input: VerifiedProof) {
-  const identity = externalIdentity(input.provider, input.issuer, input.subject)
-  const key = await digest(identity.key)
-  const receipt = await digest(JSON.stringify([identity.key, input.proof]))
-  const code = crypto.randomUUID()
-  const hash = await digest(code)
-  return withIdentity(async (accounts) => {
-    await accounts.reserve(receipt)
-    const repo = await accounts.claim(key)
-    if (repo.owner) throw Error('Already linked')
-    accounts.consume(receipt, 'pending')
-    accounts.stage(hash, identity, receipt)
-    return code
-  })
-}
-export async function acceptLink(code: string, token: string) {
-  if (typeof code !== 'string' || code.length !== 36) throw Error('Invalid code')
-  const hash = await digest(code)
-  const old = await digest(token)
-  return withIdentity(async (accounts, store) => {
-    const actor = await recentActor(store, old, Date.now())
-    if (!actor) throw Error('Reauthenticate')
-    const { identity, receipt } = await accounts.pending(hash)
-    const repo = await accounts.claim(await digest(identity.key))
-    const userId = await exchangeAccount(repo, 'bind', identity, actor, Date.now())
-    accounts.finish(hash, receipt, userId)
-    store.revoke(old)
-    return { userId, token: await issue(store, userId, Date.now()) }
-  })
-}
 export async function current(token: string): Promise<ReturnType<typeof currentAccount>> {
   const key = await digest(token)
   return withIdentity(async (accounts, store) => {

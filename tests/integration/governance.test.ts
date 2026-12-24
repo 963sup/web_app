@@ -15,6 +15,7 @@ test('transactional membership and account lifecycle', async () => {
   })
   const a = await exchange('register', proof(), null)
   const b = await exchange('register', proof(crypto.randomUUID()), null)
+  const idsToClean = [a.userId, b.userId]
   const org = 'o' + subject.slice(0, 12)
   const run = (token: string, op: string, target = '', id = '') =>
     manage(token, { op, org, target, id, name: 'Test' })
@@ -67,9 +68,12 @@ test('transactional membership and account lifecycle', async () => {
     const list = (await run(linked.token, 'methods')) as Array<{ id: string; provider: string }>
     await run(linked.token, 'unlink', '', list.find((m) => m.provider === 'line')!.id)
     expect(await current(linked.token)).toBeNull()
-    await expect(exchange('login', { ...proof(), provider: 'line' }, null)).rejects.toThrow()
+    const separate = await exchange('login', { ...proof(), provider: 'line' }, null)
+    expect(separate.userId).not.toBe(b.userId)
+    expect(separate.userId).not.toBe(a.userId)
+    idsToClean.push(separate.userId)
   } finally {
-    for (const userId of [a.userId, b.userId]) {
+    for (const userId of idsToClean) {
       for (const col of ['sessions', 'identities', 'proofs', 'memberships']) {
         const docs = await db.collection(col).where('userId', '==', userId).get()
         await Promise.all(docs.docs.map((d) => d.ref.delete()))

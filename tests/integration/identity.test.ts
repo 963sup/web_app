@@ -1,14 +1,6 @@
 import { expect, test } from 'vitest'
-import { digest } from '../../src/platform/session/session.server'
 import { getServices } from '../../src/composition/server/root.server'
-import {
-  acceptLink,
-  botAccount,
-  current,
-  exchange,
-  logout,
-  prepareLink,
-} from '../../src/composition/server/identity.server'
+import { botAccount, current, exchange, logout } from '../../src/composition/server/identity.server'
 
 test('atomic ownership, one-use proofs, revocation and suspension', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')
@@ -19,10 +11,9 @@ test('atomic ownership, one-use proofs, revocation and suspension', async () => 
   const first = proof()
   const ids = new Set<string>()
   try {
-    await expect(exchange('login', proof(), null)).rejects.toThrow()
     const attempts = await Promise.allSettled([
-      exchange('register', first, null),
-      exchange('register', first, null),
+      exchange('login', first, null),
+      exchange('login', first, null),
     ])
     expect(attempts.filter((x) => x.status === 'fulfilled')).toHaveLength(1)
     const [a, b] = await Promise.all([
@@ -42,18 +33,11 @@ test('atomic ownership, one-use proofs, revocation and suspension', async () => 
       subject: sub,
       proof: crypto.randomUUID(),
     }
-    const code = await prepareLink(tg)
-    await expect(acceptLink(code, a.token)).rejects.toThrow()
-    const ref = db.collection('links').doc(await digest(code))
-    const expiry = (await ref.get()).get('expiresAtMs')
-    await ref.update({ expiresAtMs: Date.now() })
-    await expect(acceptLink(code, b.token)).rejects.toThrow()
-    await ref.update({ expiresAtMs: expiry })
-    const linked = await acceptLink(code, b.token)
+    await expect(exchange('bind', tg, a.token)).rejects.toThrow()
+    const linked = await exchange('bind', tg, b.token)
     expect(await current(b.token)).toBeNull()
     expect((await current(linked.token))?.providers).toEqual(['firebase', 'telegram'])
-    await expect(acceptLink(code, linked.token)).rejects.toThrow()
-    await expect(prepareLink(tg)).rejects.toThrow()
+    await expect(exchange('bind', tg, linked.token)).rejects.toThrow()
     expect(await botAccount('telegram', '42', sub)).toBe(true)
     const fromTelegram = await exchange('login', { ...tg, proof: crypto.randomUUID() }, null)
     expect(fromTelegram.userId).toBe(a.userId)
