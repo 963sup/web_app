@@ -107,7 +107,7 @@ flowchart TD
 | outbound | outbound、domain、contracts、shared | 無 |
 | inputAdapter | inputAdapter、inbound、application、contracts、platform、shared | 無 |
 | outputAdapter | outputAdapter、outbound、domain、contracts、infrastructure、platform、shared | 無 |
-| infrastructure | infrastructure、platform、shared | firebase、@firebase、firebase-admin、@upstash/redis、@line、grammy、@grammyjs、@upstash/qstash、@opentelemetry |
+| infrastructure | infrastructure、platform、shared | firebase、@firebase、firebase-admin、@vercel/oidc、google-auth-library、@upstash/redis、@line、grammy、@grammyjs、@upstash/qstash、@opentelemetry |
 | composition | composition、application、domain、contracts、inbound、outbound、inputAdapter、outputAdapter、infrastructure、platform、shared | 無 |
 | shared | shared | 無 |
 | interfaces | interfaces、contracts、composition、platform、shared | react、react-dom、@tanstack/react-router、@tanstack/react-start |

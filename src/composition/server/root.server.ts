@@ -14,8 +14,8 @@ let services: ReturnType<typeof connectFirebase> | undefined
 export function getServices() {
   if (services) return services
   try {
-    const { projectId } = readConfig(process.env)
-    services = connectFirebase(projectId)
+    const { projectId, projectNumber } = readConfig(process.env)
+    services = connectFirebase(projectId, projectNumber)
     logStartup('firebase.initialized')
     return services
   } catch (error) {

@@ -152,10 +152,10 @@ export function boundaries(registry = contexts) {
       path: '[.]client[.]ts$',
     }),
     rule('server-sdk', '^src/(?!infrastructure/firebase/.*[.]server[.]ts$)', {
-      path: '(?:^|/)firebase-admin(?:/|$)',
+      path: '(?:^|/)(?:firebase-admin|@vercel/oidc|google-auth-library)(?:/|$)',
     }),
     rule('server-only', '^src/(?:interfaces/(?!.*[.]server[.])|router[.]|.*[.]client[.])', {
-      path: '[.]server[.]|(?:^|/)firebase-admin(?:/|$)',
+      path: '[.]server[.]|(?:^|/)(?:firebase-admin|@vercel/oidc|google-auth-library)(?:/|$)',
     }),
     rule('no-unresolved', '^src/', { couldNotResolve: true }),
   ]

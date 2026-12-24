@@ -27,5 +27,15 @@ export function readConfig(env: NodeJS.ProcessEnv) {
       throw new Error('Invalid deployment or Firebase configuration')
     }
   }
+  const projectNumber = env.WEB_APP_WIF_PROJECT_NUMBER
+  if (projectNumber !== undefined) {
+    if (
+      mode !== 'production' ||
+      env.VERCEL_ENV !== 'production' ||
+      !/^[1-9]\d{5,19}$/.test(projectNumber)
+    )
+      throw new Error('Invalid workload identity configuration')
+    return { mode, projectId, projectNumber } as const
+  }
   return { mode, projectId } as const
 }

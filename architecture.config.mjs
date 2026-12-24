@@ -75,7 +75,7 @@ export const platform = {
 // An area can always use its own files. List only additional technical dependencies.
 export const infrastructure = {
   config: { uses: [], serverOnly: true },
-  firebase: { uses: [], sdk: 'firebase|@firebase|firebase-admin' },
+  firebase: { uses: [], sdk: 'firebase|@firebase|firebase-admin|@vercel/oidc|google-auth-library' },
   redis: { uses: [], serverOnly: true, sdk: '@upstash/redis' },
   line: { uses: ['http'], sdk: '@line' },
   telegram: { uses: ['http'], sdk: 'grammy|@grammyjs' },

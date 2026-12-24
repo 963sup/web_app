@@ -238,6 +238,10 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['infrastructure/line/bot.server', 'infrastructure/telegram/bot.server', 'infrastructure-line'],
     ['infrastructure/redis/cache.server', 'firebase-admin/app', 'server-sdk'],
     ['infrastructure/firebase/admin.server', 'firebase-admin/app', null],
+    ['infrastructure/firebase/admin.server', '@vercel/oidc', null],
+    ['infrastructure/firebase/admin.server', 'google-auth-library', null],
+    ['infrastructure/firebase/web.client', '@vercel/oidc', 'server-only'],
+    ['infrastructure/redis/cache.server', 'google-auth-library', 'server-sdk'],
     ['infrastructure/firebase/web.client', 'firebase-admin/app', 'server-only'],
     ['infrastructure/telegram/bot.server', '@line/bot-sdk', 'sdk-line'],
     ['infrastructure/line/bot.server', '@line/bot-sdk', null],
@@ -289,7 +293,14 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
   ]
   const files = new Map()
   for (const [from, to] of edges) {
-    const external = ['firebase-admin/app', '@line/bot-sdk', '@line/liff', 'grammy'].includes(to)
+    const external = [
+      'firebase-admin/app',
+      '@vercel/oidc',
+      'google-auth-library',
+      '@line/bot-sdk',
+      '@line/liff',
+      'grammy',
+    ].includes(to)
     if (external) {
       const stub = join(cwd, 'node_modules', to, 'index.js')
       mkdirSync(dirname(stub), { recursive: true })

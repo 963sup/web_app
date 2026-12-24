@@ -33,3 +33,17 @@ test('startup logs contain only operational fields', () => {
     }),
   )
 })
+
+test('Firestore workload identity requires Vercel production and a numeric project number', () => {
+  const production = {
+    WEB_APP_ENV: 'production',
+    VERCEL_ENV: 'production',
+    WEB_APP_FIREBASE_PROJECT: 'test-project',
+    WEB_APP_WIF_PROJECT_NUMBER: '123456789012',
+  }
+  expect(readConfig(production).projectNumber).toBe('123456789012')
+  expect(() => readConfig({ ...production, WEB_APP_WIF_PROJECT_NUMBER: 'invalid' })).toThrow()
+  expect(() =>
+    readConfig({ ...production, WEB_APP_ENV: 'preview', VERCEL_ENV: 'preview' }),
+  ).toThrow()
+})
