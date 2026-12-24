@@ -12,7 +12,7 @@ Playwright browser suites (`*.spec.ts`) asserting user-visible journeys through 
 
 ## Must Not
 
-- Import `src/interfaces/app/server/*` or assert directly against internal persistence stores (put those in `tests/integration/`).
+- Import internal server wiring or assert directly against internal persistence stores (put those in `tests/integration/`).
 - Write to production environments.
 
 ## Verification

@@ -1,5 +1,5 @@
 import { optional, required } from '../../../infrastructure/config/identity.server'
-import { executeBotMessage } from '../../app/server/bot.server'
+import { executeBotMessage } from '../../messaging/bot.server'
 
 export async function receiveTelegramWebhook(raw: string, headers: Headers) {
   const origin = optional('ORIGIN')

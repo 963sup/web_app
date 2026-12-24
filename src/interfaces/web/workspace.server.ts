@@ -1,37 +1,101 @@
-import { handleCollaborationWorkspace } from '../../../modules/collaboration/adapters/collaboration-workspace.inbound'
-import { repository } from '../../../modules/collaboration/application/collaboration-repository.commands'
+import { handleCollaborationWorkspace } from '../../modules/collaboration/adapters/collaboration-workspace.inbound'
+import { repository } from '../../modules/collaboration/application/collaboration-repository.commands'
 import {
   anyRepositoryAccess,
   repositoryAssigneeEligibility,
-} from '../../../modules/collaboration/application/collaboration-repository.queries'
-import { handleDiscussionsWorkspace } from '../../../modules/discussions/adapters/discussions-workspace.inbound'
-import type { DiscussionActivityEvent } from '../../../modules/discussions/domain/discussions-discussion-activity.events'
-import { handleEnterpriseWorkspace } from '../../../modules/enterprise/adapters/enterprise-workspace.inbound'
-import { enterprise } from '../../../modules/enterprise/application/enterprise-enterprise.commands'
-import { scopeQuery } from '../../../modules/enterprise/application/enterprise-scope.queries'
-import { isEligibleAccount } from '../../../modules/identity/application/identity-account.services'
-import { channelBindingQuery } from '../../../modules/identity/application/identity-channel-binding.queries'
+} from '../../modules/collaboration/application/collaboration-repository.queries'
+import { handleDiscussionsWorkspace } from '../../modules/discussions/adapters/discussions-workspace.inbound'
+import type { DiscussionActivityEvent } from '../../modules/discussions/domain/discussions-discussion-activity.events'
+import { handleEnterpriseWorkspace } from '../../modules/enterprise/adapters/enterprise-workspace.inbound'
+import { enterprise } from '../../modules/enterprise/application/enterprise-enterprise.commands'
+import { scopeQuery } from '../../modules/enterprise/application/enterprise-scope.queries'
+import { isEligibleAccount } from '../../modules/identity/application/identity-account.services'
+import { channelBindingQuery } from '../../modules/identity/application/identity-channel-binding.queries'
 import {
   claimUserHandle,
   createUserDirectory,
-} from '../../../modules/identity/application/identity-directory.services'
-import { accountId } from '../../../modules/identity/domain/identity-account-id.value-objects'
-import { handleIssuesWorkspace } from '../../../modules/issues/adapters/issues-workspace.inbound'
-import { issueLookup } from '../../../modules/issues/application/issues-issue-access.queries'
-import type { IssueActivityEvent } from '../../../modules/issues/domain/issues-issue-activity.events'
-import { fanoutWorkspaceActivity } from '../../../modules/notifications/adapters/notifications-fanout.inbound'
-import { handleNotificationsWorkspace } from '../../../modules/notifications/adapters/notifications-workspace.inbound'
-import { notification } from '../../../modules/notifications/application/notifications-notification.commands'
-import type { NotificationPreferencePatch } from '../../../modules/notifications/domain/notifications-notification-preference.aggregates'
-import { handleOrganizationTeamWorkspace } from '../../../modules/organization/adapters/organization-workspace.inbound'
-import { accessQuery } from '../../../modules/organization/application/organization-access.queries'
-import { govern } from '../../../modules/organization/application/organization-govern.commands'
-import { login } from '../../../modules/organization/domain/organization-login.value-objects'
-import { handleProjectWorkspace } from '../../../modules/project/adapters/project-workspace.inbound'
-import { project } from '../../../modules/project/application/project-project.commands'
-import { digest } from '../../../platform/session/session.server'
-import { authorizeRequest } from './request.server'
-import { withIdentity } from './root.server'
+} from '../../modules/identity/application/identity-directory.services'
+import { accountId } from '../../modules/identity/domain/identity-account-id.value-objects'
+import { handleIssuesWorkspace } from '../../modules/issues/adapters/issues-workspace.inbound'
+import { issueLookup } from '../../modules/issues/application/issues-issue-access.queries'
+import type { IssueActivityEvent } from '../../modules/issues/domain/issues-issue-activity.events'
+import { fanoutWorkspaceActivity } from '../../modules/notifications/adapters/notifications-fanout.inbound'
+import { handleNotificationsWorkspace } from '../../modules/notifications/adapters/notifications-workspace.inbound'
+import { notification } from '../../modules/notifications/application/notifications-notification.commands'
+import type { NotificationPreferencePatch } from '../../modules/notifications/domain/notifications-notification-preference.aggregates'
+import { handleOrganizationTeamWorkspace } from '../../modules/organization/adapters/organization-workspace.inbound'
+import { accessQuery } from '../../modules/organization/application/organization-access.queries'
+import { govern } from '../../modules/organization/application/organization-govern.commands'
+import { login } from '../../modules/organization/domain/organization-login.value-objects'
+import { handleProjectWorkspace } from '../../modules/project/adapters/project-workspace.inbound'
+import { project } from '../../modules/project/application/project-project.commands'
+import { digest } from '../../platform/session/session.server'
+import { authorizeRequest } from '../../platform/authorization/gate.server'
+import { resolvePrincipal } from '../../platform/session/principal.server'
+import { firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
+import { notificationStore as notificationRepository } from '../../modules/notifications/adapters/notifications-notification.outbound'
+import { projectStore } from '../../modules/project/adapters/project-project.outbound'
+import { discussionStore } from '../../modules/discussions/adapters/discussions-discussion.outbound'
+import { issueStore } from '../../modules/issues/adapters/issues-issue.outbound'
+import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.outbound'
+import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
+import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
+import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
+import { outboxWriter as createOutboxWriter } from '../../infrastructure/firebase/outbox.server'
+import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
+import { sessions as sessionStore } from '../../infrastructure/firebase/session.server'
+
+async function withWorkspaceStores<T>(
+  run: (
+    repository: ReturnType<typeof accountStore>,
+    store: ReturnType<typeof sessionStore>,
+    organizations: ReturnType<typeof registry>,
+    repositories: ReturnType<typeof catalog>,
+    enterprises: ReturnType<typeof groups>,
+    issues: ReturnType<typeof issueStore>,
+    projects: ReturnType<typeof projectStore>,
+    sequence: ReturnType<typeof sequenceStore>,
+    discussions: ReturnType<typeof discussionStore>,
+    notifications: ReturnType<typeof notificationRepository>,
+  ) => Promise<T>,
+) {
+  return firebaseTransaction((db, tx) =>
+    run(
+      accountStore(db, tx),
+      sessionStore(db, tx),
+      registry(db, tx),
+      catalog(db, tx),
+      groups(db, tx),
+      issueStore(db, tx),
+      projectStore(db, tx),
+      sequenceStore(db, tx),
+      discussionStore(db, tx),
+      notificationRepository(db, tx),
+    ),
+  )
+}
+
+async function withNotificationFanoutStores<T>(
+  run: (
+    repository: ReturnType<typeof accountStore>,
+    organizations: ReturnType<typeof registry>,
+    repositories: ReturnType<typeof catalog>,
+    enterprises: ReturnType<typeof groups>,
+    notifications: ReturnType<typeof notificationRepository>,
+    outbox: ReturnType<typeof createOutboxWriter>,
+  ) => Promise<T>,
+) {
+  return firebaseTransaction((db, tx) =>
+    run(
+      accountStore(db, tx),
+      registry(db, tx),
+      catalog(db, tx),
+      groups(db, tx),
+      notificationRepository(db, tx),
+      createOutboxWriter(db, tx),
+    ),
+  )
+}
 
 type WorkspaceInput = {
   op?: unknown
@@ -95,25 +159,28 @@ export async function workspace(token: string, payload: unknown) {
   const pendingIssueEvents: Array<IssueActivityEvent> = []
   const pendingDiscussionEvents: Array<DiscussionActivityEvent> = []
 
-  const result = await withIdentity(
+  const result = await withWorkspaceStores(
     async (
       accounts,
       store,
       organizations,
       repositories,
       enterprises,
-      _schedules,
       issues,
       projects,
       sequence,
-      _bots,
       discussions,
       notifications,
     ) => {
+      // Firestore may retry the callback; only the committed attempt may emit events.
+      pendingIssueEvents.length = 0
+      pendingDiscussionEvents.length = 0
       const snapshot = await store.read(key)
       const eligible = (id: string) => isEligibleAccount(accounts, id)
-      const request = await authorizeRequest(crypto.randomUUID(), snapshot, now, (p) =>
-        eligible(p.userId),
+      const request = await authorizeRequest(
+        crypto.randomUUID(),
+        resolvePrincipal(snapshot, now),
+        (p) => eligible(p.userId),
       )
       if (!request?.principal) throw Error('Denied')
       const actor = request.principal.userId
@@ -367,22 +434,8 @@ export async function workspace(token: string, payload: unknown) {
   // notifications + outboxEvents atomically (zero Firestore read-after-write violation).
   if (pendingIssueEvents.length || pendingDiscussionEvents.length) {
     try {
-      await withIdentity(
-        async (
-          accounts,
-          _store,
-          organizations,
-          repositories,
-          enterprises,
-          _schedules,
-          _issues,
-          _projects,
-          _sequence,
-          _bots,
-          _discussions,
-          notifications,
-          outbox,
-        ) => {
+      await withNotificationFanoutStores(
+        async (accounts, organizations, repositories, enterprises, notifications, outbox) => {
           const eligible = (id: string) => isEligibleAccount(accounts, id)
           const access = accessQuery(organizations)
           const enterpriseScope = scopeQuery(enterprises, access)

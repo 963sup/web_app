@@ -4,7 +4,7 @@ import {
   replyStatus,
   verifyLineWebhook,
 } from '../../../infrastructure/line/identity.server'
-import { clearBotGroup, executeBotMessage } from '../../app/server/bot.server'
+import { clearBotGroup, executeBotMessage } from '../../messaging/bot.server'
 
 export async function receiveLineWebhook(raw: string, headers: Headers) {
   const origin = optional('ORIGIN')

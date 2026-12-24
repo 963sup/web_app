@@ -30,7 +30,6 @@
         "@tanstack/react-store",
         "@tanstack/react-virtual",
         "@tanstack/router-cli",
-        "fast-check",
         "firebase-tools",
         "grammy",
         "shadcn"

@@ -10,7 +10,7 @@ External provider SDKs, environment configuration, structured observability, and
 - Keep modules flat inside each area and use explicit `*.server.ts` or `*.client.ts` suffixes (respecting `serverOnly` areas).
 - Keep business collection names, domain mappers, and authorization in the owning context's `adapters/outbound/`.
 - Implement platform ports strictly via `import type` on `src/platform/*/*.port.ts`.
-- Inject configuration and cross-provider dependencies from `src/interfaces/app/server/`; keep emulator addresses aligned with `firebase.json`.
+- Inject configuration and cross-provider dependencies at trusted composition boundaries; keep emulator addresses aligned with `firebase.json`.
 - Add a new area only for a distinct technical responsibility: register its runtime, `uses`, and `sdk` in `architecture.config.mjs`, write local `AGENTS.md`, and add valid + rejected cases in `tests/contracts/architecture.test.mjs`.
 
 ## Must Not

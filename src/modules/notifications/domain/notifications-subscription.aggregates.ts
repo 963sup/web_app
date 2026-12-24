@@ -7,7 +7,7 @@ import {
 } from './notifications-notification.aggregates'
 import type { NotificationThreadKind } from './notifications-notification.aggregates'
 
-export type SubscriptionScope = 'repository' | 'thread'
+type SubscriptionScope = 'repository' | 'thread'
 export type SubscriptionState = 'watching' | 'participating' | 'ignored'
 
 const scopes = new Set<SubscriptionScope>(['repository', 'thread'])
@@ -25,7 +25,7 @@ export type ThreadSubscription = Readonly<{
   updatedAt: number
 }>
 
-export function subscriptionState(value: unknown): SubscriptionState {
+function subscriptionState(value: unknown): SubscriptionState {
   if (typeof value === 'string' && states.has(value as SubscriptionState)) {
     return value as SubscriptionState
   }

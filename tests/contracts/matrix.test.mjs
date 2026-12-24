@@ -23,7 +23,7 @@ const sample = {
   moduleInfra: context + 'infrastructure/orders-NAME.di',
   platform: 'platform/request/NAME.contract',
   infrastructure: 'infrastructure/firebase/NAME.server',
-  wiring: 'interfaces/app/server/NAME.server',
+  wiring: 'interfaces/line/webhook/NAME.server',
   shared: 'shared/kernel/NAME',
   interfaces: 'interfaces/routes/NAME.server',
 }
@@ -109,7 +109,7 @@ await test('documentation responds to real imports and rejects drift', () => {
   const base = 'before\n<!-- architecture:begin -->\n<!-- architecture:end -->\nafter'
   const graph = [
     {
-      source: 'src/interfaces/app/server/root.server.ts',
+      source: 'src/interfaces/line/webhook/root.server.ts',
       dependencies: [{ resolved: 'src/infrastructure/firebase/admin.server.ts' }],
     },
   ]

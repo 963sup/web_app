@@ -9,7 +9,7 @@ LINE Login/Bot server verification (`identity.server.ts`) and browser LIFF bridg
 - Keep `@line/liff` strictly in `*.client.ts` and load it only at LINE entry points.
 - Keep `@line/bot-sdk`, channel secrets, webhook signature verification, and token exchange strictly in `*.server.ts`.
 - Allowed peer infrastructure dependency: `http` only.
-- Map verified external identities into domain models inside the owning module or `src/interfaces/app/server/` boundary.
+- Map verified external identities into domain models inside the owning module or a trusted channel boundary.
 
 ## Must Not
 

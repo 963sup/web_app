@@ -120,7 +120,11 @@ export default [
   { ignores: ['src/routeTree.gen.ts', 'src/interfaces/i18n/generated/**'] },
   { files: ['**/*.ts', '**/*.tsx'], languageOptions: { parser } },
   {
-    files: ['src/interfaces/app/server/**/*.ts'],
+    files: [
+      'src/interfaces/web/{provider,notifications,identity,session,governance,workspace}.server.ts',
+      'src/interfaces/messaging/{bot,bot-account}.server.ts',
+      'src/interfaces/{line,telegram}/webhook/*.server.ts',
+    ],
     plugins: { architecture: { rules: { 'service-access': serviceAccess } } },
 
     rules: {

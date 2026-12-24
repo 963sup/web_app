@@ -1,18 +1,5 @@
-# Interfaces: web
+# Interfaces: Web
 
-## Role
+Own HTTP and browser transport. `provider.server.ts` selects verified providers; `identity`, `session`, `governance`, `workspace` and `notifications` server files compose explicit use cases under the registered dependency policy. Keep transaction helpers private, business decisions in modules, and browser code isolated from server implementations.
 
-Channel-specific client entry adapter.
-
-## Rules
-
-- Delegate SDK operations to the matching infrastructure adapter.
-- Keep business rules in modules and compose channels in routes.
-
-## Must Not
-
-- Import server code, other channels, or module internals.
-
-## Verification
-
-- `pnpm build` and `pnpm check:architecture`
+Verify with `pnpm check` and Firebase integration / Playwright E2E tests.

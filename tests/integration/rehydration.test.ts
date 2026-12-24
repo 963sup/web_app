@@ -1,11 +1,16 @@
+import { accounts } from '../../src/modules/identity/adapters/identity-account.outbound'
+import { registry } from '../../src/modules/organization/adapters/organization-organization.outbound'
+import { groups } from '../../src/modules/enterprise/adapters/enterprise-enterprise.outbound'
+import { catalog } from '../../src/modules/collaboration/adapters/collaboration-catalog.outbound'
+import { operationsStore } from '../../src/modules/operations/infrastructure/operations-store.di'
 import { budgetId } from '../../src/modules/operations/domain/operations-resource.value-objects'
 import { accountId } from '../../src/modules/identity/domain/identity-account-id.value-objects'
 import { expect, test } from 'vitest'
-import { getServices, withIdentity } from '../../src/interfaces/app/server/root.server'
+import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('malformed snapshots are rejected before use in all five contexts', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')
-  const db = getServices().firestore
+  const db = connectFirebase('demo-web-app').firestore
   const user = crypto.randomUUID(),
     org = 'z' + user.slice(0, 8),
     owner = 'organization:' + org
@@ -13,22 +18,22 @@ test('malformed snapshots are rejected before use in all five contexts', async (
     [
       'accounts/' + user,
       { id: user, status: 'active', registeredAt: 1, bindings: [] },
-      () => withIdentity((a) => a.load(accountId(user))),
+      () => db.runTransaction((tx) => accounts(db, tx).load(accountId(user))),
     ],
     [
       'memberships/' + org + '_' + user,
       { org, userId: crypto.randomUUID(), role: 'owner' },
-      () => withIdentity((_a, _s, o) => o.member(org, user)),
+      () => db.runTransaction((tx) => registry(db, tx).member(org, user)),
     ],
     [
       'affiliations/' + org,
       { org, enterprise: 'corp', requester: user, id: user, active: 'false' },
-      () => withIdentity((_a, _s, _o, _r, e) => e.link(org)),
+      () => db.runTransaction((tx) => groups(db, tx).link(org)),
     ],
     [
       'repositories/' + owner + ':demo',
       { owner, name: 'demo', description: '', repositoryId: user, internal: '' },
-      () => withIdentity((_a, _s, _o, r) => r.load(owner, 'demo')),
+      () => db.runTransaction((tx) => catalog(db, tx).load(owner, 'demo')),
     ],
     [
       'operations/' + org + '/budgets/' + user,
@@ -43,7 +48,7 @@ test('malformed snapshots are rejected before use in all five contexts', async (
         closed: false,
       },
       () =>
-        withIdentity((_a, _s, _o, _r, _e, stores) => stores(org).resources.budget(budgetId(user))),
+        db.runTransaction((tx) => operationsStore(db, tx)(org).resources.budget(budgetId(user))),
     ],
   ]
   for (const [path, data, read] of cases) {

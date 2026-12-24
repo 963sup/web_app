@@ -2,7 +2,7 @@ import type { Notification, NotificationReason } from './notifications-notificat
 import type { NotificationPreference } from './notifications-notification-preference.aggregates'
 import type { SubscriptionState } from './notifications-subscription.aggregates'
 
-export type DeliveryChannelProvider = 'line' | 'telegram'
+type DeliveryChannelProvider = 'line' | 'telegram'
 
 export type ChannelBindingRef = Readonly<{
   provider: DeliveryChannelProvider
@@ -91,7 +91,7 @@ export function isInQuietHours(preference: NotificationPreference, nowMs: number
   return hour >= start || hour < end
 }
 
-export function selectDeliveryChannels(
+function selectDeliveryChannels(
   preference: NotificationPreference,
   channels: ReadonlyArray<ChannelBindingRef>,
   nowMs: number,
@@ -117,7 +117,7 @@ export function notificationDeepLinkPath(notification: Notification): string {
   )
 }
 
-export function formatChannelDispatchText(notification: Notification): string {
+function formatChannelDispatchText(notification: Notification): string {
   const prefix =
     '[' +
     notification.ownerHandle +

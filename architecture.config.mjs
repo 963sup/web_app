@@ -114,7 +114,10 @@ export const platform = {
 // An area can always use its own files. List only additional technical dependencies.
 export const infrastructure = {
   config: { uses: [], serverOnly: true },
-  firebase: { uses: [], sdk: 'firebase|@firebase|firebase-admin|@vercel/oidc|google-auth-library' },
+  firebase: {
+    uses: ['config', 'observability'],
+    sdk: 'firebase|@firebase|firebase-admin|@vercel/oidc|google-auth-library',
+  },
   redis: { uses: [], serverOnly: true, sdk: '@upstash/redis' },
   line: { uses: ['http'], sdk: '@line' },
   telegram: { uses: ['http'], sdk: 'grammy|@grammyjs' },
@@ -126,13 +129,12 @@ export const infrastructure = {
 const sharedAreas = ['kernel', 'primitives']
 const interfaces = {
   routes: '(?:__root|[a-z0-9_$-]+(?:[.][a-z0-9_$-]+)*)[.]tsx?',
-  app: ui,
   web: ui,
   'line/mini-app': name + '[.]client[.]ts',
   'telegram/mini-app': name + '[.]client[.]ts',
   'line/webhook': name + '[.]server[.]ts',
   'telegram/webhook': name + '[.]server[.]ts',
-  'app/server': name + '[.]server[.]ts',
+  messaging: 'bot(?:-command|-account)?[.]server[.]ts',
   styles: name + '[.]css',
   i18n: 'generated/(?:[.](?:gitignore|prettierignore)|README[.]md|messages/package[.]json|(?:messages|registry|runtime|server|messages/[a-zA-Z0-9_-]+)(?:[.]d[.]ts|[.]js))',
 }
@@ -197,6 +199,146 @@ const applicationRoles = 'commands|queries|sagas|event-handlers|mappers|services
 const presentationRoles = 'components[.]tsx|(?:hooks|query-options|schemas)[.]ts'
 const moduleInfraRoles = 'config|di|migrations'
 
+// Explicit use-case composition grants; new dependencies require review.
+export const serverScopes = {
+  'src/interfaces/web/identity.server.ts': [
+    'src/interfaces/web/session.server.ts',
+    'src/modules/identity/application/identity-account.services.ts',
+    'src/modules/identity/infrastructure/identity-store.di.ts',
+    'src/modules/identity/ports/identity-exchange.ports.ts',
+    'src/platform/authorization/gate.server.ts',
+    'src/platform/session/principal.server.ts',
+    'src/platform/session/session.server.ts',
+  ],
+  'src/interfaces/web/session.server.ts': [
+    'src/modules/identity/adapters/identity-session.outbound.ts',
+    'src/modules/identity/ports/identity-session.ports.ts',
+    'src/platform/session/principal.server.ts',
+    'src/platform/session/session.server.ts',
+    'src/platform/session/store.port.ts',
+  ],
+  'src/interfaces/web/governance.server.ts': [
+    'src/infrastructure/firebase/runtime.server.ts',
+    'src/infrastructure/firebase/session.server.ts',
+    'src/interfaces/web/session.server.ts',
+    'src/modules/collaboration/adapters/collaboration-catalog.outbound.ts',
+    'src/modules/collaboration/adapters/collaboration-governance.inbound.ts',
+    'src/modules/collaboration/application/collaboration-repository.commands.ts',
+    'src/modules/collaboration/application/collaboration-repository.queries.ts',
+    'src/modules/enterprise/adapters/enterprise-enterprise.outbound.ts',
+    'src/modules/enterprise/adapters/enterprise-governance.inbound.ts',
+    'src/modules/enterprise/application/enterprise-enterprise.commands.ts',
+    'src/modules/enterprise/application/enterprise-scope.queries.ts',
+    'src/modules/identity/adapters/identity-account.outbound.ts',
+    'src/modules/identity/application/identity-account.services.ts',
+    'src/modules/identity/application/identity-directory.services.ts',
+    'src/modules/identity/infrastructure/identity-store.di.ts',
+    'src/modules/operations/adapters/operations-governance.inbound.ts',
+    'src/modules/operations/infrastructure/operations-store.di.ts',
+    'src/modules/operations/ports/operations-attendance.ports.ts',
+    'src/modules/operations/ports/operations-resources-input.ports.ts',
+    'src/modules/operations/ports/operations-schedule.ports.ts',
+    'src/modules/organization/adapters/organization-governance.inbound.ts',
+    'src/modules/organization/adapters/organization-organization.outbound.ts',
+    'src/modules/organization/application/organization-access.queries.ts',
+    'src/modules/organization/application/organization-govern.commands.ts',
+    'src/modules/organization/domain/organization-login.value-objects.ts',
+    'src/platform/authorization/gate.server.ts',
+    'src/platform/session/principal.server.ts',
+    'src/platform/session/session.server.ts',
+  ],
+  'src/interfaces/web/workspace.server.ts': [
+    'src/infrastructure/firebase/outbox.server.ts',
+    'src/infrastructure/firebase/runtime.server.ts',
+    'src/infrastructure/firebase/sequence.server.ts',
+    'src/infrastructure/firebase/session.server.ts',
+    'src/modules/collaboration/adapters/collaboration-catalog.outbound.ts',
+    'src/modules/collaboration/adapters/collaboration-workspace.inbound.ts',
+    'src/modules/collaboration/application/collaboration-repository.commands.ts',
+    'src/modules/collaboration/application/collaboration-repository.queries.ts',
+    'src/modules/discussions/adapters/discussions-discussion.outbound.ts',
+    'src/modules/discussions/adapters/discussions-workspace.inbound.ts',
+    'src/modules/discussions/domain/discussions-discussion-activity.events.ts',
+    'src/modules/enterprise/adapters/enterprise-enterprise.outbound.ts',
+    'src/modules/enterprise/adapters/enterprise-workspace.inbound.ts',
+    'src/modules/enterprise/application/enterprise-enterprise.commands.ts',
+    'src/modules/enterprise/application/enterprise-scope.queries.ts',
+    'src/modules/identity/adapters/identity-account.outbound.ts',
+    'src/modules/identity/application/identity-account.services.ts',
+    'src/modules/identity/application/identity-channel-binding.queries.ts',
+    'src/modules/identity/application/identity-directory.services.ts',
+    'src/modules/identity/domain/identity-account-id.value-objects.ts',
+    'src/modules/issues/adapters/issues-issue.outbound.ts',
+    'src/modules/issues/adapters/issues-workspace.inbound.ts',
+    'src/modules/issues/application/issues-issue-access.queries.ts',
+    'src/modules/issues/domain/issues-issue-activity.events.ts',
+    'src/modules/notifications/adapters/notifications-fanout.inbound.ts',
+    'src/modules/notifications/adapters/notifications-notification.outbound.ts',
+    'src/modules/notifications/adapters/notifications-workspace.inbound.ts',
+    'src/modules/notifications/application/notifications-notification.commands.ts',
+    'src/modules/notifications/domain/notifications-notification-preference.aggregates.ts',
+    'src/modules/organization/adapters/organization-organization.outbound.ts',
+    'src/modules/organization/adapters/organization-workspace.inbound.ts',
+    'src/modules/organization/application/organization-access.queries.ts',
+    'src/modules/organization/application/organization-govern.commands.ts',
+    'src/modules/organization/domain/organization-login.value-objects.ts',
+    'src/modules/project/adapters/project-project.outbound.ts',
+    'src/modules/project/adapters/project-workspace.inbound.ts',
+    'src/modules/project/application/project-project.commands.ts',
+    'src/platform/authorization/gate.server.ts',
+    'src/platform/session/principal.server.ts',
+    'src/platform/session/session.server.ts',
+  ],
+  'src/interfaces/messaging/bot.server.ts': [
+    'src/infrastructure/firebase/bot.server.ts',
+    'src/infrastructure/firebase/runtime.server.ts',
+    'src/infrastructure/firebase/sequence.server.ts',
+    'src/interfaces/messaging/bot-account.server.ts',
+    'src/interfaces/messaging/bot-command.server.ts',
+    'src/modules/collaboration/adapters/collaboration-catalog.outbound.ts',
+    'src/modules/collaboration/application/collaboration-repository.queries.ts',
+    'src/modules/discussions/adapters/discussions-discussion.outbound.ts',
+    'src/modules/discussions/application/discussions-discussion.commands.ts',
+    'src/modules/enterprise/adapters/enterprise-enterprise.outbound.ts',
+    'src/modules/enterprise/application/enterprise-scope.queries.ts',
+    'src/modules/enterprise/domain/enterprise-enterprise.aggregates.ts',
+    'src/modules/identity/adapters/identity-account.outbound.ts',
+    'src/modules/identity/application/identity-account.services.ts',
+    'src/modules/identity/application/identity-directory.services.ts',
+    'src/modules/identity/domain/identity-external-identity.value-objects.ts',
+    'src/modules/issues/adapters/issues-issue.outbound.ts',
+    'src/modules/issues/application/issues-issue-access.queries.ts',
+    'src/modules/issues/application/issues-issue.commands.ts',
+    'src/modules/organization/adapters/organization-organization.outbound.ts',
+    'src/modules/organization/application/organization-access.queries.ts',
+    'src/modules/organization/domain/organization-login.value-objects.ts',
+    'src/modules/project/adapters/project-project.outbound.ts',
+    'src/modules/project/application/project-project.commands.ts',
+    'src/platform/execution/bot.port.ts',
+    'src/platform/session/session.server.ts',
+  ],
+  'src/interfaces/messaging/bot-account.server.ts': [
+    'src/infrastructure/firebase/runtime.server.ts',
+    'src/modules/collaboration/adapters/collaboration-catalog.outbound.ts',
+    'src/modules/collaboration/application/collaboration-repository.queries.ts',
+    'src/modules/enterprise/adapters/enterprise-enterprise.outbound.ts',
+    'src/modules/enterprise/application/enterprise-scope.queries.ts',
+    'src/modules/identity/adapters/identity-account.outbound.ts',
+    'src/modules/identity/application/identity-account.services.ts',
+    'src/modules/identity/infrastructure/identity-store.di.ts',
+    'src/modules/operations/adapters/operations-governance.inbound.ts',
+    'src/modules/operations/infrastructure/operations-store.di.ts',
+    'src/modules/organization/adapters/organization-organization.outbound.ts',
+    'src/modules/organization/application/organization-access.queries.ts',
+    'src/platform/session/session.server.ts',
+  ],
+}
+
+export const trustedServerPattern =
+  '(?:web/(?:provider|notifications|identity|session|governance|workspace)|messaging/bot(?:-account)?|(?:line|telegram)/webhook/[^/]+)[.]server[.]ts'
+const wiringPattern =
+  '(?:' + trustedServerPattern + '|(?:web|line/mini-app|telegram/mini-app)/[^/]+[.]client[.]ts)'
+
 // [layer prefix, filename pattern, allowed local targets]. External imports are constrained separately.
 export const layers = {
   platform: [
@@ -259,8 +401,8 @@ export const layers = {
     ['infrastructure', 'platform', 'shared'],
   ],
   wiring: [
-    'src/interfaces/app/',
-    '(?:server/' + name + '[.]server[.]ts|' + name + '[.]client[.]ts)',
+    'src/interfaces/',
+    wiringPattern,
     [
       'wiring',
       'application',
@@ -300,11 +442,12 @@ export const providerPattern =
   '^(?:' + [...external.infrastructure, '@google-cloud', '@tanstack/ai'].join('|') + ')(?:/|$)'
 export const frameworkFiles = ['src/router.tsx', 'src/routeTree.gen.ts']
 export const layerPath = (id) => {
-  if (id === 'wiring')
-    return 'src/interfaces/(?:(?:app/server|line/webhook|telegram/webhook)/[^/]+[.]server[.]ts$|(?:app|web|line/mini-app|telegram/mini-app)/[^/]+[.]client[.]ts$)'
+  if (id === 'wiring') return 'src/interfaces/' + wiringPattern + '$'
   if (id === 'interfaces')
     return (
-      '(?:src/interfaces/(?!(?:(?:app/server|line/webhook|telegram/webhook)/[^/]+[.]server[.]ts$|(?:app|web|line/mini-app|telegram/mini-app)/[^/]+[.]client[.]ts$))|' +
+      '(?:src/interfaces/(?!' +
+      wiringPattern +
+      '$)|' +
       frameworkFiles.map((file) => file.replaceAll('.', '[.]') + '$').join('|') +
       ')'
     )
@@ -317,6 +460,7 @@ export const layerPath = (id) => {
 }
 export function grants(id) {
   const targets = layers[id][2].map(layerPath)
+  if (id === 'wiring') targets.push('src/interfaces/messaging/bot-command[.]server[.]ts$')
   if (external[id])
     targets.push(
       '(?:node_modules/|node_modules/[.](?:pnpm|bun)/[^/]+/node_modules/)(?:' +

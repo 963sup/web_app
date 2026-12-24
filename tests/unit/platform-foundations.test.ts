@@ -27,11 +27,7 @@ import { idempotencyStore } from '../../src/infrastructure/firebase/idempotency.
 import { outboxStore, outboxWriter } from '../../src/infrastructure/firebase/outbox.server'
 import { rateLimitStore } from '../../src/infrastructure/firebase/rate-limit.server'
 import { blobStore } from '../../src/infrastructure/firebase/storage.server'
-import {
-  platformOutbox,
-  platformStorage,
-  withPlatform,
-} from '../../src/interfaces/app/server/root.server'
+import { firebaseOutbox, firebaseStorage } from '../../src/infrastructure/firebase/runtime.server'
 import type { AuditEntry, AuditSink } from '../../src/platform/audit/sink.contract'
 import type {
   IdempotencyReceipt,
@@ -492,7 +488,6 @@ test('firebase infrastructure adapters enforce create-only audit and valid docum
   const blobs = blobStore(fakeStorage as never)
   expect(typeof blobs.issueUpload).toBe('function')
   expect(typeof outboxStore(fakeDb as never).claimDue).toBe('function')
-  expect(typeof withPlatform).toBe('function')
-  expect(typeof platformOutbox).toBe('function')
-  expect(typeof platformStorage).toBe('function')
+  expect(typeof firebaseOutbox).toBe('function')
+  expect(typeof firebaseStorage).toBe('function')
 })

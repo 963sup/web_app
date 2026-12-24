@@ -2,7 +2,7 @@
 
 ## Role
 
-Transport and UI boundary (`routes/`, `app/`) that parses inputs, invokes composed server operations, and composes module `presentation/` views across Web, LINE MINI App, and Telegram Mini App.
+Transport and UI boundary (`routes/`, channel directories and shared Messaging) that parses inputs, invokes composed server operations, and composes module `presentation/` views across Web, LINE MINI App, and Telegram Mini App.
 
 ## Rules
 
@@ -17,15 +17,16 @@ Transport and UI boundary (`routes/`, `app/`) that parses inputs, invokes compos
 
 - Import server-only modules (`*.server.ts`) or Admin SDKs into browser bundles (directly or transitively).
 - Mirror server data across multiple client stores or derive authoritative role permissions in UI code.
-- Import `src/modules/` from anywhere in `src/interfaces/` outside `src/interfaces/routes/` (`routes-only-modules` / `routes-only-presentation-reach`).
+- Import `src/modules/` from anywhere in `src/interfaces/` outside `src/interfaces/routes/` and registered trusted server entry points (`routes-only-modules` / `routes-only-presentation-reach`).
 
 ## Verification
 
 - `pnpm check:architecture`
 - `pnpm test:e2e`
 
-## Target channel boundaries
+## Channel boundaries
 
-- `i18n/` and `styles/` are shared; `routes/` composes module presentation.
-- `web/` owns HTTP entry and browser transport; `line/` and `telegram/` own their webhook, messaging and mini-app adapters.
-- Extract module-owned logic before retiring `app/`; do not create empty placeholder directories or duplicate channel-neutral business logic.
+- `web/` owns HTTP, browser transport and registered Web use-case composition.
+- `line/` and `telegram/` own webhook verification and mini-app adapters; `messaging/` shares Bot parsing and execution coordination.
+- `i18n/` and `styles/` are shared. `routes/` alone composes module presentation.
+- Register trusted server entry points and explicit dependencies in `architecture.config.mjs`; keep transaction assembly private to the use case and business rules in modules. No global service locator.

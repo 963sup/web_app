@@ -2,7 +2,7 @@ import { repositoryId } from '../../../shared/kernel/repository-id'
 import { invariant, timestamp, uuidV4 } from '../../../shared/primitives/values'
 import type { RepositoryId } from '../../../shared/kernel/repository-id'
 
-export type MilestoneState = 'open' | 'closed'
+type MilestoneState = 'open' | 'closed'
 
 export type Milestone = Readonly<{
   id: string

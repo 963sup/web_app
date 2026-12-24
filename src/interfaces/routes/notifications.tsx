@@ -6,8 +6,7 @@ import type {
   PreferenceView,
 } from '../../modules/notifications/presentation/notifications-inbox.components'
 import { callWorkspace } from '../web/workspace-api'
-import { Shell } from './__root'
-import { useWorkspace } from './__root'
+import { Shell, useWorkspace } from './__root'
 
 export const Route = createFileRoute('/notifications')({ component: NotificationsPage })
 

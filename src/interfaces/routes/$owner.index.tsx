@@ -7,8 +7,7 @@ import type { OwnerTeamItem } from '../../modules/organization/presentation/orga
 import { ProjectOwnerSection } from '../../modules/project/presentation/project-list.components'
 import type { OwnerProjectItem } from '../../modules/project/presentation/project-list.components'
 import { callWorkspace } from '../web/workspace-api'
-import { Shell } from './__root'
-import { useWorkspace } from './__root'
+import { Shell, useWorkspace } from './__root'
 
 type OwnerView =
   | {

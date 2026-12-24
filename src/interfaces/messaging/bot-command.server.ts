@@ -217,7 +217,7 @@ export function parseBotCommand(rawText: string, chatType: ChatType) {
 function parseIssueCommand(
   firstLine: string,
   restLines: string,
-  tokens: string[],
+  tokens: Array<string>,
   headLower: string,
 ) {
   if (tokens.length === 1 && !restLines) {
@@ -324,7 +324,7 @@ function parseIssueCommand(
 function parseDiscussionCommand(
   firstLine: string,
   restLines: string,
-  tokens: string[],
+  tokens: Array<string>,
   headLower: string,
 ) {
   if (['discussions', '/discussions', '討論清單'].includes(headLower)) {
@@ -421,7 +421,7 @@ function parseDiscussionCommand(
 function parseProjectCommand(
   firstLine: string,
   restLines: string,
-  tokens: string[],
+  tokens: Array<string>,
   headLower: string,
 ) {
   if (['proj', 'project', '/proj', '專案'].includes(headLower)) {

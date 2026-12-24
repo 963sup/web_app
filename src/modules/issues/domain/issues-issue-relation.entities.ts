@@ -3,7 +3,7 @@ import { invariant, timestamp, uuidV4 } from '../../../shared/primitives/values'
 import type { RepositoryId } from '../../../shared/kernel/repository-id'
 import { issueNumber } from './issues-issue.aggregates'
 
-export type RelationOwnerKind = 'personal' | 'organization'
+type RelationOwnerKind = 'personal' | 'organization'
 
 export type IssueEndpointRef = Readonly<{
   issueId: string

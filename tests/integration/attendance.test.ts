@@ -1,11 +1,12 @@
+import { botAccount } from '../../src/interfaces/messaging/bot-account.server'
 import { expect, test } from 'vitest'
-import { botAccount, exchange } from '../../src/interfaces/app/server/identity.server'
-import { manage } from '../../src/interfaces/app/server/governance.server'
-import { getServices } from '../../src/interfaces/app/server/root.server'
+import { exchange } from '../../src/interfaces/web/identity.server'
+import { manage } from '../../src/interfaces/web/governance.server'
+import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('attendance transaction and movement', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')
-  const db = getServices().firestore
+  const db = connectFirebase('demo-web-app').firestore
   const subject = crypto.randomUUID()
   const proof = (id = subject) => ({
     provider: 'telegram' as const,

@@ -1,4 +1,4 @@
-export type AccountChannelBinding = Readonly<{
+type AccountChannelBinding = Readonly<{
   provider: 'line' | 'telegram'
   issuer: string
   subject: string

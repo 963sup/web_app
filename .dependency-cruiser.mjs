@@ -6,6 +6,8 @@ import {
   layerPath,
   layers,
   platform,
+  serverScopes,
+  trustedServerPattern,
   validateRegistry,
 } from './architecture.config.mjs'
 
@@ -57,16 +59,44 @@ export function boundaries(registry = contexts) {
     rule('platform-port', '^src/platform/.*[.]port[.]ts$', {
       path: '^src/platform/.*[.]server[.]ts$',
     }),
-    rule('platform-public', '^src/(?:modules/|interfaces/(?!app/server/)|router[.]|routeTree[.])', {
-      path: '^src/platform/',
-      pathNot: '[.]contract[.]ts$',
+    ...Object.entries(serverScopes).map(([source, targets]) =>
+      rule(
+        'server-scope-' + source.split('/').at(-1).replace('.server.ts', ''),
+        '^' + source.replaceAll('.', '[.]') + '$',
+        {
+          path: '^src/',
+          pathNot: '^(?:' + targets.map((target) => target.replaceAll('.', '[.]')).join('|') + ')$',
+        },
+      ),
+    ),
+    rule(
+      'firebase-runtime-scope',
+      '^src/(?!interfaces/(?:web/(?:provider|notifications|governance|workspace)|messaging/bot(?:-account)?)[.]server[.]ts$|modules/identity/infrastructure/identity-store[.]di[.]ts$|infrastructure/firebase/)',
+      {
+        path: '^src/infrastructure/firebase/runtime[.]server[.]ts$',
+      },
+    ),
+    rule('web-provider-scope', '^src/interfaces/web/provider[.]server[.]ts$', {
+      path: '^src/',
+      pathNot:
+        '^src/infrastructure/(?:firebase/runtime|config/identity|line/identity|telegram/identity)[.]server[.]ts$',
     }),
+    rule('web-notification-scope', '^src/interfaces/web/notifications[.]server[.]ts$', {
+      path: '^src/',
+      pathNot:
+        '^(?:src/modules/notifications/infrastructure/notifications-delivery[.]di[.]ts|src/platform/execution/outbox[.]server[.]ts|src/infrastructure/firebase/runtime[.]server[.]ts)$',
+    }),
+    rule(
+      'platform-public',
+      '^src/(?:modules/|interfaces/(?!' + trustedServerPattern + '$)|router[.]|routeTree[.])',
+      {
+        path: '^src/platform/',
+        pathNot: '[.]contract[.]ts$',
+      },
+    ),
     rule('platform-data-only', '^src/', {
       path: '^src/platform/.*[.]contract[.]ts$',
       dependencyTypesNot: ['type-only'],
-    }),
-    rule('internal-request', '^src/interfaces/(?!app/server/)', {
-      path: '^src/interfaces/app/server/request[.]server[.]ts$',
     }),
     rule('platform-port-only', '^src/infrastructure/', {
       path: '^src/platform/',
@@ -78,13 +108,16 @@ export function boundaries(registry = contexts) {
     }),
     rule(
       'client-wiring',
-      '^src/interfaces/(?:app|web|line/mini-app|telegram/mini-app)/[^/]+[.]client[.]ts$',
+      '^src/interfaces/(?:web|line/mini-app|telegram/mini-app)/[^/]+[.]client[.]ts$',
       {
-        path: '^src/(?:interfaces/app/server/|modules/|platform/|infrastructure/.*[.]server[.])',
+        path: '^src/(?:interfaces/.*[.]server[.]ts$|modules/|platform/|infrastructure/.*[.]server[.])',
       },
     ),
-    rule('server-wiring', '^src/interfaces/app/server/', {
-      path: '^src/(?:interfaces/app/[^/]+[.]client[.]ts$|infrastructure/.*[.]client[.])',
+    rule('server-wiring', '^src/interfaces/' + trustedServerPattern + '$', {
+      path: '^src/(?:interfaces/.*[.]client[.]ts$|infrastructure/.*[.]client[.])',
+    }),
+    rule('messaging-parser-pure', '^src/interfaces/messaging/bot-command[.]server[.]ts$', {
+      path: '.',
     }),
     rule('primitive-isolation', '^src/shared/primitives/', { path: '^src/shared/kernel/' }),
     rule('route-direction', '^src/interfaces/(?!routes/)', {
@@ -95,7 +128,8 @@ export function boundaries(registry = contexts) {
       path: '^src/modules/[^/]+/tests/',
     }),
     rule('e2e-public-surface', '^tests/e2e/', {
-      path: '^src/(?:modules|platform|infrastructure|interfaces/app/server)/',
+      path:
+        '^src/(?:(?:modules|platform|infrastructure)/|interfaces/' + trustedServerPattern + '$)',
     }),
     rule('shared-reach', '^src/shared/', { reachable: true, path: '^src/(?!shared/)' }),
     rule('client-reach', '^src/(?:interfaces/.*[.]client[.]|modules/[^/]+/presentation/)', {
@@ -108,22 +142,19 @@ export function boundaries(registry = contexts) {
       { path: '^src/modules/(?!$1/)' },
     ),
     rule('presentation-only', '^src/interfaces/routes/-', {
-      path: '^src/(?:modules|platform|infrastructure|interfaces/(?:routes/(?!-)|app/server/)|interfaces/app/[^/]+[.]client[.]ts$)',
+      path:
+        '^src/(?:modules|platform|infrastructure|interfaces/(?:routes/(?!-)|' +
+        trustedServerPattern +
+        '$)|interfaces/.*[.]client[.]ts$)',
     }),
     rule(
-      'thin-client',
-      '^src/interfaces/(?!routes/|app/server/|app/[^/]+[.]client[.]ts$|.*[.]server[.])',
+      'ui-contract',
+      '^src/(?:interfaces/(?!' + trustedServerPattern + '$)|modules/[^/]+/presentation/)',
       {
-        path: '^src/interfaces/app/(?:server/|[^/]+[.]client[.]ts$)',
+        path: '^src/modules/[^/]+/domain/.*[.]events[.]ts$',
       },
     ),
-    rule('no-raw-services', '^src/interfaces/(?!app/server/)', {
-      path: '^src/interfaces/app/server/root[.]server[.]ts$',
-    }),
-    rule('ui-contract', '^src/(?:interfaces/(?!app/server/)|modules/[^/]+/presentation/)', {
-      path: '^src/modules/[^/]+/domain/.*[.]events[.]ts$',
-    }),
-    rule('routes-only-modules', '^src/interfaces/(?!routes/(?!-)|app/server/)', {
+    rule('routes-only-modules', '^src/interfaces/(?!routes/(?!-)|' + trustedServerPattern + '$)', {
       path: '^src/modules/',
     }),
     rule('routes-only-presentation-reach', '^src/interfaces/(?!routes/(?!-))', {

@@ -1,41 +1,79 @@
 import {
   canAccessProjectOwner,
   project,
-} from '../../../modules/project/application/project-project.commands'
-import { discussion } from '../../../modules/discussions/application/discussions-discussion.commands'
-import { issueLookup } from '../../../modules/issues/application/issues-issue-access.queries'
-import { issue } from '../../../modules/issues/application/issues-issue.commands'
+} from '../../modules/project/application/project-project.commands'
+import { discussion } from '../../modules/discussions/application/discussions-discussion.commands'
+import { issueLookup } from '../../modules/issues/application/issues-issue-access.queries'
+import { issue } from '../../modules/issues/application/issues-issue.commands'
 import {
   slug as enterpriseSlug,
   teamId as enterpriseTeamId,
-} from '../../../modules/enterprise/domain/enterprise-enterprise.aggregates'
+} from '../../modules/enterprise/domain/enterprise-enterprise.aggregates'
 import {
   canReadEnterprise,
   scopeQuery,
-} from '../../../modules/enterprise/application/enterprise-scope.queries'
+} from '../../modules/enterprise/application/enterprise-scope.queries'
 import {
   anyRepositoryAccess,
   hasRepositoryAccess,
-} from '../../../modules/collaboration/application/collaboration-repository.queries'
+} from '../../modules/collaboration/application/collaboration-repository.queries'
 import {
   accessQuery,
   canManageDirectTeam,
-} from '../../../modules/organization/application/organization-access.queries'
-import {
-  login,
-  teamSlug,
-} from '../../../modules/organization/domain/organization-login.value-objects'
+} from '../../modules/organization/application/organization-access.queries'
+import { login, teamSlug } from '../../modules/organization/domain/organization-login.value-objects'
 import {
   loadActiveBoundAccount,
   registerBotAccount,
-} from '../../../modules/identity/application/identity-account.services'
-import { createUserDirectory } from '../../../modules/identity/application/identity-directory.services'
-import { externalIdentity } from '../../../modules/identity/domain/identity-external-identity.value-objects'
-import { digest } from '../../../platform/session/session.server'
-import type { BotGroupContext } from '../../../platform/execution/bot.port'
+} from '../../modules/identity/application/identity-account.services'
+import { createUserDirectory } from '../../modules/identity/application/identity-directory.services'
+import { externalIdentity } from '../../modules/identity/domain/identity-external-identity.value-objects'
+import { digest } from '../../platform/session/session.server'
+import type { BotGroupContext } from '../../platform/execution/bot.port'
 import { botHelpText, parseBotCommand } from './bot-command.server'
-import { botAccount } from './identity.server'
-import { withIdentity } from './root.server'
+import { botAccount } from './bot-account.server'
+import { firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
+import { projectStore } from '../../modules/project/adapters/project-project.outbound'
+import { discussionStore } from '../../modules/discussions/adapters/discussions-discussion.outbound'
+import { issueStore } from '../../modules/issues/adapters/issues-issue.outbound'
+import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.outbound'
+import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
+import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
+import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
+import { botStore } from '../../infrastructure/firebase/bot.server'
+import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
+
+async function withBotGroupStore<T>(run: (bots: ReturnType<typeof botStore>) => Promise<T>) {
+  return firebaseTransaction((db, tx) => run(botStore(db, tx)))
+}
+
+async function withBotExecutionStores<T>(
+  run: (
+    repository: ReturnType<typeof accountStore>,
+    organizations: ReturnType<typeof registry>,
+    repositories: ReturnType<typeof catalog>,
+    enterprises: ReturnType<typeof groups>,
+    issues: ReturnType<typeof issueStore>,
+    projects: ReturnType<typeof projectStore>,
+    sequence: ReturnType<typeof sequenceStore>,
+    bots: ReturnType<typeof botStore>,
+    discussions: ReturnType<typeof discussionStore>,
+  ) => Promise<T>,
+) {
+  return firebaseTransaction((db, tx) =>
+    run(
+      accountStore(db, tx),
+      registry(db, tx),
+      catalog(db, tx),
+      groups(db, tx),
+      issueStore(db, tx),
+      projectStore(db, tx),
+      sequenceStore(db, tx),
+      botStore(db, tx),
+      discussionStore(db, tx),
+    ),
+  )
+}
 
 const receiptTtlMs = 24 * 60 * 60 * 1000
 
@@ -74,12 +112,10 @@ function clip(value: string, max: number) {
 export async function clearBotGroup(provider: 'line' | 'telegram', chatId: string) {
   if (!chatId) return
   const groupKey = await digest(provider + ':grp:' + chatId)
-  await withIdentity(
-    (_accounts, _store, _orgs, _repos, _ents, _sched, _issues, _projects, _seq, bots) => {
-      bots.clearGroupContext(groupKey)
-      return Promise.resolve()
-    },
-  )
+  await withBotGroupStore((bots) => {
+    bots.clearGroupContext(groupKey)
+    return Promise.resolve()
+  })
 }
 
 export async function executeBotMessage(input: BotMessageInput): Promise<string> {
@@ -155,14 +191,12 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
   const now = Date.now()
 
   try {
-    return await withIdentity(
+    return await withBotExecutionStores(
       async (
         accounts,
-        _store,
         organizations,
         repositories,
         enterprises,
-        _schedules,
         issues,
         projects,
         sequence,
@@ -235,7 +269,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         const actor: string = account.id
 
         if (parsed.kind === 'me') {
-          return account?.handle ? '帳號已啟用（@' + account.handle + '）' : '帳號已啟用'
+          return account.handle ? '帳號已啟用（@' + account.handle + '）' : '帳號已啟用'
         }
 
         const access = accessQuery(organizations)

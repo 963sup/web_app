@@ -1,5 +1,17 @@
 import { expect, test, vi } from 'vitest'
-import { authorizeRequest } from '../../src/interfaces/app/server/request.server'
+import { authorizeRequest as authorizePrincipal } from '../../src/platform/authorization/gate.server'
+import { resolvePrincipal } from '../../src/platform/session/principal.server'
+import type { VerifiedSession } from '../../src/platform/session/principal.server'
+import type { Principal } from '../../src/platform/request/context.contract'
+
+function authorizeRequest(
+  requestId: string,
+  session: VerifiedSession | null,
+  now: number,
+  decide: (principal: Principal) => boolean | Promise<boolean>,
+) {
+  return authorizePrincipal(requestId, resolvePrincipal(session, now), decide)
+}
 
 const session = { userId: 'u1', issuedAtMs: 100, expiresAtMs: 200, revoked: false }
 test('only active, verified sessions reach the owner decision', async () => {

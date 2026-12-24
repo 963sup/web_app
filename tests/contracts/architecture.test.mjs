@@ -29,6 +29,19 @@ await test('each governed area has local guidance', () => {
   }
 })
 
+await test('retired app paths are rejected', () => {
+  assert.ok(guidance.has('src/interfaces/AGENTS.md'))
+  for (const path of [
+    'src/interfaces/app/AGENTS.md',
+    'src/interfaces/app/server/AGENTS.md',
+    'src/interfaces/app/server/root.server.ts',
+    'src/interfaces/app/bootstrap.client.ts',
+  ]) {
+    assert.equal(guidance.has(path), false, path)
+    assert.equal(allowed(path), false, path)
+  }
+})
+
 await test('suite directories match the CI commands', () => {
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
   for (const [dir, runner] of Object.entries(suites)) {
@@ -157,8 +170,8 @@ await test('paths and ownership fail closed', () => {
     'src/modules/orders/tests/orders-order.contract.test.ts',
     'src/infrastructure/line/liff.client.ts',
     'src/infrastructure/telegram/bot.server.ts',
-    'src/interfaces/app/server/orders.server.ts',
-    'src/interfaces/app/bootstrap.client.ts',
+    'src/interfaces/line/webhook/orders.server.ts',
+    'src/interfaces/web/bootstrap.client.ts',
     'tests/oracles/order.test.ts',
     'tests/e2e/cart/checkout.spec.ts',
     'tests/unit/orders/place.test.ts',
@@ -269,18 +282,65 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [domain, context, 'domain-boundary'],
     [reverse, context, 'dtos-boundary'],
     [command, context, null],
-    ['interfaces/app/leak', context, 'platform-data-only'],
-    ['interfaces/app/guard.server', 'interfaces/app/server/access.server', null],
-    ['interfaces/app/server/access.server', 'interfaces/app/server/request.server', null],
+    ['interfaces/web/leak', context, 'platform-data-only'],
+    ['interfaces/web/guard.server', 'interfaces/line/webhook/access.server', null],
+    ['interfaces/line/webhook/access.server', 'interfaces/line/webhook/request.server', null],
+    ['interfaces/line/webhook/bot.server', 'interfaces/messaging/bot-command.server', null],
+    [
+      'interfaces/messaging/bot-command.server',
+      'interfaces/web/http.server',
+      'messaging-parser-pure',
+    ],
+    ['interfaces/web/provider.server', 'infrastructure/firebase/runtime.server', null],
+    [
+      'interfaces/web/provider.server',
+      'modules/orders/domain/orders-order.entities',
+      'web-provider-scope',
+    ],
+    ['interfaces/web/notifications.server', 'infrastructure/firebase/runtime.server', null],
+    [
+      'interfaces/web/notifications.server',
+      'modules/orders/domain/orders-order.entities',
+      'web-notification-scope',
+    ],
+    [
+      'interfaces/web/identity.server',
+      'modules/orders/domain/orders-order.entities',
+      'server-scope-identity',
+    ],
+    [
+      'interfaces/web/session.server',
+      'infrastructure/firebase/runtime.server',
+      'firebase-runtime-scope',
+    ],
+    [
+      'interfaces/web/governance.server',
+      'modules/orders/domain/orders-order.entities',
+      'server-scope-governance',
+    ],
+    [
+      'interfaces/web/workspace.server',
+      'modules/orders/domain/orders-order.entities',
+      'server-scope-workspace',
+    ],
+    [
+      'interfaces/messaging/bot.server',
+      'modules/orders/domain/orders-order.entities',
+      'server-scope-bot',
+    ],
+    [
+      'interfaces/messaging/bot-account.server',
+      'modules/orders/domain/orders-order.entities',
+      'server-scope-bot-account',
+    ],
     [gate, command, 'platform-boundary'],
-    ['interfaces/app/guard.server', 'interfaces/app/server/request.server', 'internal-request'],
     [store, 'platform/session/unsafe.server', 'platform-port'],
     [command, gate, 'platform-public'],
     [adapter, context, null],
-    ['interfaces/app/start', context, null],
-    ['interfaces/app/guard.server', gate, 'platform-public'],
+    ['interfaces/web/start', context, null],
+    ['interfaces/web/guard.server', gate, 'platform-public'],
     ['shared/kernel/id', context, 'shared-boundary'],
-    ['interfaces/app/server/access.server', gate, null],
+    ['interfaces/line/webhook/access.server', gate, null],
     [gate, context, null],
     [gate, store, 'platform-authorization'],
     [gate, 'firebase-admin/app', 'platform-boundary'],
@@ -300,15 +360,15 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [command, 'platform/audit/record.server', 'platform-public'],
     ['infrastructure/firebase/audit.server', 'platform/audit/sink.port', null],
     ['infrastructure/firebase/storage.server', 'platform/storage/blob.port', null],
-    ['interfaces/routes/index', 'interfaces/app/bootstrap.client', null],
-    ['interfaces/app/bootstrap.client', 'interfaces/app/server/start.server', 'server-only'],
+    ['interfaces/routes/index', 'interfaces/web/bootstrap.client', null],
+    ['interfaces/web/bootstrap.client', 'interfaces/line/webhook/start.server', 'server-only'],
     ['interfaces/routes/-use-items', contract, 'presentation-only'],
-    ['interfaces/app/start.client', 'infrastructure/firebase/admin.server', 'client-wiring'],
-    ['interfaces/app/start.client', 'infrastructure/line/liff.client', null],
-    ['interfaces/app/server/start.server', 'interfaces/app/start.client', 'server-wiring'],
+    ['interfaces/web/start.client', 'infrastructure/firebase/admin.server', 'client-wiring'],
+    ['interfaces/web/start.client', 'infrastructure/line/liff.client', null],
+    ['interfaces/line/webhook/start.server', 'interfaces/web/start.client', 'server-wiring'],
     ['shared/primitives/token', 'shared/kernel/id', 'primitive-isolation'],
     ['shared/kernel/id', 'shared/primitives/value', null],
-    ['interfaces/app/view', 'interfaces/routes/details', 'route-direction'],
+    ['interfaces/web/view', 'interfaces/routes/details', 'route-direction'],
     ['infrastructure/telegram/bridge.client', 'grammy', 'bot-server-only'],
     ['infrastructure/line/liff.client', '@line/bot-sdk', 'bot-server-only'],
     ['infrastructure/line/bot.server', '@line/liff', 'liff-client-only'],
@@ -334,7 +394,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [inboundAdapter, adapter, 'inputAdapter-boundary'],
     [adapter, command, 'outputAdapter-boundary'],
     ['infrastructure/observability/logging.server', domain, 'infrastructure-boundary'],
-    ['interfaces/app/server/root.server', 'interfaces/routes/index', 'wiring-boundary'],
+    ['interfaces/line/webhook/root.server', 'interfaces/routes/index', 'wiring-boundary'],
     ['interfaces/routes/index', domain, 'interfaces-boundary'],
     ['interfaces/routes/index', uiComp, null],
     ['interfaces/routes/index', 'modules/catalog/presentation/catalog-card.components', null],
@@ -352,14 +412,12 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [command, 'modules/catalog/domain/catalog-price-changed.events', null],
     ['interfaces/routes/-button', 'interfaces/routes/details', 'presentation-only'],
     ['interfaces/routes/index', port, 'interfaces-boundary'],
-    ['interfaces/app/start', 'modules/orders/application/orders-cart.dtos', 'routes-only-modules'],
-    ['interfaces/app/start', uiComp, 'routes-only-modules'],
-    ['interfaces/app/start', 'modules/orders/domain/orders-placed.events', 'ui-contract'],
-    ['interfaces/app/view', 'interfaces/app/root.client', 'thin-client'],
-    ['interfaces/app/handler.server', 'interfaces/app/server/root.server', 'no-raw-services'],
+    ['interfaces/web/start', 'modules/orders/application/orders-cart.dtos', 'routes-only-modules'],
+    ['interfaces/web/start', uiComp, 'routes-only-modules'],
+    ['interfaces/web/start', 'modules/orders/domain/orders-placed.events', 'ui-contract'],
     ['shared/kernel/amount', domain, 'shared-boundary'],
-    ['interfaces/app/view.client', 'interfaces/app/server/root.server', 'server-only'],
-    ['interfaces/app/view.client', 'firebase-admin/app', 'server-sdk'],
+    ['interfaces/web/view.client', 'interfaces/line/webhook/root.server', 'server-only'],
+    ['interfaces/web/view.client', 'firebase-admin/app', 'server-sdk'],
     ['shared/kernel/one', 'shared/kernel/two', 'no-cycles'],
     ['shared/kernel/two', 'shared/kernel/one', 'no-cycles'],
     [reverse, domain, 'dtos-boundary'],
@@ -383,7 +441,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [uiSchemaBad, uiHook, 'presentation-schemas'],
     [uiQueryBad, uiHook, 'presentation-query-options'],
     [uiHookBad, uiComp, 'presentation-hooks'],
-    ['interfaces/app/server/orders.server', moduleDi, null],
+    ['interfaces/line/webhook/orders.server', moduleDi, null],
     [moduleDi, adapter, null],
     [moduleDi, command, null],
     [uiComp, moduleDi, 'presentation-boundary'],
@@ -409,7 +467,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     const specifier = external ? to : '@/' + to
     const statement =
       from === reverse ||
-      (to.startsWith('platform/') && to.endsWith('.contract') && from !== 'interfaces/app/leak') ||
+      (to.startsWith('platform/') && to.endsWith('.contract') && from !== 'interfaces/web/leak') ||
       (from.startsWith('infrastructure/') &&
         from !== 'infrastructure/redis/value.server' &&
         to.startsWith('platform/') &&
@@ -447,7 +505,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
 await test('the CI entry rejects raw services and accepts a clean boundary', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'web-ci-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
-  for (const path of ['tests', 'src/interfaces/app/server', 'scripts'])
+  for (const path of ['tests', 'src/interfaces/web', 'src/interfaces/line/webhook', 'scripts'])
     mkdirSync(join(cwd, path), { recursive: true })
   for (const file of ['scripts/check-structure.mjs', '.dependency-cruiser.mjs', 'tsconfig.json'])
     copyFileSync(file, join(cwd, file))
@@ -481,18 +539,20 @@ await test('the CI entry rejects raw services and accepts a clean boundary', (t)
       encoding: 'utf8',
       env: { ...process.env, PATH: resolve('node_modules/.bin') + ':' + process.env.PATH },
     })
-  writeFileSync(join(cwd, 'src/interfaces/app/server/root.server.ts'), 'export {}')
-  const handler = join(cwd, 'src/interfaces/app/handler.server.ts')
-  writeFileSync(handler, "import './server/root.server'")
+  writeFileSync(join(cwd, 'src/interfaces/line/webhook/root.server.ts'), 'export {}')
+  const handler = join(cwd, 'src/interfaces/web/handler.server.ts')
+  writeFileSync(handler, "import '../../infrastructure/firebase/runtime.server'")
+  mkdirSync(join(cwd, 'src/infrastructure/firebase'), { recursive: true })
+  writeFileSync(join(cwd, 'src/infrastructure/firebase/runtime.server.ts'), 'export {}')
   const rejected = check()
   assert.equal(rejected.status, 1)
-  assert.match(rejected.stderr, /no-raw-services/)
+  assert.match(rejected.stderr, /interfaces-boundary/)
   writeFileSync(handler, 'export {}')
   const browser = join(cwd, 'tests/e2e')
   mkdirSync(browser)
   writeFileSync(
     join(browser, 'home.spec.ts'),
-    "import '../../src/interfaces/app/server/root.server'",
+    "import '../../src/interfaces/line/webhook/root.server'",
   )
   const invalidTest = check()
   assert.equal(invalidTest.status, 1)
@@ -543,22 +603,22 @@ await test('transitive isolation survives removal of direct boundary rules', (t)
   )
   assert.deepEqual(run(), [])
   put('shared/kernel/key', "export * from '../primitives/token'")
-  put('interfaces/app/sink.server', 'export const secret=1')
-  put('interfaces/app/indirect', "export * from './sink.server'")
-  put('interfaces/app/read.client', "import './indirect'")
-  put('shared/primitives/token', "export * from '../../interfaces/app/indirect'")
+  put('interfaces/web/sink.server', 'export const secret=1')
+  put('interfaces/web/indirect', "export * from './sink.server'")
+  put('interfaces/web/read.client', "import './indirect'")
+  put('shared/primitives/token', "export * from '../../interfaces/web/indirect'")
   const failures = run()
   assert.ok(failures.includes('shared-reach'))
   assert.ok(failures.includes('client-reach'))
   put(
-    'interfaces/app/module-relay',
+    'interfaces/web/module-relay',
     "export {schema} from '../../modules/orders/presentation/orders-card.schemas'",
   )
-  put('interfaces/routes/-card', "export {schema} from '../app/module-relay'")
+  put('interfaces/routes/-card', "export {schema} from '../web/module-relay'")
   assert.ok(run('routes-only-modules').includes('routes-only-presentation-reach'))
 })
 
-const lint = (input, filename = 'src/interfaces/app/server/access.server.ts') =>
+const lint = (input, filename = 'src/interfaces/line/webhook/access.server.ts') =>
   spawnSync(
     resolve('tooling/oracle-lint/node_modules/.bin/eslint'),
     [
@@ -677,7 +737,7 @@ await test('Identity eligibility drives a membership command through a public co
     ].join('\n'),
   )
   put(
-    'src/interfaces/app/server/membership.server.ts',
+    'src/interfaces/line/webhook/membership.server.ts',
     [
       "import {eligible} from '../../../modules/identity/application/identity-eligible.queries.ts'",
       "import {join} from '../../../modules/organization/application/organization-join.commands.ts'",
@@ -693,7 +753,7 @@ await test('Identity eligibility drives a membership command through a public co
   const valid = graph()
   assert.equal(valid.status, 0, valid.stderr + valid.stdout.slice(-400))
   validateUsage(JSON.parse(valid.stdout).modules, map)
-  const { request } = await import(join(cwd, 'src/interfaces/app/server/membership.server.ts'))
+  const { request } = await import(join(cwd, 'src/interfaces/line/webhook/membership.server.ts'))
   const members = new Set()
   assert.equal(request('disabled', members), false)
   assert.equal(members.size, 0)

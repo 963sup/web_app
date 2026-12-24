@@ -1,6 +1,6 @@
 export const maxSubissueDepth = 8
-export const maxSubissuesPerParent = 100
-export const maxDependenciesPerIssue = 50
+const maxSubissuesPerParent = 100
+const maxDependenciesPerIssue = 50
 export const maxDependencyTraversalDepth = 10
 
 export function canIssueRelation(permission: 'read' | 'write' | 'admin') {

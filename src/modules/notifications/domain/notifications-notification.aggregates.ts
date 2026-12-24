@@ -100,7 +100,7 @@ function cleanLabel(value: unknown, label: string, maxLength: number): string {
   return trimmed
 }
 
-export function notificationThreadKey(
+function notificationThreadKey(
   threadKind: NotificationThreadKind,
   repoId: RepositoryId,
   threadNumber: number,
@@ -125,7 +125,7 @@ export function notificationDocKey(
   )
 }
 
-export function createNotification(input: NotificationActivityInput): Notification {
+function createNotification(input: NotificationActivityInput): Notification {
   const kind = notificationThreadKind(input.threadKind)
   const num = notificationThreadNumber(input.threadNumber)
   const repoId = repositoryId(input.repositoryId)

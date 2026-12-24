@@ -48,7 +48,7 @@ Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 | --- | --- | --- | --- |
 | Modules | `src/modules/<module>/` | Business facts (`owns`), policy decisions (`decides`), aggregates, ports, use cases, adapters, presentation, single-module DI/config, tests | `src/modules/AGENTS.md` |
 | Platform | `src/platform/<capability>/` | Provider-neutral cross-entry runtime mechanisms (`request`, `session`, `authorization`, `execution`, `audit`, `storage`, `tenancy`) | `src/platform/AGENTS.md` |
-| Interfaces | `src/interfaces/` | TanStack routes (sole multi-module UI composer), app entry & server/client runtime wiring (`app/server/`, channel-specific `login.client.ts` adapters), route-local cross-module composition helpers, i18n, global styles | `src/interfaces/AGENTS.md` |
+| Interfaces | `src/interfaces/` | TanStack routes (sole multi-module UI composer), channel-specific server/client wiring, route-local cross-module composition helpers, i18n, global styles | `src/interfaces/AGENTS.md` |
 | Infrastructure | `src/infrastructure/<area>/` | External SDKs, config validation, Firebase/LINE/Telegram/HTTP/Redis/Messaging/Observability clients | `src/infrastructure/AGENTS.md` |
 | Shared | `src/shared/{primitives,kernel}/` | Pure values and agreed kernel concepts with `>= 2` independent direct consumers | `src/shared/AGENTS.md` |
 
@@ -71,7 +71,7 @@ Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 1. **Flat context layers**: Keep `domain/`, `ports/`, `application/`, `adapters/`, `presentation/`, and `infrastructure/` files directly under their layer directory without subdirectories.
 2. **Pure domain & ports**: Keep `domain/`, `ports/*.ports.ts`, and `application/*.dtos.ts` independent of UI, infrastructure, and `platform/`.
 3. **Explicit cross-context contracts**: Cross-context reads/writes go only through registered `consumes` contracts in `architecture.config.mjs`. Never read or write another context's Firestore collections.
-4. **Server/client isolation**: Keep provider clients in `src/infrastructure/` and wire them lazily in `src/interfaces/app/server/root.server.ts`. Never import Admin SDKs from routes or expose server services to browser code.
+4. **Server/client isolation**: Keep provider clients in `src/infrastructure/` and wire them lazily at trusted server entry boundaries. Never import Admin SDKs from routes or expose server services to browser code.
 5. **No secret or PII logging**: Never commit credentials or emulator data. Never log credentials, tokens, user data, or raw SDK errors.
 6. **Authorized write transactions**: Recheck mutable authorization and eligibility facts inside the write transaction; never trust client roles or UI projections.
 7. **Emulator alignment**: Use `demo-web-app` emulators locally and keep ports aligned with `firebase.json`.
@@ -96,3 +96,7 @@ Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 - **Platform request/session/authorization change**: Review `src/platform/AGENTS.md`; verify denial, exact expiry boundaries, and concurrent request isolation
 - **Operations resource/attendance change**: Run Operations & Attendance oracles (`tests/oracles/operations.test.ts`, `tests/oracles/resources.test.ts`, `tests/oracles/attendance.test.ts`) and emulator tests; preserve stable repository IDs across catalog writes and verify personal assignments and repository summaries independently
 - **Browser / UI behavior change**: `pnpm test:e2e`
+
+## Server wiring
+
+Use registered Web, Messaging and webhook entry points; keep module-owned orchestration and DI with the owner. Preserve transaction atomicity, explicit ports and private use-case composition. Do not create a global service locator. See `ARCHITECTURE.md` and `architecture.config.mjs` for enforceable boundaries.

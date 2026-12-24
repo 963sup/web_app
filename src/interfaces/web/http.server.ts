@@ -1,8 +1,8 @@
-import { manage } from '../app/server/governance.server'
-import { flushNotificationOutbox } from '../app/server/notifications.server'
-import { workspace } from '../app/server/workspace.server'
-import { current, exchange, logout } from '../app/server/identity.server'
-import { verifyLogin } from '../app/server/provider.server'
+import { manage } from './governance.server'
+import { flushNotificationOutbox } from './notifications.server'
+import { workspace } from './workspace.server'
+import { current, exchange, logout } from './identity.server'
+import { verifyLogin } from './provider.server'
 
 import { receiveLineWebhook } from '../line/webhook/receive.server'
 import { receiveTelegramWebhook } from '../telegram/webhook/receive.server'

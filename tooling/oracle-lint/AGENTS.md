@@ -17,3 +17,7 @@ Isolated ESLint workspace running TanStack Oracle AST governance rules (`eslint.
 
 - `pnpm check:oracles`
 - `pnpm check:architecture`
+
+## Server wiring migration
+
+Retarget server wiring export and service binding checks to registered replacement boundaries before removing legacy coverage. Add positive and negative fixtures; do not weaken the existing rules during migration.

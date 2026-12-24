@@ -1,8 +1,8 @@
-import { verifyLogin } from '../../src/interfaces/app/server/provider.server'
+import { verifyLogin } from '../../src/interfaces/web/provider.server'
 import { expect, test, vi } from 'vitest'
 import { createHmac } from 'node:crypto'
 import { identityRequest } from '../../src/interfaces/web/http.server'
-import { getServices } from '../../src/interfaces/app/server/root.server'
+import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('Telegram login through HTTP, trusted cookie, replay, private bot and logout', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')
@@ -58,7 +58,7 @@ test('Telegram login through HTTP, trusted cookie, replay, private bot and logou
   } finally {
     vi.unstubAllEnvs()
     if (uid) {
-      const db = getServices().firestore
+      const db = connectFirebase('demo-web-app').firestore
       for (const name of ['identities', 'sessions', 'proofs']) {
         const docs = await db.collection(name).where('userId', '==', uid).get()
         await Promise.all(docs.docs.map((d) => d.ref.delete()))
@@ -105,7 +105,7 @@ test('Google registration and login preserve binding, rotate sessions and reject
         body: JSON.stringify({ action, credential, provider: 'firebase' }),
       }),
     )
-  const { auth, firestore: db } = getServices()
+  const { auth, firestore: db } = connectFirebase('demo-web-app')
   const { idToken, localId } = await signIn()
   vi.stubEnv('WEB_APP_ORIGIN', origin)
   let uid = ''
