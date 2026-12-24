@@ -28,7 +28,8 @@ export async function govern(
   const org = login(input.org ?? '')
   const record = await repo.load(org)
   if (op === 'create') {
-    if (record) throw Error('Already exists')
+    if (record || (await repo.handleTaken(org))) throw Error('Already exists')
+    repo.claimHandle(org)
     repo.save(create(org, input.name))
     repo.join({ org, userId: actor, revision: crypto.randomUUID(), role: 'owner' })
     return { org }

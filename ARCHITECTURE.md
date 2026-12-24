@@ -80,9 +80,9 @@ flowchart TD
     composition --> contexts
     composition --> infrastructure
     composition --> platform
-    composition -.-> shared
+    composition --> shared
     contexts --> infrastructure
-    contexts -.-> platform
+    contexts --> platform
     contexts --> shared
     infrastructure --> platform
     infrastructure -.-> shared

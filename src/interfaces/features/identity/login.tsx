@@ -40,11 +40,45 @@ export function Login({ panel }: { panel: (userId: string) => React.ReactNode })
   const [busy, setBusy] = useState(true)
   const [message, setMessage] = useState('')
   const usedProofs = useRef<Set<string>>(new Set())
+
+  async function complete(provider: Provider, currentAccount: Account | null) {
+    const proof = await loginProof(provider, usedProofs.current)
+    if (provider === 'line') {
+      const params = new URLSearchParams(location.search)
+      if ((params.has('code') && params.has('state')) || params.has('liff.state'))
+        history.replaceState(null, '', location.pathname)
+    }
+    if (proof.status === 'redirect') {
+      setMessage('正在前往 LINE 登入…')
+      return
+    }
+    if (proof.status === 'error') {
+      setMessage(
+        proof.code === 'unauthorized_domain'
+          ? clientErrors.unauthorized_domain + '（' + location.hostname + '）'
+          : clientErrors[proof.code],
+      )
+      return
+    }
+    await send(currentAccount ? 'bind' : 'login', provider, proof.credential)
+    usedProofs.current.add(proof.credential)
+    const view = await send('current')
+    if (!view) throw Error('No session')
+    setAccount(view)
+  }
+
   useEffect(() => {
     let alive = true
+    const params = new URLSearchParams(location.search)
+    const isLineCallback = (params.has('code') && params.has('state')) || params.has('liff.state')
     send('current')
       .then((value) => {
-        if (alive) setAccount(value)
+        if (!alive) return
+        setAccount(value)
+        if (isLineCallback && !value?.providers.includes('line'))
+          return complete('line', value).catch(() => {
+            if (alive) setMessage('未完成操作。請確認入口、帳號及登入時效後重試。')
+          })
       })
       .catch(() => {
         if (alive) setMessage('目前無法確認登入狀態')
@@ -56,6 +90,7 @@ export function Login({ panel }: { panel: (userId: string) => React.ReactNode })
       alive = false
     }
   }, [])
+
   async function run(provider?: Provider) {
     setBusy(true)
     setMessage('')
@@ -65,24 +100,7 @@ export function Login({ panel }: { panel: (userId: string) => React.ReactNode })
         setAccount(null)
         return
       }
-      const proof = await loginProof(provider, usedProofs.current)
-      if (proof.status === 'redirect') {
-        setMessage('正在前往 LINE 登入…')
-        return
-      }
-      if (proof.status === 'error') {
-        setMessage(
-          proof.code === 'unauthorized_domain'
-            ? clientErrors.unauthorized_domain + '（' + location.hostname + '）'
-            : clientErrors[proof.code],
-        )
-        return
-      }
-      await send(account ? 'bind' : 'login', provider, proof.credential)
-      usedProofs.current.add(proof.credential)
-      const view = await send('current')
-      if (!view) throw Error('No session')
-      setAccount(view)
+      await complete(provider, account)
     } catch {
       setMessage('未完成操作。請確認入口、帳號及登入時效後重試。')
     } finally {

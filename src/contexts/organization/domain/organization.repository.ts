@@ -8,6 +8,8 @@ import type { Organization } from './organization.aggregate'
 export type Registry = {
   teams: (org: string) => Teams
   load: (org: OrganizationId) => Promise<Organization | undefined>
+  handleTaken: (org: OrganizationId) => Promise<boolean>
+  claimHandle: (org: OrganizationId) => void
   member: (org: string, user: string) => Promise<Membership | undefined>
   invitation: (org: string, target: string) => Promise<Invitation | undefined>
   save: (value: Organization) => void

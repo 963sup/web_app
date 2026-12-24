@@ -83,5 +83,6 @@ test('transactional membership and account lifecycle', async () => {
     for (const d of (await db.collection('invitations').where('org', '==', org).get()).docs)
       await d.ref.delete()
     await db.collection('organizations').doc(org).delete()
+    await db.collection('handles').doc(org).delete()
   }
 }, 60000)

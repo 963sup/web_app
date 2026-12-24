@@ -1,0 +1,186 @@
+import { repositoryId } from '../../../shared/kernel/repository-id'
+import { canonicalSlug, invariant, timestamp, uuidV4 } from '../../../shared/primitives/values'
+import type { RepositoryId } from '../../../shared/kernel/repository-id'
+
+type IssueState = 'open' | 'closed'
+type StateReason = 'completed' | 'not_planned' | null
+
+export type Issue = Readonly<{
+  id: string
+  repositoryId: RepositoryId
+  number: number
+  title: string
+  body: string
+  state: IssueState
+  stateReason: StateReason
+  author: string
+  labels: ReadonlyArray<string>
+  createdAt: number
+  updatedAt: number
+}>
+
+export type IssueComment = Readonly<{
+  id: string
+  issueId: string
+  author: string
+  body: string
+  createdAt: number
+}>
+
+function cleanTitle(raw?: string) {
+  const value = typeof raw === 'string' ? raw.trim() : ''
+  if (!value || value.length > 200) throw Error('Invalid issue title')
+  return value
+}
+
+function cleanBody(raw?: string) {
+  const value = typeof raw === 'string' ? raw.trim() : ''
+  if (value.length > 8000) throw Error('Invalid issue body')
+  return value
+}
+
+function cleanLabels(raw?: ReadonlyArray<string>): ReadonlyArray<string> {
+  if (!raw?.length) return []
+  const unique = new Set<string>()
+  for (const item of raw) {
+    const trimmed = item.trim()
+    if (!trimmed) continue
+    unique.add(canonicalSlug(trimmed))
+    if (unique.size > 10) throw Error('Too many labels')
+  }
+  return [...unique]
+}
+
+export function issueNumber(value: unknown) {
+  const parsed = typeof value === 'number' ? value : Number(value)
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) throw Error('Invalid issue number')
+  return parsed
+}
+
+export function openIssue(
+  id: string,
+  repoId: RepositoryId,
+  number: number,
+  author: string,
+  title: string | undefined,
+  body: string | undefined,
+  labels: ReadonlyArray<string> | undefined,
+  now: number,
+): Issue {
+  return {
+    id: uuidV4(id),
+    repositoryId: repoId,
+    number: issueNumber(number),
+    title: cleanTitle(title),
+    body: cleanBody(body),
+    state: 'open',
+    stateReason: null,
+    author: uuidV4(author),
+    labels: cleanLabels(labels),
+    createdAt: timestamp(now),
+    updatedAt: timestamp(now),
+  }
+}
+
+export function editIssue(
+  issue: Issue,
+  title: string | undefined,
+  body: string | undefined,
+  labels: ReadonlyArray<string> | undefined,
+  now: number,
+): Issue {
+  return {
+    ...issue,
+    title: title !== undefined ? cleanTitle(title) : issue.title,
+    body: body !== undefined ? cleanBody(body) : issue.body,
+    labels: labels !== undefined ? cleanLabels(labels) : issue.labels,
+    updatedAt: timestamp(now),
+  }
+}
+
+export function setIssueState(
+  issue: Issue,
+  state: string | undefined,
+  reason: string | undefined,
+  now: number,
+): Issue {
+  if (state !== 'open' && state !== 'closed') throw Error('Invalid issue state')
+  const stateReason: StateReason =
+    state === 'open' ? null : reason === 'not_planned' ? 'not_planned' : 'completed'
+  return { ...issue, state, stateReason, updatedAt: timestamp(now) }
+}
+
+export function createComment(
+  id: string,
+  issueId: string,
+  author: string,
+  body: string | undefined,
+  now: number,
+): IssueComment {
+  const text = cleanBody(body)
+  if (!text) throw Error('Empty comment')
+  return {
+    id: uuidV4(id),
+    issueId: uuidV4(issueId),
+    author: uuidV4(author),
+    body: text,
+    createdAt: timestamp(now),
+  }
+}
+
+export function restoreIssue(key: string, row: Record<string, unknown>): Issue {
+  const {
+    id,
+    repositoryId: repo,
+    number,
+    title,
+    body,
+    state,
+    stateReason,
+    author,
+    labels,
+    createdAt,
+    updatedAt,
+  } = row
+  invariant(
+    typeof id === 'string' &&
+      typeof repo === 'string' &&
+      typeof number === 'number' &&
+      typeof title === 'string' &&
+      typeof body === 'string' &&
+      (state === 'open' || state === 'closed') &&
+      (stateReason === null || stateReason === 'completed' || stateReason === 'not_planned') &&
+      typeof author === 'string' &&
+      Array.isArray(labels) &&
+      typeof createdAt === 'number' &&
+      typeof updatedAt === 'number',
+  )
+  const repoId = repositoryId(repo)
+  const num = issueNumber(number)
+  invariant(key === repoId + '_' + num)
+  return {
+    id: uuidV4(id),
+    repositoryId: repoId,
+    number: num,
+    title: cleanTitle(title),
+    body: cleanBody(body),
+    state,
+    stateReason,
+    author: uuidV4(author),
+    labels: cleanLabels(labels.map((item) => (typeof item === 'string' ? item : ''))),
+    createdAt: timestamp(createdAt),
+    updatedAt: timestamp(updatedAt),
+  }
+}
+
+export function restoreComment(id: string, row: Record<string, unknown>): IssueComment {
+  const { issueId, author, body, createdAt } = row
+  invariant(
+    row.id === id &&
+      typeof issueId === 'string' &&
+      typeof author === 'string' &&
+      typeof body === 'string' &&
+      typeof createdAt === 'number',
+  )
+  return createComment(id, issueId, author, body, createdAt)
+}

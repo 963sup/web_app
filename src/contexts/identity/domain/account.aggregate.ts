@@ -1,7 +1,9 @@
 import { restoreIdentity } from './external-identity.vo'
+import { handle } from '../../../shared/primitives/handle'
 import { invariant, timestamp } from '../../../shared/primitives/values'
 import { binding } from './identity-binding.entity'
 import { accountId } from './account-id.vo'
+import type { Handle } from '../../../shared/primitives/handle'
 import type { Identity } from './external-identity.vo'
 
 type Id = ReturnType<typeof accountId>
@@ -10,12 +12,17 @@ export type Account = Readonly<{
   status: 'active' | 'suspended'
   registeredAt: number
   bindings: ReadonlyArray<ReturnType<typeof binding>>
+  handle?: Handle
 }>
 export function register(id: Id, identity: Identity, now: number): Account {
   return { id, status: 'active', registeredAt: now, bindings: [binding(identity, now)] }
 }
 export function access(account: Account, actor: string) {
   return account.id === actor && account.status === 'active'
+}
+export function claimHandle(account: Account, actor: Id, raw: string): Account {
+  if (!access(account, actor)) throw Error('Denied')
+  return { ...account, handle: handle(raw) }
 }
 export function bind(account: Account, actor: Id, identity: Identity, now: number): Account {
   if (!access(account, actor) || now < account.registeredAt) throw Error('Denied')
@@ -29,16 +36,17 @@ export function unbind(account: Account, actor: Id, identity: Identity): Account
 }
 
 export function restoreAccount(id: string, row: Record<string, unknown>): Account {
-  const { status, registeredAt, bindings } = row
+  const { status, registeredAt, bindings, handle: rawHandle } = row
   invariant(
     row.id === id &&
       (status === 'active' || status === 'suspended') &&
       typeof registeredAt === 'number' &&
       Array.isArray(bindings) &&
-      bindings.length > 0,
+      bindings.length > 0 &&
+      (rawHandle === undefined || typeof rawHandle === 'string'),
   )
   const seen = new Set<string>()
-  return {
+  const restored: Account = {
     id: accountId(id),
     registeredAt: timestamp(registeredAt),
     status,
@@ -56,5 +64,7 @@ export function restoreAccount(id: string, row: Record<string, unknown>): Accoun
       seen.add(identity.key)
       return binding(identity, timestamp(item.boundAt))
     }),
+    ...(typeof rawHandle === 'string' ? { handle: handle(rawHandle) } : {}),
   }
+  return restored
 }

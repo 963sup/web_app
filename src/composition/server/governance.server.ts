@@ -18,6 +18,7 @@ import { govern } from '../../contexts/organization/application/govern.command'
 import { lifecycle, unlink } from '../../contexts/identity/application/lifecycle.command'
 import { currentAccount } from '../../contexts/identity/application/current-account.query'
 import { accountId } from '../../contexts/identity/domain/account-id.vo'
+import { handle } from '../../shared/primitives/handle'
 import { digest, recentActor } from '../../platform/session/session.server'
 import { resolvePrincipal } from '../../platform/session/principal.server'
 import { authorizeRequest } from './request.server'
@@ -55,6 +56,14 @@ export async function manage(
       if (!request?.principal) throw Error('Denied')
       const actor = request.principal.userId
       const { op, id } = input
+      const resolveTarget = async (raw?: string) => {
+        if (typeof raw !== 'string') return raw
+        const trimmed = raw.trim()
+        if (!trimmed.startsWith('@')) return raw
+        const entry = await accounts.resolveHandle(handle(trimmed))
+        if (!entry || entry.kind !== 'user') throw Error('Unknown user')
+        return entry.targetId
+      }
       if (op === 'methods' || op === 'unlink') {
         const account = await accounts.load(accountId(actor))
         if (!account) throw Error('Denied')
@@ -136,28 +145,41 @@ export async function manage(
           Date.now(),
         )
       }
-      if (op === 'enterprise') return enterprise(enterprises, access, actor, input, eligible)
-      if (op === 'repository')
+      if (op === 'enterprise') {
+        const target =
+          input.action === 'add' || input.action === 'drop'
+            ? await resolveTarget(input.target)
+            : input.target
+        return enterprise(enterprises, access, actor, { ...input, target }, eligible)
+      }
+      if (op === 'repository') {
+        const target =
+          input.action === 'grant' || input.action === 'revoke'
+            ? await resolveTarget(input.target)
+            : input.target
         return repository(
           repositories,
           access,
           actor,
-          input,
+          { ...input, target },
           eligible,
           scopeQuery(enterprises, access),
         )
+      }
+      const target = await resolveTarget(input.target)
+      const resolvedInput = target === input.target ? input : { ...input, target }
       if (op === 'remove' || (op === 'team' && input.action === 'delete')) {
         const org = access.scope(input.org ?? '')
         if ((await access.role(org, actor)) !== 'owner') throw Error('Denied')
         const cleanup =
           op === 'remove'
-            ? await prepareDeparture(repositories, org, 'user', input.target ?? '')
+            ? await prepareDeparture(repositories, org, 'user', resolvedInput.target ?? '')
             : await prepareDeparture(repositories, org, 'team', access.scope(input.team ?? ''))
-        const result = await govern(organizations, actor, input, eligible)
+        const result = await govern(organizations, actor, resolvedInput, eligible)
         cleanup()
         return result
       }
-      return govern(organizations, actor, input, eligible)
+      return govern(organizations, actor, resolvedInput, eligible)
     },
   )
 }

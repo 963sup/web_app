@@ -8,7 +8,7 @@ let initializedLiffId: string | null = null
 let initPromise: Promise<void> | null = null
 
 export async function line(used?: ReadonlySet<string>): Promise<ProofResult> {
-  const liffId = import.meta.env.VITE_LIFF_ID
+  const liffId = import.meta.env.VITE_LIFF_ID?.trim()
   if (!liffId) return { status: 'error', code: 'missing_config' }
   try {
     const { default: liff } = await import('@line/liff')

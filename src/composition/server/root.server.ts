@@ -1,9 +1,12 @@
+import { projectStore } from '../../contexts/projects/adapters/outbound/project.repository'
+import { issueStore } from '../../contexts/issues/adapters/outbound/issue.repository'
 import { resources } from '../../contexts/operations/adapters/outbound/resources.repository'
 import { scheduleStore } from '../../contexts/operations/adapters/outbound/schedule.repository'
 import { groups } from '../../contexts/enterprise/adapters/outbound/enterprise.repository'
 import { catalog } from '../../contexts/collaboration/adapters/outbound/catalog.repository'
 import { registry } from '../../contexts/organization/adapters/outbound/organization.repository'
 import { accounts } from '../../contexts/identity/adapters/outbound/account.repository'
+import { sequences } from '../../infrastructure/firebase/sequence.server'
 import { sessions } from '../../infrastructure/firebase/session.server'
 import { readConfig } from '../../infrastructure/config/env.server'
 import { connectFirebase } from '../../infrastructure/firebase/admin.server'
@@ -34,6 +37,9 @@ export async function withIdentity<T>(
     schedules: (
       org: string,
     ) => ReturnType<typeof scheduleStore> & { resources: ReturnType<typeof resources> },
+    issues: ReturnType<typeof issueStore>,
+    projects: ReturnType<typeof projectStore>,
+    sequence: ReturnType<typeof sequences>,
   ) => Promise<T>,
 ) {
   const db = getServices().firestore
@@ -45,6 +51,9 @@ export async function withIdentity<T>(
       catalog(db, tx),
       groups(db, tx),
       (org) => ({ ...scheduleStore(db, tx, org), resources: resources(db, tx, org) }),
+      issueStore(db, tx),
+      projectStore(db, tx),
+      sequences(db, tx),
     ),
   )
 }

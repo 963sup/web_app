@@ -1,4 +1,5 @@
 import { manage } from '../../composition/server/governance.server'
+import { workspace } from '../../composition/server/workspace.server'
 import { current, exchange, logout } from '../../composition/server/identity.server'
 import { botStatus, verifyLogin } from '../../composition/server/provider.server'
 
@@ -41,8 +42,13 @@ export async function identityRequest(request: Request) {
         ?.match(/(?:^|;\s*)__Host-web-app=([a-f0-9-]{72})(?:;|$)/)?.[1] ?? null
     const { action, provider, credential, operation } = await request.json()
     if (action === 'manage' && token) {
+      if (!operation || typeof operation !== 'object') return json(null, 400)
       const result = await manage(token, operation)
       return json(result, 200, 'signedOut' in result && result.signedOut ? '' : undefined)
+    }
+    if (action === 'workspace' && token) {
+      if (!operation || typeof operation !== 'object') return json(null, 400)
+      return json(await workspace(token, operation))
     }
     if (action === 'current') {
       const view = token ? await current(token) : null

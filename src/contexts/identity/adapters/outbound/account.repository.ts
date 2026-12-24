@@ -5,9 +5,12 @@ import type { Database, Transaction } from '../../../../infrastructure/firebase/
 import type { Account } from '../../domain/account.aggregate'
 import type { AccountRepository } from '../../domain/account.repository'
 
+export type HandleEntry = { kind: 'user' | 'organization'; targetId: string }
+
 export function accounts(db: Database, tx: Transaction) {
   const records = db.collection('accounts')
   const index = db.collection('identities')
+  const handles = db.collection('handles')
   async function load(id: ReturnType<typeof accountId>) {
     return readSnapshot(await tx.get(records.doc(id)), restoreAccount) ?? null
   }
@@ -18,6 +21,15 @@ export function accounts(db: Database, tx: Transaction) {
     if (typeof value !== 'string') throw Error('Invalid binding')
     return accountId(value)
   }
+  async function resolveHandle(slug: string): Promise<HandleEntry | null> {
+    const snapshot = await tx.get(handles.doc(slug))
+    if (!snapshot.exists) return null
+    const kind: unknown = snapshot.get('kind')
+    const targetId: unknown = snapshot.get('targetId')
+    if ((kind !== 'user' && kind !== 'organization') || typeof targetId !== 'string' || !targetId)
+      throw Error('Invalid handle')
+    return { kind, targetId }
+  }
   return {
     load,
     save(account: Account) {
@@ -27,6 +39,13 @@ export function accounts(db: Database, tx: Transaction) {
       tx.delete(index.doc(key))
     },
     ownerOf,
+    resolveHandle,
+    claimHandle(slug: string, kind: 'user' | 'organization', targetId: string) {
+      tx.create(handles.doc(slug), { kind, targetId })
+    },
+    releaseHandle(slug: string) {
+      tx.delete(handles.doc(slug))
+    },
     async reserve(proof: string) {
       const receipt = db.collection('proofs').doc(proof)
       if ((await tx.get(receipt)).exists) throw Error('Already exchanged')

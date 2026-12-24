@@ -1,6 +1,9 @@
 import { decodeSubject, encodeSubject } from '../domain/grant-subject.vo'
 import type { EnterpriseScope } from '../../enterprise/contracts/scope.query.contract'
-import type { RepositoryAccess } from '../contracts/repository-access.query.contract'
+import type {
+  AnyRepositoryAccess,
+  RepositoryAccess,
+} from '../contracts/repository-access.query.contract'
 import { repositoryName } from '../domain/repository-name.vo'
 import { repositoryOwner } from '../domain/owner.vo'
 import { internalRead, permission } from '../domain/repository.aggregate'
@@ -105,5 +108,24 @@ export function repositoryAccess(
       rights,
     )
     return { repositoryId, permission: level }
+  }
+}
+
+export function anyRepositoryAccess(
+  repo: Catalog,
+  access: OrganizationAccess,
+  actor: string,
+  enterprise: EnterpriseScope,
+): AnyRepositoryAccess {
+  return async (kind, ownerId, name) => {
+    const owner = repositoryOwner(kind, kind === 'organization' ? access.scope(ownerId) : ownerId)
+    const rights = await authority(access, actor, enterprise, owner)
+    const result = await view(repo, owner.key, repositoryName(name), rights)
+    return {
+      repositoryId: result.repositoryId,
+      owner: result.owner,
+      name: result.name,
+      permission: result.permission,
+    }
   }
 }

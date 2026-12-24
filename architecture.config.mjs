@@ -50,6 +50,18 @@ export const contexts = {
     decides: ['govern', 'team'],
     consumes: [],
   },
+  projects: {
+    purpose: 'Own cross-repository numbered planning projects and tracked items',
+    owns: ['project', 'project-item'],
+    decides: ['project'],
+    consumes: ['organization/access.query', 'issues/issue-access.query'],
+  },
+  issues: {
+    purpose: 'Own repository-scoped numbered issues and discussion comments',
+    owns: ['issue', 'issue-comment'],
+    decides: ['issue'],
+    consumes: ['collaboration/repository-access.query'],
+  },
   identity: {
     purpose: 'Own account eligibility and login methods',
     owns: ['account', 'identity-binding'],

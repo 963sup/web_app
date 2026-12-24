@@ -6,6 +6,7 @@ import type { Registry } from '../../domain/organization.repository'
 
 export function registry(db: Database, tx: Transaction): Registry {
   const orgs = db.collection('organizations')
+  const handles = db.collection('handles')
   const members = db.collection('memberships')
   const invites = db.collection('invitations')
   const key = (org: string, user: string) => org + '_' + user
@@ -25,6 +26,12 @@ export function registry(db: Database, tx: Transaction): Registry {
     teams: (org) => teams(db, tx, org),
     async load(org) {
       return readSnapshot(await tx.get(orgs.doc(org)), organization)
+    },
+    async handleTaken(org) {
+      return (await tx.get(handles.doc(org))).exists
+    },
+    claimHandle(org) {
+      tx.create(handles.doc(org), { kind: 'organization', targetId: org })
     },
     async member(org, user) {
       return readSnapshot(await tx.get(members.doc(key(org, user))), membership)
