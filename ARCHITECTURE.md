@@ -24,7 +24,7 @@
 
 ## 多入口應用流程
 
-Web、LINE MINI App、Telegram Mini App 共用首頁、治理面板、工作區與登入操作。Messaging Bot（LINE / Telegram）支援 1:1 私訊（註冊、`/me`、議題、討論、專案、出勤）與群組 `@Bot` 指令（槽位綁定與議題/討論/專案操作；註冊、個人狀態、出勤與非公開詳情限 1:1 私訊）。
+Web、LINE MINI App、Telegram Mini App 共用首頁、治理面板、工作區與登入操作。Messaging Bot（LINE / Telegram）支援 1:1 私訊（註冊、`/me`、議題、討論、專案）與群組 `@Bot` 指令（槽位綁定與議題/討論/專案操作；註冊、個人狀態與非公開詳情限 1:1 私訊）。
 
 下圖描述一般受保護操作的目標流程。註冊與登入先驗證外部身分，尚未登入時不需要現有 Session。
 
@@ -135,7 +135,7 @@ src/
   router.tsx
   routeTree.gen.ts                 # 自動生成，禁止手改
   modules/
-    <module>/                      # identity | organization | enterprise | collaboration | operations | issues | discussions | project | notifications
+    <module>/                      # identity | organization | enterprise | collaboration | issues | discussions | project | notifications
       AGENTS.md
       domain/                      # 扁平結構，<module>-<name>.{aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions}.ts
       ports/                       # 扁平結構，六邊形進出埠契約 <module>-<name>.ports.ts
@@ -243,14 +243,14 @@ tooling/oracle-lint/
 | `src/interfaces/routes` | 薄路由轉接（參數解析、載入資料、掛載 `Shell`、以 slot／callback 組合多模組 `presentation/`） |
 | `src/infrastructure/firebase/runtime.server.ts` | 延遲初始化與交易執行；僅可信組裝方可引用 |
 | `src/interfaces/web/{identity,session,provider,governance,notifications}.server.ts` | 登入、Session 注入、治理與通知執行 |
-| `src/interfaces/messaging/{bot,bot-account,bot-command}.server.ts` | 共用 Bot 指令解析、帳號／出勤與交易協調 |
+| `src/interfaces/messaging/{bot,bot-account,bot-command}.server.ts` | 共用 Bot 指令解析、帳號與交易協調 |
 | `src/interfaces/web/workspace.server.ts` | 驗證工作階段與請求主體、建立 `UserDirectoryPort` 並委派單模組 `adapters/*-workspace.inbound.ts`、組裝跨模組聚合（`home` / `owner`）與提交後通知扇出 |
 | `src/infrastructure` | 設定、日誌與供應商連線；業務集合名稱與領域映射由使用它的 Context 管理 |
 
 ## 領域識別與持久化重建
 
 - `Identity` 擁有帳號識別（UUID v4）；`Organization` 與 `Enterprise` 各自擁有不可改名的正規化自然鍵（小寫代號）。`Identity` 的 `@handle` 與 `Organization` 的登入代號共用 `handles` 唯一命名空間，防止路由與提及衝突（保留字定義於 `src/shared/primitives/handle.ts`）。相同字串不代表相同領域型別。
-- `Collaboration` 簽發 `RepositoryId`（定義於 `src/shared/kernel/repository-id.ts`），`Operations`、`Issues`、`Discussions` 以此識別目標儲存庫，授權仍統一由 `Collaboration` 判定。舊紀錄缺少識別時以 `legacy:` 加既有唯一鍵補值；未來若開放改名，須先固定原識別。
+- `Collaboration` 簽發 `RepositoryId`（定義於 `src/shared/kernel/repository-id.ts`），`Issues`、`Discussions` 以此識別目標儲存庫，授權仍統一由 `Collaboration` 判定。舊紀錄缺少識別時以 `legacy:` 加既有唯一鍵補值；未來若開放改名，須先固定原識別。
 - 讀取端由 `adapters/outbound` 透過 `shared/primitives/snapshot.ts` 驗證文件鍵、欄位與值物件，再交由聚合及政策判斷；**損壞的紀錄不得視為不存在**。
 - 授權對象與可見性在領域中使用可區辨聯集（discriminated union），僅由 adapter 轉換儲存格式；讀取投影不充當寫入授權。
 
@@ -300,25 +300,7 @@ tooling/oracle-lint/
   - 移除組織成員或刪除團隊前先讀取該組織相關授權，治理命令成功後於同筆交易撤銷；重新加入或重建同名團隊不恢復舊授權。跨組織與個人儲存庫授權保留。
 - **驗證**：`tests/oracles/repository.test.ts`、`tests/integration/repository.test.ts`、`tests/e2e/repository.spec.ts`。
 
-### 5. Operations (`src/modules/operations`)
-
-- **擁有事實與集合**：`operations/{org}` 下的 `workers`、`terms`（工作關係）、`links`、`assets`、`bookings`、`calendars/*/entries`（日程索引）、`places`、`sites`、`duty`、`changes`、`receipts`、`budgets`、`funding`、`documents`、`revisions`、`licenses`、`resourceChanges`。消費：`organization/access.ports`、`collaboration/repository-access.ports`。
-- **排程與人員／設備（Workforce & Physical）**：
-  - 帳號、組織成員資格與工作關係各自獨立；人員可無登入帳號，指派不授予儲存庫存取權。僅組織 Owner 可異動資源配置，且需同組織儲存庫寫入或管理權。
-  - Workforce 與 Physical 共用半開期間 `[start, end)` 與配置歷史。配置寫入同步更新設備或工作關係版本，讓並行異動在同一文件衝突。取消與提前結束只移除日程索引、保留歷史；自然到期依查詢時間推導。重送須符合原行為人、目標、資源、類型與完整期間。
-  - 在配置摘要中，Internal 與其他讀取者只取得時段、類型、狀態與配置識別，不含人員姓名或帳號連結。直接清單每頁 25 筆。
-- **出勤與移動（Attendance & Movement）**：
-  - 工作地點（圍欄）由組織 Owner 配置至同組織儲存庫；Workforce 以組織內 Worker 為一致性邊界。登入請求與已驗證私訊共用 `attendance` 命令。
-  - 每次狀態轉換於同一交易更新 `duty`、追加 `changes`、保存 `receipts`。開始移動同時結束來源場次；抵達重驗指派、工作關係、儲存庫權限與目的地圍欄後建新場次；取消回到未出勤；簽退沿用入場地點快照，允許有效帳號本人在指派失效後結束場次（停權仍由身分層拒絕）。
-  - 定位僅記錄於成功操作，歷史投影與聊天回覆排除座標。
-- **五類資源擴充（Finance / Information / Intangible）**：
-  - **Finance**：組織 Owner 建立整數最小單位（TWD 元／USD 美分）`Budget`，配置須驗證目的儲存庫可寫；餘額與 `Funding` 同筆提交，解除僅標記時間並返還額度，未結清不可關閉。
-  - **Information**：以組織儲存庫穩定 `RepositoryId` 隔離 `Document`（正文上限 8,000 UTF-16 單位）。讀取需有效讀權、建立與發布需寫權、封存需管理權。發布比對前版號，原子新增不可覆寫 `Revision` 並推進版本。
-  - **Intangible**：組織 Owner 管理 1–100 席 `License`；指派綁定成員資格版本，離開再加入不復活；停權期間保留席次；寫入前剔除失效成員占用。
-  - 三類寫入皆以 `(org, actor, requestUuid)` 辨識重送（同意圖回傳原識別、衝突意圖拒絕），收據與狀態同筆提交，清單每頁 25 筆。
-- **驗證**：`tests/oracles/operations.test.ts`、`tests/oracles/attendance.test.ts`、`tests/oracles/resources.test.ts`、`tests/integration/operations.test.ts`、`tests/integration/attendance.test.ts`、`tests/integration/resources.test.ts`、`tests/e2e/operations.spec.ts`、`tests/e2e/attendance.spec.ts`。
-
-### 6. Issues (`src/modules/issues`)
+### 5. Issues (`src/modules/issues`)
 
 - **擁有事實與集合**：`issues`（鍵 `repositoryId + '_' + number`）、`issueComments`。消費：`collaboration/repository-access.ports`；公開查詢契約：`issues/issue-access.ports`。
 - **核心規則與交易**：
@@ -327,7 +309,7 @@ tooling/oracle-lint/
   - 標題 1–200 字元、正文上限 8,000 字元、正規化標籤至多 10 個。
 - **驗證**：`tests/oracles/issues.test.ts`。
 
-### 7. Discussions (`src/modules/discussions`)
+### 6. Discussions (`src/modules/discussions`)
 
 - **擁有事實與集合**：`discussions`（鍵 `repositoryId + '_' + number`）、`discussionComments`。消費：`collaboration/repository-access.ports`。
 - **核心規則與交易**：
@@ -335,7 +317,7 @@ tooling/oracle-lint/
   - 所有讀寫皆於同一交易透過 `collaboration/repository-access.ports` 授權：`announcements` 分類建立／編輯、鎖定／解鎖與版主管理需寫入或管理權；鎖定後僅具管理／寫入權者可回覆；編輯討論限作者或具寫入／管理權者；Q&A 最佳解答僅適用於 `qna` 分類且須指向本討論的既有回覆。
 - **驗證**：`tests/oracles/discussions.test.ts`。
 
-### 8. Project (`src/modules/project`)
+### 7. Project (`src/modules/project`)
 
 - **擁有事實與集合**：`projects`（鍵 `ownerKind + ':' + ownerId + ':' + number`）、`projectItems`。消費：`organization/access.ports`、`issues/issue-access.ports`。
 - **核心規則與交易**：

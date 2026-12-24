@@ -60,7 +60,6 @@ Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 | `organization` | Organizations, memberships, invitations, hierarchical teams | — | `src/modules/organization/AGENTS.md` |
 | `enterprise` | Enterprises, organization affiliations, cross-org enterprise teams | `organization/access.ports` | `src/modules/enterprise/AGENTS.md` |
 | `collaboration` | Repository visibility (`private`/`internal`) and explicit access grants | `organization/access.ports`, `enterprise/scope.ports` | `src/modules/collaboration/AGENTS.md` |
-| `operations` | Workforce, physical assets, work locations, attendance, budgets, documents, licenses | `organization/access.ports`, `collaboration/repository-access.ports` | `src/modules/operations/AGENTS.md` |
 | `issues` | Repository-scoped numbered issues (`#N`) and comments | `collaboration/repository-access.ports` | `src/modules/issues/AGENTS.md` |
 | `discussions` | Repository-scoped numbered discussions (`#N`), categories, locks, Q&A answers, replies | `collaboration/repository-access.ports` | `src/modules/discussions/AGENTS.md` |
 | `project` | Owner-scoped numbered planning projects (`#N`), draft items, linked issue items | `organization/access.ports`, `issues/issue-access.ports` | `src/modules/project/AGENTS.md` |
@@ -94,7 +93,6 @@ Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 - **Boundary, path, or import change**: `pnpm check:architecture` (and `pnpm architecture:sync` if cross-area edges changed)
 - **Config, Firebase, transaction, or composition change**: `pnpm firebase:exec 'pnpm test:integration'`
 - **Platform request/session/authorization change**: Review `src/platform/AGENTS.md`; verify denial, exact expiry boundaries, and concurrent request isolation
-- **Operations resource/attendance change**: Run Operations & Attendance oracles (`tests/oracles/operations.test.ts`, `tests/oracles/resources.test.ts`, `tests/oracles/attendance.test.ts`) and emulator tests; preserve stable repository IDs across catalog writes and verify personal assignments and repository summaries independently
 - **Browser / UI behavior change**: `pnpm test:e2e`
 
 ## Server wiring

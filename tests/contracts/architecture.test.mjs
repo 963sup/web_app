@@ -813,44 +813,39 @@ await test('Collaboration consumes public Organization and Enterprise queries', 
   }
 })
 
-await test('Operations reads only registered access contracts', () => {
-  const accessPaths = new RegExp(
-    boundaries().find((r) => r.name === 'context-operations').to.pathNot,
-  )
-  assert.match(
-    'src/modules/collaboration/ports/collaboration-repository-access.ports.ts',
-    accessPaths,
-  )
-  assert.match('src/modules/organization/ports/organization-access.ports.ts', accessPaths)
-  assert.doesNotMatch(
-    'src/modules/collaboration/application/collaboration-repository.queries.ts',
-    accessPaths,
-  )
-  assert.doesNotMatch('src/modules/enterprise/ports/enterprise-scope.ports.ts', accessPaths)
+await test('Operations is one activated context', () => {
+  assert.equal(allowed('src/modules/operations/domain/operations-wallet.aggregates.ts'), true)
+  assert.equal(allowed('src/modules/operations/AGENTS.md'), true)
+  for (const id of ['workforce', 'finance', 'information']) {
+    assert.equal(allowed('src/modules/' + id + '/AGENTS.md'), false)
+    assert.equal(allowed('src/modules/' + id + '/SPEC.md'), false)
+  }
 })
 
-await test('domain, ports, application, adapters and presentation stay flat even for registered facts', () => {
-  assert.equal(allowed('src/modules/operations/application/operations-resources.ports.ts'), false)
+await test('registered context files stay flat', () => {
   for (const [layer, file] of [
-    ['domain', 'operations-budget.aggregates.ts'],
-    ['domain', 'operations-money.value-objects.ts'],
-    ['domain', 'operations-budget.policies.ts'],
-    ['ports', 'operations-resources.ports.ts'],
-    ['application', 'operations-budget.commands.ts'],
-    ['application', 'operations-resources.queries.ts'],
-    ['application', 'operations-resources.services.ts'],
-    ['adapters', 'operations-resources.outbound.ts'],
-    ['presentation', 'operations-budget.components.tsx'],
-    ['presentation', 'operations-budget.hooks.ts'],
-    ['presentation', 'operations-budget.query-options.ts'],
-    ['presentation', 'operations-budget.schemas.ts'],
-    ['infrastructure', 'operations-budget.di.ts'],
-    ['infrastructure', 'operations-budget.config.ts'],
-    ['tests', 'operations-budget.unit.test.ts'],
+    ['domain', 'identity-account.aggregates.ts'],
+    ['ports', 'identity-directory.ports.ts'],
+    ['application', 'identity-account.services.ts'],
+    ['adapters', 'identity-account.outbound.ts'],
+    ['presentation', 'identity-login.components.tsx'],
+    ['infrastructure', 'identity-store.di.ts'],
+    ['tests', 'identity-account.unit.test.ts'],
   ]) {
-    const root = 'src/modules/operations/' + layer + '/'
+    const root = 'src/modules/identity/' + layer + '/'
     assert.equal(allowed(root + file), true, file)
-    for (const prefix of ['finance/', 'budget/', 'finance/budget/'])
-      assert.equal(allowed(root + prefix + file), false, prefix + file)
+    assert.equal(allowed(root + 'nested/' + file), false, file)
+  }
+})
+
+await test('Operations allows specification and flat implementation', () => {
+  for (const id of ['operations']) {
+    const root = 'src/modules/' + id + '/'
+    for (const file of ['AGENTS.md', 'SPEC.md']) {
+      assert.equal(allowed(root + file), true)
+      assert.ok(readFileSync(root + file, 'utf8').trim())
+    }
+    assert.equal(allowed(root + 'domain/' + id + '-model.aggregates.ts'), true)
+    assert.equal(allowed(root + 'README.md'), false)
   }
 })

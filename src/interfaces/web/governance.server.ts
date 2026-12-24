@@ -3,7 +3,6 @@ import { withIdentityStores } from '../../modules/identity/infrastructure/identi
 import { handleCollaborationGovernance } from '../../modules/collaboration/adapters/collaboration-governance.inbound'
 import { prepareDeparture } from '../../modules/collaboration/application/collaboration-repository.commands'
 import type { RepositoryInput } from '../../modules/collaboration/application/collaboration-repository.commands'
-import { repositoryAccess } from '../../modules/collaboration/application/collaboration-repository.queries'
 import { handleEnterpriseGovernance } from '../../modules/enterprise/adapters/enterprise-governance.inbound'
 import type { EnterpriseInput } from '../../modules/enterprise/application/enterprise-enterprise.commands'
 import { scopeQuery } from '../../modules/enterprise/application/enterprise-scope.queries'
@@ -14,10 +13,6 @@ import {
   isEligibleAccount,
 } from '../../modules/identity/application/identity-account.services'
 import { createUserDirectory } from '../../modules/identity/application/identity-directory.services'
-import { handleOperationsGovernance } from '../../modules/operations/adapters/operations-governance.inbound'
-import type { AttendanceInput } from '../../modules/operations/ports/operations-attendance.ports'
-import type { ResourceInput } from '../../modules/operations/ports/operations-resources-input.ports'
-import type { ScheduleInput } from '../../modules/operations/ports/operations-schedule.ports'
 import { handleOrganizationGovernance } from '../../modules/organization/adapters/organization-governance.inbound'
 import { accessQuery } from '../../modules/organization/application/organization-access.queries'
 import type { Input } from '../../modules/organization/application/organization-govern.commands'
@@ -31,7 +26,6 @@ import { sessions } from '../../infrastructure/firebase/session.server'
 import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
 import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
 import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.outbound'
-import { operationsStore } from '../../modules/operations/infrastructure/operations-store.di'
 
 async function withGovernanceStores<T>(
   run: (
@@ -40,18 +34,10 @@ async function withGovernanceStores<T>(
     organizations: ReturnType<typeof registry>,
     repositories: ReturnType<typeof catalog>,
     enterprises: ReturnType<typeof groups>,
-    schedules: ReturnType<typeof operationsStore>,
   ) => Promise<T>,
 ) {
   return firebaseTransaction((db, tx) =>
-    run(
-      accountStore(db, tx),
-      sessions(db, tx),
-      registry(db, tx),
-      catalog(db, tx),
-      groups(db, tx),
-      operationsStore(db, tx),
-    ),
+    run(accountStore(db, tx), sessions(db, tx), registry(db, tx), catalog(db, tx), groups(db, tx)),
   )
 }
 
@@ -62,15 +48,7 @@ export async function changeStatus(userId: string, status: 'active' | 'suspended
   )
 }
 
-export async function manage(
-  token: string,
-  input: Input &
-    RepositoryInput &
-    EnterpriseInput &
-    ScheduleInput &
-    AttendanceInput &
-    ResourceInput,
-) {
+export async function manage(token: string, input: Input & RepositoryInput & EnterpriseInput) {
   const key = await digest(token)
   const { op, id } = input
   if (
@@ -96,61 +74,45 @@ export async function manage(
       return handleAccountSessions(sessionAccess, actor, key, op, id, now)
     })
   }
-  return withGovernanceStores(
-    async (accounts, store, organizations, repositories, enterprises, schedules) => {
-      const now = Date.now()
-      const snapshot = await store.read(key)
-      const eligible = (userId: string) => isEligibleAccount(accounts, userId)
-      const request = await authorizeRequest(
-        crypto.randomUUID(),
-        resolvePrincipal(snapshot, now),
-        (p) => eligible(p.userId),
-      )
-      if (!request?.principal) throw Error('Denied')
-      const actor = request.principal.userId
-      const access = accessQuery(organizations)
-      const enterpriseScope = scopeQuery(enterprises, access)
+  return withGovernanceStores(async (accounts, store, organizations, repositories, enterprises) => {
+    const now = Date.now()
+    const snapshot = await store.read(key)
+    const eligible = (userId: string) => isEligibleAccount(accounts, userId)
+    const request = await authorizeRequest(
+      crypto.randomUUID(),
+      resolvePrincipal(snapshot, now),
+      (p) => eligible(p.userId),
+    )
+    if (!request?.principal) throw Error('Denied')
+    const actor = request.principal.userId
+    const access = accessQuery(organizations)
+    const enterpriseScope = scopeQuery(enterprises, access)
 
-      if (op === 'resource' || op === 'attendance' || op === 'operations') {
-        const repoAccess = repositoryAccess(repositories, access, actor, enterpriseScope)
-        return handleOperationsGovernance(
-          { schedules, access, repoAccess, eligible },
-          actor,
-          { ...input, op },
-          now,
-        )
-      }
+    const directory = createUserDirectory(
+      accounts,
+      async (slug) => (await organizations.load(login(slug))) ?? null,
+    )
 
-      const directory = createUserDirectory(
-        accounts,
-        async (slug) => (await organizations.load(login(slug))) ?? null,
-      )
-
-      if (op === 'enterprise') {
-        return handleEnterpriseGovernance(
-          { enterprises, access, eligible, directory },
-          actor,
-          input,
-        )
-      }
-      if (op === 'repository') {
-        return handleCollaborationGovernance(
-          { repositories, access, enterpriseScope, eligible, directory },
-          actor,
-          input,
-        )
-      }
-      return handleOrganizationGovernance(
-        {
-          organizations,
-          access,
-          eligible,
-          directory,
-          prepareCleanup: (org, kind, target) => prepareDeparture(repositories, org, kind, target),
-        },
+    if (op === 'enterprise') {
+      return handleEnterpriseGovernance({ enterprises, access, eligible, directory }, actor, input)
+    }
+    if (op === 'repository') {
+      return handleCollaborationGovernance(
+        { repositories, access, enterpriseScope, eligible, directory },
         actor,
         input,
       )
-    },
-  )
+    }
+    return handleOrganizationGovernance(
+      {
+        organizations,
+        access,
+        eligible,
+        directory,
+        prepareCleanup: (org, kind, target) => prepareDeparture(repositories, org, kind, target),
+      },
+      actor,
+      input,
+    )
+  })
 }

@@ -2,7 +2,6 @@ import { decodeSubject, encodeSubject } from '../domain/collaboration-grant-subj
 import type { EnterpriseScope } from '../../enterprise/ports/enterprise-scope.ports'
 import type {
   AnyRepositoryAccess,
-  RepositoryAccess,
   RepositoryAssigneeEligibility,
 } from '../ports/collaboration-repository-access.ports'
 import { repositoryName } from '../domain/collaboration-repository-name.value-objects'
@@ -91,25 +90,6 @@ export async function directory(
     }
   }
   return [...levels].map(([name, paths]) => ({ owner, name, permission: permission(false, paths) }))
-}
-
-export function repositoryAccess(
-  repo: Catalog,
-  access: OrganizationAccess,
-  actor: string,
-  enterprise: EnterpriseScope,
-): RepositoryAccess {
-  return async (scope, name) => {
-    const owner = repositoryOwner('organization', access.scope(scope))
-    const rights = await authority(access, actor, enterprise, owner)
-    const { repositoryId, permission: level } = await view(
-      repo,
-      owner.key,
-      repositoryName(name),
-      rights,
-    )
-    return { repositoryId, permission: level }
-  }
 }
 
 export function anyRepositoryAccess(

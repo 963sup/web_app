@@ -1,43 +1,67 @@
-import type { Site, assess } from './operations-work-location.aggregates'
-
-export type State = 'off' | 'working' | 'resting' | 'moving'
-const edges: Record<State, Partial<Record<string, State>>> = {
-  off: { enter: 'working' },
-  working: { leave: 'off', move: 'moving', pause: 'resting' },
-  resting: { resume: 'working', leave: 'off' },
-  moving: { abort: 'off', arrive: 'working' },
-}
-export function step(state: State, action: string, last: number, now: number) {
-  const routes = edges[state]
-  if (now < last || !Object.hasOwn(routes, action)) throw Error('Invalid transition')
-  return routes[action]!
-}
-export type Visit = { job: string; repositoryId: string; destination: string; site: Site }
-export type Duty = {
+type AttendanceSegment = Readonly<{
   id: string
-  state: State
-  at: number
-  visit: Visit | null
-  session: string
-  movement: string
-  sequence: number
-}
-export type Change = {
+  repositoryId: string
+  startedAt: number
+  endedAt?: number
+}>
+export type Attendance = Readonly<{
   id: string
-  worker: string
-  action: string
-  at: number
-  previousAt: number | null
-  sourceJob: string
-  targetJob: string
-  sourceRepository: string
-  targetRepository: string
-  before: State
-  state: State
-  session: string
-  movement: string
-  origin: string
-  destination: string
-  location: Site | null
-  evidence: ReturnType<typeof assess> | null
+  organizationId: string
+  accountId: string
+  clockInAt: number
+  clockOutAt?: number
+  segments: ReadonlyArray<AttendanceSegment>
+}>
+function segment(id: string, repositoryId: string, at: number): AttendanceSegment {
+  if (!id.trim() || !repositoryId.trim() || !Number.isSafeInteger(at) || at < 0)
+    throw Error('Invalid segment')
+  return { id, repositoryId, startedAt: at }
+}
+export function clockIn(
+  id: string,
+  organizationId: string,
+  accountId: string,
+  segmentId: string,
+  repositoryId: string,
+  at: number,
+): Attendance {
+  if (!id.trim() || !organizationId.trim() || !accountId.trim()) throw Error('Invalid attendance')
+  return {
+    id,
+    organizationId,
+    accountId,
+    clockInAt: at,
+    segments: [segment(segmentId, repositoryId, at)],
+  }
+}
+function endSegment(attendance: Attendance, at: number) {
+  const current = attendance.segments.at(-1)
+  if (
+    attendance.clockOutAt !== undefined ||
+    !current ||
+    current.endedAt !== undefined ||
+    !Number.isSafeInteger(at) ||
+    at < current.startedAt
+  )
+    throw Error('Invalid attendance transition')
+  return [...attendance.segments.slice(0, -1), { ...current, endedAt: at }]
+}
+export function transferAttendance(
+  attendance: Attendance,
+  segmentId: string,
+  repositoryId: string,
+  at: number,
+): Attendance {
+  if (
+    attendance.segments.some((item) => item.id === segmentId) ||
+    attendance.segments.at(-1)?.repositoryId === repositoryId
+  )
+    throw Error('Invalid transfer')
+  return {
+    ...attendance,
+    segments: [...endSegment(attendance, at), segment(segmentId, repositoryId, at)],
+  }
+}
+export function clockOut(attendance: Attendance, at: number): Attendance {
+  return { ...attendance, clockOutAt: at, segments: endSegment(attendance, at) }
 }

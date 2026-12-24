@@ -2,13 +2,11 @@ import { accounts } from '../../src/modules/identity/adapters/identity-account.o
 import { registry } from '../../src/modules/organization/adapters/organization-organization.outbound'
 import { groups } from '../../src/modules/enterprise/adapters/enterprise-enterprise.outbound'
 import { catalog } from '../../src/modules/collaboration/adapters/collaboration-catalog.outbound'
-import { operationsStore } from '../../src/modules/operations/infrastructure/operations-store.di'
-import { budgetId } from '../../src/modules/operations/domain/operations-resource.value-objects'
 import { accountId } from '../../src/modules/identity/domain/identity-account-id.value-objects'
 import { expect, test } from 'vitest'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
-test('malformed snapshots are rejected before use in all five contexts', async () => {
+test('malformed snapshots are rejected before use in four contexts', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')
   const db = connectFirebase('demo-web-app').firestore
   const user = crypto.randomUUID(),
@@ -34,21 +32,6 @@ test('malformed snapshots are rejected before use in all five contexts', async (
       'repositories/' + owner + ':demo',
       { owner, name: 'demo', description: '', repositoryId: user, internal: '' },
       () => db.runTransaction((tx) => catalog(db, tx).load(owner, 'demo')),
-    ],
-    [
-      'operations/' + org + '/budgets/' + user,
-      {
-        id: user,
-        name: 'A',
-        start: 1,
-        end: 10,
-        amount: 1,
-        available: 2,
-        currency: 'USD',
-        closed: false,
-      },
-      () =>
-        db.runTransaction((tx) => operationsStore(db, tx)(org).resources.budget(budgetId(user))),
     ],
   ]
   for (const [path, data, read] of cases) {

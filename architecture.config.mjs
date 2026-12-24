@@ -1,36 +1,13 @@
+// Draft contexts permit documentation only; activation requires an explicit registry entry.
+export const draftContexts = []
+
 // Only activated business contexts belong here. See ARCHITECTURE.md.
 export const contexts = {
   operations: {
-    purpose: 'Govern workforce, physical assets, budgets, documents and license seats',
-    owns: [
-      'worker',
-      'engagement',
-      'assignment',
-      'asset',
-      'allocation',
-      'work-location',
-      'attendance',
-      'movement',
-      'workforce',
-      'physical',
-      'finance',
-      'budget',
-      'information',
-      'document',
-      'intangible',
-      'license',
-    ],
-    decides: [
-      'schedule',
-      'attendance',
-      'workforce',
-      'physical',
-      'work-location',
-      'budget',
-      'document',
-      'license',
-    ],
-    consumes: ['organization/access.ports', 'collaboration/repository-access.ports'],
+    purpose: 'Own contribution assets, salary bands, attendance and operational documents',
+    owns: ['wallet', 'transaction', 'salary-band', 'attendance', 'document'],
+    decides: ['issuance', 'transfer', 'salary-band', 'attendance', 'document'],
+    consumes: [],
   },
   collaboration: {
     purpose: 'Own repository visibility and explicit access',
@@ -180,6 +157,7 @@ const areas = {
 }
 export const guidance = new Set([
   'AGENTS.md',
+  ...draftContexts.map((id) => 'src/modules/' + id + '/AGENTS.md'),
   ...[
     'scripts',
     'tooling',
@@ -224,7 +202,6 @@ export const serverScopes = {
     'src/modules/collaboration/adapters/collaboration-catalog.outbound.ts',
     'src/modules/collaboration/adapters/collaboration-governance.inbound.ts',
     'src/modules/collaboration/application/collaboration-repository.commands.ts',
-    'src/modules/collaboration/application/collaboration-repository.queries.ts',
     'src/modules/enterprise/adapters/enterprise-enterprise.outbound.ts',
     'src/modules/enterprise/adapters/enterprise-governance.inbound.ts',
     'src/modules/enterprise/application/enterprise-enterprise.commands.ts',
@@ -233,11 +210,6 @@ export const serverScopes = {
     'src/modules/identity/application/identity-account.services.ts',
     'src/modules/identity/application/identity-directory.services.ts',
     'src/modules/identity/infrastructure/identity-store.di.ts',
-    'src/modules/operations/adapters/operations-governance.inbound.ts',
-    'src/modules/operations/infrastructure/operations-store.di.ts',
-    'src/modules/operations/ports/operations-attendance.ports.ts',
-    'src/modules/operations/ports/operations-resources-input.ports.ts',
-    'src/modules/operations/ports/operations-schedule.ports.ts',
     'src/modules/organization/adapters/organization-governance.inbound.ts',
     'src/modules/organization/adapters/organization-organization.outbound.ts',
     'src/modules/organization/application/organization-access.queries.ts',
@@ -293,7 +265,6 @@ export const serverScopes = {
     'src/infrastructure/firebase/bot.server.ts',
     'src/infrastructure/firebase/runtime.server.ts',
     'src/infrastructure/firebase/sequence.server.ts',
-    'src/interfaces/messaging/bot-account.server.ts',
     'src/interfaces/messaging/bot-command.server.ts',
     'src/modules/collaboration/adapters/collaboration-catalog.outbound.ts',
     'src/modules/collaboration/application/collaboration-repository.queries.ts',
@@ -318,18 +289,8 @@ export const serverScopes = {
     'src/platform/session/session.server.ts',
   ],
   'src/interfaces/messaging/bot-account.server.ts': [
-    'src/infrastructure/firebase/runtime.server.ts',
-    'src/modules/collaboration/adapters/collaboration-catalog.outbound.ts',
-    'src/modules/collaboration/application/collaboration-repository.queries.ts',
-    'src/modules/enterprise/adapters/enterprise-enterprise.outbound.ts',
-    'src/modules/enterprise/application/enterprise-scope.queries.ts',
-    'src/modules/identity/adapters/identity-account.outbound.ts',
     'src/modules/identity/application/identity-account.services.ts',
     'src/modules/identity/infrastructure/identity-store.di.ts',
-    'src/modules/operations/adapters/operations-governance.inbound.ts',
-    'src/modules/operations/infrastructure/operations-store.di.ts',
-    'src/modules/organization/adapters/organization-organization.outbound.ts',
-    'src/modules/organization/application/organization-access.queries.ts',
     'src/platform/session/session.server.ts',
   ],
 }
@@ -599,6 +560,13 @@ const moduleScopedPatterns = {
 
 export function allowed(path, registry = contexts) {
   if (path === 'src/infrastructure/firebase/admin.client.ts') return false
+  if (
+    draftContexts.some(
+      (id) =>
+        path === 'src/modules/' + id + '/AGENTS.md' || path === 'src/modules/' + id + '/SPEC.md',
+    )
+  )
+    return true
   const [top, area, id] = path.split('/')
   if (
     top === 'src' &&
@@ -617,7 +585,7 @@ export function allowed(path, registry = contexts) {
   if (frameworkFiles.includes(path)) return true
   if (top === 'src' && area === 'modules') {
     const parts = path.split('/')
-    if (parts.length === 4 && parts[3] === 'AGENTS.md') return true
+    if (parts.length === 4 && ['AGENTS.md', 'SPEC.md'].includes(parts[3])) return true
     if (parts[3] === 'tests') {
       return (
         parts.length === 5 &&

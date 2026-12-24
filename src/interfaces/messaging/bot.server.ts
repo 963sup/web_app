@@ -31,7 +31,6 @@ import { externalIdentity } from '../../modules/identity/domain/identity-externa
 import { digest } from '../../platform/session/session.server'
 import type { BotGroupContext } from '../../platform/execution/bot.port'
 import { botHelpText, parseBotCommand } from './bot-command.server'
-import { botAccount } from './bot-account.server'
 import { firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
 import { projectStore } from '../../modules/project/adapters/project-project.outbound'
 import { discussionStore } from '../../modules/discussions/adapters/discussions-discussion.outbound'
@@ -124,18 +123,12 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
   if (parsed.kind === 'help' || parsed.kind === 'unknown') return botHelpText(input.chatType)
   if (parsed.kind === 'usage') return parsed.hint
 
-  if (parsed.kind === 'attendanceGps') {
-    return input.chatType === 'group'
-      ? '個人狀態與出勤指令請於 1:1 聊天室使用。'
-      : '請開啟 Mini App 的「出勤與地點」完成定位。'
-  }
-
   if (input.chatType === 'group' && parsed.kind === 'register') {
     return '帳號註冊請於 1:1 聊天室私訊「註冊」完成。'
   }
 
-  if (input.chatType === 'group' && (parsed.kind === 'me' || parsed.kind === 'attendance')) {
-    return '個人狀態與出勤指令請於 1:1 聊天室使用。'
+  if (input.chatType === 'group' && parsed.kind === 'me') {
+    return '個人狀態指令請於 1:1 聊天室使用。'
   }
 
   if (
@@ -147,22 +140,6 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
 
   if (!input.subject) {
     return '請先加入好友並於 1:1 聊天室完成帳號綁定。'
-  }
-
-  if (parsed.kind === 'attendance') {
-    if (!parsed.org || !input.messageId || input.messageId === 'undefined') {
-      return '請輸入指令及組織代號'
-    }
-    try {
-      const result = await botAccount(input.provider, input.issuer, input.subject, {
-        action: parsed.action,
-        org: parsed.org,
-        id: input.provider + '-' + input.subject + '-' + input.messageId,
-      })
-      return typeof result === 'string' ? result : result ? '帳號已啟用' : '請先登入並綁定帳號'
-    } catch {
-      return '請確認組織、指派與出勤狀態'
-    }
   }
 
   const origin = normalizeOrigin(input.origin)

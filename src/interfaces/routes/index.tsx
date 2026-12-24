@@ -5,8 +5,6 @@ import { Enterprises } from '../../modules/enterprise/presentation/enterprise-en
 import { IdentityHandleForm } from '../../modules/identity/presentation/identity-handle.components'
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import type { LoginProvider } from '../../modules/identity/presentation/identity-login.components'
-import { Attendance } from '../../modules/operations/presentation/operations-attendance.components'
-import { Resources } from '../../modules/operations/presentation/operations-resources.components'
 import { OrganizationGovernancePanel } from '../../modules/organization/presentation/organization-governance.components'
 import { title } from '../i18n/generated/messages.js'
 import { callWorkspace } from '../web/workspace-api'
@@ -73,18 +71,6 @@ function Home() {
                         post={post}
                       />
                     )}
-                  />
-                  <Attendance
-                    key={'duty:' + org + owner}
-                    org={selected ? org : ''}
-                    admin={selected && owner}
-                    post={post}
-                  />
-                  <Resources
-                    key={'ops:' + org + owner}
-                    org={selected ? org : ''}
-                    admin={selected && owner}
-                    post={post}
                   />
                   <Repositories
                     key={selected ? org : userId + ':'}

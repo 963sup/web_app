@@ -6,6 +6,8 @@ Bounded business modules that own authoritative facts (`owns`), policy decisions
 
 ## Rules
 
+- Draft contexts registered in `draftContexts` contain only `AGENTS.md` and `SPEC.md`. Record agreed decisions before activating implementation.
+
 - Register `purpose`, `owns`, `decides`, and `consumes` in `architecture.config.mjs` before adding a module's first use case.
 - Keep `domain/`, `ports/`, `application/`, `adapters/`, `presentation/`, `infrastructure/`, and `tests/` flat (no subdirectories), with every file prefixed by `<module>-`:
   - `domain/<module>-<name>.{aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions}.ts`

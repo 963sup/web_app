@@ -1,26 +1,66 @@
-import type { documentId } from './operations-resource.value-objects'
-
-export type Document = {
-  id: ReturnType<typeof documentId>
-  name: string
-  repositoryId: string
+type DocumentRevision = Readonly<{
+  documentId: string
   version: number
-  archived: boolean
-}
-export type Revision = {
+  content: string
+  authorAccountId: string
+  createdAt: number
+}>
+export type Document = Readonly<{
   id: string
-  document: string
-  version: number
-  body: string
-  actor: string
-  at: number
+  title: string
+  scope: Readonly<{ kind: 'organization' | 'repository'; id: string }>
+  archived: boolean
+  currentRevision: DocumentRevision
+}>
+function revision(
+  documentId: string,
+  version: number,
+  content: string,
+  authorAccountId: string,
+  at: number,
+): DocumentRevision {
+  if (
+    !content.trim() ||
+    !authorAccountId.trim() ||
+    !Number.isSafeInteger(at) ||
+    at < 0 ||
+    !Number.isSafeInteger(version)
+  )
+    throw Error('Invalid revision')
+  return { documentId, version, content, authorAccountId, createdAt: at }
 }
-export function nextVersion(head: number, expected: number, archived: boolean) {
-  if (archived || head !== expected || !Number.isSafeInteger(head + 1))
-    throw Error('Stale revision')
-  return head + 1
+export function createDocument(
+  id: string,
+  title: string,
+  scope: Document['scope'],
+  content: string,
+  authorAccountId: string,
+  at: number,
+): Document {
+  if (!id.trim() || !title.trim() || !scope.id.trim()) throw Error('Invalid document')
+  return {
+    id,
+    title,
+    scope: { ...scope },
+    archived: false,
+    currentRevision: revision(id, 1, content, authorAccountId, at),
+  }
 }
-export function content(body?: string) {
-  if (typeof body !== 'string' || !body.trim() || body.length > 8000) throw Error('Invalid text')
-  return body
+export function reviseDocument(
+  document: Document,
+  expected: number,
+  content: string,
+  authorAccountId: string,
+  at: number,
+): Document {
+  if (
+    document.archived ||
+    document.currentRevision.version !== expected ||
+    at < document.currentRevision.createdAt
+  )
+    throw Error('Invalid revision transition')
+  return {
+    ...document,
+    currentRevision: revision(document.id, expected + 1, content, authorAccountId, at),
+  }
 }

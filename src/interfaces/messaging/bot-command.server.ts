@@ -25,16 +25,6 @@ const entTeamPathRegex = new RegExp(
   'i',
 )
 
-const attendanceVerbs = new Map([
-  ['目前狀態', 'status'],
-  ['出勤', 'history'],
-  ['休息', 'pause'],
-  ['結束休息', 'resume'],
-  ['取消移動', 'abort'],
-])
-
-const attendanceGpsVerbs = new Set(['簽到', '簽退', '移動', '抵達'])
-
 const unbindAliases = new Map<string, SlotKind | 'all'>([
   ['all', 'all'],
   ['全部', 'all'],
@@ -167,19 +157,6 @@ export function parseBotCommand(rawText: string, chatType: ChatType) {
 
   if (['/me', 'me', '我的帳號'].includes(headLower) && tokens.length === 1 && !restLines) {
     return { kind: 'me' } as const
-  }
-
-  if (attendanceGpsVerbs.has(head)) {
-    return { kind: 'attendanceGps' } as const
-  }
-
-  const attendanceAction = attendanceVerbs.get(head)
-  if (attendanceAction) {
-    return {
-      kind: 'attendance',
-      action: attendanceAction,
-      org: tokens[1] ?? '',
-    } as const
   }
 
   if (['綁定', 'bind', '/bind'].includes(headLower)) {
@@ -488,6 +465,5 @@ export function botHelpText(chatType: ChatType) {
     '• 議題：owner/repo#編號｜issues owner/repo｜開單 owner/repo 標題｜留言 / 結案 / 重開 owner/repo#編號',
     '• 討論：討論清單 owner/repo｜討論 owner/repo#編號｜發起討論 owner/repo 標題｜回覆 owner/repo#編號 內容',
     '• 專案：專案 owner#編號 加入 owner/repo#編號｜專案 owner#編號 草稿 標題',
-    '• 出勤：目前狀態 / 出勤 / 休息 / 結束休息 / 取消移動 <組織>',
   ].join('\n')
 }

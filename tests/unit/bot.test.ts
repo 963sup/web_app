@@ -226,7 +226,7 @@ describe('Bot command parser', () => {
     expect(parseBotCommand('綁定 bad', 'group').kind).toBe('usage')
   })
 
-  it('parses issue, discussion, project shorthand, and attendance commands', () => {
+  it('parses issue, discussion, project shorthand commands', () => {
     expect(parseBotCommand('acme/app#42', 'direct')).toEqual({
       kind: 'viewIssue',
       owner: 'acme',
@@ -293,12 +293,6 @@ describe('Bot command parser', () => {
       projectNumber: null,
       title: '準備上線清單',
     })
-    expect(parseBotCommand('目前狀態 acme', 'direct')).toEqual({
-      kind: 'attendance',
-      action: 'status',
-      org: 'acme',
-    })
-    expect(parseBotCommand('簽到', 'direct')).toEqual({ kind: 'attendanceGps' })
   })
 })
 
@@ -330,19 +324,13 @@ describe('Bot 1:1 vs group confidentiality guardrails', () => {
     expect(groupHelp).toContain('enterprises/')
   })
 
-  it('blocks 註冊, personal status and attendance commands in group chats', async () => {
+  it('blocks 註冊, personal status commands in group chats', async () => {
     expect(
       await executeBotMessage({ ...base, subject: 'Ualice', chatType: 'group', text: '註冊' }),
     ).toBe('帳號註冊請於 1:1 聊天室私訊「註冊」完成。')
     expect(
       await executeBotMessage({ ...base, subject: 'Ualice', chatType: 'group', text: '/me' }),
-    ).toBe('個人狀態與出勤指令請於 1:1 聊天室使用。')
-    expect(
-      await executeBotMessage({ ...base, subject: 'Ualice', chatType: 'group', text: '出勤 acme' }),
-    ).toBe('個人狀態與出勤指令請於 1:1 聊天室使用。')
-    expect(
-      await executeBotMessage({ ...base, subject: 'Ualice', chatType: 'group', text: '簽到' }),
-    ).toBe('個人狀態與出勤指令請於 1:1 聊天室使用。')
+    ).toBe('個人狀態指令請於 1:1 聊天室使用。')
   })
 
   it('restricts group binding commands to group chats and handles missing sender identity', async () => {
