@@ -6,7 +6,6 @@ import { IdentityHandleForm } from '../../modules/identity/presentation/identity
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import type { LoginProvider } from '../../modules/identity/presentation/identity-login.components'
 import { OrganizationGovernancePanel } from '../../modules/organization/presentation/organization-governance.components'
-import { title } from '../i18n/generated/messages.js'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import type { ReactNode } from 'react'
 import { useWorkspace } from './-workspace'
@@ -57,13 +56,13 @@ function HomeWorkspaceBar({ userId }: { userId: string }) {
 
 function Home() {
   return (
-    <main className="grid min-h-[60dvh] min-w-0 place-items-center content-center gap-6 bg-background p-5 text-foreground">
-      <h1>{title({}, { locale: 'zh-TW' })}</h1>
+    <main className="mx-auto grid w-full max-w-5xl min-w-0 gap-6 px-4 py-6 text-foreground sm:px-6">
       <Login
         loginProof={loginProof}
         send={sendIdentity}
         panel={(userId) => (
-          <div className="grid gap-4">
+          <div className="grid min-w-0 gap-4">
+            <h1 className="text-2xl font-semibold">工作區</h1>
             <HomeWorkspaceBar key={'bar:' + userId} userId={userId} />
             <OrganizationGovernancePanel
               key={userId}
@@ -117,14 +116,8 @@ function HomeSummaryBar({ data, handleSlot }: { data: HomeSummary; handleSlot?: 
   return (
     <div className="grid gap-3 rounded-xl border border-border bg-muted/60 p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong>工作區網址</strong>
+        <strong>我的工作區</strong>
         <div className="flex items-center gap-2">
-          <Link
-            to="/notifications"
-            className="rounded border border-input px-2.5 py-1 text-xs text-foreground hover:bg-secondary"
-          >
-            通知{(data.unreadNotifications ?? 0) > 0 ? ` (${data.unreadNotifications})` : ''}
-          </Link>
           <Link
             to="/$owner"
             params={{ owner: selfSlug }}
@@ -134,7 +127,10 @@ function HomeSummaryBar({ data, handleSlot }: { data: HomeSummary; handleSlot?: 
           </Link>
         </div>
       </div>
-      {handleSlot}
+      <details>
+        <summary className="cursor-pointer text-muted-foreground">設定個人代號</summary>
+        <div className="pt-3">{handleSlot}</div>
+      </details>
       <div className="flex flex-wrap gap-1.5 text-xs">
         {data.organizations.map((o) => (
           <Link

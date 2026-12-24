@@ -46,6 +46,7 @@ export function OrganizationGovernancePanel({
     post: GovernancePost
   }) => ReactNode
 }) {
+  const [creating, setCreating] = useState(false)
   const [tab, setTab] = useState<Tab>('mine')
   const [org, setOrg] = useState('')
   const [owner, setOwner] = useState(false)
@@ -96,15 +97,20 @@ export function OrganizationGovernancePanel({
     })
   }
   return (
-    <fieldset
-      disabled={busy}
-      className="grid min-w-0 gap-3 break-all border-b border-input pb-5 [&_button]:rounded [&_button]:bg-secondary [&_button]:px-3 [&_button]:py-2 [&_input]:w-full [&_input]:rounded [&_input]:border [&_input]:p-2"
-    >
-      <small>我的帳號 ID　{userId}</small>
+    <fieldset disabled={busy} className="grid min-w-0 gap-4 border-b border-input pb-5">
+      <details className="text-xs text-muted-foreground">
+        <summary>帳號識別資訊</summary>
+        <p className="break-all">{userId}</p>
+      </details>
       {renderModules({ org, selected, owner, post })}
       <nav className="flex flex-wrap gap-2">
         {(['mine', 'inbox', 'sessions', 'methods'] as const).map((t) => (
-          <Button type="button" key={t} onClick={() => run(t)}>
+          <Button
+            type="button"
+            variant={tab === t ? 'default' : 'outline'}
+            key={t}
+            onClick={() => run(t)}
+          >
             {tabs[t]}
           </Button>
         ))}
@@ -114,6 +120,11 @@ export function OrganizationGovernancePanel({
         {tabs[tab]}
       </strong>
       {tab === 'mine' && (
+        <Button type="button" variant="outline" onClick={() => setCreating((value) => !value)}>
+          {creating ? '取消建立' : '新增組織'}
+        </Button>
+      )}
+      {tab === 'mine' && creating && (
         <form
           className="grid gap-2"
           onSubmit={(e) => {

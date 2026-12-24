@@ -1,6 +1,8 @@
 import { Button } from '@/interfaces/shadcn/button'
 import { Link, useRouter } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import { postIdentity } from '../web/workspace-api'
 
 const destinations = [
   { to: '/', label: '首頁' },
@@ -28,7 +30,7 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
           }
           className={
             mobile
-              ? 'h-12 w-full data-[status=active]:bg-accent data-[status=active]:text-accent-foreground'
+              ? 'h-14 w-full flex-col gap-1 text-xs data-[status=active]:bg-accent data-[status=active]:text-accent-foreground'
               : 'h-11 w-full justify-start data-[status=active]:bg-accent data-[status=active]:text-accent-foreground'
           }
         >
@@ -40,18 +42,53 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const [authenticated, setAuthenticated] = useState(false)
+  useEffect(() => {
+    let alive = true
+    const refresh = () => {
+      void postIdentity<{ userId: string } | null>({ action: 'current' })
+        .then((account) => {
+          if (alive) setAuthenticated(!!account?.userId)
+        })
+        .catch(() => {
+          if (alive) setAuthenticated(false)
+        })
+    }
+    refresh()
+    window.addEventListener('identity-session-changed', refresh)
+    return () => {
+      alive = false
+      window.removeEventListener('identity-session-changed', refresh)
+    }
+  }, [])
   return (
-    <div className="min-h-dvh bg-background text-foreground md:grid md:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh border-r bg-sidebar p-4 text-sidebar-foreground md:block">
-        <p className="mb-6 px-3 text-lg font-semibold">web_app</p>
-        <Navigation />
-      </aside>
-      <div className="min-w-0 pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-0">
+    <div
+      className={
+        authenticated
+          ? 'min-h-dvh bg-background text-foreground md:grid md:grid-cols-[15rem_minmax(0,1fr)]'
+          : 'min-h-dvh bg-background text-foreground'
+      }
+    >
+      {authenticated && (
+        <aside className="sticky top-0 hidden h-dvh border-r bg-sidebar p-4 text-sidebar-foreground md:block">
+          <p className="mb-6 px-3 text-lg font-semibold">web_app</p>
+          <Navigation />
+        </aside>
+      )}
+      <div
+        className={
+          authenticated
+            ? 'min-w-0 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] md:pb-0'
+            : 'min-w-0'
+        }
+      >
         {children}
       </div>
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] md:hidden">
-        <Navigation mobile />
-      </div>
+      {authenticated && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] md:hidden">
+          <Navigation mobile />
+        </div>
+      )}
     </div>
   )
 }

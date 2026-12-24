@@ -70,6 +70,7 @@ export function Login({
     const view = await send('current')
     if (!view) throw Error('No session')
     setAccount(view)
+    window.dispatchEvent(new Event('identity-session-changed'))
   }
 
   useEffect(() => {
@@ -103,6 +104,7 @@ export function Login({
       if (!provider) {
         await send('logout')
         setAccount(null)
+        window.dispatchEvent(new Event('identity-session-changed'))
         return
       }
       await complete(provider, account)
@@ -114,35 +116,56 @@ export function Login({
   }
 
   return (
-    <section className="grid w-full max-w-sm gap-4 rounded-2xl border border-border bg-card p-6">
+    <div
+      className={
+        account
+          ? 'grid w-full min-w-0 gap-6'
+          : 'mx-auto grid min-h-[70dvh] w-full max-w-sm content-center gap-4'
+      }
+    >
       {account && panel(account.userId)}
-      <strong className="text-xl">{account ? '我的登入方式' : '登入帳號'}</strong>
-      {account && <p>已綁定 {account.providers.map((p) => labels[p]).join('、')}</p>}
-      {(Object.keys(labels) as Array<LoginProvider>)
-        .filter((p) => !account?.providers.includes(p))
-        .map((p) => (
-          <Button
-            type="button"
-            className="rounded-lg bg-primary p-3 text-primary-foreground disabled:opacity-50"
-            key={p}
-            disabled={busy}
-            onClick={() => run(p)}
-          >
-            {account ? '綁定 ' : ''}
-            {labels[p]}
-            {account ? '' : ' 登入'}
-          </Button>
-        ))}
-      {account && (
-        <Button type="button" disabled={busy} onClick={() => run()}>
-          登出
-        </Button>
-      )}
-      {message && (
-        <p role="status" className="break-all text-amber-300">
-          {message}
+      {busy && !account ? (
+        <p role="status" className="text-center text-muted-foreground">
+          確認登入狀態中…
         </p>
+      ) : (
+        <section className="grid gap-4 rounded-xl border bg-card p-5">
+          {!account && <h1 className="text-2xl font-semibold">歡迎使用工作區</h1>}
+          {account && (
+            <details>
+              <summary className="cursor-pointer text-sm font-medium">帳號與安全性</summary>
+              <p className="mt-2 text-sm text-muted-foreground">管理登入方式</p>
+            </details>
+          )}
+          <strong className="text-xl">{account ? '我的登入方式' : '登入帳號'}</strong>
+          {account && <p>已綁定 {account.providers.map((p) => labels[p]).join('、')}</p>}
+          {(Object.keys(labels) as Array<LoginProvider>)
+            .filter((p) => !account?.providers.includes(p))
+            .map((p) => (
+              <Button
+                type="button"
+                className="h-12 w-full"
+                key={p}
+                disabled={busy}
+                onClick={() => run(p)}
+              >
+                {account ? '綁定 ' : ''}
+                {labels[p]}
+                {account ? '' : ' 登入'}
+              </Button>
+            ))}
+          {account && (
+            <Button type="button" disabled={busy} onClick={() => run()}>
+              登出
+            </Button>
+          )}
+          {message && (
+            <p role="status" className="break-all text-amber-300">
+              {message}
+            </p>
+          )}
+        </section>
       )}
-    </section>
+    </div>
   )
 }
