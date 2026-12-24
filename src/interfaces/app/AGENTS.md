@@ -8,11 +8,11 @@ Application-wide entry points, provider setup, server entry handlers (`entry.ser
 
 - Defer platform SDK startup until needed; wire browser composition via `bootstrap.client.ts` and expose narrow capabilities to views.
 - Keep generated localization in `app/i18n/generated/` and global styling in `app/styles/`.
-- Assemble sibling feature views in `src/interfaces/routes/` and pass data via props.
+- Assemble module `presentation/` views in `src/interfaces/routes/` and pass data/callbacks via props.
 
 ## Must Not
 
-- Import or re-export `src/interfaces/features/*` from `app/` (enforced by `architecture.test.mjs`).
+- Import `src/modules/` or `src/interfaces/routes/` directly from `app/` (`routes-only-modules`, `routes-only-presentation-reach`, `route-direction`).
 - Import internal `composition/server/request.server.ts` or `root.server.ts` directly.
 
 ## Verification

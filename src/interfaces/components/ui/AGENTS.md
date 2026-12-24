@@ -12,7 +12,7 @@ Portable shadcn/ui design-system primitives and their local utility helper (`uti
 
 ## Must Not
 
-- Import from `src/interfaces/components/` (parent), `features/`, `hooks/`, `routes/`, `platform/`, or server code (`ui-isolation` and `presentation-only` rules).
+- Import from `src/interfaces/components/` (parent), `hooks/`, `routes/`, `modules/`, `platform/`, or server code (`ui-isolation` and `presentation-only` rules).
 
 ## Verification
 

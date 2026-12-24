@@ -1,7 +1,10 @@
 import { useState } from 'react'
-import { Repositories } from './repositories'
+import type { ReactNode } from 'react'
 
-type Props = { post: (data: Record<string, string>) => Promise<unknown>; user: string }
+type Props = {
+  post: (data: Record<string, string>) => Promise<unknown>
+  renderRepositories: (org: string) => ReactNode
+}
 type Detail = {
   admin: boolean
   name: string
@@ -12,7 +15,7 @@ function value(form: HTMLFormElement, key: string) {
   const v = new FormData(form).get(key)
   return typeof v === 'string' ? v.trim() : ''
 }
-export function Enterprises({ post, user }: Props) {
+export function Enterprises({ post, renderRepositories }: Props) {
   const [list, setList] = useState<Array<string> | null>(null)
   const [key, setKey] = useState('')
   const [detail, setDetail] = useState<Detail | null>(null)
@@ -79,7 +82,7 @@ export function Enterprises({ post, user }: Props) {
               <button>建立企業</button>
             </form>
             <form
-              className="grid gap-2 mt-3"
+              className="mt-3 grid gap-2"
               onSubmit={(e) => {
                 e.preventDefault()
                 const form = e.currentTarget
@@ -115,7 +118,7 @@ export function Enterprises({ post, user }: Props) {
               )}
             </div>
           ))}
-          {scope && <Repositories key={scope} org={scope} user={user} owner={false} post={post} />}
+          {scope && renderRepositories(scope)}
           <strong>企業團隊</strong>
           {detail.admin && (
             <form

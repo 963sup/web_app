@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { callWorkspace, formValue } from './api'
-import { useWorkspace } from './hooks/use-workspace'
+import { callWorkspace, formValue } from './workspace-api'
+import { useWorkspace } from '../hooks/use-workspace'
 
 type HomeSummary = {
   userId: string

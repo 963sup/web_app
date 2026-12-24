@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { callWorkspace, formValue } from '../features/workspace/api'
-import { useWorkspace } from '../features/workspace/hooks/use-workspace'
+import { callWorkspace, formValue } from '../app/workspace-api'
+import { useWorkspace } from '../hooks/use-workspace'
 
 type IssueDetailView = {
   issue: {

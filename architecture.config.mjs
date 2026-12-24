@@ -130,7 +130,6 @@ const interfaces = {
   components: component,
   'components/ui': '(?:' + component + '|utils[.]ts)',
   hooks: hook,
-  features: slug + '/(?:' + ui + '|components/' + component + '|hooks/' + hook + ')',
 }
 const areaPaths = (areas) =>
   '(?:' +

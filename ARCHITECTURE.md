@@ -84,7 +84,7 @@ flowchart TD
     infrastructure --> platform
     infrastructure -.-> shared
     interfaces --> composition
-    interfaces -.-> modules
+    interfaces --> modules
     interfaces -.-> platform
     interfaces -.-> shared
     modules --> infrastructure
@@ -153,10 +153,6 @@ src/
     app/
       i18n/generated/              # 自動生成，禁止手改
       styles/
-    features/
-      <capability>/
-        components/
-        hooks/
     components/
       ui/
     hooks/
@@ -195,13 +191,13 @@ tooling/oracle-lint/
 | 變更類型 | 起點 | 拆分條件 |
 | --- | --- | --- |
 | 業務規則 | 由可拒絕操作的 Context 擁有 | 使用同一事實的模型與操作成群後依 `owns` 登錄；僅具獨立決策權時才拆新 Context |
-| 新頁面 | `routes` 組合 `features` 下的單一畫面 | 先抽為該功能內的 `components/` 或 `hooks/`；跨功能共用需求確認後再提升至 `interfaces` 共用區 |
+| 新頁面 | `routes/` 組合各模組 `presentation/` | 單模組畫面放 `modules/<module>/presentation/`；跨模組通用呈現元件或 hook 確認共用後放 `interfaces/{components,hooks}/` |
 | 新互動入口 | `app/bootstrap.client.ts` 接入 `composition/client` | 平台差異收在技術介面，入口重用伺服器用例 |
-| 新技術服務 | `infrastructure/<area>` 持有連線 | 在使用方的 `adapters/outbound` 轉換資料，由 `composition/server` 組裝依賴 |
-| 跨模組型別 | 先放在擁有者的 `application/<module>-<name>.{dtos,ports}.ts` 或 `domain/<module>-<name>.events.ts` | 確認 `>= 2` 個獨立直接消費方且具相同語意與變更理由才進 `shared/kernel`；`primitives` 不可反向引用 `kernel` |
+| 新技術服務 | `infrastructure/<area>` 持有連線 | 在使用方的 `adapters/*.outbound.ts` 轉換資料，單模組組合放 `modules/<module>/infrastructure/*.di.ts`，跨模組交易由 `composition/server` 組裝 |
+| 跨模組型別 | 先放在擁有者的 `application/<module>-<name>.ports.ts` 或 `domain/<module>-<name>.events.ts` | 確認 `>= 2` 個獨立直接消費方且具相同語意與變更理由才進 `shared/kernel`；`primitives` 不可反向引用 `kernel` |
 | 新測試 | 依驗證行為選測試套件 | 同一能力多案例時可加一層能力目錄；禁止測試套件互相匯入 |
 
-> **範例**：顯示訂單金額時，先在 `features/orders/summary.tsx` 呈現查詢投影，專屬列元件放 `features/orders/components/row.tsx`；能否退款由訂單用例重新驗證。新增 Telegram 入口僅轉換輸入與輸出，不複製退款規則。（此例為說明用途，非已啟用模組。）
+> **範例**：顯示訂單金額時，先在 `modules/orders/presentation/orders-summary.components.tsx` 呈現查詢投影，由 `interfaces/routes/` 組合多模組畫面；能否退款由訂單用例重新驗證。新增 Telegram 入口僅轉換輸入與輸出，不複製退款規則。（此例為說明用途，非已啟用模組。）
 
 ### 驗證邊界
 
@@ -381,7 +377,7 @@ orders: {
 
 ### 前端、間接相依與動態載入限制
 
-- **前端邊界**：介面層中**僅有 `interfaces/routes/`** 可直接引用 `src/modules/`（同時組合多個模組的 `presentation/` 與 `*.dtos.ts`）；`interfaces/app`、`interfaces/features`、`interfaces/components`、`interfaces/hooks` 禁止直接引用 `src/modules/` 或間接抵達 `modules/*/presentation/`。`modules/<module>/presentation/` 彼此完全禁止互引，僅允許引用本模組的 `presentation/`、本模組 `application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達其他模組、`domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/`、`composition/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。`interfaces/app` 不可引用功能；功能不得直接或經中介抵達其他功能；`components/` 與 `hooks/` 僅接受呈現資料或回呼；`components/ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
+- **前端邊界**：介面層中**僅有 `interfaces/routes/`** 可直接引用 `src/modules/`（同時組合多個模組的 `presentation/` 與 `*.dtos.ts`）；`interfaces/app`、`interfaces/components`、`interfaces/hooks` 禁止直接引用 `src/modules/` 或間接抵達 `modules/*/presentation/`（`interfaces/features/` 已廢除）。`modules/<module>/presentation/` 彼此完全禁止互引，僅允許引用本模組的 `presentation/`、本模組 `application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達其他模組、`domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/`、`composition/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。`components/` 與 `hooks/` 僅接受呈現資料或回呼；`components/ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
 - **Shared 門檻**：`src/shared/` 每個檔案須至少有 2 個獨立直接消費方（同一模組或同一技術層多檔僅計 1 次），且相依路徑不可離開 `shared/`。
 - **瀏覽器隔離**：`composition/client`、`modules/*/presentation/` 與 `interfaces` 中的 client 模組不可直接或經中介抵達任何 `.server.ts`。
 - **跨模組契約**：`modules/A` 僅可引用已登錄 `consumes` 的 `modules/B` `*.ports.ts` 與 `*.events.ts`；消費者在內部轉換外部契約，禁止在自己的 `*.ports.ts`、`*.dtos.ts` 或 `*.events.ts` 轉匯其他模組的契約。

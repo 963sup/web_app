@@ -99,8 +99,9 @@ await test('paths and ownership fail closed', () => {
     'tests/contracts/missing.test.mjs',
     'tests/e2e/home.test.ts',
     'tests/oracles/tmp/AGENTS.md',
-    'src/interfaces/features/cart/helpers/x.ts',
-    'src/interfaces/features/cart/hooks/items.ts',
+    'src/interfaces/features/cart/view.tsx',
+    'src/interfaces/features/cart/components/row.tsx',
+    'src/interfaces/features/cart/hooks/use-items.ts',
     'tests/unit/cart/internal/items.test.ts',
     'src/platform/utils/helper.server.ts',
     'src/platform/session/store.ts',
@@ -157,8 +158,8 @@ await test('paths and ownership fail closed', () => {
     'tests/e2e/cart/checkout.spec.ts',
     'tests/unit/orders/place.test.ts',
     'src/modules/orders/AGENTS.md',
-    'src/interfaces/features/cart/components/row.tsx',
-    'src/interfaces/features/cart/hooks/use-items.ts',
+    'src/interfaces/components/shell.tsx',
+    'src/interfaces/hooks/use-items.ts',
     'src/platform/request/context.contract.ts',
     'src/platform/session/store.port.ts',
     'src/platform/authorization/gate.server.ts',
@@ -298,7 +299,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['infrastructure/firebase/storage.server', 'platform/storage/blob.port', null],
     ['interfaces/app/bootstrap.client', 'composition/client/bootstrap.client', null],
     ['interfaces/app/bootstrap.client', 'composition/server/start.server', 'server-only'],
-    ['interfaces/features/cart/hooks/use-items', contract, 'feature-private-ui'],
+    ['interfaces/hooks/use-items', contract, 'presentation-only'],
     [
       'composition/client/start.client',
       'infrastructure/firebase/admin.server',
@@ -309,7 +310,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['shared/primitives/token', 'shared/kernel/id', 'primitive-isolation'],
     ['shared/kernel/id', 'shared/primitives/value', null],
     ['interfaces/components/ui/card', 'interfaces/components/list', 'ui-isolation'],
-    ['interfaces/features/cart/view', 'interfaces/routes/details', 'route-direction'],
+    ['interfaces/app/view', 'interfaces/routes/details', 'route-direction'],
     ['interfaces/components/ui/card', 'interfaces/components/ui/button', null],
     ['infrastructure/telegram/bridge.client', 'grammy', 'bot-server-only'],
     ['infrastructure/line/liff.client', '@line/bot-sdk', 'bot-server-only'],
@@ -352,18 +353,12 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [command, contract, null],
     [command, 'modules/catalog/application/catalog-other.ports', 'context-orders'],
     [command, 'modules/catalog/domain/catalog-price-changed.events', null],
-    ['interfaces/features/cart/view', 'interfaces/features/catalog/view', 'feature-isolation'],
-    ['interfaces/components/button', 'interfaces/features/cart/view', 'presentation-only'],
-    ['interfaces/features/cart/view', port, 'interfaces-boundary'],
-    [
-      'interfaces/features/cart/view',
-      'modules/orders/application/orders-cart.dtos',
-      'routes-only-modules',
-    ],
-    ['interfaces/features/cart/view', uiComp, 'routes-only-modules'],
+    ['interfaces/components/button', 'interfaces/routes/details', 'presentation-only'],
+    ['interfaces/routes/index', port, 'interfaces-boundary'],
+    ['interfaces/app/start', 'modules/orders/application/orders-cart.dtos', 'routes-only-modules'],
     ['interfaces/app/start', uiComp, 'routes-only-modules'],
-    ['interfaces/features/cart/view', 'modules/orders/domain/orders-placed.events', 'ui-contract'],
-    ['interfaces/features/cart/view', 'composition/client/root.client', 'thin-client'],
+    ['interfaces/app/start', 'modules/orders/domain/orders-placed.events', 'ui-contract'],
+    ['interfaces/app/view', 'composition/client/root.client', 'thin-client'],
     ['interfaces/app/handler.server', 'composition/server/root.server', 'no-raw-services'],
     ['shared/kernel/amount', domain, 'shared-boundary'],
     ['interfaces/app/view.client', 'composition/server/root.server', 'server-only'],
@@ -516,7 +511,7 @@ await test('the CI entry rejects raw services and accepts a clean boundary', (t)
   assert.equal(accepted.status, 0, accepted.stderr)
 })
 
-await test('transitive isolation survives removal of the direct App rule', (t) => {
+await test('transitive isolation survives removal of direct boundary rules', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'web-transitive-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   copyFileSync('tsconfig.json', join(cwd, 'tsconfig.json'))
@@ -540,24 +535,12 @@ await test('transitive isolation survives removal of the direct App rule', (t) =
     assert.ok(result.stdout, result.stderr)
     return JSON.parse(result.stdout).summary.violations.map((v) => v.rule.name)
   }
-  put('interfaces/features/catalog/view', "export const label='item'; export type Item=string")
-  put('interfaces/app/bridge', "export {label} from '../features/catalog/view'")
-  put('interfaces/features/orders/view', "export {label} from '../../app/bridge'")
-  assert.ok(run('feature-reach').includes('app-feature'))
-  assert.ok(run('app-feature').includes('feature-reach'))
-  put('interfaces/app/bridge', "export type {Item} from '../features/catalog/view'")
-  put('interfaces/app/relay', "export * from './bridge'")
-  put('interfaces/features/orders/view', "export type {Item} from '../../app/relay'")
-  assert.ok(run('app-feature').includes('feature-reach'))
-  put('interfaces/app/bridge', "export const load=()=>import('../features/catalog/view')")
-  put('interfaces/features/orders/view', "export {load} from '../../app/relay'")
-  assert.ok(run('app-feature').includes('feature-reach'))
-  put('interfaces/app/bridge', 'export const load=()=>true')
+  put('modules/orders/presentation/orders-card.schemas', 'export const schema=1')
+  put('modules/catalog/presentation/catalog-card.schemas', 'export const item=1')
   put(
     'interfaces/routes/index',
-    "import '../features/orders/view';import '../features/catalog/view'",
+    "import '../../modules/orders/presentation/orders-card.schemas';import '../../modules/catalog/presentation/catalog-card.schemas'",
   )
-  put('interfaces/features/orders/summary', "export {load} from './view'")
   assert.deepEqual(run(), [])
   put('shared/kernel/key', "export * from '../primitives/token'")
   put('interfaces/app/sink.server', 'export const secret=1')
@@ -567,12 +550,11 @@ await test('transitive isolation survives removal of the direct App rule', (t) =
   const failures = run()
   assert.ok(failures.includes('shared-reach'))
   assert.ok(failures.includes('client-reach'))
-  put('modules/orders/presentation/orders-card.schemas', 'export const schema=1')
   put(
     'interfaces/app/module-relay',
     "export {schema} from '../../modules/orders/presentation/orders-card.schemas'",
   )
-  put('interfaces/features/orders/view', "export {schema} from '../../app/module-relay'")
+  put('interfaces/components/card', "export {schema} from '../app/module-relay'")
   assert.ok(run('routes-only-modules').includes('routes-only-presentation-reach'))
 })
 
@@ -591,7 +573,7 @@ const lint = (input, filename = 'src/composition/server/access.server.ts') =>
     { input, encoding: 'utf8' },
   )
 await test('runtime paths must reduce to literal module edges', () => {
-  const file = 'src/interfaces/features/orders/view.ts'
+  const file = 'src/interfaces/routes/orders.tsx'
   const rejected = lint(
     [
       "const target='../'+area+'/view.ts'",
@@ -738,7 +720,7 @@ await test('renaming a foreign policy cannot relocate its decision predicate', a
   visit('/src/modules/billing/domain/billing-refund.policies.ts').FunctionDeclaration(predicate)
   assert.equal(findings.length, 0)
   visit('/src/modules/sales/domain/sales-place.policies.ts').FunctionDeclaration(predicate)
-  visit('/src/interfaces/features/orders/view.tsx').FunctionDeclaration(predicate)
+  visit('/src/interfaces/routes/orders.tsx').FunctionDeclaration(predicate)
   assert.equal(findings.length, 2)
 })
 

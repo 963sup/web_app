@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { createClientOnlyFn } from '@tanstack/react-start'
+import type { ReactNode } from 'react'
 
-const loginProof = createClientOnlyFn(async (provider: Provider, used?: ReadonlySet<string>) =>
-  (await import('../../app/bootstrap.client')).loginProof(provider, used),
-)
 const labels = { firebase: 'Google', line: 'LINE', telegram: 'Telegram' }
 const clientErrors = {
   missing_config: '此登入入口尚未完成設定，請確認環境變數後重試。',
@@ -20,11 +17,23 @@ const clientErrors = {
     '目前在內嵌框架或受限瀏覽器環境中無法完成 Google 登入，請改以獨立分頁開啟後重試。',
   auth_failed: '無法完成外部驗證，請確認入口與網域設定後重試。',
 }
-type Provider = keyof typeof labels
-type Account = { userId: string; providers: Array<Provider> }
+
+export type LoginProvider = keyof typeof labels
+export type LoginErrorCode = keyof typeof clientErrors
+export type LoginProofResult =
+  | { status: 'proof'; credential: string }
+  | { status: 'redirect' }
+  | { status: 'error'; code: LoginErrorCode }
+export type LoginProofLoader = (
+  provider: LoginProvider,
+  used?: ReadonlySet<string>,
+) => Promise<LoginProofResult>
+
+type Account = { userId: string; providers: Array<LoginProvider> }
+
 async function send(
   action: string,
-  provider?: Provider,
+  provider?: LoginProvider,
   credential?: string,
 ): Promise<Account | null> {
   const response = await fetch('/api/identity', {
@@ -35,13 +44,20 @@ async function send(
   if (!response.ok) throw Error('Denied')
   return response.json()
 }
-export function Login({ panel }: { panel: (userId: string) => React.ReactNode }) {
+
+export function Login({
+  panel,
+  loginProof,
+}: {
+  panel: (userId: string) => ReactNode
+  loginProof: LoginProofLoader
+}) {
   const [account, setAccount] = useState<Account | null>(null)
   const [busy, setBusy] = useState(true)
   const [message, setMessage] = useState('')
   const usedProofs = useRef<Set<string>>(new Set())
 
-  async function complete(provider: Provider, currentAccount: Account | null) {
+  async function complete(provider: LoginProvider, currentAccount: Account | null) {
     const proof = await loginProof(provider, usedProofs.current)
     if (provider === 'line') {
       const params = new URLSearchParams(location.search)
@@ -91,7 +107,7 @@ export function Login({ panel }: { panel: (userId: string) => React.ReactNode })
     }
   }, [])
 
-  async function run(provider?: Provider) {
+  async function run(provider?: LoginProvider) {
     setBusy(true)
     setMessage('')
     try {
@@ -107,12 +123,13 @@ export function Login({ panel }: { panel: (userId: string) => React.ReactNode })
       setBusy(false)
     }
   }
+
   return (
     <section className="grid w-full max-w-sm gap-4 rounded-2xl border border-slate-700 bg-slate-900 p-6">
       {account && panel(account.userId)}
       <strong className="text-xl">{account ? '我的登入方式' : '登入帳號'}</strong>
       {account && <p>已綁定 {account.providers.map((p) => labels[p]).join('、')}</p>}
-      {(Object.keys(labels) as Array<Provider>)
+      {(Object.keys(labels) as Array<LoginProvider>)
         .filter((p) => !account?.providers.includes(p))
         .map((p) => (
           <button

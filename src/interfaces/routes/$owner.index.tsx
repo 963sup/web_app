@@ -1,8 +1,8 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { callWorkspace, formValue } from '../features/workspace/api'
-import { useWorkspace } from '../features/workspace/hooks/use-workspace'
-import { Shell } from '../features/workspace/shell'
+import { callWorkspace, formValue } from '../app/workspace-api'
+import { useWorkspace } from '../hooks/use-workspace'
+import { Shell } from '../components/workspace-shell'
 
 type OwnerView =
   | {

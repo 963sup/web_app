@@ -97,14 +97,6 @@ export function boundaries(registry = contexts) {
     rule('e2e-public-surface', '^tests/e2e/', {
       path: '^src/(?:modules|platform|composition|infrastructure)/',
     }),
-    rule('feature-private-ui', '^src/interfaces/features/[^/]+/(?:components|hooks)/', {
-      path: '^src/(?:modules|platform|composition)/|[.]server[.]',
-    }),
-    rule('app-feature', '^src/interfaces/app/', { path: '^src/interfaces/features/' }),
-    rule('feature-reach', '^src/interfaces/features/([^/]+)/', {
-      reachable: true,
-      path: '^src/interfaces/features/(?!$1/)',
-    }),
     rule('shared-reach', '^src/shared/', { reachable: true, path: '^src/(?!shared/)' }),
     rule(
       'client-reach',
@@ -119,11 +111,8 @@ export function boundaries(registry = contexts) {
       '^src/modules/([^/]+)/(?:application/[^/]+[.](?:ports|dtos)[.]ts$|domain/[^/]+[.]events[.]ts$)',
       { path: '^src/modules/(?!$1/)' },
     ),
-    rule('feature-isolation', '^src/interfaces/features/([^/]+)/', {
-      path: '^src/interfaces/features/(?!$1/)',
-    }),
     rule('presentation-only', '^src/interfaces/(?:components|hooks)/', {
-      path: '^src/(?:modules|platform|composition|interfaces/(?:features|routes))/',
+      path: '^src/(?:modules|platform|composition|interfaces/routes)/',
     }),
     rule('thin-client', '^src/interfaces/(?!app/bootstrap[.]client[.]ts$|.*[.]server[.])', {
       path: '^src/composition/',

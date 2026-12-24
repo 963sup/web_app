@@ -2,8 +2,7 @@ import { notificationStore } from '../../modules/notifications/adapters/notifica
 import { projectStore } from '../../modules/project/adapters/project-project.outbound'
 import { discussionStore } from '../../modules/discussions/adapters/discussions-discussion.outbound'
 import { issueStore } from '../../modules/issues/adapters/issues-issue.outbound'
-import { resources } from '../../modules/operations/adapters/operations-resources.outbound'
-import { scheduleStore } from '../../modules/operations/adapters/operations-schedule.outbound'
+import { operationsStore } from '../../modules/operations/infrastructure/operations-store.di'
 import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.outbound'
 import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
 import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
@@ -42,9 +41,7 @@ export async function withIdentity<T>(
     organizations: ReturnType<typeof registry>,
     repositories: ReturnType<typeof catalog>,
     enterprises: ReturnType<typeof groups>,
-    schedules: (
-      org: string,
-    ) => ReturnType<typeof scheduleStore> & { resources: ReturnType<typeof resources> },
+    schedules: ReturnType<typeof operationsStore>,
     issues: ReturnType<typeof issueStore>,
     projects: ReturnType<typeof projectStore>,
     sequence: ReturnType<typeof sequences>,
@@ -62,7 +59,7 @@ export async function withIdentity<T>(
       registry(db, tx),
       catalog(db, tx),
       groups(db, tx),
-      (org) => ({ ...scheduleStore(db, tx, org), resources: resources(db, tx, org) }),
+      operationsStore(db, tx),
       issueStore(db, tx),
       projectStore(db, tx),
       sequences(db, tx),

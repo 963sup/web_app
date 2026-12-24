@@ -1,9 +1,8 @@
-import { Attendance } from './attendance'
-import { Resources } from './resources'
-import { Enterprises } from './enterprises'
-import { Repositories } from './repositories'
-import { Teams } from './teams'
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Teams } from './organization-teams.components'
+
+export type GovernancePost = (operation: Record<string, string | number>) => Promise<any>
 
 async function post(operation: Record<string, string | number>) {
   const res = await fetch('/api/identity', {
@@ -41,7 +40,18 @@ function field(data: FormData, key: string) {
   const value = data.get(key)
   return typeof value === 'string' ? value.trim() : ''
 }
-export function Panel({ userId }: { userId: string }) {
+export function OrganizationGovernancePanel({
+  userId,
+  renderModules,
+}: {
+  userId: string
+  renderModules: (ctx: {
+    org: string
+    selected: boolean
+    owner: boolean
+    post: GovernancePost
+  }) => ReactNode
+}) {
   const [tab, setTab] = useState<Tab>('mine')
   const [org, setOrg] = useState('')
   const [owner, setOwner] = useState(false)
@@ -97,26 +107,7 @@ export function Panel({ userId }: { userId: string }) {
       className="grid min-w-0 gap-3 break-all border-b border-slate-600 pb-5 [&_button]:rounded [&_button]:bg-slate-700 [&_button]:px-3 [&_button]:py-2 [&_input]:w-full [&_input]:rounded [&_input]:border [&_input]:p-2"
     >
       <small>我的帳號 ID　{userId}</small>
-      <Enterprises post={post} user={userId} />
-      <Attendance
-        key={'duty:' + org + owner}
-        org={selected ? org : ''}
-        admin={selected && owner}
-        post={post}
-      />
-      <Resources
-        key={'ops:' + org + owner}
-        org={selected ? org : ''}
-        admin={selected && owner}
-        post={post}
-      />
-      <Repositories
-        key={selected ? org : userId + ':'}
-        org={selected ? org : ''}
-        user={userId}
-        owner={owner}
-        post={post}
-      />
+      {renderModules({ org, selected, owner, post })}
       <nav className="flex flex-wrap gap-2">
         {(['mine', 'inbox', 'sessions', 'methods'] as const).map((t) => (
           <button key={t} onClick={() => run(t)}>
