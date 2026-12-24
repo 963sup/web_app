@@ -1,0 +1,73 @@
+import { invariant, timestamp, uuidV4 } from '../../../shared/primitives/values'
+import { login, teamSlug } from '../domain/organization-login.value-objects'
+import { create } from '../domain/organization-organization.aggregates'
+import type { Membership } from '../domain/organization-membership.aggregates'
+import type { Invitation } from '../domain/organization-invitation.aggregates'
+import type { Assignment } from '../domain/organization-team.aggregates'
+
+type Row = Record<string, unknown>
+export function organization(id: string, r: Row) {
+  invariant(
+    r.org === id &&
+      login(id) === id &&
+      typeof r.name === 'string' &&
+      typeof r.owners === 'number' &&
+      Number.isSafeInteger(r.owners) &&
+      r.owners > 0,
+  )
+  return { ...create(login(id), r.name), owners: r.owners }
+}
+function scope(id: string, org: unknown, user: unknown) {
+  invariant(
+    typeof org === 'string' &&
+      login(org) === org &&
+      typeof user === 'string' &&
+      id === org + '_' + uuidV4(user),
+  )
+  return { org: login(org), userId: user }
+}
+export function membership(id: string, r: Row): Membership {
+  const { role, revision } = r
+  invariant(
+    (role === 'owner' || role === 'member') &&
+      (revision === undefined || typeof revision === 'string'),
+  )
+  return {
+    ...scope(id, r.org, r.userId),
+    role,
+    ...(revision === undefined ? {} : { revision: uuidV4(revision) }),
+  }
+}
+export function invitation(id: string, r: Row): Invitation {
+  const { org, userId } = scope(id, r.org, r.target)
+  const { status, expires } = r
+  invariant(
+    typeof expires === 'number' &&
+      typeof r.id === 'string' &&
+      (status === 'pending' ||
+        status === 'accepted' ||
+        status === 'declined' ||
+        status === 'revoked'),
+  )
+  return { org, target: userId, status, expires: timestamp(expires), id: uuidV4(r.id) }
+}
+export function team(id: string, r: Row) {
+  invariant(
+    teamSlug(id) === id &&
+      id === r.team &&
+      typeof r.parent === 'string' &&
+      r.parent !== id &&
+      (!r.parent || teamSlug(r.parent) === r.parent),
+  )
+  return { team: teamSlug(id), parent: r.parent }
+}
+export function assignment(id: string, r: Row): Assignment {
+  invariant(
+    typeof r.team === 'string' &&
+      teamSlug(r.team) === r.team &&
+      typeof r.userId === 'string' &&
+      id === r.team + '_' + uuidV4(r.userId) &&
+      (r.role === 'maintainer' || r.role === 'member'),
+  )
+  return { team: r.team, userId: r.userId, role: r.role }
+}

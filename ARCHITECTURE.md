@@ -101,16 +101,16 @@ flowchart TD
 | --- | --- | --- |
 | platform | platform、shared | 無 |
 | domain | domain、shared | 無 |
-| application | application、domain、contracts、inbound、outbound、platform、shared | 無 |
+| ports | ports、domain、contracts、shared | 無 |
+| application | application、domain、contracts、ports、platform、shared | 無 |
 | contracts | contracts、shared | 無 |
-| inbound | inbound、contracts、shared | 無 |
-| outbound | outbound、domain、contracts、shared | 無 |
-| inputAdapter | inputAdapter、inbound、application、contracts、platform、shared | 無 |
-| outputAdapter | outputAdapter、outbound、domain、contracts、infrastructure、platform、shared | 無 |
+| inputAdapter | inputAdapter、ports、application、contracts、platform、shared | 無 |
+| outputAdapter | outputAdapter、ports、domain、contracts、infrastructure、platform、shared | 無 |
+| presentation | presentation、contracts、platform、shared | react、react-dom、@tanstack/react-router、@tanstack/react-start、@tanstack/react-query、@tanstack/react-form |
 | infrastructure | infrastructure、platform、shared | firebase、@firebase、firebase-admin、@vercel/oidc、google-auth-library、@upstash/redis、@line、grammy、@grammyjs、@upstash/qstash、@opentelemetry |
-| composition | composition、application、domain、contracts、inbound、outbound、inputAdapter、outputAdapter、infrastructure、platform、shared | 無 |
+| composition | composition、application、domain、contracts、ports、inputAdapter、outputAdapter、infrastructure、platform、shared | 無 |
 | shared | shared | 無 |
-| interfaces | interfaces、contracts、composition、platform、shared | react、react-dom、@tanstack/react-router、@tanstack/react-start |
+| interfaces | interfaces、presentation、contracts、composition、platform、shared | react、react-dom、@tanstack/react-router、@tanstack/react-start |
 
 <!-- architecture:end -->
 
@@ -131,17 +131,13 @@ src/
   router.tsx
   routeTree.gen.ts                 # 自動生成，禁止手改
   contexts/
-    <context>/                     # identity | organization | enterprise | collaboration | operations | issues | discussions | project
+    <context>/                     # identity | organization | enterprise | collaboration | operations | issues | discussions | project | notifications
       AGENTS.md
-      domain/                      # 扁平結構，禁止子目錄
-      application/                 # 扁平結構，禁止子目錄
+      domain/                      # 扁平結構，<context>-<name>.{aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions}.ts
+      application/                 # 扁平結構，<context>-<name>.{commands|queries|sagas|event-handlers|dtos|mappers|services|ports|validators}.ts
+      adapters/                    # 扁平結構，<context>-<name>.{inbound|outbound}.ts
+      presentation/                # 扁平結構，<context>-<name>.{components.tsx|hooks.ts|query-options.ts|schemas.ts}
       contracts/
-      ports/
-        inbound/
-        outbound/
-      adapters/
-        inbound/
-        outbound/
   platform/
     request/context.contract.ts
     session/{principal.server.ts,session.server.ts,store.port.ts}
@@ -230,8 +226,8 @@ tooling/oracle-lint/
 
 | 來源 | 可使用的 Platform 能力 |
 | --- | --- |
-| Context `domain`、`contracts`、`ports`、`shared` | 不可引用 |
-| Context `application`、`adapters`、一般介面、瀏覽器組裝 | 僅以 `import type` 匯入公開 `*.contract.ts`；純呈現元件及共用 `hooks` 不可引用 |
+| Context `domain`、`contracts`、`application/*.ports.ts`、`shared` | 不可引用 |
+| Context `application`、`adapters`、`presentation`、一般介面、瀏覽器組裝 | 僅以 `import type` 匯入公開 `*.contract.ts`；純呈現元件及共用 `hooks` 不可引用 |
 | `infrastructure` | 僅以 `import type` 匯入 `*.port.ts` |
 | `composition/server` | 組裝 `*.server.ts` 實作與用例；介面不可直接引用內部 `request.server.ts` 或 `root.server.ts` |
 | `platform` 各能力 | 本區、`shared`、及 `architecture.config.mjs` 登錄允許的其他能力契約；不得依賴外部套件、業務模組或技術實作 |
@@ -352,9 +348,9 @@ tooling/oracle-lint/
 ### 新增 Context 流程
 
 1. 在 `architecture.config.mjs` 的 `contexts` 以 kebab-case 登錄 `purpose`、`owns`、`decides`、`consumes`，並於同一變更提供首個實際用例與 `src/contexts/<context>/AGENTS.md`。
-2. `owns`（權威事實）與 `decides`（可拒絕命令）皆全庫唯一；所有 Context 的 `domain/` 與 `application/` 維持扁平結構（不可建子目錄）。
+2. `owns`（權威事實）與 `decides`（可拒絕命令）皆全庫唯一；所有 Context 的 `domain/`、`application/`、`adapters/`、`presentation/` 維持扁平結構（不可建子目錄）並以 `<context>-` 為檔名前綴。
 3. `consumes` 僅能直接引用提供方 `contracts/` 下的 `*.query.contract.ts`、`*.command.contract.ts`、`*.projection.contract.ts` 或 `*.integration-event.ts`。契約依賴圖必須無環。
-4. `decides` 登錄的 `<slug>` 對應 `application/<slug>.command.ts` 與 `domain/<context>-<slug>.policies.ts`（各自至多一份）。登錄不授予資料庫權限，命令執行時須重新驗證資格。
+4. `decides` 登錄的 `<slug>` 對應 `application/<context>-<slug>.commands.ts` 與 `domain/<context>-<slug>.policies.ts`（各自至多一份）。登錄不授予資料庫權限，命令執行時須重新驗證資格。
 
 ```js
 // architecture.config.mjs 登錄範例（未啟用）
@@ -383,9 +379,9 @@ orders: {
 
 ### 前端、間接相依與動態載入限制
 
-- **前端邊界**：路由組合多個功能；`interfaces/app` 不可引用功能；功能不得直接或經中介抵達其他功能；`components/` 與 `hooks/` 僅接受呈現資料或回呼；`components/ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
+- **前端邊界**：路由組合多個功能或 Context 專屬 `presentation/`；`contexts/<context>/presentation/` 可使用 React 與 TanStack UI／Query／Form 套件，僅允許引用本層、`contracts/`（禁止 `*.integration-event.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達 `domain/`、`application/`、`adapters/`、`infrastructure/`、`composition/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。`interfaces/app` 不可引用功能；功能不得直接或經中介抵達其他功能；`components/` 與 `hooks/` 僅接受呈現資料或回呼；`components/ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
 - **Shared 門檻**：`src/shared/` 每個檔案須至少有 2 個獨立直接消費方（同一 Context 或同一技術層多檔僅計 1 次），且相依路徑不可離開 `shared/`。
-- **瀏覽器隔離**：`composition/client` 與 `interfaces` 中的 client 模組不可直接或經中介抵達任何 `.server.ts`。
+- **瀏覽器隔離**：`composition/client`、`contexts/*/presentation/` 與 `interfaces` 中的 client 模組不可直接或經中介抵達任何 `.server.ts`。
 - **跨 Context 契約**：消費者在內部轉換外部契約，禁止從自己的 `contracts/` 轉匯其他 Context 的契約。
 - **動態載入與服務綁定**：手寫 TypeScript 禁止計算式模組路徑、`require` 與 `import.meta.glob`；需要延遲載入時以靜態鍵映射字面匯入（例如 `{ details: () => import('./details') }`）。Composition 僅以具名靜態匯入與具名函式宣告提供操作，ESLint 追蹤 `getServices()` 綁定（含別名），禁止轉匯、預設匯出或直接回傳服務／SDK 實例。
 - **治理驗證**：`pnpm check:architecture` 依序執行檔案白名單、dependency-cruiser、`ARCHITECTURE.md` 同步核對、Oracle ESLint 及暫存目錄隔離正反例與變異測試。

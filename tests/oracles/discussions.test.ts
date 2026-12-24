@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { AnyRepositoryAccess } from '../../src/contexts/collaboration/contracts/repository-access.query.contract'
-import { discussion } from '../../src/contexts/discussions/application/discussion.command'
+import { discussion } from '../../src/contexts/discussions/application/discussions-discussion.commands'
 import type { DiscussionActivityEvent } from '../../src/contexts/discussions/contracts/discussion-activity.integration-event'
 import type {
   Discussion,

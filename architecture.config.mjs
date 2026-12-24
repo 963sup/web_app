@@ -188,6 +188,11 @@ export const guidance = new Set([
   ].map((dir) => dir + '/AGENTS.md'),
 ])
 
+const domainRoles =
+  'aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions'
+const applicationRoles = 'commands|queries|sagas|event-handlers|dtos|mappers|services|validators'
+const presentationRoles = 'components[.]tsx|(?:hooks|query-options|schemas)[.]ts'
+
 // [layer prefix, filename pattern, allowed local targets]. External imports are constrained separately.
 export const layers = {
   platform: [
@@ -199,33 +204,38 @@ export const layers = {
   ],
   domain: [
     root + 'domain/',
-    slug +
-      '-' +
-      name +
-      '[.](?:aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions)[.]ts',
+    slug + '-' + name + '[.](?:' + domainRoles + ')[.]ts',
     ['domain', 'shared'],
+  ],
+  ports: [
+    root + 'application/',
+    slug + '-' + name + '[.]ports[.]ts',
+    ['ports', 'domain', 'contracts', 'shared'],
   ],
   application: [
     root + 'application/',
-    role('command|query|handler|workflow'),
-    ['application', 'domain', 'contracts', 'inbound', 'outbound', 'platform', 'shared'],
+    slug + '-' + name + '[.](?:' + applicationRoles + ')[.]ts',
+    ['application', 'domain', 'contracts', 'ports', 'platform', 'shared'],
   ],
   contracts: [
     root + 'contracts/',
     role('contract|(?:command|query|projection)[.]contract|integration-event'),
     ['contracts', 'shared'],
   ],
-  inbound: [root + 'ports/inbound/', role('port'), ['inbound', 'contracts', 'shared']],
-  outbound: [root + 'ports/outbound/', role('port'), ['outbound', 'domain', 'contracts', 'shared']],
   inputAdapter: [
-    root + 'adapters/inbound/',
-    role('adapter|mapper'),
-    ['inputAdapter', 'inbound', 'application', 'contracts', 'platform', 'shared'],
+    root + 'adapters/',
+    slug + '-' + name + '[.]inbound[.]ts',
+    ['inputAdapter', 'ports', 'application', 'contracts', 'platform', 'shared'],
   ],
   outputAdapter: [
-    root + 'adapters/outbound/',
-    role('adapter|mapper|repository'),
-    ['outputAdapter', 'outbound', 'domain', 'contracts', 'infrastructure', 'platform', 'shared'],
+    root + 'adapters/',
+    slug + '-' + name + '[.]outbound[.]ts',
+    ['outputAdapter', 'ports', 'domain', 'contracts', 'infrastructure', 'platform', 'shared'],
+  ],
+  presentation: [
+    root + 'presentation/',
+    slug + '-' + name + '[.](?:' + presentationRoles + ')',
+    ['presentation', 'contracts', 'platform', 'shared'],
   ],
   infrastructure: [
     'src/infrastructure/',
@@ -242,8 +252,7 @@ export const layers = {
       'application',
       'domain',
       'contracts',
-      'inbound',
-      'outbound',
+      'ports',
       'inputAdapter',
       'outputAdapter',
       'infrastructure',
@@ -255,24 +264,39 @@ export const layers = {
   interfaces: [
     'src/interfaces/',
     areaPaths(interfaces),
-    ['interfaces', 'contracts', 'composition', 'platform', 'shared'],
+    ['interfaces', 'presentation', 'contracts', 'composition', 'platform', 'shared'],
   ],
 }
 
 // Positive grants only. All unlisted layers and packages are closed.
 export const external = {
+  presentation: [
+    'react',
+    'react-dom',
+    '@tanstack/react-router',
+    '@tanstack/react-start',
+    '@tanstack/react-query',
+    '@tanstack/react-form',
+  ],
   interfaces: ['react', 'react-dom', '@tanstack/react-router', '@tanstack/react-start'],
   infrastructure: Object.values(infrastructure).flatMap((area) => area.sdk?.split('|') ?? []),
 }
 export const providerPattern =
   '^(?:' + [...external.infrastructure, '@google-cloud', '@tanstack/ai'].join('|') + ')(?:/|$)'
 export const frameworkFiles = ['src/router.tsx', 'src/routeTree.gen.ts']
-export const layerPath = (id) =>
-  id === 'interfaces'
-    ? '(?:src/interfaces/|' +
+export const layerPath = (id) => {
+  if (id === 'interfaces')
+    return (
+      '(?:src/interfaces/|' +
       frameworkFiles.map((file) => file.replaceAll('.', '[.]') + '$').join('|') +
       ')'
-    : layers[id][0]
+    )
+  if (id === 'ports') return root + 'application/[^/]+[.]ports[.]ts$'
+  if (id === 'application') return root + 'application/[^/]+[.](?:' + applicationRoles + ')[.]ts$'
+  if (id === 'inputAdapter') return root + 'adapters/[^/]+[.]inbound[.]ts$'
+  if (id === 'outputAdapter') return root + 'adapters/[^/]+[.]outbound[.]ts$'
+  return layers[id][0]
+}
 export function grants(id) {
   const targets = layers[id][2].map(layerPath)
   if (external[id])
@@ -352,10 +376,8 @@ export function validateRegistry(registry) {
   for (const id of graph.keys()) visit(id)
 }
 
-const domainRoles =
-  'aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions'
 const domainDecisionFile = /^src\/contexts\/([^/]+)\/domain\/([^/]+)[.]policies[.]ts$/
-const applicationDecisionFile = /^src\/contexts\/([^/]+)\/application\/([^/]+)[.]command[.]ts$/
+const applicationDecisionFile = /^src\/contexts\/([^/]+)\/application\/([^/]+)[.]commands[.]ts$/
 
 function parseDecision(path) {
   const domainMatch = domainDecisionFile.exec(path)
@@ -367,8 +389,10 @@ function parseDecision(path) {
   }
   const applicationMatch = applicationDecisionFile.exec(path)
   if (applicationMatch) {
-    const [, id, decision] = applicationMatch
-    return { id, decision, role: 'command' }
+    const [, id, stem] = applicationMatch
+    const prefix = id + '-'
+    if (!stem.startsWith(prefix)) return null
+    return { id, decision: stem.slice(prefix.length), role: 'commands' }
   }
   return null
 }
@@ -403,6 +427,13 @@ export function validateUsage(modules, registry = contexts) {
   }
 }
 
+const contextScopedPatterns = {
+  domain: '[.](?:' + domainRoles + ')[.]ts$',
+  application: '[.](?:' + applicationRoles + '|ports)[.]ts$',
+  adapters: '[.](?:inbound|outbound)[.]ts$',
+  presentation: '[.](?:' + presentationRoles + ')$',
+}
+
 export function allowed(path, registry = contexts) {
   if (path === 'src/infrastructure/firebase/admin.client.ts') return false
   const [top, area, id] = path.split('/')
@@ -424,10 +455,10 @@ export function allowed(path, registry = contexts) {
   if (top === 'src' && area === 'contexts') {
     const parts = path.split('/')
     if (parts.length === 4 && parts[3] === 'AGENTS.md') return true
-    if (parts[3] === 'domain') {
+    if (Object.hasOwn(contextScopedPatterns, parts[3])) {
       if (
         parts.length !== 5 ||
-        !new RegExp('^' + id + '-' + name + '[.](?:' + domainRoles + ')[.]ts$').test(parts[4])
+        !new RegExp('^' + id + '-' + name + contextScopedPatterns[parts[3]]).test(parts[4])
       )
         return false
     }

@@ -1,34 +1,34 @@
 import {
   handleDiscussionActivity,
   handleIssueActivity,
-} from '../../contexts/notifications/application/activity.handler'
-import { notification } from '../../contexts/notifications/application/notification.command'
-import { subscription } from '../../contexts/notifications/application/subscription.command'
+} from '../../contexts/notifications/application/notifications-activity.event-handlers'
+import { notification } from '../../contexts/notifications/application/notifications-notification.commands'
+import { subscription } from '../../contexts/notifications/application/notifications-subscription.commands'
 import type { NotificationPreferencePatch } from '../../contexts/notifications/domain/notifications-notification-preference.aggregates'
-import { projectField } from '../../contexts/project/application/project-field.command'
-import { project } from '../../contexts/project/application/project.command'
-import { discussion } from '../../contexts/discussions/application/discussion.command'
+import { projectField } from '../../contexts/project/application/project-project-field.commands'
+import { project } from '../../contexts/project/application/project-project.commands'
+import { discussion } from '../../contexts/discussions/application/discussions-discussion.commands'
 import type { DiscussionActivityEvent } from '../../contexts/discussions/contracts/discussion-activity.integration-event'
-import { issueLookup } from '../../contexts/issues/application/issue-access.query'
-import { issueRelation } from '../../contexts/issues/application/issue-relation.command'
-import { issue } from '../../contexts/issues/application/issue.command'
-import { milestone } from '../../contexts/issues/application/milestone.command'
+import { issueLookup } from '../../contexts/issues/application/issues-issue-access.queries'
+import { issueRelation } from '../../contexts/issues/application/issues-issue-relation.commands'
+import { issue } from '../../contexts/issues/application/issues-issue.commands'
+import { milestone } from '../../contexts/issues/application/issues-milestone.commands'
 import type { IssueActivityEvent } from '../../contexts/issues/contracts/issue-activity.integration-event'
-import { enterprise } from '../../contexts/enterprise/application/enterprise.command'
-import { scopeQuery } from '../../contexts/enterprise/application/scope.query'
-import { repository } from '../../contexts/collaboration/application/repository.command'
+import { enterprise } from '../../contexts/enterprise/application/enterprise-enterprise.commands'
+import { scopeQuery } from '../../contexts/enterprise/application/enterprise-scope.queries'
+import { repository } from '../../contexts/collaboration/application/collaboration-repository.commands'
 import {
   anyRepositoryAccess,
   repositoryAssigneeEligibility,
-} from '../../contexts/collaboration/application/repository.query'
-import { accessQuery } from '../../contexts/organization/application/access.query'
-import { govern } from '../../contexts/organization/application/govern.command'
+} from '../../contexts/collaboration/application/collaboration-repository.queries'
+import { accessQuery } from '../../contexts/organization/application/organization-access.queries'
+import { govern } from '../../contexts/organization/application/organization-govern.commands'
 import {
   login,
   teamSlug,
 } from '../../contexts/organization/domain/organization-login.value-objects'
-import { channelBindingQuery } from '../../contexts/identity/application/channel-binding.query'
-import { currentAccount } from '../../contexts/identity/application/current-account.query'
+import { channelBindingQuery } from '../../contexts/identity/application/identity-channel-binding.queries'
+import { currentAccount } from '../../contexts/identity/application/identity-current-account.queries'
 import { claimHandle } from '../../contexts/identity/domain/identity-account.aggregates'
 import { accountId } from '../../contexts/identity/domain/identity-account-id.value-objects'
 import { handle } from '../../shared/primitives/handle'

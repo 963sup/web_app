@@ -12,9 +12,9 @@ import type { IssueActivityEvent } from '../../src/contexts/issues/contracts/iss
 import {
   handleDiscussionActivity,
   handleIssueActivity,
-} from '../../src/contexts/notifications/application/activity.handler'
-import { notification } from '../../src/contexts/notifications/application/notification.command'
-import { subscription } from '../../src/contexts/notifications/application/subscription.command'
+} from '../../src/contexts/notifications/application/notifications-activity.event-handlers'
+import { notification } from '../../src/contexts/notifications/application/notifications-notification.commands'
+import { subscription } from '../../src/contexts/notifications/application/notifications-subscription.commands'
 import {
   notificationDocKey,
   restoreNotification,

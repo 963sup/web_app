@@ -19,8 +19,8 @@ import {
   instant,
 } from '../../src/contexts/operations/domain/operations-effective-period.value-objects'
 import { balance } from '../../src/contexts/operations/domain/operations-money.value-objects'
-import { resourceCommand } from '../../src/contexts/operations/application/resource-input.handler'
-import type { ResourceCommand } from '../../src/contexts/operations/ports/inbound/resources.port'
+import { resourceCommand } from '../../src/contexts/operations/application/operations-resource-input.validators'
+import type { ResourceCommand } from '../../src/contexts/operations/application/operations-resources-input.ports'
 import type { Schedule } from '../../src/contexts/operations/domain/operations-schedule.repositories'
 
 type Accepts<TExpected, TActual> = [TActual] extends [TExpected] ? true : false

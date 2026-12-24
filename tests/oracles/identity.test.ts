@@ -7,7 +7,7 @@ import {
   register,
   unbind,
 } from '../../src/contexts/identity/domain/identity-account.aggregates'
-import { exchangeAccount } from '../../src/contexts/identity/application/exchange.command'
+import { exchangeAccount } from '../../src/contexts/identity/application/identity-exchange.commands'
 import type { Account } from '../../src/contexts/identity/domain/identity-account.aggregates'
 
 const a = accountId('7e12fa58-6eee-4caa-8d49-576bf09266cb')

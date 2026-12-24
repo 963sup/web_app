@@ -1,20 +1,20 @@
-import { project } from '../../contexts/project/application/project.command'
-import { discussion } from '../../contexts/discussions/application/discussion.command'
-import { issueLookup } from '../../contexts/issues/application/issue-access.query'
-import { issue } from '../../contexts/issues/application/issue.command'
+import { project } from '../../contexts/project/application/project-project.commands'
+import { discussion } from '../../contexts/discussions/application/discussions-discussion.commands'
+import { issueLookup } from '../../contexts/issues/application/issues-issue-access.queries'
+import { issue } from '../../contexts/issues/application/issues-issue.commands'
 import {
   slug as enterpriseSlug,
   teamId as enterpriseTeamId,
 } from '../../contexts/enterprise/domain/enterprise-enterprise.aggregates'
-import { scopeQuery } from '../../contexts/enterprise/application/scope.query'
-import { anyRepositoryAccess } from '../../contexts/collaboration/application/repository.query'
-import { accessQuery } from '../../contexts/organization/application/access.query'
+import { scopeQuery } from '../../contexts/enterprise/application/enterprise-scope.queries'
+import { anyRepositoryAccess } from '../../contexts/collaboration/application/collaboration-repository.queries'
+import { accessQuery } from '../../contexts/organization/application/organization-access.queries'
 import {
   login,
   teamSlug,
 } from '../../contexts/organization/domain/organization-login.value-objects'
-import { exchangeAccount } from '../../contexts/identity/application/exchange.command'
-import { currentAccount } from '../../contexts/identity/application/current-account.query'
+import { exchangeAccount } from '../../contexts/identity/application/identity-exchange.commands'
+import { currentAccount } from '../../contexts/identity/application/identity-current-account.queries'
 import { claimHandle, register } from '../../contexts/identity/domain/identity-account.aggregates'
 import { accountId } from '../../contexts/identity/domain/identity-account-id.value-objects'
 import { externalIdentity } from '../../contexts/identity/domain/identity-external-identity.value-objects'

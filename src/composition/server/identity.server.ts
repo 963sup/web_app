@@ -1,15 +1,18 @@
 import { accountId } from '../../contexts/identity/domain/identity-account-id.value-objects'
-import { attendance } from '../../contexts/operations/application/attendance.command'
-import { accessQuery } from '../../contexts/organization/application/access.query'
-import { scopeQuery } from '../../contexts/enterprise/application/scope.query'
-import { repositoryAccess } from '../../contexts/collaboration/application/repository.query'
-import { exchangeAccount } from '../../contexts/identity/application/exchange.command'
-import { currentAccount } from '../../contexts/identity/application/current-account.query'
+import { attendance } from '../../contexts/operations/application/operations-attendance.commands'
+import { accessQuery } from '../../contexts/organization/application/organization-access.queries'
+import { scopeQuery } from '../../contexts/enterprise/application/enterprise-scope.queries'
+import { repositoryAccess } from '../../contexts/collaboration/application/collaboration-repository.queries'
+import { exchangeAccount } from '../../contexts/identity/application/identity-exchange.commands'
+import { currentAccount } from '../../contexts/identity/application/identity-current-account.queries'
 import { externalIdentity } from '../../contexts/identity/domain/identity-external-identity.value-objects'
 import { digest, issue, recentActor } from '../../platform/session/session.server'
 import { authorizeRequest } from './request.server'
 import { withIdentity } from './root.server'
-import type { Action, VerifiedProof } from '../../contexts/identity/ports/inbound/exchange.port'
+import type {
+  Action,
+  VerifiedProof,
+} from '../../contexts/identity/application/identity-exchange.ports'
 
 export async function exchange(action: Action, input: VerifiedProof, previous: string | null) {
   const identity = externalIdentity(input.provider, input.issuer, input.subject)

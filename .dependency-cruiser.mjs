@@ -103,10 +103,14 @@ export function boundaries(registry = contexts) {
       path: '^src/interfaces/features/(?!$1/)',
     }),
     rule('shared-reach', '^src/shared/', { reachable: true, path: '^src/(?!shared/)' }),
-    rule('client-reach', '^src/(?:composition/client/|interfaces/.*[.]client[.])', {
-      reachable: true,
-      path: '[.]server[.]',
-    }),
+    rule(
+      'client-reach',
+      '^src/(?:composition/client/|interfaces/.*[.]client[.]|contexts/[^/]+/presentation/)',
+      {
+        reachable: true,
+        path: '[.]server[.]',
+      },
+    ),
     rule('contract-owner', '^src/contexts/([^/]+)/contracts/', { path: '^src/contexts/(?!$1/)' }),
     rule('feature-isolation', '^src/interfaces/features/([^/]+)/', {
       path: '^src/interfaces/features/(?!$1/)',
@@ -120,7 +124,7 @@ export function boundaries(registry = contexts) {
     rule('no-raw-services', '^src/interfaces/', {
       path: '^src/composition/server/root[.]server[.]ts$',
     }),
-    rule('ui-contract', '^src/interfaces/', {
+    rule('ui-contract', '^src/(?:interfaces/|contexts/[^/]+/presentation/)', {
       path: '^src/contexts/[^/]+/contracts/.*[.]integration-event[.]ts$',
     }),
     rule('private-context', '^src/contexts/([^/]+)/', {
@@ -137,6 +141,19 @@ export function boundaries(registry = contexts) {
     }),
     rule('domain-events', '^src/contexts/[^/]+/domain/.*[.]events[.]ts$', {
       path: '^src/contexts/[^/]+/domain/.*[.](?:policies|specifications|services|factories|repositories)[.]ts$',
+    }),
+    rule('presentation-schemas', '^src/contexts/[^/]+/presentation/.*[.]schemas[.]ts$', {
+      path: '^src/contexts/[^/]+/presentation/.*[.](?:components[.]tsx|(?:hooks|query-options)[.]ts)$',
+    }),
+    rule(
+      'presentation-query-options',
+      '^src/contexts/[^/]+/presentation/.*[.]query-options[.]ts$',
+      {
+        path: '^src/contexts/[^/]+/presentation/.*[.](?:components[.]tsx|hooks[.]ts)$',
+      },
+    ),
+    rule('presentation-hooks', '^src/contexts/[^/]+/presentation/.*[.]hooks[.]ts$', {
+      path: '^src/contexts/[^/]+/presentation/.*[.]components[.]tsx$',
     }),
     ...Object.entries(infrastructure).flatMap(([area, { uses, sdk }]) => {
       const prefix = 'src/infrastructure/' + area + '/'
@@ -166,9 +183,13 @@ export function boundaries(registry = contexts) {
     rule('server-sdk', '^src/(?!infrastructure/firebase/.*[.]server[.]ts$)', {
       path: '(?:^|/)(?:firebase-admin|@vercel/oidc|google-auth-library)(?:/|$)',
     }),
-    rule('server-only', '^src/(?:interfaces/(?!.*[.]server[.])|router[.]|.*[.]client[.])', {
-      path: '[.]server[.]|(?:^|/)(?:firebase-admin|@vercel/oidc|google-auth-library)(?:/|$)',
-    }),
+    rule(
+      'server-only',
+      '^src/(?:interfaces/(?!.*[.]server[.])|contexts/[^/]+/presentation/|router[.]|.*[.]client[.])',
+      {
+        path: '[.]server[.]|(?:^|/)(?:firebase-admin|@vercel/oidc|google-auth-library)(?:/|$)',
+      },
+    ),
     rule('no-unresolved', '^src/', { couldNotResolve: true }),
   ]
 }

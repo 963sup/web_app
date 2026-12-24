@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import type { IssueLookup } from '../../src/contexts/issues/contracts/issue-access.query.contract'
 import type { OrganizationAccess } from '../../src/contexts/organization/contracts/access.query.contract'
-import { project } from '../../src/contexts/project/application/project.command'
-import { projectField } from '../../src/contexts/project/application/project-field.command'
+import { project } from '../../src/contexts/project/application/project-project.commands'
+import { projectField } from '../../src/contexts/project/application/project-project-field.commands'
 import type {
   Project,
   ProjectItem,

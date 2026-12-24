@@ -14,12 +14,12 @@ const registry = {
 const context = 'contexts/orders/'
 const sample = {
   domain: context + 'domain/orders-NAME.entities',
-  application: context + 'application/NAME.query',
+  ports: context + 'application/orders-NAME.ports',
+  application: context + 'application/orders-NAME.queries',
   contracts: context + 'contracts/NAME.contract',
-  inbound: context + 'ports/inbound/NAME.port',
-  outbound: context + 'ports/outbound/NAME.port',
-  inputAdapter: context + 'adapters/inbound/NAME.adapter',
-  outputAdapter: context + 'adapters/outbound/NAME.adapter',
+  inputAdapter: context + 'adapters/orders-NAME.inbound',
+  outputAdapter: context + 'adapters/orders-NAME.outbound',
+  presentation: context + 'presentation/orders-NAME.schemas',
   platform: 'platform/request/NAME.contract',
   infrastructure: 'infrastructure/firebase/NAME.server',
   composition: 'composition/server/NAME.server',
@@ -97,7 +97,7 @@ await test('all layer pairs and import forms match the graph policy', (t) => {
     {
       name: 'mutant',
       severity: 'error',
-      from: { path: '^src/contexts/orders/application/' },
+      from: { path: '^src/contexts/orders/application/.*[.]queries[.]ts$' },
       to: { path: '^src/contexts/orders/domain/' },
     },
   ])
