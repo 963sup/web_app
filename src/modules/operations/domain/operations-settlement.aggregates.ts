@@ -32,6 +32,7 @@ export function proposeSettlement(
     end < attendance.clockInAt ||
     attendance.organizationId !== compensation.organizationId ||
     attendance.accountId !== compensation.accountId ||
+    attendance.membershipRevision !== compensation.membershipRevision ||
     compensation.approval.status !== 'approved' ||
     compensation.effectiveFrom > attendance.clockInAt
   )

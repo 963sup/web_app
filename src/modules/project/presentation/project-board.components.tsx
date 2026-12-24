@@ -1,3 +1,14 @@
+import { Button } from '@/interfaces/shadcn/button'
+import { Input } from '@/interfaces/shadcn/input'
+import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/interfaces/shadcn/table'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
@@ -82,40 +93,43 @@ export function ProjectBoard({
               #{data.project.number} {data.project.title}
             </span>
             {data.project.closed && (
-              <span className="rounded bg-slate-800 px-2 py-0.5 text-xs font-normal text-slate-300">
+              <span className="rounded bg-muted px-2 py-0.5 text-xs font-normal text-foreground">
                 已關閉
               </span>
             )}
           </h1>
           {data.project.description && (
-            <p className="text-sm text-slate-400">{data.project.description}</p>
+            <p className="text-sm text-muted-foreground">{data.project.description}</p>
           )}
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex rounded border border-slate-700 text-xs">
-            <button
+          <div className="flex rounded border border-border text-xs">
+            <Button
+              type="button"
               onClick={() => setViewMode('board')}
               className={
                 viewMode === 'board'
-                  ? 'bg-slate-700 px-2.5 py-1 text-white'
-                  : 'px-2.5 py-1 text-slate-400 hover:text-white'
+                  ? 'bg-secondary px-2.5 py-1 text-foreground'
+                  : 'px-2.5 py-1 text-muted-foreground hover:text-foreground'
               }
             >
               看板
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
               onClick={() => setViewMode('table')}
               className={
                 viewMode === 'table'
-                  ? 'bg-slate-700 px-2.5 py-1 text-white'
-                  : 'px-2.5 py-1 text-slate-400 hover:text-white'
+                  ? 'bg-secondary px-2.5 py-1 text-foreground'
+                  : 'px-2.5 py-1 text-muted-foreground hover:text-foreground'
               }
             >
               表格
-            </button>
+            </Button>
           </div>
           {data.canWrite && (
-            <button
+            <Button
+              type="button"
               disabled={busy}
               onClick={() =>
                 void mutate({
@@ -123,16 +137,16 @@ export function ProjectBoard({
                   state: data.project.closed ? 'open' : 'closed',
                 })
               }
-              className="rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs hover:bg-slate-800"
+              className="rounded border border-border bg-card px-3 py-1.5 text-xs hover:bg-muted"
             >
               {data.project.closed ? '重新開啟專案' : '關閉專案'}
-            </button>
+            </Button>
           )}
         </div>
       </div>
 
       {data.canWrite && (
-        <div className="grid gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4 md:grid-cols-2">
+        <div className="grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-2">
           <form
             className="flex gap-2"
             onSubmit={(e) => {
@@ -142,19 +156,20 @@ export function ProjectBoard({
               form.reset()
             }}
           >
-            <input
+            <Input
               name="title"
               required
               maxLength={120}
               placeholder="新增草稿項目"
-              className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+              className="min-w-0 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
             />
-            <button
+            <Button
+              type="submit"
               disabled={busy}
-              className="rounded bg-white px-3 py-1.5 text-sm font-medium text-slate-950"
+              className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
             >
               加入
-            </button>
+            </Button>
           </form>
           <form
             className="flex flex-wrap gap-2"
@@ -176,25 +191,26 @@ export function ProjectBoard({
               form.reset()
             }}
           >
-            <input
+            <Input
               name="ref"
               required
               placeholder="連結議題（owner/repo#1）"
-              className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+              className="min-w-0 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
             />
-            <button
+            <Button
+              type="submit"
               disabled={busy}
-              className="rounded bg-slate-700 px-3 py-1.5 text-sm text-white hover:bg-slate-600"
+              className="rounded bg-secondary px-3 py-1.5 text-sm text-foreground hover:bg-accent"
             >
               連結議題
-            </button>
+            </Button>
           </form>
         </div>
       )}
 
       {data.canWrite && (
-        <details className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-xs">
-          <summary className="cursor-pointer font-medium text-slate-300">
+        <details className="rounded-xl border border-border bg-card/60 p-3 text-xs">
+          <summary className="cursor-pointer font-medium text-foreground">
             自訂欄位與週期 ({data.fields.length})
           </summary>
           <div className="mt-3 grid gap-3">
@@ -221,47 +237,50 @@ export function ProjectBoard({
                 form.reset()
               }}
             >
-              <input
+              <Input
                 name="name"
                 required
                 maxLength={60}
                 placeholder="欄位名稱（如 優先級 / 稽核週期）"
-                className="min-w-36 flex-1 rounded border border-slate-700 bg-slate-950 px-2.5 py-1"
+                className="min-w-36 flex-1 rounded border border-border bg-background px-2.5 py-1"
               />
-              <select
+              <NativeSelect
                 name="fieldKind"
                 defaultValue="single_select"
-                className="rounded border border-slate-700 bg-slate-950 px-2 py-1"
+                className="rounded border border-border bg-background px-2 py-1"
               >
-                <option value="single_select">單選</option>
-                <option value="iteration">週期 (Iteration)</option>
-                <option value="text">文字</option>
-                <option value="number">數字</option>
-                <option value="date">日期</option>
-              </select>
-              <input
+                <NativeSelectOption value="single_select">單選</NativeSelectOption>
+                <NativeSelectOption value="iteration">週期 (Iteration)</NativeSelectOption>
+                <NativeSelectOption value="text">文字</NativeSelectOption>
+                <NativeSelectOption value="number">數字</NativeSelectOption>
+                <NativeSelectOption value="date">日期</NativeSelectOption>
+              </NativeSelect>
+              <Input
                 name="options"
                 placeholder="單選初始選項（逗號分隔）"
-                className="min-w-36 flex-1 rounded border border-slate-700 bg-slate-950 px-2.5 py-1"
+                className="min-w-36 flex-1 rounded border border-border bg-background px-2.5 py-1"
               />
-              <button
+              <Button
+                type="submit"
                 disabled={busy}
-                className="rounded bg-slate-700 px-2.5 py-1 text-white hover:bg-slate-600"
+                className="rounded bg-secondary px-2.5 py-1 text-foreground hover:bg-accent"
               >
                 新增欄位
-              </button>
+              </Button>
             </form>
 
             {data.fields.map((field) => (
               <div
                 key={field.id}
-                className="grid gap-1.5 rounded border border-slate-800 bg-slate-950/60 p-2.5"
+                className="grid gap-1.5 rounded border border-border bg-background/60 p-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-slate-200">
-                    {field.name} <span className="font-normal text-slate-500">({field.kind})</span>
+                  <span className="font-medium text-foreground">
+                    {field.name}{' '}
+                    <span className="font-normal text-muted-foreground">({field.kind})</span>
                   </span>
-                  <button
+                  <Button
+                    type="button"
                     disabled={busy}
                     onClick={() =>
                       void mutate({ action: 'delete', fieldId: field.id }, 'projectField')
@@ -269,7 +288,7 @@ export function ProjectBoard({
                     className="text-rose-300 hover:underline"
                   >
                     刪除
-                  </button>
+                  </Button>
                 </div>
                 {field.kind === 'iteration' && (
                   <form
@@ -290,33 +309,34 @@ export function ProjectBoard({
                       form.reset()
                     }}
                   >
-                    <input
+                    <Input
                       name="iterationTitle"
                       required
                       placeholder="週期名稱（如 Sprint 1）"
-                      className="min-w-28 flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-1"
+                      className="min-w-28 flex-1 rounded border border-border bg-card px-2 py-1"
                     />
-                    <input
+                    <Input
                       name="startDate"
                       type="date"
                       required
-                      className="rounded border border-slate-700 bg-slate-900 px-2 py-1"
+                      className="rounded border border-border bg-card px-2 py-1"
                     />
-                    <input
+                    <Input
                       name="durationDays"
                       type="number"
                       min={1}
                       max={365}
                       defaultValue={14}
                       required
-                      className="w-20 rounded border border-slate-700 bg-slate-900 px-2 py-1"
+                      className="w-20 rounded border border-border bg-card px-2 py-1"
                     />
-                    <button
+                    <Button
+                      type="submit"
                       disabled={busy}
-                      className="rounded bg-slate-700 px-2 py-1 text-white hover:bg-slate-600"
+                      className="rounded bg-secondary px-2 py-1 text-foreground hover:bg-accent"
                     >
                       新增週期
-                    </button>
+                    </Button>
                   </form>
                 )}
                 {field.kind === 'single_select' && (
@@ -336,18 +356,19 @@ export function ProjectBoard({
                       form.reset()
                     }}
                   >
-                    <input
+                    <Input
                       name="optionName"
                       required
                       placeholder="新增選項"
-                      className="min-w-28 flex-1 rounded border border-slate-700 bg-slate-900 px-2 py-1"
+                      className="min-w-28 flex-1 rounded border border-border bg-card px-2 py-1"
                     />
-                    <button
+                    <Button
+                      type="submit"
                       disabled={busy}
-                      className="rounded bg-slate-700 px-2 py-1 text-white hover:bg-slate-600"
+                      className="rounded bg-secondary px-2 py-1 text-foreground hover:bg-accent"
                     >
                       加入選項
-                    </button>
+                    </Button>
                   </form>
                 )}
               </div>
@@ -363,15 +384,15 @@ export function ProjectBoard({
           {columns.map((col) => (
             <section
               key={col.key}
-              className="grid content-start gap-2 rounded-xl border border-slate-800 bg-slate-900/60 p-3"
+              className="grid content-start gap-2 rounded-xl border border-border bg-card/60 p-3"
             >
-              <h2 className="text-sm font-semibold text-slate-300">{col.label}</h2>
+              <h2 className="text-sm font-semibold text-foreground">{col.label}</h2>
               {data.items
                 .filter((item) => item.status === col.key)
                 .map((item) => (
                   <div
                     key={item.id}
-                    className="grid gap-2 rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm"
+                    className="grid gap-2 rounded-lg border border-border bg-card p-3 text-sm"
                   >
                     {item.issueRef && !item.redacted ? (
                       <Link
@@ -387,16 +408,18 @@ export function ProjectBoard({
                         {item.title}
                       </Link>
                     ) : (
-                      <span className={item.redacted ? 'italic text-slate-500' : 'font-medium'}>
+                      <span
+                        className={item.redacted ? 'italic text-muted-foreground' : 'font-medium'}
+                      >
                         {item.title}
                       </span>
                     )}
                     {!item.redacted && data.fields.length > 0 && (
-                      <div className="flex flex-wrap gap-1 text-xs text-slate-400">
+                      <div className="flex flex-wrap gap-1 text-xs text-muted-foreground">
                         {data.fields.map((field) => {
                           if (!Object.hasOwn(item.fieldValues, field.id)) return null
                           return (
-                            <span key={field.id} className="rounded bg-slate-800 px-1.5 py-0.5">
+                            <span key={field.id} className="rounded bg-muted px-1.5 py-0.5">
                               {field.name}: {formatFieldDisplay(field, item.fieldValues[field.id])}
                             </span>
                           )
@@ -408,7 +431,8 @@ export function ProjectBoard({
                         {columns
                           .filter((c) => c.key !== col.key)
                           .map((target) => (
-                            <button
+                            <Button
+                              type="button"
                               key={target.key}
                               disabled={busy}
                               onClick={() =>
@@ -418,18 +442,19 @@ export function ProjectBoard({
                                   status: target.key,
                                 })
                               }
-                              className="rounded bg-slate-800 px-2 py-1 hover:bg-slate-700"
+                              className="rounded bg-muted px-2 py-1 hover:bg-secondary"
                             >
                               → {target.label.split(' ')[0]}
-                            </button>
+                            </Button>
                           ))}
-                        <button
+                        <Button
+                          type="button"
                           disabled={busy}
                           onClick={() => void mutate({ action: 'removeItem', itemId: item.id })}
-                          className="rounded bg-slate-800 px-2 py-1 text-rose-300 hover:bg-slate-700"
+                          className="rounded bg-muted px-2 py-1 text-rose-300 hover:bg-secondary"
                         >
                           移除
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -438,37 +463,37 @@ export function ProjectBoard({
           ))}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 text-slate-400">
-              <tr>
-                <th className="px-3 py-2">項目</th>
-                <th className="px-3 py-2">狀態</th>
+        <div className="overflow-x-auto rounded-xl border border-border bg-card/60">
+          <Table className="w-full text-left text-xs">
+            <TableHeader className="border-b border-border text-muted-foreground">
+              <TableRow>
+                <TableHead className="px-3 py-2">項目</TableHead>
+                <TableHead className="px-3 py-2">狀態</TableHead>
                 {data.fields.map((f) => (
-                  <th key={f.id} className="px-3 py-2">
+                  <TableHead key={f.id} className="px-3 py-2">
                     {f.name}
-                  </th>
+                  </TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800">
+              </TableRow>
+            </TableHeader>
+            <TableBody className="divide-y divide-slate-800">
               {data.items.map((item) => (
-                <tr key={item.id}>
-                  <td className="px-3 py-2 font-medium">
+                <TableRow key={item.id}>
+                  <TableCell className="px-3 py-2 font-medium">
                     {item.redacted ? (
-                      <span className="italic text-slate-500">{item.title}</span>
+                      <span className="italic text-muted-foreground">{item.title}</span>
                     ) : (
                       item.title
                     )}
-                  </td>
-                  <td className="px-3 py-2 text-slate-300">{item.status}</td>
+                  </TableCell>
+                  <TableCell className="px-3 py-2 text-foreground">{item.status}</TableCell>
                   {data.fields.map((field) => (
-                    <td key={field.id} className="px-3 py-2">
+                    <TableCell key={field.id} className="px-3 py-2">
                       {item.redacted ? (
-                        <span className="text-slate-600">—</span>
+                        <span className="text-muted-foreground">—</span>
                       ) : data.canWrite &&
                         (field.kind === 'single_select' || field.kind === 'iteration') ? (
-                        <select
+                        <NativeSelect
                           disabled={busy}
                           value={String(item.fieldValues[field.id] ?? '')}
                           onChange={(e) =>
@@ -479,32 +504,32 @@ export function ProjectBoard({
                               value: e.target.value || null,
                             })
                           }
-                          className="rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5"
+                          className="rounded border border-border bg-background px-1.5 py-0.5"
                         >
-                          <option value="">—</option>
+                          <NativeSelectOption value="">—</NativeSelectOption>
                           {field.kind === 'single_select'
                             ? field.options.map((opt) => (
-                                <option key={opt.id} value={opt.id}>
+                                <NativeSelectOption key={opt.id} value={opt.id}>
                                   {opt.name}
-                                </option>
+                                </NativeSelectOption>
                               ))
                             : field.iterations.map((cy) => (
-                                <option key={cy.id} value={cy.id}>
+                                <NativeSelectOption key={cy.id} value={cy.id}>
                                   {cy.title}
-                                </option>
+                                </NativeSelectOption>
                               ))}
-                        </select>
+                        </NativeSelect>
                       ) : (
-                        <span className="text-slate-300">
+                        <span className="text-foreground">
                           {formatFieldDisplay(field, item.fieldValues[field.id])}
                         </span>
                       )}
-                    </td>
+                    </TableCell>
                   ))}
-                </tr>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
     </>

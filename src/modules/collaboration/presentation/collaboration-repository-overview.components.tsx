@@ -1,3 +1,6 @@
+import { Button } from '@/interfaces/shadcn/button'
+import { Input } from '@/interfaces/shadcn/input'
+import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
@@ -48,13 +51,14 @@ export function CollaborationRepositoryOverview({
 
   return (
     <div className="grid gap-4">
-      <section className="grid gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+      <section className="grid gap-3 rounded-xl border border-border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>
             權限：{data.permission} · 可見度：{data.visibility}
           </span>
           {data.canAdmin && data.ownerKind === 'organization' && data.affiliated && (
-            <button
+            <Button
+              type="button"
               disabled={busy}
               onClick={() =>
                 void act({
@@ -62,13 +66,13 @@ export function CollaborationRepositoryOverview({
                   target: data.visibility === 'internal' ? 'private' : 'internal',
                 })
               }
-              className="rounded border border-slate-700 px-2.5 py-1 text-slate-200 hover:bg-slate-800"
+              className="rounded border border-border px-2.5 py-1 text-foreground hover:bg-muted"
             >
               切換為 {data.visibility === 'internal' ? 'private' : 'internal'}
-            </button>
+            </Button>
           )}
         </div>
-        <p className="text-sm text-slate-200">{data.description || '尚無簡介。'}</p>
+        <p className="text-sm text-foreground">{data.description || '尚無簡介。'}</p>
         {data.canWrite && (
           <form
             className="flex gap-2"
@@ -77,18 +81,19 @@ export function CollaborationRepositoryOverview({
               void act({ action: 'edit', description: formValue(e.currentTarget, 'description') })
             }}
           >
-            <input
+            <Input
               name="description"
               defaultValue={data.description}
               placeholder="更新儲存庫簡介"
-              className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+              className="min-w-0 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
             />
-            <button
+            <Button
+              type="submit"
               disabled={busy}
-              className="rounded bg-white px-3 py-1.5 text-sm font-medium text-slate-950"
+              className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
             >
               儲存
-            </button>
+            </Button>
           </form>
         )}
       </section>
@@ -96,18 +101,19 @@ export function CollaborationRepositoryOverview({
       {note && <p className="text-sm text-amber-300">{note}</p>}
 
       {data.canAdmin && (
-        <section className="grid gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
+        <section className="grid gap-3 rounded-xl border border-border bg-card p-4">
           <h2 className="font-semibold">協作權限授權</h2>
           <div className="grid gap-2 text-sm">
             {data.grants.map((g) => (
               <div
                 key={g.type + ':' + g.target}
-                className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950 px-3 py-2"
+                className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2"
               >
                 <span>
                   {g.type} · {g.label} ({g.level})
                 </span>
-                <button
+                <Button
+                  type="button"
                   disabled={busy}
                   onClick={() =>
                     void act({
@@ -123,10 +129,10 @@ export function CollaborationRepositoryOverview({
                   className="text-xs text-rose-300 hover:underline"
                 >
                   移除
-                </button>
+                </Button>
               </div>
             ))}
-            {!data.grants.length && <p className="text-sm text-slate-500">尚無額外授權。</p>}
+            {!data.grants.length && <p className="text-sm text-muted-foreground">尚無額外授權。</p>}
           </div>
           <form
             className="flex flex-wrap gap-2"
@@ -141,33 +147,38 @@ export function CollaborationRepositoryOverview({
               form.reset()
             }}
           >
-            <select
+            <NativeSelect
               name="grantType"
-              className="rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm"
+              className="rounded border border-border bg-background px-2 py-1.5 text-sm"
             >
-              <option value="grant">個人（@handle 或 UUID）</option>
-              {data.ownerKind === 'organization' && <option value="team">組織團隊</option>}
-              {data.affiliated && <option value="enterpriseTeam">企業團隊</option>}
-            </select>
-            <input
+              <NativeSelectOption value="grant">個人（@handle 或 UUID）</NativeSelectOption>
+              {data.ownerKind === 'organization' && (
+                <NativeSelectOption value="team">組織團隊</NativeSelectOption>
+              )}
+              {data.affiliated && (
+                <NativeSelectOption value="enterpriseTeam">企業團隊</NativeSelectOption>
+              )}
+            </NativeSelect>
+            <Input
               name="target"
               required
               placeholder="@handle / UUID / 團隊 slug"
-              className="min-w-44 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+              className="min-w-44 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
             />
-            <select
+            <NativeSelect
               name="level"
-              className="rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm"
+              className="rounded border border-border bg-background px-2 py-1.5 text-sm"
             >
-              <option value="read">read</option>
-              <option value="write">write</option>
-            </select>
-            <button
+              <NativeSelectOption value="read">read</NativeSelectOption>
+              <NativeSelectOption value="write">write</NativeSelectOption>
+            </NativeSelect>
+            <Button
+              type="submit"
               disabled={busy}
-              className="rounded bg-white px-3 py-1.5 text-sm font-medium text-slate-950"
+              className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
             >
               授權
-            </button>
+            </Button>
           </form>
         </section>
       )}
@@ -189,7 +200,7 @@ export function CollaborationOwnerReposSection({
   onCreate: (repo: string) => void
 }) {
   return (
-    <section className="grid gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <section className="grid gap-3 rounded-xl border border-border bg-card p-4">
       <h2 className="font-semibold">儲存庫 Repositories</h2>
       <div className="grid gap-2">
         {repos.map((r) => (
@@ -197,15 +208,15 @@ export function CollaborationOwnerReposSection({
             key={r.name}
             to="/$owner/$repo"
             params={{ owner: ownerSlug, repo: r.name }}
-            className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-sm hover:border-slate-600"
+            className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm hover:border-input"
           >
             <span className="font-medium text-sky-300">
               {ownerSlug}/{r.name}
             </span>
-            <span className="text-xs text-slate-400">{r.permission}</span>
+            <span className="text-xs text-muted-foreground">{r.permission}</span>
           </Link>
         ))}
-        {!repos.length && <p className="text-sm text-slate-500">尚無儲存庫。</p>}
+        {!repos.length && <p className="text-sm text-muted-foreground">尚無儲存庫。</p>}
       </div>
       {canCreate && (
         <form
@@ -217,18 +228,19 @@ export function CollaborationOwnerReposSection({
             form.reset()
           }}
         >
-          <input
+          <Input
             name="repo"
             required
             placeholder="新儲存庫名稱（如 core-api）"
-            className="min-w-44 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+            className="min-w-44 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
           />
-          <button
+          <Button
+            type="submit"
             disabled={busy}
-            className="rounded bg-white px-3 py-1.5 text-sm font-medium text-slate-950"
+            className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
           >
             建立儲存庫
-          </button>
+          </Button>
         </form>
       )}
     </section>

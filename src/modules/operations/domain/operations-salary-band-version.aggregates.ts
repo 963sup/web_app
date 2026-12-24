@@ -3,15 +3,26 @@ import type { SalaryBand } from './operations-salary-band.aggregates'
 import { decideApproval, requestApproval } from './operations-approval.value-objects'
 import type { Approval } from './operations-approval.value-objects'
 
-export type SalaryBandVersion = Readonly<{ id: string; band: SalaryBand; approval: Approval }>
+export type SalaryBandVersion = Readonly<{
+  id: string
+  baseVersionId: string | null
+  band: SalaryBand
+  approval: Approval
+}>
 export function proposeSalaryBand(
   id: string,
-  band: SalaryBand,
+  band: Omit<SalaryBand, 'versionId'>,
+  baseVersionId: string | null,
   actor: string,
   at: number,
 ): SalaryBandVersion {
   if (!id.trim()) throw Error('Invalid band version')
-  return { id, band: salaryBand(band), approval: requestApproval(actor, at) }
+  return {
+    id,
+    baseVersionId,
+    band: salaryBand({ ...band, versionId: id }),
+    approval: requestApproval(actor, at),
+  }
 }
 export function decideSalaryBand(
   value: SalaryBandVersion,

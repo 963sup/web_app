@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { allowed, validateUsage } from '../architecture.config.mjs'
+import { allowed, shadcnControlRule, validateUsage } from '../architecture.config.mjs'
 
 for (const root of ['src', 'tests']) {
   for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
@@ -41,4 +41,20 @@ if (!process.exitCode) {
       }
     }
   }
+}
+
+if (!process.exitCode && !process.argv.includes('--write-docs')) {
+  const run = spawnSync(
+    'ast-grep',
+    [
+      'scan',
+      '--inline-rules',
+      JSON.stringify(shadcnControlRule),
+      'src/interfaces/routes',
+      'src/modules',
+    ],
+    { stdio: 'inherit' },
+  )
+  if (run.error) throw run.error
+  if (run.status !== 0) process.exitCode = 1
 }

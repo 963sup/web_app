@@ -18,7 +18,7 @@ export function wallets(db: Database, tx: Transaction): WalletStore {
         typeof row.owner !== 'object'
       )
         throw Error('Invalid wallet snapshot')
-      return restoreWallet(id, row.owner as WalletOwner, row.balance)
+      return restoreWallet(id, row.owner as WalletOwner, row.balance, row.budgets)
     },
     async loadTransaction(id) {
       const row = (await tx.get(transactions.doc(id))).data()
@@ -27,13 +27,14 @@ export function wallets(db: Database, tx: Transaction): WalletStore {
         row.id !== id ||
         typeof row.to !== 'string' ||
         typeof row.amount !== 'number' ||
+        typeof row.actorAccountId !== 'string' ||
+        !row.actorAccountId.trim() ||
+        (row.budgetId !== undefined &&
+          (row.kind !== 'transfer' || typeof row.budgetId !== 'string' || !row.budgetId.trim())) ||
         (row.kind !== 'issuance' && row.kind !== 'transfer') ||
         (row.kind === 'transfer'
           ? typeof row.from !== 'string' || row.from === row.to
-          : row.from !== undefined ||
-            row.to !== 'platform' ||
-            typeof row.actorAccountId !== 'string' ||
-            !row.actorAccountId.trim())
+          : row.from !== undefined || row.to !== 'platform')
       )
         throw Error('Invalid transaction snapshot')
       return {
@@ -41,9 +42,13 @@ export function wallets(db: Database, tx: Transaction): WalletStore {
         kind: row.kind,
         to: row.to,
         amount: positiveContribution(row.amount),
+        actorAccountId: row.actorAccountId,
         ...(row.kind === 'transfer'
-          ? { from: row.from as string }
-          : { actorAccountId: row.actorAccountId as string }),
+          ? {
+              from: row.from as string,
+              ...(row.budgetId === undefined ? {} : { budgetId: row.budgetId as string }),
+            }
+          : {}),
       }
     },
     create(wallet) {

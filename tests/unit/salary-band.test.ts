@@ -10,7 +10,7 @@ test('salary bands are unique per organization and level, owner-only and validat
     load: (org, level) => Promise.resolve(rows.get(org + ':' + level) ?? null),
     list: (org) => Promise.resolve([...rows.values()].filter((b) => b.organizationId === org)),
     save: (band) => {
-      rows.set(band.organizationId + ':' + band.level, band)
+      rows.set(band.organizationId + ':' + band.jobGradeId, band)
     },
   }
   const access: OrganizationAccess = {
@@ -22,7 +22,14 @@ test('salary bands are unique per organization and level, owner-only and validat
     teams: () => Promise.resolve([]),
     team: () => Promise.resolve(null),
   }
-  const band = { organizationId: 'ACME', level: ' L1 ', minimum: 10, midpoint: 20, maximum: 30 }
+  const band = {
+    organizationId: 'ACME',
+    jobGradeId: ' L1 ',
+    versionId: 'v1',
+    minimum: 10,
+    midpoint: 20,
+    maximum: 30,
+  }
   const run = (actor: string, action: string, patch = {}) =>
     manageSalaryBand(store, access, actor, { ...band, action, ...patch })
   await expect(run('member', 'set')).rejects.toThrow('Denied')
@@ -31,6 +38,13 @@ test('salary bands are unique per organization and level, owner-only and validat
   expect(await run('acme', 'get')).toEqual({ band: null })
   await expect(run('acme', 'set')).rejects.toThrow('Use salary band approval')
   expect(rows.size).toBe(0)
-  store.save({ organizationId: 'acme', level: 'L1', minimum: 10, midpoint: 20, maximum: 30 })
+  store.save({
+    organizationId: 'acme',
+    jobGradeId: 'L1',
+    versionId: 'v1',
+    minimum: 10,
+    midpoint: 20,
+    maximum: 30,
+  })
   expect(await run('acme', 'list')).toEqual({ bands: [...rows.values()] })
 })

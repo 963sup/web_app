@@ -1,3 +1,7 @@
+import { Button } from '@/interfaces/shadcn/button'
+import { Input } from '@/interfaces/shadcn/input'
+import { Label } from '@/interfaces/shadcn/label'
+import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 
@@ -21,10 +25,10 @@ const actions: Record<string, { label: string; fields: ReadonlyArray<Field> }> =
   proposeSalaryBand: {
     label: '申請薪資帶',
     fields: [
-      ['level', '職級代碼'],
-      ['minimum', '下限', 'number'],
-      ['midpoint', '中點', 'number'],
-      ['maximum', '上限', 'number'],
+      ['jobGradeId', '職級 ID'],
+      ['minimum', '每小時下限', 'number'],
+      ['midpoint', '每小時中點', 'number'],
+      ['maximum', '每小時上限', 'number'],
     ],
   },
   decideSalaryBand: {
@@ -39,7 +43,6 @@ const actions: Record<string, { label: string; fields: ReadonlyArray<Field> }> =
     fields: [
       ['accountId', '帳號 ID'],
       ['jobGradeId', '職級 ID'],
-      ['code', '職級代碼'],
       ['rate', '每小時 Contribution', 'number'],
       ['effectiveFrom', '生效時間', 'datetime-local'],
     ],
@@ -114,11 +117,11 @@ export function OperationsWorkforce({
     }
   }
   return (
-    <section className="space-y-3 rounded border border-slate-700 p-4">
+    <section className="space-y-3 rounded border border-border p-4">
       <h2 className="text-lg font-semibold">人力與薪酬</h2>
-      <label className="block">
+      <Label className="block">
         操作{' '}
-        <select
+        <NativeSelect
           disabled={busy}
           value={selected[0]}
           onChange={(event) => {
@@ -127,38 +130,38 @@ export function OperationsWorkforce({
           }}
         >
           {available.map(([key, config]) => (
-            <option key={key} value={key}>
+            <NativeSelectOption key={key} value={key}>
               {config.label}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-      </label>
+        </NativeSelect>
+      </Label>
       <form key={selected[0]} className="space-y-2" onSubmit={(event) => void submit(event)}>
         {selected[1].fields.map(([name, label, type]) => (
-          <label key={name} className="block">
+          <Label key={name} className="block">
             {label}
-            <input
-              className="ml-2 rounded border border-slate-600 bg-transparent p-1"
+            <Input
+              className="ml-2 rounded border border-input bg-transparent p-1"
               name={name}
               type={type ?? 'text'}
               min={type === 'number' ? 0 : undefined}
               required
               disabled={busy}
             />
-          </label>
+          </Label>
         ))}
         {selected[0].startsWith('decide') && (
-          <label>
+          <Label>
             決定{' '}
-            <select name="status" disabled={busy}>
-              <option value="approved">核准</option>
-              <option value="rejected">駁回</option>
-            </select>
-          </label>
+            <NativeSelect name="status" disabled={busy}>
+              <NativeSelectOption value="approved">核准</NativeSelectOption>
+              <NativeSelectOption value="rejected">駁回</NativeSelectOption>
+            </NativeSelect>
+          </Label>
         )}
-        <button className="rounded bg-slate-700 px-3 py-2" disabled={busy} type="submit">
+        <Button className="rounded bg-secondary px-3 py-2" disabled={busy} type="submit">
           {busy ? '處理中' : '執行'}
-        </button>
+        </Button>
       </form>
       {error && <p role="alert">{error}</p>}
       {result && (

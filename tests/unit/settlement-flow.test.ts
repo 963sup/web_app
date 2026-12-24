@@ -27,13 +27,21 @@ it('settles completed attendance, rejects premature payment, and pays only once'
     rank: 1,
     description: '',
   })
-  const band = { organizationId: 'o', level: 'G1', minimum: 100, midpoint: 150, maximum: 200 }
+  const band = {
+    organizationId: 'o',
+    jobGradeId: 'g',
+    versionId: 'v1',
+    minimum: 100,
+    midpoint: 150,
+    maximum: 200,
+  }
   const compensation = decideCompensation(
     proposeCompensation(
       {
         id: 'c',
         organizationId: 'o',
         accountId: 'a',
+        membershipRevision: 'm1',
         jobGradeId: 'g',
         rate: 150,
         effectiveFrom: 10,
@@ -48,9 +56,10 @@ it('settles completed attendance, rejects premature payment, and pays only once'
     1,
     'ok',
   )
-  const attendance = clockOut(clockIn('at', 'o', 'a', 's', 'r', 10), 28800010)
+  const attendance = clockOut(clockIn('at', 'o', 'a', 's', 'r', 10, 'm1'), 28800010)
   const source: CompensationStore = {
     grade: () => Promise.resolve(grade),
+    gradeByCode: () => Promise.resolve(grade),
     createGrade: () => {},
     load: () => Promise.resolve(compensation),
     create: () => {},

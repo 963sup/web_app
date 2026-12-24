@@ -23,7 +23,7 @@ test('organization workforce uses existing transport and hides owner actions fro
     expect(operation).toEqual({
       action: 'proposeSalaryBand',
       organizationId: 'studio',
-      level: 'L1',
+      jobGradeId: 'grade-1',
       minimum: 10,
       midpoint: 20,
       maximum: 30,
@@ -32,7 +32,7 @@ test('organization workforce uses existing transport and hides owner actions fro
   })
   await page.goto('/studio')
   await page.getByLabel('操作').selectOption('proposeSalaryBand')
-  await page.getByLabel('職級代碼').fill('L1')
+  await page.getByLabel('職級 ID').fill('grade-1')
   await page.getByLabel('下限').fill('10')
   await page.getByLabel('中點').fill('20')
   await page.getByLabel('上限').fill('30')

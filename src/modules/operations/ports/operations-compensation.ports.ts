@@ -3,7 +3,8 @@ import type { Compensation } from '../domain/operations-compensation.aggregates'
 import type { Attendance } from '../domain/operations-attendance.aggregates'
 
 export type CompensationStore = {
-  grade: (organizationId: string, code: string) => Promise<JobGrade | null>
+  gradeByCode: (organizationId: string, code: string) => Promise<JobGrade | null>
+  grade: (organizationId: string, id: string) => Promise<JobGrade | null>
   createGrade: (grade: JobGrade) => void
   load: (id: string) => Promise<Compensation | null>
   create: (value: Compensation) => void
@@ -15,5 +16,6 @@ export type CompensationAuthorization = (request: {
   actorAccountId: string
   organizationId: string
   accountId?: string
+  membershipRevision?: string
   action: 'grade' | 'propose' | 'decide'
 }) => Promise<boolean>

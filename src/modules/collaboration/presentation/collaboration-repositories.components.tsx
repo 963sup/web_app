@@ -1,3 +1,6 @@
+import { Button } from '@/interfaces/shadcn/button'
+import { Input } from '@/interfaces/shadcn/input'
+import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { useState } from 'react'
 
 type Entry = { owner: string; name: string; permission: 'admin' | 'write' | 'read' }
@@ -69,10 +72,14 @@ export function Repositories({ org, user, owner, post }: Props) {
     }
   }
   return (
-    <fieldset disabled={busy} className="grid min-w-0 gap-2 border-b border-slate-600 pb-3">
+    <fieldset disabled={busy} className="grid min-w-0 gap-2 border-b border-input pb-3">
       <div className="flex flex-wrap gap-2">
-        <button onClick={() => run('list')}>{org ? org + ' 的儲存庫' : '個人儲存庫'}</button>
-        <button onClick={() => run('shared')}>直接分享給我</button>
+        <Button type="button" onClick={() => run('list')}>
+          {org ? org + ' 的儲存庫' : '個人儲存庫'}
+        </Button>
+        <Button type="button" onClick={() => run('shared')}>
+          直接分享給我
+        </Button>
       </div>
       {mode === 'list' && (!org || owner) && (
         <form
@@ -82,16 +89,20 @@ export function Repositories({ org, user, owner, post }: Props) {
             void run('create', scope, field(e.currentTarget, 'name'))
           }}
         >
-          <input required maxLength={100} name="name" placeholder="儲存庫名稱" />
-          <button>建立私人儲存庫</button>
+          <Input required maxLength={100} name="name" placeholder="儲存庫名稱" />
+          <Button type="submit">建立私人儲存庫</Button>
         </form>
       )}
       {(mode === 'list' || mode === 'shared') &&
         (entries.length ? (
           entries.map((r) => (
-            <button key={r.owner + '/' + r.name} onClick={() => run('view', r.owner, r.name)}>
+            <Button
+              type="button"
+              key={r.owner + '/' + r.name}
+              onClick={() => run('view', r.owner, r.name)}
+            >
               {r.owner.split(':')[1]} / {r.name} · {levels[r.permission]}
-            </button>
+            </Button>
           ))
         ) : (
           <small>尚無儲存庫</small>
@@ -117,19 +128,20 @@ export function Repositories({ org, user, owner, post }: Props) {
                 })
               }}
             >
-              <input
+              <Input
                 maxLength={500}
                 name="description"
                 aria-label="儲存庫說明"
                 defaultValue={detail.description}
               />
-              <button>儲存說明</button>
+              <Button type="submit">儲存說明</Button>
             </form>
           )}
           {detail.permission === 'admin' && (
             <>
               {detail.affiliated && (
-                <button
+                <Button
+                  type="button"
                   onClick={() => {
                     const target = detail.visibility === 'internal' ? 'private' : 'internal'
                     if (
@@ -140,7 +152,7 @@ export function Repositories({ org, user, owner, post }: Props) {
                   }}
                 >
                   {detail.visibility === 'internal' ? '改為私人' : '開放企業內部讀取'}
-                </button>
+                </Button>
               )}
               <form
                 className="grid gap-2"
@@ -153,25 +165,28 @@ export function Repositories({ org, user, owner, post }: Props) {
                   })
                 }}
               >
-                <select name="action" aria-label="授權對象" className="bg-slate-800 p-2">
-                  {detail.affiliated && <option value="enterpriseTeam">企業團隊代號</option>}
-                  <option value="grant">帳號 ID（可授權組織外人員）</option>
-                  {detail.owner.startsWith('organization:') && (
-                    <option value="team">同組織團隊代號</option>
+                <NativeSelect name="action" aria-label="授權對象" className="bg-muted p-2">
+                  {detail.affiliated && (
+                    <NativeSelectOption value="enterpriseTeam">企業團隊代號</NativeSelectOption>
                   )}
-                </select>
-                <input name="target" required placeholder="帳號 ID 或團隊代號" />
-                <select name="level" aria-label="權限" className="bg-slate-800 p-2">
-                  <option value="read">讀取</option>
-                  <option value="write">寫入</option>
-                </select>
-                <button>新增或更新授權</button>
+                  <NativeSelectOption value="grant">帳號 ID（可授權組織外人員）</NativeSelectOption>
+                  {detail.owner.startsWith('organization:') && (
+                    <NativeSelectOption value="team">同組織團隊代號</NativeSelectOption>
+                  )}
+                </NativeSelect>
+                <Input name="target" required placeholder="帳號 ID 或團隊代號" />
+                <NativeSelect name="level" aria-label="權限" className="bg-muted p-2">
+                  <NativeSelectOption value="read">讀取</NativeSelectOption>
+                  <NativeSelectOption value="write">寫入</NativeSelectOption>
+                </NativeSelect>
+                <Button type="submit">新增或更新授權</Button>
               </form>
               {grants.map((g) => (
                 <div key={g.type + g.target}>
                   {g.type === 'user' ? '協作者' : relationships[g.type]} · {g.target} ·{' '}
                   {levels[g.level]}{' '}
-                  <button
+                  <Button
+                    type="button"
                     onClick={() =>
                       run(
                         g.type === 'enterprise'
@@ -188,7 +203,7 @@ export function Repositories({ org, user, owner, post }: Props) {
                     }
                   >
                     撤銷授權
-                  </button>
+                  </Button>
                 </div>
               ))}
             </>

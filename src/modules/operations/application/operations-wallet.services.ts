@@ -1,6 +1,11 @@
-import { createWallet, walletId } from '../domain/operations-wallet.aggregates'
+import {
+  allocateBudget,
+  closeBudget,
+  createWallet,
+  walletId,
+} from '../domain/operations-wallet.aggregates'
 import { issue, transfer } from '../domain/operations-transaction.aggregates'
-import type { WalletOwner } from '../domain/operations-wallet.aggregates'
+import type { BudgetTarget, WalletOwner } from '../domain/operations-wallet.aggregates'
 import type { WalletAuthorization, WalletStore } from '../ports/operations-wallet.ports'
 
 export function walletOperations(store: WalletStore, authorize: WalletAuthorization) {
@@ -51,16 +56,67 @@ export function walletOperations(store: WalletStore, authorize: WalletAuthorizat
       else store.create(result.target)
       return result.transaction
     },
-    async transfer(id: string, sourceOwner: WalletOwner, targetOwner: WalletOwner, amount: number) {
+    async allocate(
+      owner: WalletOwner,
+      id: string,
+      target: BudgetTarget,
+      amount: number,
+      actorAccountId: string,
+    ) {
       validateId(id)
-      if (!(await authorize({ action: 'transfer', owner: sourceOwner, target: targetOwner })))
+      if (
+        !actorAccountId.trim() ||
+        !(await authorize({ action: 'allocate', owner, actorAccountId, budgetTarget: target }))
+      )
         throw Error('Denied')
+      const wallet = await requireWallet(owner)
+      const next = allocateBudget(wallet, id, target, amount, actorAccountId)
+      store.save(next)
+      return next
+    },
+    async close(owner: WalletOwner, id: string, actorAccountId: string) {
+      const wallet = await requireWallet(owner)
+      const budget = wallet.budgets.find((b) => b.id === id)
+      if (
+        !budget ||
+        !actorAccountId.trim() ||
+        !(await authorize({ action: 'close', owner, actorAccountId, budgetTarget: budget.target }))
+      )
+        throw Error('Denied')
+      const next = closeBudget(wallet, id, actorAccountId)
+      store.save(next)
+      return next
+    },
+    async transfer(
+      id: string,
+      sourceOwner: WalletOwner,
+      targetOwner: WalletOwner,
+      amount: number,
+      actorAccountId: string,
+      budgetId?: string,
+    ) {
+      validateId(id)
       const source = await requireWallet(sourceOwner)
+      const budgetTarget = source.budgets.find((b) => b.id === budgetId)?.target
+      if (
+        !actorAccountId.trim() ||
+        !(await authorize({
+          action: 'transfer',
+          owner: sourceOwner,
+          target: targetOwner,
+          actorAccountId,
+          budgetId,
+          budgetTarget,
+        }))
+      )
+        throw Error('Denied')
       const target = await requireWallet(targetOwner)
       const prior = await store.loadTransaction(id)
       if (prior) {
         if (
           prior.kind !== 'transfer' ||
+          prior.actorAccountId !== actorAccountId ||
+          prior.budgetId !== budgetId ||
           prior.from !== source.id ||
           prior.to !== target.id ||
           prior.amount !== amount
@@ -68,7 +124,7 @@ export function walletOperations(store: WalletStore, authorize: WalletAuthorizat
           throw Error('Transaction id conflict')
         return prior
       }
-      const result = transfer(id, source, target, amount)
+      const result = transfer(id, source, target, amount, actorAccountId, budgetId)
       store.record(result.transaction)
       store.save(result.source)
       store.save(result.target)

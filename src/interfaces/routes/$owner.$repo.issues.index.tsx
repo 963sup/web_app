@@ -19,7 +19,7 @@ function IssuesListPage() {
     callWorkspace<MilestoneListView>({ op: 'milestone', owner, repo, action: 'list' }),
   )
 
-  if (loading) return <p className="text-sm text-slate-400">載入中…</p>
+  if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
   if (error || !data)
     return (
       <p

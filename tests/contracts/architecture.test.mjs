@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 import {
   allowed,
   guidance,
+  shadcnControlRule,
   suites,
   validateRegistry,
   validateUsage,
@@ -113,6 +114,7 @@ await test('paths and ownership fail closed', () => {
     'src/interfaces/components/shell.tsx',
     'src/interfaces/hooks/use-items.ts',
     'src/interfaces/components/ui/button.tsx',
+    'src/interfaces/shadcn/nested/button.tsx',
     'src/shared/helpers/date.ts',
     'tests/contracts/missing.test.mjs',
     'tests/e2e/home.test.ts',
@@ -177,6 +179,8 @@ await test('paths and ownership fail closed', () => {
     'tests/unit/orders/place.test.ts',
     'src/modules/orders/AGENTS.md',
     'src/interfaces/routes/-shell.tsx',
+    'src/interfaces/shadcn/button.tsx',
+    'src/interfaces/shadcn/utils.ts',
     'src/interfaces/routes/-use-items.ts',
     'src/platform/request/context.contract.ts',
     'src/platform/session/store.port.ts',
@@ -848,4 +852,23 @@ await test('Operations allows specification and flat implementation', () => {
     assert.equal(allowed(root + 'domain/' + id + '-model.aggregates.ts'), true)
     assert.equal(allowed(root + 'README.md'), false)
   }
+})
+
+await test('shadcn control policy rejects native controls but allows semantic layout', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'shadcn-policy-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  const file = join(cwd, 'view.tsx')
+  const scan = (code) => {
+    writeFileSync(file, code)
+    return spawnSync(
+      resolve('node_modules/.bin/ast-grep'),
+      ['scan', '--inline-rules', JSON.stringify(shadcnControlRule), file],
+      { encoding: 'utf8' },
+    )
+  }
+  assert.equal(scan('const View = () => <section><Button/><Input/></section>').status, 0)
+  for (const tag of ['button', 'input', 'select', 'textarea', 'dialog']) {
+    assert.equal(scan('const View = () => <' + tag + '/>').status, 1, tag)
+  }
+  assert.equal(scan('const View = () => <button>Save</button>').status, 1)
 })

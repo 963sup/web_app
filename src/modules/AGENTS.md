@@ -25,6 +25,8 @@ Bounded business modules that own authoritative facts (`owns`), policy decisions
 
 - Keep single-module business orchestration in the owning module application or inbound adapter; retain only cross-module composition and transaction wiring at a narrow trusted composition boundary; move transport-specific concerns to the owning channel. Do not create a replacement global service locator. Routes compose module views and invoke narrow operations, not business rules.
 
+- MUST compose UI using shadcn primitives from `@/interfaces/shadcn/`; keep business-specific views local. Native semantic layout elements remain allowed.
+
 ## Must Not
 
 - Import `platform/` from `domain/`, `ports/`, or `application/*.dtos.ts` (only `application/` use cases, `adapters/`, `presentation/`, and `infrastructure/` may `import type` from `platform/*/*.contract.ts`).

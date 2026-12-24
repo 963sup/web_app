@@ -202,28 +202,36 @@ export async function workforceOperation(token: string, input: unknown) {
       actorAccountId: string
       organizationId: string
       accountId?: string
+      membershipRevision?: string
     }) {
       return (
         request.actorAccountId === actor &&
         (await access.role(access.scope(request.organizationId), actor)) === 'owner' &&
         (!request.accountId ||
           ((await isEligibleAccount(accounts, request.accountId)) &&
-            !!(await access.membership(request.organizationId, request.accountId))))
+            (await access.membership(request.organizationId, request.accountId)) ===
+              request.membershipRevision))
       )
     }
     const compensation = compensationOperations(source, salaryBands(db, tx), permitted, actor)
     const settlement = settlementOperations(
       settlements(db, tx),
       wallets(db, tx),
-      permitted,
+      (request) =>
+        permitted({
+          actorAccountId: request.actorAccountId,
+          organizationId: request.organizationId,
+        }),
       async (request) =>
         request.action === 'transfer' &&
+        request.actorAccountId === actor &&
+        request.budgetId === undefined &&
         request.owner.kind === 'organization' &&
         request.target.kind === 'account' &&
         (await permitted({
           actorAccountId: actor,
           organizationId: request.owner.organizationId,
-          accountId: request.target.accountId,
+          // Historical settlement eligibility comes from the approved settlement.
         })),
       actor,
       source,
@@ -244,7 +252,7 @@ export async function workforceOperation(token: string, input: unknown) {
           crypto.randomUUID(),
           {
             organizationId: access.scope(str('organizationId')),
-            level: str('level'),
+            jobGradeId: str('jobGradeId'),
             minimum: num('minimum'),
             midpoint: num('midpoint'),
             maximum: num('maximum'),
@@ -273,6 +281,7 @@ export async function workforceOperation(token: string, input: unknown) {
           if (request.action === 'clockOut') return true
           return (
             !!(await access.membership(org, actor)) &&
+            (!current || current.membershipRevision === (await access.membership(org, actor))) &&
             !!target &&
             target.repositoryId === request.repositoryId &&
             target.permission !== 'read'
@@ -280,14 +289,18 @@ export async function workforceOperation(token: string, input: unknown) {
         })
         if (row.action === 'clockOut') return operations.clockOut(now)
         if (!target) throw Error('Denied')
-        if (row.action === 'clockIn')
+        if (row.action === 'clockIn') {
+          const membershipRevision = await access.membership(org, actor)
+          if (!membershipRevision) throw Error('Denied')
           return operations.clockIn(
             crypto.randomUUID(),
             org,
             crypto.randomUUID(),
             target.repositoryId,
             now,
+            membershipRevision,
           )
+        }
         return operations.transfer(crypto.randomUUID(), target.repositoryId, now)
       }
       case 'createGrade':
@@ -299,19 +312,25 @@ export async function workforceOperation(token: string, input: unknown) {
           rank: num('rank'),
           description: typeof row.description === 'string' ? row.description : '',
         })
-      case 'proposeCompensation':
+      case 'proposeCompensation': {
+        const membershipRevision = await access.membership(
+          access.scope(str('organizationId')),
+          str('accountId'),
+        )
+        if (!membershipRevision) throw Error('Denied')
         return compensation.propose(
           {
             id: crypto.randomUUID(),
             organizationId: access.scope(str('organizationId')),
             accountId: str('accountId'),
+            membershipRevision,
             jobGradeId: str('jobGradeId'),
             rate: num('rate'),
             effectiveFrom: num('effectiveFrom'),
           },
-          str('code'),
           now,
         )
+      }
       case 'decideCompensation':
         return compensation.decide(str('id'), decision(), now, str('reason'))
       case 'proposeSettlement':

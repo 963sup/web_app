@@ -11,7 +11,7 @@ Transport and UI boundary (`routes/`, channel directories and shared Messaging) 
 - Validate form inputs for immediate user feedback, while rechecking permissions, pricing, and state transitions in the owning server use case.
 - Place state in its canonical home: URL state in TanStack Router, remote data in TanStack Query, drafts in Form, local interaction in React state, shared transient UI state in Store, and DB only for real local collections.
 - Keep single-module views in module `presentation/`; compose cross-module layouts in route-local `-*.tsx` helpers; keep module hooks in module `presentation/` and cross-module route coordination in route-local `-*.ts` helpers; initialize platform SDKs lazily via channel-specific `login.client.ts` adapters.
-- Do not create a global UI primitive directory; place used module UI in its owning presentation layer.
+- MUST use shadcn for UI primitives; the sole shared UI primitive directory is `src/interfaces/shadcn/`. Business views remain in their owning presentation layer. Do not create alternative primitive libraries or hand-build controls available in shadcn.
 
 - Keep channel syntax, replies, group-slot coordination and cross-module transactions here. Delegate single-module operations to existing owner use cases or inbound adapters; extract shared input mapping only when actual callers share it. Do not add dispatch registries or channel-specific business models merely to shorten files.
 

@@ -1,3 +1,5 @@
+import { Button } from '@/interfaces/shadcn/button'
+import { Input } from '@/interfaces/shadcn/input'
 import { useState } from 'react'
 
 function formValue(form: HTMLFormElement, name: string) {
@@ -35,20 +37,21 @@ export function IdentityHandleForm({
           }
         }}
       >
-        <input
+        <Input
           name="handle"
           defaultValue={currentHandle ?? ''}
           placeholder="設定個人 @handle（如 alice）"
           maxLength={39}
           disabled={busy}
-          className="min-w-0 flex-1 rounded border border-slate-600 bg-slate-900 px-2.5 py-1.5 text-white"
+          className="min-w-0 flex-1 rounded border border-input bg-card px-2.5 py-1.5 text-foreground"
         />
-        <button
+        <Button
+          type="submit"
           disabled={busy}
-          className="rounded bg-white px-3 py-1.5 font-medium text-slate-950 disabled:opacity-50"
+          className="rounded bg-primary px-3 py-1.5 font-medium text-primary-foreground disabled:opacity-50"
         >
           {currentHandle ? '更新' : '設定'}
-        </button>
+        </Button>
       </form>
       {note && <p className="text-xs text-amber-300">{note}</p>}
     </>

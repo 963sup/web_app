@@ -4,20 +4,17 @@ import { walletOperations } from '../../src/modules/operations/application/opera
 import { walletId } from '../../src/modules/operations/domain/operations-wallet.aggregates'
 import type { WalletStore } from '../../src/modules/operations/ports/operations-wallet.ports'
 
-test('seven owner kinds have distinct deterministic keys', () => {
-  const ids = [
-    walletId({ kind: 'platform' }),
-    walletId({ kind: 'enterprise', enterpriseId: 'x' }),
-    walletId({ kind: 'organization', organizationId: 'x' }),
-    walletId({ kind: 'account', accountId: 'x' }),
-    walletId({ kind: 'repository', repositoryId: 'x' }),
-    walletId({ kind: 'team', organizationId: 'x', teamId: 'y' }),
-    walletId({ kind: 'enterprise-team', enterpriseId: 'x', teamId: 'y' }),
-  ]
-  expect(new Set(ids).size).toBe(7)
-  expect(walletId({ kind: 'team', organizationId: 'a:b', teamId: 'c' })).not.toBe(
-    walletId({ kind: 'team', organizationId: 'a', teamId: 'b:c' }),
-  )
+test('four owner kinds have distinct deterministic keys and retired kinds fail closed', () => {
+  expect(
+    new Set([
+      walletId({ kind: 'platform' }),
+      walletId({ kind: 'enterprise', enterpriseId: 'x' }),
+      walletId({ kind: 'organization', organizationId: 'x' }),
+      walletId({ kind: 'account', accountId: 'x' }),
+    ]).size,
+  ).toBe(4)
+  for (const kind of ['team', 'enterprise-team', 'repository'])
+    expect(() => walletId(JSON.parse(JSON.stringify({ kind })))).toThrow()
 })
 test('wallet service checks authorization and rejects replay conflicts', async () => {
   const wallets = new Map<string, NonNullable<Awaited<ReturnType<WalletStore['load']>>>>()
@@ -50,11 +47,11 @@ test('wallet service checks authorization and rejects replay conflicts', async (
   expect((await ops.get(platform))?.balance).toBe(100)
   await ops.issue('i', 100, 'issuer')
   await expect(ops.issue('i', 100, 'other')).rejects.toThrow('conflict')
-  await ops.transfer('t', platform, account, 40)
-  await ops.transfer('t', platform, account, 40)
-  await expect(ops.transfer('t', platform, account, 41)).rejects.toThrow('conflict')
-  await expect(ops.transfer('x', account, platform, 41)).rejects.toThrow()
-  await expect(denied.transfer('x', account, platform, 1)).rejects.toThrow('Denied')
+  await ops.transfer('t', platform, account, 40, 'actor')
+  await ops.transfer('t', platform, account, 40, 'actor')
+  await expect(ops.transfer('t', platform, account, 41, 'actor')).rejects.toThrow('conflict')
+  await expect(ops.transfer('x', account, platform, 41, 'actor')).rejects.toThrow()
+  await expect(denied.transfer('x', account, platform, 1, 'actor')).rejects.toThrow('Denied')
   expect((await ops.create(account)).balance).toBe(40)
   expect((await ops.get(platform))?.balance).toBe(60)
   expect(records.size).toBe(2)

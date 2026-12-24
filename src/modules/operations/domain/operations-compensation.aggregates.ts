@@ -9,6 +9,7 @@ export type Compensation = Readonly<{
   id: string
   organizationId: string
   accountId: string
+  membershipRevision: string
   jobGradeId: string
   rate: number
   effectiveFrom: number
@@ -27,11 +28,12 @@ export function proposeCompensation(
   if (
     !input.id.trim() ||
     !input.accountId.trim() ||
+    !input.membershipRevision.trim() ||
     grade.archived ||
     input.organizationId !== grade.organizationId ||
     input.organizationId !== range.organizationId ||
     input.jobGradeId !== grade.id ||
-    range.level !== grade.code ||
+    range.jobGradeId !== grade.id ||
     contribution(input.rate) < range.minimum ||
     input.rate > range.maximum ||
     !Number.isSafeInteger(input.effectiveFrom) ||

@@ -22,25 +22,32 @@ describe('operations domain baseline', () => {
     for (const n of [-1, 0.5, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
       expect(() => contribution(n)).toThrow()
     }
-    const band = { organizationId: 'org', level: 'L1', minimum: 10, midpoint: 20, maximum: 30 }
+    const band = {
+      organizationId: 'org',
+      jobGradeId: 'L1',
+      versionId: 'v1',
+      minimum: 10,
+      midpoint: 20,
+      maximum: 30,
+    }
     expect(salaryBand(band)).toEqual(band)
     expect(() => salaryBand({ ...band, midpoint: 31 })).toThrow()
   })
   it('issues only to the designated platform wallet and conserves transfer amounts', () => {
     const platform = createWallet('platform', { kind: 'platform' })
-    const enterprise = createWallet('enterprise', { kind: 'enterprise', enterpriseId: 'e' })
+    const enterprise = createWallet('enterprise:e', { kind: 'enterprise', enterpriseId: 'e' })
     expect(platform.balance).toBe(0)
     expect(() => issue('i', enterprise, 10, platform.id, 'issuer')).toThrow()
     expect(() => issue('i', platform, 10, 'other', 'issuer')).toThrow()
     const issued = issue('i', platform, 100, platform.id, 'issuer')
-    const moved = transfer('t', issued.target, enterprise, 30)
+    const moved = transfer('t', issued.target, enterprise, 30, 'actor')
     expect(moved.source.balance).toBe(70)
     expect(moved.target.balance).toBe(30)
-    expect(() => transfer('x', moved.source, moved.target, 71)).toThrow()
-    expect(() => transfer('x', moved.source, moved.target, 0)).toThrow()
+    expect(() => transfer('x', moved.source, moved.target, 71, 'actor')).toThrow()
+    expect(() => transfer('x', moved.source, moved.target, 0, 'actor')).toThrow()
   })
   it('transfers attendance without a gap and rejects invalid transitions', () => {
-    const a = clockIn('a', 'o', 'u', 's1', 'r1', 10)
+    const a = clockIn('a', 'o', 'u', 's1', 'r1', 10, 'm1')
     const b = transferAttendance(a, 's2', 'r2', 20)
     const c = clockOut(b, 30)
     expect(c.segments).toEqual([

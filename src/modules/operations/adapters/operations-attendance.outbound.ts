@@ -29,6 +29,7 @@ export function attendances(db: Database, tx: Transaction): AttendanceStore {
       first.id,
       first.repositoryId,
       data.clockInAt,
+      data.membershipRevision,
     )
     for (const segment of data.segments.slice(1)) {
       result = transferAttendance(result, segment.id, segment.repositoryId, segment.startedAt)

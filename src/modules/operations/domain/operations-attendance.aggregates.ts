@@ -8,6 +8,7 @@ export type Attendance = Readonly<{
   id: string
   organizationId: string
   accountId: string
+  membershipRevision: string
   clockInAt: number
   clockOutAt?: number
   segments: ReadonlyArray<AttendanceSegment>
@@ -24,12 +25,15 @@ export function clockIn(
   segmentId: string,
   repositoryId: string,
   at: number,
+  membershipRevision: string,
 ): Attendance {
-  if (!id.trim() || !organizationId.trim() || !accountId.trim()) throw Error('Invalid attendance')
+  if (!membershipRevision.trim() || !id.trim() || !organizationId.trim() || !accountId.trim())
+    throw Error('Invalid attendance')
   return {
     id,
     organizationId,
     accountId,
+    membershipRevision,
     clockInAt: at,
     segments: [segment(segmentId, repositoryId, at)],
   }

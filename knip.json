@@ -7,7 +7,6 @@
         "src/interfaces/routes/**/*.tsx"
       ],
       "ignoreDependencies": [
-        "@ast-grep/cli",
         "@inlang/plugin-message-format",
         "@line/bot-sdk",
         "@line/liff-mock",
@@ -31,8 +30,7 @@
         "@tanstack/react-virtual",
         "@tanstack/router-cli",
         "firebase-tools",
-        "grammy",
-        "shadcn"
+        "grammy"
       ]
     },
     "tooling/oracle-lint": {}

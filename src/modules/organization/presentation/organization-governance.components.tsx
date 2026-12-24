@@ -1,3 +1,5 @@
+import { Button } from '@/interfaces/shadcn/button'
+import { Input } from '@/interfaces/shadcn/input'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Teams } from './organization-teams.components'
@@ -96,15 +98,15 @@ export function OrganizationGovernancePanel({
   return (
     <fieldset
       disabled={busy}
-      className="grid min-w-0 gap-3 break-all border-b border-slate-600 pb-5 [&_button]:rounded [&_button]:bg-slate-700 [&_button]:px-3 [&_button]:py-2 [&_input]:w-full [&_input]:rounded [&_input]:border [&_input]:p-2"
+      className="grid min-w-0 gap-3 break-all border-b border-input pb-5 [&_button]:rounded [&_button]:bg-secondary [&_button]:px-3 [&_button]:py-2 [&_input]:w-full [&_input]:rounded [&_input]:border [&_input]:p-2"
     >
       <small>我的帳號 ID　{userId}</small>
       {renderModules({ org, selected, owner, post })}
       <nav className="flex flex-wrap gap-2">
         {(['mine', 'inbox', 'sessions', 'methods'] as const).map((t) => (
-          <button key={t} onClick={() => run(t)}>
+          <Button type="button" key={t} onClick={() => run(t)}>
             {tabs[t]}
-          </button>
+          </Button>
         ))}
       </nav>
       <strong>
@@ -124,17 +126,17 @@ export function OrganizationGovernancePanel({
             })
           }}
         >
-          <input name="org" required maxLength={39} placeholder="組織代號（英數與連字號）" />
-          <input name="name" required maxLength={100} placeholder="組織名稱" />
-          <button>建立組織</button>
+          <Input name="org" required maxLength={39} placeholder="組織代號（英數與連字號）" />
+          <Input name="name" required maxLength={100} placeholder="組織名稱" />
+          <Button type="submit">建立組織</Button>
         </form>
       )}
       {selected && <Teams key={org} org={org} owner={owner} post={post} />}
       {selected && owner && (
         <>
-          <button onClick={() => run(tab === 'sent' ? 'members' : 'sent', org)}>
+          <Button type="button" onClick={() => run(tab === 'sent' ? 'members' : 'sent', org)}>
             {tab === 'sent' ? '已加入成員' : '查看已送出邀請'}
-          </button>
+          </Button>
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -145,37 +147,44 @@ export function OrganizationGovernancePanel({
               })
             }}
           >
-            <input name="target" required placeholder="對方的帳號 ID" />
-            <button>邀請成員</button>
+            <Input name="target" required placeholder="對方的帳號 ID" />
+            <Button type="submit">邀請成員</Button>
           </form>
         </>
       )}
-      {tab === 'sessions' && <button onClick={() => act('logoutAll')}>登出所有裝置</button>}
+      {tab === 'sessions' && (
+        <Button type="button" onClick={() => act('logoutAll')}>
+          登出所有裝置
+        </Button>
+      )}
       {tab === 'methods' && <small>解除綁定需在登入後五分鐘內完成，至少保留一種登入方式。</small>}
       {rows.map((r) => (
-        <div
-          key={r.id ?? r.org + r.userId}
-          className="flex flex-wrap gap-2 rounded bg-slate-800 p-3"
-        >
+        <div key={r.id ?? r.org + r.userId} className="flex flex-wrap gap-2 rounded bg-muted p-3">
           {tab === 'mine' && (
-            <button
+            <Button
+              type="button"
               onClick={() => {
                 setOwner(r.role === 'owner')
                 void run('members', r.org)
               }}
             >
               {r.org} · {r.role}
-            </button>
+            </Button>
           )}
           {tab === 'members' && (
             <>
               {r.userId} · {r.role}
               {owner && (
                 <>
-                  <button onClick={() => act(r.role === 'owner' ? 'member' : 'owner', r)}>
+                  <Button
+                    type="button"
+                    onClick={() => act(r.role === 'owner' ? 'member' : 'owner', r)}
+                  >
                     {r.role === 'owner' ? '降為成員' : '升為擁有者'}
-                  </button>
-                  <button onClick={() => act('remove', r)}>移除</button>
+                  </Button>
+                  <Button type="button" onClick={() => act('remove', r)}>
+                    移除
+                  </Button>
                 </>
               )}
             </>
@@ -187,11 +196,17 @@ export function OrganizationGovernancePanel({
               {r.status === 'pending' &&
                 r.expires > Date.now() &&
                 (tab === 'sent' ? (
-                  <button onClick={() => act('revoke', r)}>撤銷</button>
+                  <Button type="button" onClick={() => act('revoke', r)}>
+                    撤銷
+                  </Button>
                 ) : (
                   <>
-                    <button onClick={() => act('accept', r)}>接受</button>
-                    <button onClick={() => act('decline', r)}>拒絕</button>
+                    <Button type="button" onClick={() => act('accept', r)}>
+                      接受
+                    </Button>
+                    <Button type="button" onClick={() => act('decline', r)}>
+                      拒絕
+                    </Button>
                   </>
                 ))}
             </>
@@ -199,25 +214,28 @@ export function OrganizationGovernancePanel({
           {tab === 'sessions' && (
             <>
               {r.current ? '目前裝置' : '其他工作階段'} · {new Date(r.issued).toLocaleString()}
-              <button onClick={() => act('end', r)}>登出此裝置</button>
+              <Button type="button" onClick={() => act('end', r)}>
+                登出此裝置
+              </Button>
             </>
           )}
           {tab === 'methods' && (
             <>
               {r.provider} · {new Date(r.boundAt).toLocaleString()}
-              <button disabled={rows.length === 1} onClick={() => act('unlink', r)}>
+              <Button type="button" disabled={rows.length === 1} onClick={() => act('unlink', r)}>
                 解除綁定
-              </button>
+              </Button>
             </>
           )}
         </div>
       ))}
       {next && last && (
-        <button
+        <Button
+          type="button"
           onClick={() => run(tab, org, undefined, last.org + '_' + (last.target ?? last.userId))}
         >
           載入更多
-        </button>
+        </Button>
       )}
       <p role="status">{busy ? '處理中…' : note}</p>
     </fieldset>

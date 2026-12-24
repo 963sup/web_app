@@ -13,10 +13,10 @@ test('one active attendance per account across organizations, atomic segments an
     withAttendanceOperations(account, () => () => Promise.resolve(allow), fn)
   try {
     await expect(
-      run((ops) => ops.clockIn(ids[0], 'org-a', 's1', 'repo-a', 1), false),
+      run((ops) => ops.clockIn(ids[0], 'org-a', 's1', 'repo-a', 1, 'm1'), false),
     ).rejects.toThrow('Denied')
     const race = await Promise.allSettled(
-      ids.map((id, i) => run((ops) => ops.clockIn(id, 'org-' + i, 's1', 'repo-a', 1))),
+      ids.map((id, i) => run((ops) => ops.clockIn(id, 'org-' + i, 's1', 'repo-a', 1, 'm1'))),
     )
     expect(race.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
     await expect(run((ops) => ops.transfer('s2', 'repo-b', 2), false)).rejects.toThrow('Denied')

@@ -28,7 +28,13 @@ test('transactional membership and account lifecycle', async () => {
     const results = await Promise.allSettled([run(a.token, 'create'), run(a.token, 'create')])
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
     await expect(run(b.token, 'members')).rejects.toThrow()
-    const band = { organizationId: org, level: 'L1', minimum: 10, midpoint: 20, maximum: 30 }
+    const band = {
+      organizationId: org,
+      jobGradeId: 'missing-grade',
+      minimum: 10,
+      midpoint: 20,
+      maximum: 30,
+    }
     await expect(salaryBandOperation(b.token, { ...band, action: 'set' })).rejects.toThrow('Denied')
     await expect(salaryBandOperation(a.token, { ...band, action: 'get' })).resolves.toEqual({
       band: null,
@@ -41,6 +47,7 @@ test('transactional membership and account lifecycle', async () => {
       name: 'L1',
       rank: 1,
     })) as { id: string }
+    band.jobGradeId = grade.id
     const proposal = (await workforceOperation(a.token, {
       ...band,
       action: 'proposeSalaryBand',
@@ -81,7 +88,9 @@ test('transactional membership and account lifecycle', async () => {
       status: 'approved',
       reason: 'ok',
     })
-    expect(await salaryBandOperation(a.token, { ...band, action: 'get' })).toEqual({ band })
+    expect(await salaryBandOperation(a.token, { ...band, action: 'get' })).toEqual({
+      band: { ...band, versionId: proposal.id },
+    })
     await expect(
       workforceOperation(b.token, {
         action: 'decideSalaryBand',

@@ -1,3 +1,5 @@
+import { Button } from '@/interfaces/shadcn/button'
+import { Input } from '@/interfaces/shadcn/input'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
@@ -53,7 +55,7 @@ export function OrganizationTeamDetail({
       {note && <p className="text-sm text-amber-300">{note}</p>}
       {data?.canManage && (
         <form
-          className="flex gap-2 rounded-xl border border-slate-800 bg-slate-900 p-4"
+          className="flex gap-2 rounded-xl border border-border bg-card p-4"
           onSubmit={(e) => {
             e.preventDefault()
             const form = e.currentTarget
@@ -61,54 +63,59 @@ export function OrganizationTeamDetail({
             form.reset()
           }}
         >
-          <input
+          <Input
             name="target"
             required
             placeholder="加入成員（@handle 或 UUID）"
-            className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+            className="min-w-0 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
           />
-          <button
+          <Button
+            type="submit"
             disabled={busy}
-            className="rounded bg-white px-3 py-1.5 text-sm font-medium text-slate-950"
+            className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
           >
             加入團隊
-          </button>
+          </Button>
         </form>
       )}
       <div className="grid gap-2">
         {(data?.roster ?? []).map((m) => (
           <div
             key={m.userId}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900 px-4 py-2.5 text-sm"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm"
           >
             <span>
-              {m.label} · <span className="text-slate-400">{m.role}</span>
+              {m.label} · <span className="text-muted-foreground">{m.role}</span>
             </span>
             {(data?.isOwner || (data?.canManage && m.role === 'member')) && (
               <div className="flex gap-2 text-xs">
                 {data.isOwner && (
-                  <button
+                  <Button
+                    type="button"
                     disabled={busy}
                     onClick={() =>
                       void act(m.role === 'maintainer' ? 'demote' : 'promote', m.userId)
                     }
-                    className="rounded border border-slate-700 px-2 py-1 hover:bg-slate-800"
+                    className="rounded border border-border px-2 py-1 hover:bg-muted"
                   >
                     {m.role === 'maintainer' ? '降為成員' : '升為維護者'}
-                  </button>
+                  </Button>
                 )}
-                <button
+                <Button
+                  type="button"
                   disabled={busy}
                   onClick={() => void act('drop', m.userId)}
-                  className="rounded border border-slate-700 px-2 py-1 text-rose-300 hover:bg-slate-800"
+                  className="rounded border border-border px-2 py-1 text-rose-300 hover:bg-muted"
                 >
                   移出
-                </button>
+                </Button>
               </div>
             )}
           </div>
         ))}
-        {data && !data.roster.length && <p className="text-sm text-slate-500">尚無直接成員。</p>}
+        {data && !data.roster.length && (
+          <p className="text-sm text-muted-foreground">尚無直接成員。</p>
+        )}
       </div>
     </>
   )
@@ -128,7 +135,7 @@ export function OrganizationOwnerTeamsSection({
   onCreate: (payload: { team: string; parent: string }) => void
 }) {
   return (
-    <section className="grid gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <section className="grid gap-3 rounded-xl border border-border bg-card p-4">
       <h2 className="font-semibold">團隊 Teams</h2>
       <div className="flex flex-wrap gap-2">
         {teams.map((t) => (
@@ -136,13 +143,13 @@ export function OrganizationOwnerTeamsSection({
             key={t.team}
             to="/orgs/$org/teams/$team"
             params={{ org, team: t.team }}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-sky-300 hover:border-slate-500"
+            className="rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-sky-300 hover:border-slate-500"
           >
             {t.parent ? `${t.parent} → ${t.team}` : t.team}
             {t.role ? ` · ${t.role}` : ''}
           </Link>
         ))}
-        {!teams.length && <p className="text-sm text-slate-500">尚無團隊。</p>}
+        {!teams.length && <p className="text-sm text-muted-foreground">尚無團隊。</p>}
       </div>
       {canAdmin && (
         <form
@@ -157,23 +164,24 @@ export function OrganizationOwnerTeamsSection({
             form.reset()
           }}
         >
-          <input
+          <Input
             name="team"
             required
             placeholder="新團隊 slug（如 platform）"
-            className="min-w-40 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+            className="min-w-40 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
           />
-          <input
+          <Input
             name="parent"
             placeholder="上層團隊（選填）"
-            className="min-w-36 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+            className="min-w-36 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
           />
-          <button
+          <Button
+            type="submit"
             disabled={busy}
-            className="rounded bg-white px-3 py-1.5 text-sm font-medium text-slate-950"
+            className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
           >
             建立團隊
-          </button>
+          </Button>
         </form>
       )}
     </section>

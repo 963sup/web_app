@@ -1,3 +1,7 @@
+import { Button } from '@/interfaces/shadcn/button'
+import { Input } from '@/interfaces/shadcn/input'
+import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import { Textarea } from '@/interfaces/shadcn/textarea'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
@@ -108,14 +112,15 @@ export function IssuesDetail({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="grid gap-1">
           <h2 className="text-2xl font-bold">
-            <span className="font-mono text-slate-400">#{current.number}</span> {current.title}
+            <span className="font-mono text-muted-foreground">#{current.number}</span>{' '}
+            {current.title}
           </h2>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span
               className={
                 current.state === 'open'
                   ? 'rounded bg-emerald-900/60 px-2 py-0.5 text-emerald-300'
-                  : 'rounded bg-slate-800 px-2 py-0.5 text-slate-300'
+                  : 'rounded bg-muted px-2 py-0.5 text-foreground'
               }
             >
               {current.state}
@@ -128,7 +133,7 @@ export function IssuesDetail({
               </span>
             )}
             {current.labels.map((label) => (
-              <span key={label} className="rounded bg-slate-800 px-2 py-0.5 text-slate-300">
+              <span key={label} className="rounded bg-muted px-2 py-0.5 text-foreground">
                 {label}
               </span>
             ))}
@@ -145,14 +150,16 @@ export function IssuesDetail({
           {subscriptionSlot}
           {data.canWrite && (
             <>
-              <button
+              <Button
+                type="button"
                 disabled={busy}
                 onClick={() => setEditing((v) => !v)}
-                className="rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm hover:bg-slate-800"
+                className="rounded border border-border bg-card px-3 py-1.5 text-sm hover:bg-muted"
               >
                 {editing ? '取消編輯' : '編輯'}
-              </button>
-              <button
+              </Button>
+              <Button
+                type="button"
                 disabled={busy}
                 onClick={() =>
                   void act({
@@ -161,39 +168,40 @@ export function IssuesDetail({
                     reason: current.state === 'open' ? 'completed' : 'reopened',
                   })
                 }
-                className="rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm hover:bg-slate-800"
+                className="rounded border border-border bg-card px-3 py-1.5 text-sm hover:bg-muted"
               >
                 {current.state === 'open' ? '關閉議題' : '重新開啟'}
-              </button>
+              </Button>
             </>
           )}
         </div>
       </div>
 
       {/* Phase 1: Assignees & Milestone compact bar */}
-      <div className="grid gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-xs md:grid-cols-2">
+      <div className="grid gap-3 rounded-xl border border-border bg-card/60 p-3 text-xs md:grid-cols-2">
         <div className="grid gap-1.5">
-          <span className="font-medium text-slate-300">指派人</span>
+          <span className="font-medium text-foreground">指派人</span>
           <div className="flex flex-wrap items-center gap-1.5">
             {(current.assigneeEntries ?? []).map((entry) => (
               <span
                 key={entry.id}
-                className="inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-0.5 text-slate-200"
+                className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 text-foreground"
               >
                 {entry.label}
                 {data.canWrite && (
-                  <button
+                  <Button
+                    type="button"
                     disabled={busy}
                     onClick={() => void act({ action: 'unassign', assignee: entry.id })}
-                    className="text-slate-400 hover:text-rose-300"
+                    className="text-muted-foreground hover:text-rose-300"
                   >
                     ×
-                  </button>
+                  </Button>
                 )}
               </span>
             ))}
             {!(current.assigneeEntries ?? []).length && (
-              <span className="text-slate-500">尚未指派</span>
+              <span className="text-muted-foreground">尚未指派</span>
             )}
           </div>
           {data.canWrite && (
@@ -208,24 +216,25 @@ export function IssuesDetail({
                 form.reset()
               }}
             >
-              <input
+              <Input
                 name="assignee"
                 placeholder="@handle 或帳號 ID"
-                className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs"
+                className="min-w-0 flex-1 rounded border border-border bg-background px-2 py-1 text-xs"
               />
-              <button
+              <Button
+                type="submit"
                 disabled={busy}
-                className="rounded bg-slate-700 px-2 py-1 text-white hover:bg-slate-600"
+                className="rounded bg-secondary px-2 py-1 text-foreground hover:bg-accent"
               >
                 指派
-              </button>
+              </Button>
             </form>
           )}
         </div>
         <div className="grid gap-1.5">
-          <span className="font-medium text-slate-300">里程碑</span>
+          <span className="font-medium text-foreground">里程碑</span>
           {data.canWrite ? (
-            <select
+            <NativeSelect
               disabled={busy}
               value={current.milestoneNumber ?? ''}
               onChange={(e) =>
@@ -234,17 +243,17 @@ export function IssuesDetail({
                   milestoneNumber: e.target.value ? Number(e.target.value) : null,
                 })
               }
-              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs"
+              className="rounded border border-border bg-background px-2 py-1 text-xs"
             >
-              <option value="">無里程碑</option>
+              <NativeSelectOption value="">無里程碑</NativeSelectOption>
               {milestones.map((m) => (
-                <option key={m.number} value={m.number}>
+                <NativeSelectOption key={m.number} value={m.number}>
                   #{m.number} {m.title} ({m.state})
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           ) : (
-            <span className="text-slate-400">
+            <span className="text-muted-foreground">
               {data.milestone ? `#${data.milestone.number} ${data.milestone.title}` : '無里程碑'}
             </span>
           )}
@@ -253,7 +262,7 @@ export function IssuesDetail({
 
       {editing && data.canWrite ? (
         <form
-          className="grid gap-2 rounded-xl border border-slate-800 bg-slate-900 p-4"
+          className="grid gap-2 rounded-xl border border-border bg-card p-4"
           onSubmit={(e) => {
             e.preventDefault()
             const form = e.currentTarget
@@ -265,58 +274,60 @@ export function IssuesDetail({
             })
           }}
         >
-          <input
+          <Input
             name="title"
             required
             maxLength={200}
             defaultValue={current.title}
-            className="rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+            className="rounded border border-border bg-background px-3 py-1.5 text-sm"
           />
-          <textarea
+          <Textarea
             name="body"
             rows={4}
             defaultValue={current.body}
-            className="rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+            className="rounded border border-border bg-background px-3 py-1.5 text-sm"
           />
           <div className="flex flex-wrap gap-2">
-            <input
+            <Input
               name="labels"
               defaultValue={current.labels.join(', ')}
               placeholder="標籤（以逗號分隔）"
-              className="min-w-44 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+              className="min-w-44 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
             />
-            <button
+            <Button
+              type="submit"
               disabled={busy}
-              className="rounded bg-white px-3 py-1.5 text-sm font-medium text-slate-950"
+              className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
             >
               儲存變更
-            </button>
+            </Button>
           </div>
         </form>
       ) : (
-        <article className="whitespace-pre-wrap rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm text-slate-200">
+        <article className="whitespace-pre-wrap rounded-xl border border-border bg-card p-4 text-sm text-foreground">
           {current.body || '（無內容說明）'}
         </article>
       )}
 
       {/* Phase 3: Sub-issues & Dependencies */}
       {relations && (
-        <section className="grid gap-2 rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-xs">
-          <h3 className="font-semibold text-slate-300">子議題與依賴關係</h3>
+        <section className="grid gap-2 rounded-xl border border-border bg-card/60 p-3 text-xs">
+          <h3 className="font-semibold text-foreground">子議題與依賴關係</h3>
           {relations.parent && (
-            <div className="text-slate-400">
+            <div className="text-muted-foreground">
               父議題：
               <RelationChip item={relations.parent} />
             </div>
           )}
           <div className="grid gap-2 md:grid-cols-2">
             <div className="grid gap-1">
-              <span className="text-slate-400">子議題 ({relations.subIssues.length})</span>
+              <span className="text-muted-foreground">子議題 ({relations.subIssues.length})</span>
               {relations.subIssues.map((item) => (
                 <div key={item.issueId} className="flex items-center justify-between gap-2">
                   <RelationChip item={item} />
                   {relations.canWrite && item.ref && (
-                    <button
+                    <Button
+                      type="button"
                       disabled={busy}
                       onClick={() =>
                         void act(
@@ -329,16 +340,16 @@ export function IssuesDetail({
                           'issueRelation',
                         )
                       }
-                      className="text-slate-500 hover:text-rose-300"
+                      className="text-muted-foreground hover:text-rose-300"
                     >
                       移除
-                    </button>
+                    </Button>
                   )}
                 </div>
               ))}
             </div>
             <div className="grid gap-1">
-              <span className="text-slate-400">
+              <span className="text-muted-foreground">
                 受阻於 ({relations.blockedBy.length}) / 阻斷 ({relations.blocking.length})
               </span>
               {relations.blockedBy.map((item) => (
@@ -347,7 +358,8 @@ export function IssuesDetail({
                     受阻於 <RelationChip item={item} />
                   </span>
                   {relations.canWrite && item.ref && (
-                    <button
+                    <Button
+                      type="button"
                       disabled={busy}
                       onClick={() =>
                         void act(
@@ -360,10 +372,10 @@ export function IssuesDetail({
                           'issueRelation',
                         )
                       }
-                      className="text-slate-500 hover:text-rose-300"
+                      className="text-muted-foreground hover:text-rose-300"
                     >
                       移除
-                    </button>
+                    </Button>
                   )}
                 </div>
               ))}
@@ -390,25 +402,26 @@ export function IssuesDetail({
                 form.reset()
               }}
             >
-              <input
+              <Input
                 name="target"
                 placeholder="#編號 或 owner/repo#編號"
-                className="min-w-40 flex-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs"
+                className="min-w-40 flex-1 rounded border border-border bg-background px-2 py-1 text-xs"
               />
-              <select
+              <NativeSelect
                 name="relAction"
                 defaultValue="addSubIssue"
-                className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs"
+                className="rounded border border-border bg-background px-2 py-1 text-xs"
               >
-                <option value="addSubIssue">加入子議題</option>
-                <option value="addBlockedBy">受阻於</option>
-              </select>
-              <button
+                <NativeSelectOption value="addSubIssue">加入子議題</NativeSelectOption>
+                <NativeSelectOption value="addBlockedBy">受阻於</NativeSelectOption>
+              </NativeSelect>
+              <Button
+                type="submit"
                 disabled={busy}
-                className="rounded bg-slate-700 px-2.5 py-1 text-white hover:bg-slate-600"
+                className="rounded bg-secondary px-2.5 py-1 text-foreground hover:bg-accent"
               >
                 連結
-              </button>
+              </Button>
             </form>
           )}
         </section>
@@ -417,21 +430,21 @@ export function IssuesDetail({
       {note && <p className="text-sm text-amber-300">{note}</p>}
 
       <section className="grid gap-3">
-        <h3 className="text-sm font-semibold text-slate-300">討論 ({data.comments.length})</h3>
+        <h3 className="text-sm font-semibold text-foreground">討論 ({data.comments.length})</h3>
         {data.comments.map((c) => (
           <div
             key={c.id}
-            className="grid gap-1 rounded-xl border border-slate-800 bg-slate-900/70 p-3 text-sm"
+            className="grid gap-1 rounded-xl border border-border bg-card/70 p-3 text-sm"
           >
-            <div className="text-xs text-slate-400">
+            <div className="text-xs text-muted-foreground">
               {c.authorLabel} · {new Date(c.createdAt).toLocaleString('zh-TW')}
             </div>
-            <p className="whitespace-pre-wrap text-slate-200">{c.body}</p>
+            <p className="whitespace-pre-wrap text-foreground">{c.body}</p>
           </div>
         ))}
         {data.canComment && (
           <form
-            className="grid gap-2 rounded-xl border border-slate-800 bg-slate-900 p-4"
+            className="grid gap-2 rounded-xl border border-border bg-card p-4"
             onSubmit={(e) => {
               e.preventDefault()
               const form = e.currentTarget
@@ -439,20 +452,21 @@ export function IssuesDetail({
               form.reset()
             }}
           >
-            <textarea
+            <Textarea
               name="body"
               required
               rows={3}
               placeholder="新增留言…（支援 @handle 提及）"
-              className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+              className="rounded border border-border bg-background px-3 py-2 text-sm"
             />
             <div>
-              <button
+              <Button
+                type="submit"
                 disabled={busy}
-                className="rounded bg-white px-3 py-1.5 text-sm font-medium text-slate-950"
+                className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
               >
                 送出留言
-              </button>
+              </Button>
             </div>
           </form>
         )}
@@ -463,7 +477,7 @@ export function IssuesDetail({
 
 function RelationChip({ item }: { item: RelationItem }) {
   if (item.redacted || !item.ref) {
-    return <span className="italic text-slate-500">{item.title}</span>
+    return <span className="italic text-muted-foreground">{item.title}</span>
   }
   return (
     <Link

@@ -130,6 +130,7 @@ const interfaces = {
   'telegram/webhook': name + '[.]server[.]ts',
   messaging: 'bot(?:-command|-account)?[.]server[.]ts',
   styles: name + '[.]css',
+  shadcn: slug + '[.]tsx?',
   i18n: 'generated/(?:[.](?:gitignore|prettierignore)|README[.]md|messages/package[.]json|(?:messages|registry|runtime|server|messages/[a-zA-Z0-9_-]+)(?:[.]d[.]ts|[.]js))',
 }
 const areaPaths = (areas) =>
@@ -386,7 +387,7 @@ export const layers = {
   presentation: [
     root + 'presentation/',
     slug + '-' + name + '[.](?:' + presentationRoles + ')',
-    ['presentation', 'dtos', 'platform', 'shared'],
+    ['presentation', 'dtos', 'platform', 'shared', 'shadcn'],
   ],
   moduleInfra: [
     root + 'infrastructure/',
@@ -427,15 +428,25 @@ export const layers = {
     ],
   ],
   shared: ['src/shared/', '(?:' + sharedAreas.join('|') + ')/' + name + '[.]ts', ['shared']],
+  shadcn: ['src/interfaces/shadcn/', slug + '[.]tsx?', ['shadcn']],
   interfaces: [
     'src/interfaces/',
     areaPaths(interfaces),
-    ['interfaces', 'wiring', 'presentation', 'dtos', 'platform', 'shared'],
+    ['interfaces', 'wiring', 'presentation', 'dtos', 'platform', 'shared', 'shadcn'],
   ],
 }
 
 // Positive grants only. All unlisted layers and packages are closed.
 export const external = {
+  shadcn: [
+    'react',
+    'react-dom',
+    '@base-ui/react',
+    'class-variance-authority',
+    'cn',
+    'lucide-react',
+    'shadcn',
+  ],
   presentation: [
     'react',
     'react-dom',
@@ -456,7 +467,7 @@ export const layerPath = (id) => {
     return (
       '(?:src/interfaces/(?!' +
       wiringPattern +
-      '$)|' +
+      '$|shadcn/)|' +
       frameworkFiles.map((file) => file.replaceAll('.', '[.]') + '$').join('|') +
       ')'
     )
@@ -655,4 +666,16 @@ export function allowed(path, registry = contexts) {
   return Object.values(layers).some(([prefix, pattern]) =>
     new RegExp('^' + prefix + pattern + '$').test(path),
   )
+}
+
+// Native controls are permitted only inside the shadcn primitive implementation.
+export const shadcnControlRule = {
+  id: 'shadcn-controls',
+  language: 'Tsx',
+  severity: 'error',
+  message: 'Use shadcn controls from src/interfaces/shadcn/',
+  rule: {
+    any: [{ kind: 'jsx_opening_element' }, { kind: 'jsx_self_closing_element' }],
+    regex: '^<(button|input|select|textarea|dialog)([[:space:]/>])',
+  },
 }

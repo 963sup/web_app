@@ -12,7 +12,7 @@ function RepoLayout() {
         { label: repo, to: '/' + owner + '/' + repo },
       ]}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <h1 className="text-xl font-bold">
           {owner}/{repo}
         </h1>
@@ -21,32 +21,40 @@ function RepoLayout() {
             to="/$owner/$repo"
             params={{ owner, repo }}
             activeOptions={{ exact: true }}
-            activeProps={{ className: 'rounded bg-slate-800 px-3 py-1.5 font-medium text-white' }}
-            inactiveProps={{ className: 'rounded px-3 py-1.5 text-slate-400 hover:text-white' }}
+            activeProps={{ className: 'rounded bg-muted px-3 py-1.5 font-medium text-foreground' }}
+            inactiveProps={{
+              className: 'rounded px-3 py-1.5 text-muted-foreground hover:text-foreground',
+            }}
           >
             總覽
           </Link>
           <Link
             to="/$owner/$repo/issues"
             params={{ owner, repo }}
-            activeProps={{ className: 'rounded bg-slate-800 px-3 py-1.5 font-medium text-white' }}
-            inactiveProps={{ className: 'rounded px-3 py-1.5 text-slate-400 hover:text-white' }}
+            activeProps={{ className: 'rounded bg-muted px-3 py-1.5 font-medium text-foreground' }}
+            inactiveProps={{
+              className: 'rounded px-3 py-1.5 text-muted-foreground hover:text-foreground',
+            }}
           >
             Issues
           </Link>
           <Link
             to="/$owner/$repo/discussions"
             params={{ owner, repo }}
-            activeProps={{ className: 'rounded bg-slate-800 px-3 py-1.5 font-medium text-white' }}
-            inactiveProps={{ className: 'rounded px-3 py-1.5 text-slate-400 hover:text-white' }}
+            activeProps={{ className: 'rounded bg-muted px-3 py-1.5 font-medium text-foreground' }}
+            inactiveProps={{
+              className: 'rounded px-3 py-1.5 text-muted-foreground hover:text-foreground',
+            }}
           >
             Discussions
           </Link>
           <Link
             to="/$owner/$repo/projects"
             params={{ owner, repo }}
-            activeProps={{ className: 'rounded bg-slate-800 px-3 py-1.5 font-medium text-white' }}
-            inactiveProps={{ className: 'rounded px-3 py-1.5 text-slate-400 hover:text-white' }}
+            activeProps={{ className: 'rounded bg-muted px-3 py-1.5 font-medium text-foreground' }}
+            inactiveProps={{
+              className: 'rounded px-3 py-1.5 text-muted-foreground hover:text-foreground',
+            }}
           >
             Projects
           </Link>

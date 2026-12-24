@@ -1,3 +1,7 @@
+import { Button } from '@/interfaces/shadcn/button'
+import { Input } from '@/interfaces/shadcn/input'
+import { Label } from '@/interfaces/shadcn/label'
+import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { useState } from 'react'
 
 type Node = {
@@ -48,8 +52,10 @@ export function Teams({ org, owner, post }: Props) {
     }
   }
   return (
-    <fieldset disabled={busy} className="grid min-w-0 gap-2 border-y border-slate-600 py-3">
-      <button onClick={() => run('list')}>{nodes ? '重新整理團隊' : '組織團隊'}</button>
+    <fieldset disabled={busy} className="grid min-w-0 gap-2 border-y border-input py-3">
+      <Button type="button" onClick={() => run('list')}>
+        {nodes ? '重新整理團隊' : '組織團隊'}
+      </Button>
       {nodes && (
         <>
           {admin && (
@@ -62,12 +68,15 @@ export function Teams({ org, owner, post }: Props) {
                   void run('create', slug.trim().toLowerCase(), '', selected)
               }}
             >
-              <input name="slug" placeholder="團隊代號" required maxLength={39} />
-              <button>{selected ? '在 ' + selected + ' 建立子團隊' : '建立頂層團隊'}</button>
+              <Input name="slug" placeholder="團隊代號" required maxLength={39} />
+              <Button type="submit">
+                {selected ? '在 ' + selected + ' 建立子團隊' : '建立頂層團隊'}
+              </Button>
             </form>
           )}
           {nodes.map((n) => (
-            <button
+            <Button
+              type="button"
               key={n.team}
               aria-pressed={n.team === selected}
               className="text-left aria-pressed:ring-2"
@@ -76,31 +85,33 @@ export function Teams({ org, owner, post }: Props) {
               {n.parent && n.parent + ' → '}
               {n.team}
               {n.role && ' · ' + labels[n.role]}
-            </button>
+            </Button>
           ))}
           {current && (
             <>
               <strong>{selected} · 直接成員</strong>
               {admin && (
                 <>
-                  <label>
+                  <Label>
                     父團隊
-                    <select
-                      className="w-full bg-slate-800 p-2"
+                    <NativeSelect
+                      className="w-full bg-muted p-2"
                       value={current.parent}
                       onChange={(e) => run('move', selected, '', e.target.value)}
                     >
-                      <option value="">無（頂層）</option>
+                      <NativeSelectOption value="">無（頂層）</NativeSelectOption>
                       {nodes
                         .filter((n) => n.team !== selected)
                         .map((n) => (
-                          <option key={n.team} value={n.team}>
+                          <NativeSelectOption key={n.team} value={n.team}>
                             {n.team}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                    </select>
-                  </label>
-                  <button onClick={() => run('delete', selected)}>刪除空團隊</button>
+                    </NativeSelect>
+                  </Label>
+                  <Button type="button" onClick={() => run('delete', selected)}>
+                    刪除空團隊
+                  </Button>
                 </>
               )}
               {editor && (
@@ -111,31 +122,37 @@ export function Teams({ org, owner, post }: Props) {
                     if (typeof id === 'string') void run('add', selected, id.trim())
                   }}
                 >
-                  <input required name="account" placeholder="組織成員帳號 ID" />
-                  <button>加入團隊</button>
+                  <Input required name="account" placeholder="組織成員帳號 ID" />
+                  <Button type="submit">加入團隊</Button>
                 </form>
               )}
               {people.map((p) => (
                 <div key={p.userId} className="grid gap-1">
                   {p.userId} · {labels[p.role]}
                   {admin && (
-                    <button
+                    <Button
+                      type="button"
                       onClick={() =>
                         run(p.role === 'member' ? 'promote' : 'demote', selected, p.userId)
                       }
                     >
                       {p.role === 'member' ? '任命維護者' : '解除維護者'}
-                    </button>
+                    </Button>
                   )}
                   {(admin || (editor && p.role === 'member')) && (
-                    <button onClick={() => run('drop', selected, p.userId)}>移出團隊</button>
+                    <Button type="button" onClick={() => run('drop', selected, p.userId)}>
+                      移出團隊
+                    </Button>
                   )}
                 </div>
               ))}
               {more && (
-                <button onClick={() => run('roster', selected, '', '', people.at(-1)?.userId)}>
+                <Button
+                  type="button"
+                  onClick={() => run('roster', selected, '', '', people.at(-1)?.userId)}
+                >
                   更多成員
-                </button>
+                </Button>
               )}
             </>
           )}

@@ -1,3 +1,5 @@
+import { Button } from '@/interfaces/shadcn/button'
+import { Input } from '@/interfaces/shadcn/input'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
@@ -38,7 +40,7 @@ export function ProjectRepoList({
 
   if (!data.canViewOwnerProjects) {
     return (
-      <p className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm text-slate-400">
+      <p className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
         專案由擁有者（{data.ownerSlug}）管理，僅擁有者或組織成員可檢視跨儲存庫專案。
       </p>
     )
@@ -47,7 +49,7 @@ export function ProjectRepoList({
   return (
     <div className="grid gap-4">
       <form
-        className="flex flex-wrap gap-2 rounded-xl border border-slate-800 bg-slate-900 p-4"
+        className="flex flex-wrap gap-2 rounded-xl border border-border bg-card p-4"
         onSubmit={async (e) => {
           e.preventDefault()
           const form = e.currentTarget
@@ -67,24 +69,25 @@ export function ProjectRepoList({
           }
         }}
       >
-        <input
+        <Input
           name="title"
           required
           maxLength={120}
           placeholder="在擁有者底下建立跨儲存庫專案（支援追蹤多 Repo 議題）"
-          className="min-w-52 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+          className="min-w-52 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
         />
-        <input
+        <Input
           name="description"
           placeholder="簡介（選填）"
-          className="min-w-40 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+          className="min-w-40 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
         />
-        <button
+        <Button
+          type="submit"
           disabled={busy}
-          className="rounded bg-white px-3 py-1.5 text-sm font-medium text-slate-950"
+          className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
         >
           建立專案
-        </button>
+        </Button>
         {note && <p className="w-full text-xs text-amber-300">{note}</p>}
       </form>
 
@@ -94,17 +97,19 @@ export function ProjectRepoList({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs text-slate-400">#{p.number}</span>
-                  <span className="font-medium text-white">{p.title}</span>
+                  <span className="font-mono text-xs text-muted-foreground">#{p.number}</span>
+                  <span className="font-medium text-foreground">{p.title}</span>
                   {p.closed && (
-                    <span className="rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-400">
+                    <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                       已關閉
                     </span>
                   )}
                 </div>
-                {p.description && <p className="mt-1 text-xs text-slate-400">{p.description}</p>}
+                {p.description && (
+                  <p className="mt-1 text-xs text-muted-foreground">{p.description}</p>
+                )}
               </div>
-              <span className="rounded bg-slate-800 px-2.5 py-1 text-xs text-slate-300">
+              <span className="rounded bg-muted px-2.5 py-1 text-xs text-foreground">
                 本儲存庫關聯：{p.linkedCount} 項
               </span>
             </div>
@@ -114,7 +119,7 @@ export function ProjectRepoList({
               key={p.number}
               to="/orgs/$org/projects/$number"
               params={{ org: data.ownerSlug, number: String(p.number) }}
-              className="rounded-lg border border-slate-800 bg-slate-900 px-4 py-3 hover:border-slate-600"
+              className="rounded-lg border border-border bg-card px-4 py-3 hover:border-input"
             >
               {content}
             </Link>
@@ -123,13 +128,15 @@ export function ProjectRepoList({
               key={p.number}
               to="/users/$owner/projects/$number"
               params={{ owner: data.ownerSlug, number: String(p.number) }}
-              className="rounded-lg border border-slate-800 bg-slate-900 px-4 py-3 hover:border-slate-600"
+              className="rounded-lg border border-border bg-card px-4 py-3 hover:border-input"
             >
               {content}
             </Link>
           )
         })}
-        {!data.projects.length && <p className="text-sm text-slate-500">尚未建立任何專案。</p>}
+        {!data.projects.length && (
+          <p className="text-sm text-muted-foreground">尚未建立任何專案。</p>
+        )}
       </div>
     </div>
   )
@@ -151,7 +158,7 @@ export function ProjectOwnerSection({
   onCreate: (payload: { title: string; description: string }) => void
 }) {
   return (
-    <section className="grid gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <section className="grid gap-3 rounded-xl border border-border bg-card p-4">
       <h2 className="font-semibold">專案看板 Projects</h2>
       <div className="grid gap-2">
         {projects.map((p) =>
@@ -160,28 +167,32 @@ export function ProjectOwnerSection({
               key={p.number}
               to="/orgs/$org/projects/$number"
               params={{ org: ownerSlug, number: String(p.number) }}
-              className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-sm hover:border-slate-600"
+              className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm hover:border-input"
             >
               <span className="font-medium text-sky-300">
                 #{p.number} {p.title} {p.closed ? '（已關閉）' : ''}
               </span>
-              {p.description && <span className="text-xs text-slate-400">{p.description}</span>}
+              {p.description && (
+                <span className="text-xs text-muted-foreground">{p.description}</span>
+              )}
             </Link>
           ) : (
             <Link
               key={p.number}
               to="/users/$owner/projects/$number"
               params={{ owner: ownerSlug, number: String(p.number) }}
-              className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-sm hover:border-slate-600"
+              className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm hover:border-input"
             >
               <span className="font-medium text-sky-300">
                 #{p.number} {p.title} {p.closed ? '（已關閉）' : ''}
               </span>
-              {p.description && <span className="text-xs text-slate-400">{p.description}</span>}
+              {p.description && (
+                <span className="text-xs text-muted-foreground">{p.description}</span>
+              )}
             </Link>
           ),
         )}
-        {!projects.length && <p className="text-sm text-slate-500">尚無專案。</p>}
+        {!projects.length && <p className="text-sm text-muted-foreground">尚無專案。</p>}
       </div>
       {canCreate && (
         <form
@@ -196,23 +207,24 @@ export function ProjectOwnerSection({
             form.reset()
           }}
         >
-          <input
+          <Input
             name="title"
             required
             placeholder="新專案名稱（自動編號 #1, #2…）"
-            className="min-w-44 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+            className="min-w-44 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
           />
-          <input
+          <Input
             name="description"
             placeholder="說明（選填）"
-            className="min-w-44 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+            className="min-w-44 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
           />
-          <button
+          <Button
+            type="submit"
             disabled={busy}
-            className="rounded bg-white px-3 py-1.5 text-sm font-medium text-slate-950"
+            className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
           >
             建立專案
-          </button>
+          </Button>
         </form>
       )}
     </section>

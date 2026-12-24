@@ -57,7 +57,7 @@ function HomeWorkspaceBar({ userId }: { userId: string }) {
 
 function Home() {
   return (
-    <main className="grid min-h-screen place-items-center content-center gap-6 bg-slate-950 p-5 text-white">
+    <main className="grid min-h-screen place-items-center content-center gap-6 bg-background p-5 text-foreground">
       <h1>{title({}, { locale: 'zh-TW' })}</h1>
       <Login
         loginProof={loginProof}
@@ -115,20 +115,20 @@ function HomeSummaryBar({ data, handleSlot }: { data: HomeSummary; handleSlot?: 
   const selfSlug = data.handle ?? data.userId
 
   return (
-    <div className="grid gap-3 rounded-xl border border-slate-700 bg-slate-800/60 p-4 text-sm">
+    <div className="grid gap-3 rounded-xl border border-border bg-muted/60 p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong>工作區網址</strong>
         <div className="flex items-center gap-2">
           <Link
             to="/notifications"
-            className="rounded border border-slate-600 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700"
+            className="rounded border border-input px-2.5 py-1 text-xs text-foreground hover:bg-secondary"
           >
             通知{(data.unreadNotifications ?? 0) > 0 ? ` (${data.unreadNotifications})` : ''}
           </Link>
           <Link
             to="/$owner"
             params={{ owner: selfSlug }}
-            className="rounded bg-slate-700 px-2.5 py-1 text-xs text-white hover:bg-slate-600"
+            className="rounded bg-secondary px-2.5 py-1 text-xs text-foreground hover:bg-accent"
           >
             /{selfSlug}
           </Link>
@@ -141,7 +141,7 @@ function HomeSummaryBar({ data, handleSlot }: { data: HomeSummary; handleSlot?: 
             key={o.org}
             to="/$owner"
             params={{ owner: o.org }}
-            className="rounded border border-slate-600 px-2 py-1 hover:bg-slate-700"
+            className="rounded border border-input px-2 py-1 hover:bg-secondary"
           >
             /{o.org}
           </Link>
@@ -151,7 +151,7 @@ function HomeSummaryBar({ data, handleSlot }: { data: HomeSummary; handleSlot?: 
             key={r.owner + '/' + r.name}
             to="/$owner/$repo"
             params={{ owner: r.owner, repo: r.name }}
-            className="rounded border border-slate-600 px-2 py-1 hover:bg-slate-700"
+            className="rounded border border-input px-2 py-1 hover:bg-secondary"
           >
             {r.owner}/{r.name}
           </Link>
@@ -161,7 +161,7 @@ function HomeSummaryBar({ data, handleSlot }: { data: HomeSummary; handleSlot?: 
             key={'s:' + r.owner + '/' + r.name}
             to="/$owner/$repo"
             params={{ owner: r.owner, repo: r.name }}
-            className="rounded border border-slate-600 px-2 py-1 hover:bg-slate-700"
+            className="rounded border border-input px-2 py-1 hover:bg-secondary"
           >
             {r.owner}/{r.name}
           </Link>
@@ -171,7 +171,7 @@ function HomeSummaryBar({ data, handleSlot }: { data: HomeSummary; handleSlot?: 
             key={'p:' + p.number}
             to="/users/$owner/projects/$number"
             params={{ owner: selfSlug, number: String(p.number) }}
-            className="rounded border border-slate-600 px-2 py-1 hover:bg-slate-700"
+            className="rounded border border-input px-2 py-1 hover:bg-secondary"
           >
             #{p.number} {p.title}
           </Link>
@@ -181,7 +181,7 @@ function HomeSummaryBar({ data, handleSlot }: { data: HomeSummary; handleSlot?: 
             key={ent}
             to="/enterprises/$enterprise"
             params={{ enterprise: ent }}
-            className="rounded border border-slate-600 px-2 py-1 hover:bg-slate-700"
+            className="rounded border border-input px-2 py-1 hover:bg-secondary"
           >
             /enterprises/{ent}
           </Link>

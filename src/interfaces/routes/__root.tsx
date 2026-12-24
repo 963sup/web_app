@@ -24,12 +24,12 @@ export const Route = createRootRoute({
 
 function NotFound() {
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-950 p-6 text-slate-100">
+    <main className="grid min-h-screen place-items-center bg-background p-6 text-foreground">
       <div className="grid justify-items-center gap-3 text-center">
         <p className="text-lg font-semibold">找不到此頁面</p>
         <Link
           to="/"
-          className="rounded bg-white px-4 py-2 text-sm font-medium text-slate-950 hover:bg-slate-200"
+          className="rounded bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/80"
         >
           返回首頁
         </Link>
@@ -40,7 +40,7 @@ function NotFound() {
 
 function Root() {
   return (
-    <html lang="zh-TW">
+    <html lang="zh-TW" className="dark">
       <head>
         <HeadContent />
       </head>
@@ -68,17 +68,17 @@ export function Shell({
   const router = useRouter()
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100">
-      <header className="border-b border-slate-800 bg-slate-900/80 px-5 py-3">
+    <main className="min-h-screen bg-background text-foreground">
+      <header className="border-b border-border bg-card/80 px-5 py-3">
         <nav className="mx-auto flex max-w-4xl flex-wrap items-center gap-2 text-sm">
-          <Link to="/" className="font-semibold text-white hover:underline">
+          <Link to="/" className="font-semibold text-foreground hover:underline">
             首頁
           </Link>
           {crumbs.map((c, i) => {
             const safeHref = c.to && c.to.startsWith('/') && !c.to.startsWith('//') ? c.to : null
             return (
               <span key={c.label + i} className="flex items-center gap-2">
-                <span className="text-slate-600">/</span>
+                <span className="text-muted-foreground">/</span>
                 {safeHref ? (
                   <a
                     href={safeHref}
@@ -87,12 +87,12 @@ export function Shell({
                       e.preventDefault()
                       void router.navigate({ href: safeHref })
                     }}
-                    className="text-slate-200 hover:underline"
+                    className="text-foreground hover:underline"
                   >
                     {c.label}
                   </a>
                 ) : (
-                  <span className="font-medium text-white">{c.label}</span>
+                  <span className="font-medium text-foreground">{c.label}</span>
                 )}
               </span>
             )
@@ -100,7 +100,7 @@ export function Shell({
         </nav>
       </header>
       <div className="mx-auto grid max-w-4xl gap-5 p-5">
-        {loading && <p className="text-sm text-slate-400">載入中…</p>}
+        {loading && <p className="text-sm text-muted-foreground">載入中…</p>}
         {error && (
           <p
             role="alert"

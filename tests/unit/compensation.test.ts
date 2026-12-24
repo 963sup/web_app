@@ -21,11 +21,19 @@ const grade = jobGrade({
   rank: 1,
   description: '',
 })
-const band = { organizationId: 'o', level: 'G1', minimum: 100, midpoint: 150, maximum: 200 }
+const band = {
+  organizationId: 'o',
+  jobGradeId: 'g',
+  versionId: 'v1',
+  minimum: 100,
+  midpoint: 150,
+  maximum: 200,
+}
 const input = {
   id: 'c',
   organizationId: 'o',
   accountId: 'a',
+  membershipRevision: 'm1',
   jobGradeId: 'g',
   rate: 150,
   effectiveFrom: 10,
@@ -40,7 +48,7 @@ describe('compensation domain', () => {
   it('prices completed attendance and requires independent approval', () => {
     const pending = proposeCompensation(input, grade, band, 'manager', 0)
     const approved = decideCompensation(pending, 'approved', 'owner', 1, 'ok')
-    const attendance = clockIn('at', 'o', 'a', 's', 'r', 10)
+    const attendance = clockIn('at', 'o', 'a', 's', 'r', 10, 'm1')
     expect(() => proposeSettlement('st', attendance, approved, 'manager', 3600010)).toThrow()
     const completed = clockOut(attendance, 3600010)
     expect(() => proposeSettlement('st', completed, pending, 'manager', 3600010)).toThrow()
@@ -50,4 +58,16 @@ describe('compensation domain', () => {
       'approved',
     )
   })
+})
+
+it('does not revive compensation after membership changes', () => {
+  const approved = decideCompensation(
+    proposeCompensation(input, grade, band, 'manager', 0),
+    'approved',
+    'owner',
+    1,
+    'ok',
+  )
+  const attendance = clockOut(clockIn('at', 'o', 'a', 's', 'r', 10, 'm2'), 3600010)
+  expect(() => proposeSettlement('st', attendance, approved, 'manager', 3600010)).toThrow()
 })

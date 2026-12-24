@@ -51,7 +51,11 @@ export function settlementOperations(
         throw Error('Denied')
       if (await store.load(attendanceId)) throw Error('Settlement exists')
       const versions = (await source.versions(attendance.organizationId, attendance.accountId))
-        .filter((v) => v.approval.status === 'approved')
+        .filter(
+          (v) =>
+            v.approval.status === 'approved' &&
+            v.membershipRevision === attendance.membershipRevision,
+        )
         .sort((a, b) => b.effectiveFrom - a.effectiveFrom)
       const effective = versions.find((v) => v.effectiveFrom <= attendance.clockInAt)
       if (
@@ -89,6 +93,7 @@ export function settlementOperations(
         { kind: 'organization', organizationId: value.organizationId },
         { kind: 'account', accountId: value.accountId },
         value.amount,
+        actorAccountId,
       )
       store.save(next)
       return next

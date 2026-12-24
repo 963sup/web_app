@@ -58,6 +58,8 @@ Use the live `contexts` registry in `architecture.config.mjs` and the owning mod
 
 ## Non-Negotiable Rules
 
+**UI:** MUST use shadcn primitives from `src/interfaces/shadcn/` for controls; no alternative UI primitive libraries or raw controls outside that directory. Semantic HTML layout remains allowed.
+
 1. **Flat context layers**: Keep `domain/`, `ports/`, `application/`, `adapters/`, `presentation/`, and `infrastructure/` files directly under their layer directory without subdirectories.
 2. **Pure domain & ports**: Keep `domain/`, `ports/*.ports.ts`, and `application/*.dtos.ts` independent of UI, infrastructure, and `platform/`.
 3. **Explicit cross-context contracts**: Cross-context reads/writes go only through registered `consumes` contracts in `architecture.config.mjs`. Never read or write another context's Firestore collections.

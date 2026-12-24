@@ -29,10 +29,19 @@ export function attendanceOperations(
       segmentId: string,
       repositoryId: string,
       at: number,
+      membershipRevision: string,
     ) {
       await permit('clockIn', organizationId, repositoryId)
       if (await store.active(accountId)) throw Error('Already clocked in')
-      const attendance = clockIn(id, organizationId, accountId, segmentId, repositoryId, at)
+      const attendance = clockIn(
+        id,
+        organizationId,
+        accountId,
+        segmentId,
+        repositoryId,
+        at,
+        membershipRevision,
+      )
       store.create(attendance)
       return attendance
     },

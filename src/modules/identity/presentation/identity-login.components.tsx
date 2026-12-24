@@ -1,3 +1,4 @@
+import { Button } from '@/interfaces/shadcn/button'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -113,15 +114,16 @@ export function Login({
   }
 
   return (
-    <section className="grid w-full max-w-sm gap-4 rounded-2xl border border-slate-700 bg-slate-900 p-6">
+    <section className="grid w-full max-w-sm gap-4 rounded-2xl border border-border bg-card p-6">
       {account && panel(account.userId)}
       <strong className="text-xl">{account ? '我的登入方式' : '登入帳號'}</strong>
       {account && <p>已綁定 {account.providers.map((p) => labels[p]).join('、')}</p>}
       {(Object.keys(labels) as Array<LoginProvider>)
         .filter((p) => !account?.providers.includes(p))
         .map((p) => (
-          <button
-            className="rounded-lg bg-white p-3 text-slate-950 disabled:opacity-50"
+          <Button
+            type="button"
+            className="rounded-lg bg-primary p-3 text-primary-foreground disabled:opacity-50"
             key={p}
             disabled={busy}
             onClick={() => run(p)}
@@ -129,12 +131,12 @@ export function Login({
             {account ? '綁定 ' : ''}
             {labels[p]}
             {account ? '' : ' 登入'}
-          </button>
+          </Button>
         ))}
       {account && (
-        <button disabled={busy} onClick={() => run()}>
+        <Button type="button" disabled={busy} onClick={() => run()}>
           登出
-        </button>
+        </Button>
       )}
       {message && (
         <p role="status" className="break-all text-amber-300">

@@ -91,6 +91,7 @@ flowchart TD
     interfaces --> platform
     interfaces -.-> shared
     modules --> infrastructure
+    modules --> interfaces
     modules --> platform
     modules --> shared
     platform -.-> shared
@@ -109,12 +110,13 @@ flowchart TD
 | application | application、domain、dtos、ports、platform、shared | 無 |
 | inputAdapter | inputAdapter、ports、application、dtos、platform、shared | 無 |
 | outputAdapter | outputAdapter、ports、domain、dtos、infrastructure、platform、shared | 無 |
-| presentation | presentation、dtos、platform、shared | react、react-dom、@tanstack/react-router、@tanstack/react-start、@tanstack/react-query、@tanstack/react-form |
+| presentation | presentation、dtos、platform、shared、shadcn | react、react-dom、@tanstack/react-router、@tanstack/react-start、@tanstack/react-query、@tanstack/react-form |
 | moduleInfra | moduleInfra、domain、application、ports、dtos、inputAdapter、outputAdapter、infrastructure、platform、shared | 無 |
 | infrastructure | infrastructure、platform、shared | firebase、@firebase、firebase-admin、@vercel/oidc、google-auth-library、@upstash/redis、@line、grammy、@grammyjs、@upstash/qstash、@opentelemetry |
 | wiring | wiring、application、domain、dtos、ports、inputAdapter、outputAdapter、moduleInfra、infrastructure、platform、shared | 無 |
 | shared | shared | 無 |
-| interfaces | interfaces、wiring、presentation、dtos、platform、shared | react、react-dom、@tanstack/react-router、@tanstack/react-start |
+| shadcn | shadcn | react、react-dom、@base-ui/react、class-variance-authority、cn、lucide-react、shadcn |
+| interfaces | interfaces、wiring、presentation、dtos、platform、shared、shadcn | react、react-dom、@tanstack/react-router、@tanstack/react-start |
 
 <!-- architecture:end -->
 
@@ -153,6 +155,7 @@ src/
     storage/{blob.contract.ts,blob.port.ts,policy.server.ts}
     tenancy/                       # 預留，僅規範
   interfaces/
+    shadcn/                       # 唯一共用 UI primitives
     routes/
     web/                          # HTTP、登入、治理、工作區、通知執行
       {entry,http,identity,session,provider,governance,workspace,notifications}.server.ts
@@ -294,9 +297,11 @@ orders: {
 
 ### 前端、間接相依與動態載入限制
 
-- **前端邊界**：UI 介面層中**僅有 `interfaces/routes/`** 可直接引用 `src/modules/`（僅保留薄路由轉接，透過 slot／callback 組合多個模組的 `presentation/` 與 `*.dtos.ts`）；所有單模組頁面與表單畫面一律收斂至 `modules/<module>/presentation/`；一般通道介面（不含登錄的可信 Server 入口）、`interfaces/routes/-*` 禁止直接引用 `src/modules/`，且 `interfaces/routes/` 以外皆禁止直接或間接抵達 `modules/*/presentation/`（`interfaces/components/`、`interfaces/hooks/`、`interfaces/features/` 與 `src/composition/` 已廢除）。`modules/<module>/presentation/` 彼此完全禁止互引，僅允許引用本模組的 `presentation/`、本模組 `application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達其他模組、`domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。路由輔助檔 `routes/-*.tsx` 與 `routes/-*.ts` 僅接受呈現資料或回呼。畫面依投影呈現可用操作，不自行推導角色權限。
+- **前端邊界**：UI 介面層中**僅有 `interfaces/routes/`** 可直接引用 `src/modules/`（僅保留薄路由轉接，透過 slot／callback 組合多個模組的 `presentation/` 與 `*.dtos.ts`）；所有單模組頁面與表單畫面一律收斂至 `modules/<module>/presentation/`；一般通道介面（不含登錄的可信 Server 入口）、`interfaces/routes/-*` 禁止直接引用 `src/modules/`，且 `interfaces/routes/` 以外皆禁止直接或間接抵達 `modules/*/presentation/`（`interfaces/components/`、`interfaces/hooks/`、`interfaces/features/` 與 `src/composition/` 已廢除）。`modules/<module>/presentation/` 彼此完全禁止互引，僅允許引用本模組的 `presentation/`、`interfaces/shadcn/` 共用 UI primitives、本模組 `application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達其他模組、`domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。路由輔助檔 `routes/-*.tsx` 與 `routes/-*.ts` 僅接受呈現資料或回呼。畫面依投影呈現可用操作，不自行推導角色權限。
 - **Shared 門檻**：`src/shared/` 每個檔案須至少有 2 個獨立直接消費方（同一模組或同一技術層多檔僅計 1 次），且相依路徑不可離開 `shared/`。
 - **瀏覽器隔離**：各通道 `*.client.ts`、`modules/*/presentation/` 與 `interfaces` 中的 client 模組不可直接或經中介抵達任何 `.server.ts`。
 - **跨模組契約**：`modules/A` 僅可引用已登錄 `consumes` 的 `modules/B` `*.ports.ts` 與 `*.events.ts`；消費者在內部轉換外部契約，禁止在自己的 `*.ports.ts`、`*.dtos.ts` 或 `*.events.ts` 轉匯其他模組的契約。
 - **動態載入與服務綁定**：手寫 TypeScript 禁止計算式模組路徑、`require` 與 `import.meta.glob`；需要延遲載入時以靜態鍵映射字面匯入（例如 `{ details: () => import('./details') }`）。登錄的可信 Server 入口僅以具名靜態匯入與具名函式宣告提供操作，ESLint 追蹤 `getServices()` 綁定（含別名），禁止轉匯、預設匯出或直接回傳服務／SDK 實例。
 - **治理驗證**：`pnpm check:architecture` 依序執行檔案白名單、dependency-cruiser、`ARCHITECTURE.md` 同步核對、Oracle ESLint 及暫存目錄隔離正反例與變異測試。
+
+- **UI 元件強制規則**：共用 UI primitives 唯一來源為 `src/interfaces/shadcn/`。路由及模組呈現層禁止直接使用原生 button、input、select、textarea、dialog；語意化 HTML 版面仍允許。由架構檢查的 AST 規則強制執行。

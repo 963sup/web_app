@@ -13,7 +13,7 @@ function RepoIndexPage() {
     () => callWorkspace<RepoDetailView>({ op: 'repo', owner, repo }),
   )
 
-  if (loading) return <p className="text-sm text-slate-400">載入中…</p>
+  if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
   if (error || !data)
     return (
       <p

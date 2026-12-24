@@ -26,6 +26,7 @@ const sample = {
   wiring: 'interfaces/line/webhook/NAME.server',
   shared: 'shared/kernel/NAME',
   interfaces: 'interfaces/routes/NAME.server',
+  shadcn: 'interfaces/shadcn/NAME',
 }
 const forms = {
   direct: (id, path) => 'import {value as ' + id + "} from '" + path + "'; void " + id,

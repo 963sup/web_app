@@ -65,7 +65,7 @@ function OwnerPage() {
               <h1 className="text-2xl font-bold">
                 {data.kind === 'organization' ? data.name : '@' + data.handle}
               </h1>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted-foreground">
                 {data.kind === 'organization' ? `組織 /${data.org} · ${data.role}` : '個人空間'}
               </p>
             </div>

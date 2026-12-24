@@ -2,16 +2,18 @@ import { contribution } from './operations-contribution.value-objects'
 
 export type SalaryBand = Readonly<{
   organizationId: string
-  level: string
+  jobGradeId: string
+  versionId: string
   minimum: number
   midpoint: number
   maximum: number
 }>
 export function salaryBand(input: SalaryBand): SalaryBand {
-  const { organizationId, level, minimum, midpoint, maximum } = input
+  const { organizationId, jobGradeId, versionId, minimum, midpoint, maximum } = input
   if (
     !organizationId.trim() ||
-    !level.trim() ||
+    !jobGradeId.trim() ||
+    !versionId.trim() ||
     contribution(minimum) > contribution(midpoint) ||
     contribution(midpoint) > contribution(maximum)
   )

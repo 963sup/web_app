@@ -1,3 +1,6 @@
+import { Button } from '@/interfaces/shadcn/button'
+import { Input } from '@/interfaces/shadcn/input'
+import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -61,14 +64,16 @@ export function Enterprises({ post, renderRepositories }: Props) {
     }
   }
   return (
-    <fieldset disabled={busy} className="grid min-w-0 gap-2 border-b border-slate-600 pb-3">
-      <button onClick={() => run('mine')}>我的企業</button>
+    <fieldset disabled={busy} className="grid min-w-0 gap-2 border-b border-input pb-3">
+      <Button type="button" onClick={() => run('mine')}>
+        我的企業
+      </Button>
       {list && (
         <>
           {list.map((g) => (
-            <button key={g} onClick={() => run('details', g)}>
+            <Button type="button" key={g} onClick={() => run('details', g)}>
               {g}
-            </button>
+            </Button>
           ))}
           <details>
             <summary>建立企業或申請組織歸屬</summary>
@@ -80,9 +85,9 @@ export function Enterprises({ post, renderRepositories }: Props) {
                 void run('create', value(form, 'slug').toLowerCase(), { name: value(form, 'name') })
               }}
             >
-              <input name="slug" required placeholder="新企業代號" />
-              <input name="name" required placeholder="企業名稱" />
-              <button>建立企業</button>
+              <Input name="slug" required placeholder="新企業代號" />
+              <Input name="name" required placeholder="企業名稱" />
+              <Button type="submit">建立企業</Button>
             </form>
             <form
               className="mt-3 grid gap-2"
@@ -92,9 +97,9 @@ export function Enterprises({ post, renderRepositories }: Props) {
                 void run('request', value(form, 'group').toLowerCase(), { org: value(form, 'org') })
               }}
             >
-              <input name="group" required placeholder="要加入的企業代號" />
-              <input name="org" required placeholder="我管理的組織代號" />
-              <button>申請歸屬</button>
+              <Input name="group" required placeholder="要加入的企業代號" />
+              <Input name="org" required placeholder="我管理的組織代號" />
+              <Button type="submit">申請歸屬</Button>
             </form>
           </details>
         </>
@@ -107,17 +112,24 @@ export function Enterprises({ post, renderRepositories }: Props) {
           {detail.links.map((l) => (
             <div key={l.org} className="flex flex-wrap gap-2">
               {l.active ? (
-                <button onClick={() => setScope(l.org)}>{l.org}</button>
+                <Button type="button" onClick={() => setScope(l.org)}>
+                  {l.org}
+                </Button>
               ) : (
                 <span>{l.org} · 待核准</span>
               )}
               {!l.active && detail.admin && l.id && (
-                <button onClick={() => run('approve', key, { org: l.org, id: l.id! })}>核准</button>
+                <Button
+                  type="button"
+                  onClick={() => run('approve', key, { org: l.org, id: l.id! })}
+                >
+                  核准
+                </Button>
               )}
               {l.id && (
-                <button onClick={() => run('detach', key, { org: l.org, id: l.id! })}>
+                <Button type="button" onClick={() => run('detach', key, { org: l.org, id: l.id! })}>
                   {l.active ? '解除歸屬' : '取消申請'}
-                </button>
+                </Button>
               )}
             </div>
           ))}
@@ -130,15 +142,15 @@ export function Enterprises({ post, renderRepositories }: Props) {
                 void run('createTeam', key, { team: value(e.currentTarget, 'team').toLowerCase() })
               }}
             >
-              <input name="team" placeholder="企業團隊代號" required />
-              <button>建立企業團隊</button>
+              <Input name="team" placeholder="企業團隊代號" required />
+              <Button type="submit">建立企業團隊</Button>
             </form>
           )}
           {detail.teams.map((t) =>
             detail.admin ? (
-              <button key={t} onClick={() => run('roster', key, { team: t })}>
+              <Button type="button" key={t} onClick={() => run('roster', key, { team: t })}>
                 {t}
-              </button>
+              </Button>
             ) : (
               <span key={t}>{t}</span>
             ),
@@ -156,22 +168,27 @@ export function Enterprises({ post, renderRepositories }: Props) {
                   })
                 }}
               >
-                <select aria-label="成員所屬組織" className="bg-slate-800 p-2" name="org" required>
+                <NativeSelect
+                  aria-label="成員所屬組織"
+                  className="bg-muted p-2"
+                  name="org"
+                  required
+                >
                   {detail.links
                     .filter((l) => l.active)
                     .map((l) => (
-                      <option key={l.org}>{l.org}</option>
+                      <NativeSelectOption key={l.org}>{l.org}</NativeSelectOption>
                     ))}
-                </select>
-                <input name="target" placeholder="成員帳號 ID" required />
-                <button>加入 {team}</button>
+                </NativeSelect>
+                <Input name="target" placeholder="成員帳號 ID" required />
+                <Button type="submit">加入 {team}</Button>
               </form>
               {people.map((p) => (
                 <div key={p.user}>
                   {p.org} · {p.user}
-                  <button onClick={() => run('drop', key, { team, target: p.user })}>
+                  <Button type="button" onClick={() => run('drop', key, { team, target: p.user })}>
                     移出企業團隊
-                  </button>
+                  </Button>
                 </div>
               ))}
             </>

@@ -13,7 +13,12 @@ export function salaryBandVersions(db: Database, tx: Transaction): SalaryBandVer
     async load(id) {
       const row = (await tx.get(ref(id))).data() as SalaryBandVersion | undefined
       if (!row) return null
-      if (row.id !== id || !['pending', 'approved', 'rejected'].includes(row.approval.status))
+      if (
+        row.id !== id ||
+        row.band.versionId !== id ||
+        (row.baseVersionId !== null && typeof row.baseVersionId !== 'string') ||
+        !['pending', 'approved', 'rejected'].includes(row.approval.status)
+      )
         throw Error('Invalid band version')
       return { ...row, band: salaryBand(row.band) }
     },

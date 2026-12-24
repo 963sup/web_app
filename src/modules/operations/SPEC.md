@@ -64,26 +64,37 @@ Platform 為發行權及初始資產的歸屬主體；Authorized Issuer（Treasu
 
 Wallet 是 Contribution 的資產持有模型，由 Operations 的 Finance 邏輯領域擁有。Wallet 表達資產歸屬及餘額，不建立新的使用者身分，也不具有代幣發行權。
 
-| 屬性     | 說明                                                                                                                           |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| WalletId | 錢包識別碼                                                                                                                     |
-| Owner    | 資產持有主體；Platform、Enterprise、Team、EnterpriseTeam、Account、Organization、Repository 為合法持有主體，引用既有權威識別碼 |
-| Balance  | 持有的 Contribution 數量；目前由 Firestore Wallet 文件保存，與交易紀錄原子更新                                                 |
+| 屬性     | 說明                                                                                         |
+| -------- | -------------------------------------------------------------------------------------------- |
+| WalletId | 錢包識別碼                                                                                   |
+| Owner    | 資產持有主體；Platform、Enterprise、Organization、Account 為合法持有主體，引用既有權威識別碼 |
+| Balance  | 持有的 Contribution 數量；目前由 Firestore Wallet 文件保存，與交易紀錄原子更新               |
 
 #### 基本規則
 
 - 每個 Wallet 必須具有明確的資產持有主體。
 - Enterprise 可持有 Wallet，其企業身分由既有 Enterprise 模組擁有，資產及餘額由 Operations 擁有。
 - Enterprise 與其關聯 Organization 的資產歸屬相互獨立；企業關聯不會自動合併餘額、轉移資產或授予錢包操作權限。
-- Team（組織團隊）及 EnterpriseTeam（企業團隊）均可持有 Wallet；團隊身分分別由既有 Organization、Enterprise 模組擁有，Operations 不建立平行團隊模型。
-- 團隊 Owner 引用包含所屬組織或企業及團隊識別碼的完整身分，避免不同範圍的同名團隊混淆。
-- 團隊與其上層主體、其他團隊及成員的資產歸屬相互獨立；團隊階層、成員資格或企業關聯不會自動合併餘額、轉移資產或授予錢包操作權限。團隊移動、刪除及關聯異動時的資產處置待確認。
+- Team、EnterpriseTeam、Repository 為預算配置單位，不持有獨立 Wallet；資產仍屬於提供預算的 Organization 或 Enterprise。
+- 預算配置不發行、轉移或扣減 Wallet 餘額，也不授予資產所有權。預算使用授權與 Wallet 支付授權分離。
 - Balance 以非負整數表示，不得透支。
 - 建立 Wallet 本身不得發行 Contribution，初始餘額必須為零。
 - Wallet 的資產變動必須來自合法的發行或交易等資產變動行為，不得任意修改餘額。
 - 一般 Wallet 間轉移不得改變代幣總供應量；只有平台方具有發行權。
 - SalaryBand 與 Attendance 不直接改變 Wallet 餘額。
 - 每個合法主體僅有一個 Wallet，以主體類型及完整識別碼推導唯一 WalletId；建立操作可重試且不重設餘額。建立時機、具體轉移授權及生命週期待確認。
+
+### Budget Allocation（預算配置）
+
+已確認方向：Team、EnterpriseTeam、Repository 不再作為資產持有主體。以下為 MVP 預算政策。Wallet 聚合內已實作保留、解除及支付，尚未開放公開預算入口。
+
+- Organization 配置其 Team 與 Organization-owned Repository 的預算；Enterprise 配置其 EnterpriseTeam 的預算。個人 Repository 不納入組織預算。
+- Budget 參照資金來源 Wallet 與配置對象的不可重用身分或生命週期版本；不得僅用可重建 slug 恢復舊預算。
+- MVP 採資金保留型預算：所有有效預算未使用額度之和不得超過來源 Wallet 餘額；未配置可用餘額 = Wallet 餘額 − 有效預算剩餘額度總和。配置及解除保留不改變總供應量。
+- 預算支付須同時驗證預算剩餘額度、來源 Wallet 餘額、操作者授權及配置對象有效性；扣減額度、資產轉移與支付紀錄必須在同一交易，並具備防重放。
+- 一般 Wallet 轉移不得動用已保留資金。刪除、封存或解除配置時釋放未使用額度；保留歷史支出與交易紀錄。不得因團隊重建、企業歸屬變更或人員退出而自動轉移資產。
+- 同一筆支出只能消耗一個預算，避免 Team 與 Repository 重複扣款；跨組織成本分攤、巢狀預算及週期結轉延後。
+- 舊 Team、EnterpriseTeam、Repository Wallet 若存在，必須先盤點並經授權以可追溯交易處置餘額，保留歷史紀錄；禁止直接刪除或改寫餘額。採不相容的新模型，舊 Wallet 類型及缺少 budgets 的快照不再接受；不提供相容讀取。部署前須確認目標環境資料可重建或已另行處置。
 
 ## Workforce
 
@@ -93,7 +104,7 @@ Wallet 是 Contribution 的資產持有模型，由 Operations 的 Finance 邏�
 
 - 直接使用 Identity 所擁有的 Account（AccountId）識別使用者，不建立獨立 Worker 或 User 身分模型。
 - 使用 Organization 所擁有的 Membership 表達帳戶與組織的關係；Operations 不複製成員資格，透過既有跨模組契約取得權威事實。
-- 出勤與未來個人薪酬均以 AccountId 及 OrganizationId 關聯人員與組織；組織成員資格本身不等於出勤或薪酬資格。
+- 出勤與未來個人薪酬均以 AccountId 及 OrganizationId 關聯人員與組織；組織成員資格本身不等於出勤或薪酬資格。出勤及個人薪酬綁定權威 MembershipRevision；結算只採用同一資格版本的薪酬，歷史出勤不因退出而失效。
 - 若未來需要獨立聘僱生命週期，再評估 Employment 模型，目前不納入。
 
 ### SalaryBand（薪資帶）
@@ -103,16 +114,16 @@ Wallet 是 Contribution 的資產持有模型，由 Operations 的 Finance 邏�
 | 屬性           | 說明             |
 | -------------- | ---------------- |
 | OrganizationId | 所屬組織         |
-| Level          | 職級             |
+| JobGradeId     | 穩定職級識別碼   |
 | Minimum        | 最低參考代幣數量 |
 | Midpoint       | 中位參考代幣數量 |
 | Maximum        | 最高參考代幣數量 |
 
 #### 基本規則
 
-- MVP 以 (OrganizationId, Level) 唯一識別現行薪資帶；Level 為去除首尾空白、區分大小寫的 1–100 字元字串。
+- MVP 以 (OrganizationId, JobGradeId) 唯一識別現行薪資帶，VersionId 指向核准版本。所有區間及個人 rate 均為每小時 Contribution；結算以整數向下取整。薪資帶核准即生效，提案須比對 BaseVersionId，拒絕過期提案。個人薪酬核准須仍符合提案時的現行版本；已核准薪酬不受後續薪資帶變更影響。
 - 僅有效帳號且為當前 Organization Owner 可設定、查詢及列出薪資帶；授權與持久化在同一交易。
-- GetSalaryBand、ListSalaryBands 透過 salaryBand action 查詢 operationsSalaryBands；直接設定已禁止。workforce action 提供薪資帶申請與獨立 Owner 審核，核准時原子更新 operationsSalaryBandVersions 與現行薪資帶。尚無 UI。
+- GetSalaryBand、ListSalaryBands 透過 salaryBand action 查詢 operationsSalaryBands；直接設定已禁止。workforce action 提供薪資帶申請與獨立 Owner 審核，核准時原子更新 operationsSalaryBandVersions 與現行薪資帶。已有最小操作 UI。
 - Minimum、Midpoint、Maximum 為非負整數，Minimum <= Midpoint <= Maximum。
 - 每個組織可獨立設定不同職級的薪資帶；不同職級的區間可以重疊。
 - 薪資帶是薪酬參考區間，不代表實際應付薪資或已持有的代幣餘額。
@@ -211,10 +222,10 @@ Document 是具有獨立識別及生命週期的營運資訊載體，由 Operati
 - Transfer 是否允許跨 Organization；建議 MVP 僅允許同一組織內轉移，跨組織須先 ClockOut 再 ClockIn。
 - 出勤休息區段、更正流程、資格細則及權限異動後的結束出勤規則。
 
-- Wallet 持有主體及唯一性已確認：Platform、Enterprise、Team、EnterpriseTeam、Account、Organization、Repository 各一個 Wallet。建立時機及生命週期待確認。
-- 分配路徑：所有新發行資產必須先進入 Platform Wallet（已確認）；後續分配至企業、組織、團隊或個人的路徑及授權仍待確認。
+- Wallet 持有主體及唯一性已確認：Platform、Enterprise、Organization、Account 各一個 Wallet。建立時機及生命週期待確認。
+- 分配路徑：所有新發行資產必須先進入 Platform Wallet（已確認）；後續資產分配至企業、組織或個人；團隊與 Repository 僅配置預算。公開分配授權仍待確認。
 - 發行總量上限、發行時機、初始 Issuer 的實際 AccountId、代幣銷毀、兌換、轉移授權及帳本與餘額實作規則；MVP 發行授權設計已確認。
-- 職級來源、薪資帶計價週期及歷史版本政策待確認；MVP 每組織每職級一筆現行薪資帶。
+- 薪資帶採每小時 Contribution、核准即生效；每組織每職級一筆現行版本。獨立 Owner 審核維持不變，單一 Owner 組織須先增加第二位 Owner 才能完成審核。舊薪資帶、薪酬及出勤快照不相容；部署前須盤點並經授權處置既有資料，不得直接刪除歷史紀錄。
 - 個人薪酬的定義、分配與支付規則。
 
 目前採 Firestore 中心化帳本基線；不以區塊鏈或智能合約為必要條件。

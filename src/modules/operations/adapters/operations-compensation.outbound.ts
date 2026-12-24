@@ -22,8 +22,10 @@ export function compensations(db: Database, tx: Transaction): CompensationStore 
     if (
       row.id !== id ||
       !row.accountId ||
+      !row.membershipRevision ||
       !row.jobGradeId ||
       row.organizationId !== band.organizationId ||
+      row.jobGradeId !== band.jobGradeId ||
       contribution(row.rate) < band.minimum ||
       row.rate > band.maximum ||
       !Number.isSafeInteger(row.effectiveFrom) ||
@@ -34,11 +36,19 @@ export function compensations(db: Database, tx: Transaction): CompensationStore 
     return row
   }
   return {
-    async grade(org, code) {
+    async gradeByCode(org, code) {
       const row = (await tx.get(grades.doc(gradeKey(org, code)))).data()
       if (!row) return null
       if (row.organizationId !== org || row.code !== code || typeof row.archived !== 'boolean')
         throw Error('Invalid grade snapshot')
+      return { ...jobGrade(row as Parameters<typeof jobGrade>[0]), archived: row.archived }
+    },
+    async grade(org, id) {
+      const rows = await tx.get(grades.where('organizationId', '==', org).where('id', '==', id))
+      if (rows.empty) return null
+      if (rows.size !== 1) throw Error('Duplicate grade id')
+      const row = rows.docs[0].data()
+      if (typeof row.archived !== 'boolean') throw Error('Invalid grade snapshot')
       return { ...jobGrade(row as Parameters<typeof jobGrade>[0]), archived: row.archived }
     },
     createGrade(value) {
@@ -75,6 +85,7 @@ export function compensations(db: Database, tx: Transaction): CompensationStore 
         first.id,
         first.repositoryId,
         row.clockInAt,
+        row.membershipRevision,
       )
       for (const segment of row.segments.slice(1))
         value = transferAttendance(value, segment.id, segment.repositoryId, segment.startedAt)

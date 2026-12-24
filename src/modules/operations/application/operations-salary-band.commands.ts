@@ -13,9 +13,9 @@ export async function manageSalaryBand(
   const org = access.scope(row.organizationId)
   if ((await access.role(org, actor)) !== 'owner') throw Error('Denied')
   if (row.action === 'list') return { bands: await store.list(org) }
-  if (typeof row.level !== 'string') throw Error('Invalid level')
-  const level = row.level.trim()
-  if (!level || level.length > 100) throw Error('Invalid level')
-  if (row.action === 'get') return { band: await store.load(org, level) }
+  if (typeof row.jobGradeId !== 'string') throw Error('Invalid jobGradeId')
+  const jobGradeId = row.jobGradeId.trim()
+  if (!jobGradeId || jobGradeId.length > 100) throw Error('Invalid jobGradeId')
+  if (row.action === 'get') return { band: await store.load(org, jobGradeId) }
   throw Error('Use salary band approval')
 }

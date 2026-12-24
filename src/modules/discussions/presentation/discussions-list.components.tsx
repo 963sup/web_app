@@ -1,3 +1,7 @@
+import { Button } from '@/interfaces/shadcn/button'
+import { Input } from '@/interfaces/shadcn/input'
+import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import { Textarea } from '@/interfaces/shadcn/textarea'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
@@ -52,7 +56,7 @@ export function DiscussionsList({
   return (
     <div className="grid gap-4">
       <form
-        className="grid gap-2 rounded-xl border border-slate-800 bg-slate-900 p-4"
+        className="grid gap-2 rounded-xl border border-border bg-card p-4"
         onSubmit={async (e) => {
           e.preventDefault()
           const form = e.currentTarget
@@ -74,54 +78,58 @@ export function DiscussionsList({
         }}
       >
         <div className="flex flex-wrap gap-2">
-          <select
+          <NativeSelect
             name="category"
             defaultValue="general"
-            className="rounded border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-sm"
+            className="rounded border border-border bg-background px-2.5 py-1.5 text-sm"
           >
-            <option value="general">一般</option>
-            <option value="qna">問答 Q&A</option>
-            <option value="ideas">提案</option>
-            {data.canModerate && <option value="announcements">公告</option>}
-          </select>
-          <input
+            <NativeSelectOption value="general">一般</NativeSelectOption>
+            <NativeSelectOption value="qna">問答 Q&A</NativeSelectOption>
+            <NativeSelectOption value="ideas">提案</NativeSelectOption>
+            {data.canModerate && (
+              <NativeSelectOption value="announcements">公告</NativeSelectOption>
+            )}
+          </NativeSelect>
+          <Input
             name="title"
             required
             maxLength={200}
             placeholder="發起新討論標題（獨立編號 #1, #2…）"
-            className="min-w-44 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+            className="min-w-44 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
           />
         </div>
-        <textarea
+        <Textarea
           name="body"
           rows={2}
           placeholder="討論內容（選填）"
-          className="rounded border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm"
+          className="rounded border border-border bg-background px-3 py-1.5 text-sm"
         />
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-amber-300">{note}</span>
-          <button
+          <Button
+            type="submit"
             disabled={busy}
-            className="rounded bg-white px-3 py-1.5 text-sm font-medium text-slate-950"
+            className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
           >
             發起討論
-          </button>
+          </Button>
         </div>
       </form>
 
       <div className="flex flex-wrap gap-2 text-xs">
         {(['all', 'general', 'qna', 'ideas', 'announcements'] as const).map((tab) => (
-          <button
+          <Button
+            type="button"
             key={tab}
             onClick={() => setFilter(tab)}
             className={
               filter === tab
-                ? 'rounded bg-slate-700 px-3 py-1 font-medium text-white'
-                : 'rounded border border-slate-800 px-3 py-1 text-slate-400 hover:text-white'
+                ? 'rounded bg-secondary px-3 py-1 font-medium text-foreground'
+                : 'rounded border border-border px-3 py-1 text-muted-foreground hover:text-foreground'
             }
           >
             {categoryLabel[tab]}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -131,14 +139,14 @@ export function DiscussionsList({
             key={item.id}
             to="/$owner/$repo/discussions/$number"
             params={{ owner, repo, number: String(item.number) }}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900 px-4 py-3 hover:border-slate-600"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-3 hover:border-input"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs text-slate-400">#{item.number}</span>
-              <span className="rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
+              <span className="font-mono text-xs text-muted-foreground">#{item.number}</span>
+              <span className="rounded bg-muted px-2 py-0.5 text-xs text-foreground">
                 {categoryLabel[item.category]}
               </span>
-              <span className="font-medium text-white">{item.title}</span>
+              <span className="font-medium text-foreground">{item.title}</span>
             </div>
             <div className="flex items-center gap-2 text-xs">
               {item.answered && <span className="text-emerald-400">已採納解答</span>}
@@ -146,7 +154,9 @@ export function DiscussionsList({
             </div>
           </Link>
         ))}
-        {!visible.length && <p className="text-sm text-slate-500">目前沒有符合條件的討論。</p>}
+        {!visible.length && (
+          <p className="text-sm text-muted-foreground">目前沒有符合條件的討論。</p>
+        )}
       </div>
     </div>
   )
