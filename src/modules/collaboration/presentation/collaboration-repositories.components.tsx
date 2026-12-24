@@ -32,10 +32,15 @@ function field(form: HTMLFormElement, name: string) {
   return typeof value === 'string' ? value.trim() : ''
 }
 export function Repositories({ org, user, owner, post }: Props) {
-  const [entries, setEntries] = useState<Array<Entry>>([])
-  const [mode, setMode] = useState('')
-  const [detail, setDetail] = useState<Detail | null>(null)
-  const [grants, setGrants] = useState<Array<Grant>>([])
+  const [view, setView] = useState<
+    | { mode: 'list' | 'shared'; entries: Array<Entry> }
+    | { mode: 'detail'; detail: Detail; grants: Array<Grant> }
+    | null
+  >(null)
+  const mode = view?.mode
+  const entries = view && view.mode !== 'detail' ? view.entries : []
+  const detail = view?.mode === 'detail' ? view.detail : null
+  const grants = view?.mode === 'detail' ? view.grants : []
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const scope = org ? 'organization:' + org : 'personal:' + user
@@ -46,9 +51,7 @@ export function Repositories({ org, user, owner, post }: Props) {
     const base = { op: 'repository', kind, ownerId, name }
     try {
       if (action === 'list' || action === 'shared') {
-        setEntries((await post({ ...base, action })) as Array<Entry>)
-        setMode(action)
-        setDetail(null)
+        setView({ mode: action, entries: (await post({ ...base, action })) as Array<Entry> })
         return
       }
       if (action !== 'view') await post({ ...base, action, ...args })
@@ -57,13 +60,9 @@ export function Repositories({ org, user, owner, post }: Props) {
         result.permission === 'admin'
           ? ((await post({ ...base, action: 'access' })) as Array<Grant>)
           : []
-      setDetail(result)
-      setGrants(rights)
-      setMode('detail')
+      setView({ mode: 'detail', detail: result, grants: rights })
     } catch {
-      setDetail(null)
-      setEntries([])
-      setMode('')
+      setView(null)
       setError('無法完成操作，請確認名稱、帳號或團隊代號及存取資格。')
     } finally {
       setBusy(false)

@@ -73,9 +73,12 @@ export function OperationsWorkforce({
   post: Post
 }) {
   const [action, setAction] = useState('clockIn')
-  const [busy, setBusy] = useState(false)
-  const [result, setResult] = useState('')
-  const [error, setError] = useState('')
+  const [outcome, setOutcome] = useState<
+    { kind: 'idle' | 'busy' } | { kind: 'success' | 'error'; message: string }
+  >({ kind: 'idle' })
+  const busy = outcome.kind === 'busy'
+  const result = outcome.kind === 'success' ? outcome.message : ''
+  const error = outcome.kind === 'error' ? outcome.message : ''
   const available = Object.entries(actions).filter(
     ([key]) => canAdmin || ['clockIn', 'transferAttendance', 'clockOut'].includes(key),
   )
@@ -96,17 +99,18 @@ export function OperationsWorkforce({
             : value
     }
     if (key.startsWith('decide')) operation.status = form.get('status')
-    setBusy(true)
-    setError('')
-    setResult('')
+    setOutcome({ kind: 'busy' })
     try {
-      setResult(
-        JSON.stringify(await post(key === 'list' ? 'salaryBand' : 'workforce', operation), null, 2),
-      )
+      setOutcome({
+        kind: 'success',
+        message: JSON.stringify(
+          await post(key === 'list' ? 'salaryBand' : 'workforce', operation),
+          null,
+          2,
+        ),
+      })
     } catch {
-      setError('操作失敗，請確認資料、權限及目前狀態。')
-    } finally {
-      setBusy(false)
+      setOutcome({ kind: 'error', message: '操作失敗，請確認資料、權限及目前狀態。' })
     }
   }
   return (
@@ -119,8 +123,7 @@ export function OperationsWorkforce({
           value={selected[0]}
           onChange={(event) => {
             setAction(event.target.value)
-            setResult('')
-            setError('')
+            setOutcome({ kind: 'idle' })
           }}
         >
           {available.map(([key, config]) => (

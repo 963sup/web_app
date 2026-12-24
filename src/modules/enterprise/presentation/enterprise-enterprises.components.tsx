@@ -17,10 +17,16 @@ function value(form: HTMLFormElement, key: string) {
 }
 export function Enterprises({ post, renderRepositories }: Props) {
   const [list, setList] = useState<Array<string> | null>(null)
-  const [key, setKey] = useState('')
-  const [detail, setDetail] = useState<Detail | null>(null)
-  const [team, setTeam] = useState('')
-  const [people, setPeople] = useState<Array<{ org: string; user: string }>>([])
+  const [selection, setSelection] = useState<{
+    key: string
+    detail: Detail
+    team: string
+    people: Array<{ org: string; user: string }>
+  } | null>(null)
+  const key = selection?.key ?? ''
+  const detail = selection?.detail ?? null
+  const team = selection?.team ?? ''
+  const people = selection?.people ?? []
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [scope, setScope] = useState('')
@@ -46,12 +52,9 @@ export function Enterprises({ post, renderRepositories }: Props) {
             user: string
           }>)
         : []
-      setKey(active)
-      setDetail(data)
-      setTeam(selected)
-      setPeople(roster)
+      setSelection(data ? { key: active, detail: data, team: selected, people: roster } : null)
     } catch {
-      setDetail(null)
+      setSelection(null)
       setError('無法完成操作，請確認代號、申請狀態和管理資格。')
     } finally {
       setBusy(false)

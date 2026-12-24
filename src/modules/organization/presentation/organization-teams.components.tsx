@@ -15,10 +15,9 @@ type Props = {
 const labels = { member: '直接成員', maintainer: '維護者', inherited: '繼承成員' }
 export function Teams({ org, owner, post }: Props) {
   const [nodes, setNodes] = useState<Array<Node> | null>(null)
-  const [selected, select] = useState('')
-  const [people, setPeople] = useState<Array<Person>>([])
+  const [roster, setRoster] = useState({ selected: '', people: [] as Array<Person>, more: false })
+  const { selected, people, more } = roster
   const [busy, setBusy] = useState(false)
-  const [more, setMore] = useState(false)
   const [error, setError] = useState('')
   const current = nodes?.find((n) => n.team === selected)
   const admin = current?.owner ?? owner
@@ -37,9 +36,11 @@ export function Teams({ org, owner, post }: Props) {
         ? ((await post({ ...base, action: 'roster', team: next, cursor })) as Array<Person>)
         : []
       setNodes(tree)
-      select(next)
-      setPeople(cursor ? [...people, ...page] : page)
-      setMore(page.length === 25)
+      setRoster({
+        selected: next,
+        people: cursor ? [...people, ...page] : page,
+        more: page.length === 25,
+      })
     } catch {
       setError('未完成。請重新整理團隊，確認權限、組織資格與父子關係。僅可刪除空的末層團隊。')
     } finally {
