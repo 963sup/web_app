@@ -1,3 +1,4 @@
+import { fanoutCommittedActivity } from './activity.server'
 import { handleCollaborationWorkspace } from '../../modules/collaboration/adapters/collaboration-workspace.inbound'
 import { repository } from '../../modules/collaboration/application/collaboration-repository.commands'
 import {
@@ -10,7 +11,6 @@ import { handleEnterpriseWorkspace } from '../../modules/enterprise/adapters/ent
 import { enterprise } from '../../modules/enterprise/application/enterprise-enterprise.commands'
 import { scopeQuery } from '../../modules/enterprise/application/enterprise-scope.queries'
 import { isEligibleAccount } from '../../modules/identity/application/identity-account.services'
-import { channelBindingQuery } from '../../modules/identity/application/identity-channel-binding.queries'
 import {
   claimUserHandle,
   createUserDirectory,
@@ -19,7 +19,6 @@ import { accountId } from '../../modules/identity/domain/identity-account-id.val
 import { handleIssuesWorkspace } from '../../modules/issues/adapters/issues-workspace.inbound'
 import { issueLookup } from '../../modules/issues/application/issues-issue-access.queries'
 import type { IssueActivityEvent } from '../../modules/issues/domain/issues-issue-activity.events'
-import { fanoutWorkspaceActivity } from '../../modules/notifications/adapters/notifications-fanout.inbound'
 import { handleNotificationsWorkspace } from '../../modules/notifications/adapters/notifications-workspace.inbound'
 import { notification } from '../../modules/notifications/application/notifications-notification.commands'
 import type { NotificationPreferencePatch } from '../../modules/notifications/domain/notifications-notification-preference.aggregates'
@@ -41,7 +40,6 @@ import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.
 import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
 import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
 import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
-import { outboxWriter as createOutboxWriter } from '../../infrastructure/firebase/outbox.server'
 import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
 import { sessions as sessionStore } from '../../infrastructure/firebase/session.server'
 
@@ -71,28 +69,6 @@ async function withWorkspaceStores<T>(
       sequenceStore(db, tx),
       discussionStore(db, tx),
       notificationRepository(db, tx),
-    ),
-  )
-}
-
-async function withNotificationFanoutStores<T>(
-  run: (
-    repository: ReturnType<typeof accountStore>,
-    organizations: ReturnType<typeof registry>,
-    repositories: ReturnType<typeof catalog>,
-    enterprises: ReturnType<typeof groups>,
-    notifications: ReturnType<typeof notificationRepository>,
-    outbox: ReturnType<typeof createOutboxWriter>,
-  ) => Promise<T>,
-) {
-  return firebaseTransaction((db, tx) =>
-    run(
-      accountStore(db, tx),
-      registry(db, tx),
-      catalog(db, tx),
-      groups(db, tx),
-      notificationRepository(db, tx),
-      createOutboxWriter(db, tx),
     ),
   )
 }
@@ -430,36 +406,7 @@ export async function workspace(token: string, payload: unknown) {
     },
   )
 
-  // Post-commit transactional fan-out: reads subscriptions/preferences/access before writing
-  // notifications + outboxEvents atomically (zero Firestore read-after-write violation).
-  if (pendingIssueEvents.length || pendingDiscussionEvents.length) {
-    try {
-      await withNotificationFanoutStores(
-        async (accounts, organizations, repositories, enterprises, notifications, outbox) => {
-          const eligible = (id: string) => isEligibleAccount(accounts, id)
-          const access = accessQuery(organizations)
-          const enterpriseScope = scopeQuery(enterprises, access)
-          const canReadRepository = repositoryAssigneeEligibility(
-            repositories,
-            access,
-            enterpriseScope,
-            eligible,
-          )
-          const lookupChannel = channelBindingQuery(accounts)
-          await fanoutWorkspaceActivity(
-            { notifications, canReadRepository, lookupChannel, outbox },
-            {
-              issueEvents: pendingIssueEvents,
-              discussionEvents: pendingDiscussionEvents,
-              now,
-            },
-          )
-        },
-      )
-    } catch {
-      // Primary governance transaction already committed; notification fan-out failure never rolls it back.
-    }
-  }
+  await fanoutCommittedActivity(pendingIssueEvents, pendingDiscussionEvents, now)
 
   return result
 }

@@ -9,6 +9,7 @@ import {
 } from '../../src/modules/identity/domain/identity-account.aggregates'
 import { accountId } from '../../src/modules/identity/domain/identity-account-id.value-objects'
 import { externalIdentity } from '../../src/modules/identity/domain/identity-external-identity.value-objects'
+import { executeResolvedIssue } from '../../src/modules/issues/adapters/issues-workspace.inbound'
 import { issue } from '../../src/modules/issues/application/issues-issue.commands'
 import { issueLookup } from '../../src/modules/issues/application/issues-issue-access.queries'
 import { issueRelation } from '../../src/modules/issues/application/issues-issue-relation.commands'
@@ -670,4 +671,40 @@ describe('unified handle & repository-scoped issues oracle', () => {
     expect(redacted?.ref).toBeNull()
     expect(redacted?.title).not.toContain('Confidential')
   })
+})
+
+test('resolved issue entry preserves repository authorization and shared command semantics', async () => {
+  const issues = memoryIssues()
+  const sequence = memorySequence()
+  const target = { kind: 'organization', targetId: 'acme', repo: 'app' } as const
+  const repoAccess: AnyRepositoryAccess = (kind, owner, name) => {
+    expect([kind, owner, name]).toEqual(['organization', 'acme', 'app'])
+    return Promise.resolve({ repositoryId: repoA, owner, name, permission: 'write' })
+  }
+  const deps = { issues, sequence, repoAccess }
+  await executeResolvedIssue(
+    deps,
+    '33333333-3333-4333-8333-333333333333',
+    target,
+    { action: 'create', title: 'Example' },
+    1,
+  )
+  const list = await issue(
+    issues,
+    sequence,
+    repoAccess,
+    '33333333-3333-4333-8333-333333333333',
+    { action: 'list', kind: 'organization', ownerId: 'acme', name: 'app' },
+    2,
+  )
+  expect(list).toMatchObject({ items: [{ number: 1, title: 'Example' }] })
+  await expect(
+    executeResolvedIssue(
+      { ...deps, repoAccess: () => Promise.reject(Error('Denied')) },
+      '33333333-3333-4333-8333-333333333333',
+      target,
+      { action: 'list' },
+      3,
+    ),
+  ).rejects.toThrow('Denied')
 })

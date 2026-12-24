@@ -26,6 +26,41 @@ export type IssuesWorkspaceInput = {
   targetNumber?: number | string
 }
 
+// Both workspace and messaging resolve a repository before invoking the same operation.
+export function executeResolvedIssue(
+  deps: {
+    issues: Parameters<typeof issue>[0]
+    sequence: SequenceStore
+    repoAccess: AnyRepositoryAccess
+  },
+  actor: string,
+  target: {
+    kind: 'personal' | 'organization'
+    targetId: string
+    repo?: string
+    ownerHandle?: string
+  },
+  input: Omit<Parameters<typeof issue>[4], 'kind' | 'ownerId' | 'ownerHandle' | 'name'>,
+  now: number,
+  hooks?: Parameters<typeof issue>[6],
+) {
+  return issue(
+    deps.issues,
+    deps.sequence,
+    deps.repoAccess,
+    actor,
+    {
+      ...input,
+      kind: target.kind,
+      ownerId: target.targetId,
+      ownerHandle: target.ownerHandle,
+      name: target.repo,
+    },
+    now,
+    hooks,
+  )
+}
+
 export async function handleIssuesWorkspace(
   deps: {
     issues: Parameters<typeof issue>[0]
@@ -98,17 +133,12 @@ export async function handleIssuesWorkspace(
     input.action === 'create' || input.action === 'comment'
       ? await directory.resolveMentions(input.body)
       : []
-  const issueResult = await issue(
-    issues,
-    sequence,
-    repoAccess,
+  const issueResult = await executeResolvedIssue(
+    { issues, sequence, repoAccess },
     actor,
+    { ...resolved, repo: input.repo, ownerHandle: resolved.slug },
     {
       action: input.action,
-      kind: resolved.kind,
-      ownerId: resolved.targetId,
-      ownerHandle: resolved.slug,
-      name: input.repo,
       number: input.number,
       title: input.title,
       body: input.body,

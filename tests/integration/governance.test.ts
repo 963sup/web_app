@@ -1,6 +1,10 @@
 import { expect, test } from 'vitest'
 import { current, exchange } from '../../src/interfaces/web/identity.server'
-import { changeStatus, manage } from '../../src/interfaces/web/governance.server'
+import {
+  changeStatus,
+  manage,
+  salaryBandOperation,
+} from '../../src/interfaces/web/governance.server'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('transactional membership and account lifecycle', async () => {
@@ -23,6 +27,20 @@ test('transactional membership and account lifecycle', async () => {
     const results = await Promise.allSettled([run(a.token, 'create'), run(a.token, 'create')])
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
     await expect(run(b.token, 'members')).rejects.toThrow()
+    const band = { organizationId: org, level: 'L1', minimum: 10, midpoint: 20, maximum: 30 }
+    await expect(salaryBandOperation(b.token, { ...band, action: 'set' })).rejects.toThrow('Denied')
+    await expect(salaryBandOperation(a.token, { ...band, action: 'get' })).resolves.toEqual({
+      band: null,
+    })
+    await salaryBandOperation(a.token, { ...band, action: 'set' })
+    await salaryBandOperation(a.token, { ...band, action: 'set', midpoint: 25 })
+    await expect(salaryBandOperation(a.token, { ...band, action: 'list' })).resolves.toEqual({
+      bands: [{ ...band, midpoint: 25 }],
+    })
+    await expect(
+      salaryBandOperation(a.token, { ...band, action: 'set', maximum: 1 }),
+    ).rejects.toThrow()
+
     const { id } = (await run(a.token, 'invite', b.userId)) as { id: string }
     expect(await run(b.token, 'inbox')).toHaveLength(1)
     await run(a.token, 'revoke', b.userId, id)
@@ -82,6 +100,10 @@ test('transactional membership and account lifecycle', async () => {
     }
     for (const d of (await db.collection('invitations').where('org', '==', org).get()).docs)
       await d.ref.delete()
+    await db
+      .collection('operationsSalaryBands')
+      .doc(org + ':L1')
+      .delete()
     await db.collection('organizations').doc(org).delete()
     await db.collection('handles').doc(org).delete()
   }

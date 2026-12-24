@@ -1,3 +1,14 @@
+import { salaryBandVersions } from '../../modules/operations/adapters/operations-salary-band-version.outbound'
+import { salaryBandVersionOperations } from '../../modules/operations/application/operations-salary-band-version.services'
+import { attendances } from '../../modules/operations/adapters/operations-attendance.outbound'
+import { attendanceOperations } from '../../modules/operations/application/operations-attendance.services'
+import { anyRepositoryAccess } from '../../modules/collaboration/application/collaboration-repository.queries'
+import { compensations } from '../../modules/operations/adapters/operations-compensation.outbound'
+import { settlements } from '../../modules/operations/adapters/operations-settlement.outbound'
+import { compensationOperations } from '../../modules/operations/application/operations-compensation.services'
+import { settlementOperations } from '../../modules/operations/application/operations-settlement.services'
+import { salaryBands } from '../../modules/operations/adapters/operations-salary-band.outbound'
+import { manageSalaryBand } from '../../modules/operations/application/operations-salary-band.commands'
 import { wallets } from '../../modules/operations/adapters/operations-wallet.outbound'
 import { walletOperations } from '../../modules/operations/application/operations-wallet.services'
 import { canIssueContribution } from '../../modules/operations/domain/operations-issuance.policies'
@@ -138,5 +149,181 @@ export async function issueContribution(token: string, transactionId: string, am
     return walletOperations(wallets(db, tx), (request) =>
       Promise.resolve(request.action === 'issue' && request.actorAccountId === actor),
     ).issue(transactionId, amount, actor)
+  })
+}
+
+// Salary bands use the same verified session and organization authority in one transaction.
+export async function salaryBandOperation(token: string, input: unknown) {
+  if (input && typeof input === 'object' && 'action' in input && input.action === 'set')
+    throw Error('Use salary band approval')
+  const key = await digest(token)
+  return firebaseTransaction(async (db, tx) => {
+    const principal = resolvePrincipal(await sessions(db, tx).read(key), Date.now())
+    if (!principal || !(await isEligibleAccount(accountStore(db, tx), principal.userId)))
+      throw Error('Denied')
+    return manageSalaryBand(
+      salaryBands(db, tx),
+      accessQuery(registry(db, tx)),
+      principal.userId,
+      input,
+    )
+  })
+}
+
+// Authenticated operations use the existing organization authority and a single transaction.
+export async function workforceOperation(token: string, input: unknown) {
+  if (!input || typeof input !== 'object') throw Error('Invalid operation')
+  const row = input as Record<string, unknown>
+  function str(name: string) {
+    const value = row[name]
+    if (typeof value !== 'string' || !value.trim() || value.length > 2000)
+      throw Error('Invalid input')
+    return value
+  }
+  function num(name: string) {
+    const value = row[name]
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
+      throw Error('Invalid input')
+    return value
+  }
+  function decision() {
+    const value = str('status')
+    if (value !== 'approved' && value !== 'rejected') throw Error('Invalid decision')
+    return value
+  }
+  const key = await digest(token)
+  return firebaseTransaction(async (db, tx) => {
+    const now = Date.now()
+    const principal = resolvePrincipal(await sessions(db, tx).read(key), now)
+    const accounts = accountStore(db, tx)
+    if (!principal || !(await isEligibleAccount(accounts, principal.userId))) throw Error('Denied')
+    const actor = principal.userId
+    const access = accessQuery(registry(db, tx))
+    const source = compensations(db, tx)
+    async function permitted(request: {
+      actorAccountId: string
+      organizationId: string
+      accountId?: string
+    }) {
+      return (
+        request.actorAccountId === actor &&
+        (await access.role(access.scope(request.organizationId), actor)) === 'owner' &&
+        (!request.accountId ||
+          ((await isEligibleAccount(accounts, request.accountId)) &&
+            !!(await access.membership(request.organizationId, request.accountId))))
+      )
+    }
+    const compensation = compensationOperations(source, salaryBands(db, tx), permitted, actor)
+    const settlement = settlementOperations(
+      settlements(db, tx),
+      wallets(db, tx),
+      permitted,
+      async (request) =>
+        request.action === 'transfer' &&
+        request.owner.kind === 'organization' &&
+        request.target.kind === 'account' &&
+        (await permitted({
+          actorAccountId: actor,
+          organizationId: request.owner.organizationId,
+          accountId: request.target.accountId,
+        })),
+      actor,
+      source,
+    )
+    switch (row.action) {
+      case 'proposeSalaryBand':
+      case 'decideSalaryBand': {
+        const operations = salaryBandVersionOperations(
+          salaryBandVersions(db, tx),
+          salaryBands(db, tx),
+          source,
+          (org) => permitted({ actorAccountId: actor, organizationId: org }),
+          actor,
+        )
+        if (row.action === 'decideSalaryBand')
+          return operations.decide(str('id'), decision(), now, str('reason'))
+        return operations.propose(
+          crypto.randomUUID(),
+          {
+            organizationId: access.scope(str('organizationId')),
+            level: str('level'),
+            minimum: num('minimum'),
+            midpoint: num('midpoint'),
+            maximum: num('maximum'),
+          },
+          now,
+        )
+      }
+      case 'clockIn':
+      case 'transferAttendance':
+      case 'clockOut': {
+        const store = attendances(db, tx)
+        const current = row.action === 'clockIn' ? null : await store.active(actor)
+        const org = current?.organizationId ?? access.scope(str('organizationId'))
+        const repoAccess = anyRepositoryAccess(
+          catalog(db, tx),
+          access,
+          actor,
+          scopeQuery(groups(db, tx), access),
+        )
+        const target =
+          row.action === 'clockOut'
+            ? null
+            : await repoAccess('organization', org, str('repositoryName'))
+        const operations = attendanceOperations(store, actor, async (request) => {
+          if (request.accountId !== actor || request.organizationId !== org) return false
+          if (request.action === 'clockOut') return true
+          return (
+            !!(await access.membership(org, actor)) &&
+            !!target &&
+            target.repositoryId === request.repositoryId &&
+            target.permission !== 'read'
+          )
+        })
+        if (row.action === 'clockOut') return operations.clockOut(now)
+        if (!target) throw Error('Denied')
+        if (row.action === 'clockIn')
+          return operations.clockIn(
+            crypto.randomUUID(),
+            org,
+            crypto.randomUUID(),
+            target.repositoryId,
+            now,
+          )
+        return operations.transfer(crypto.randomUUID(), target.repositoryId, now)
+      }
+      case 'createGrade':
+        return compensation.createGrade({
+          id: crypto.randomUUID(),
+          organizationId: access.scope(str('organizationId')),
+          code: str('code'),
+          name: str('name'),
+          rank: num('rank'),
+          description: typeof row.description === 'string' ? row.description : '',
+        })
+      case 'proposeCompensation':
+        return compensation.propose(
+          {
+            id: crypto.randomUUID(),
+            organizationId: access.scope(str('organizationId')),
+            accountId: str('accountId'),
+            jobGradeId: str('jobGradeId'),
+            rate: num('rate'),
+            effectiveFrom: num('effectiveFrom'),
+          },
+          str('code'),
+          now,
+        )
+      case 'decideCompensation':
+        return compensation.decide(str('id'), decision(), now, str('reason'))
+      case 'proposeSettlement':
+        return settlement.propose(str('attendanceId'), now)
+      case 'decideSettlement':
+        return settlement.decide(str('attendanceId'), decision(), now, str('reason'))
+      case 'paySettlement':
+        return settlement.pay(str('attendanceId'), now)
+      default:
+        throw Error('Invalid operation')
+    }
   })
 }

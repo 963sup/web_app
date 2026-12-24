@@ -1,0 +1,26 @@
+import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
+import type { SalaryBandVersionStore } from '../ports/operations-salary-band-version.ports'
+import type { SalaryBandVersion } from '../domain/operations-salary-band-version.aggregates'
+import { salaryBand } from '../domain/operations-salary-band.aggregates'
+export function salaryBandVersions(db: Database, tx: Transaction): SalaryBandVersionStore {
+  const records = db.collection('operationsSalaryBandVersions')
+  function ref(id: string) {
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw Error('Invalid version id')
+    return records.doc(id)
+  }
+  return {
+    async load(id) {
+      const row = (await tx.get(ref(id))).data() as SalaryBandVersion | undefined
+      if (!row) return null
+      if (row.id !== id || !['pending', 'approved', 'rejected'].includes(row.approval.status))
+        throw Error('Invalid band version')
+      return { ...row, band: salaryBand(row.band) }
+    },
+    create(value) {
+      tx.create(ref(value.id), value)
+    },
+    save(value) {
+      tx.set(ref(value.id), value)
+    },
+  }
+}

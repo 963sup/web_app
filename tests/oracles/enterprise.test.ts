@@ -1,8 +1,13 @@
 import { expect, test } from 'vitest'
 import {
   approve,
+  slug,
   validSeat,
 } from '../../src/modules/enterprise/domain/enterprise-enterprise.aggregates'
+import {
+  canManageEnterprise,
+  requireManagedEnterprise,
+} from '../../src/modules/enterprise/application/enterprise-scope.queries'
 import { internalRead } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
 
 test('approval requires exact pending revision, enterprise authority and a still-authorized requester', () => {
@@ -25,4 +30,25 @@ test('internal is scoped to a live affiliation, never a missing or recycled scop
   expect(internalRead('one', 'one', false)).toBe(false)
   expect(internalRead('one', 'two', true)).toBe(false)
   expect(internalRead(undefined, undefined, true)).toBe(false)
+})
+
+test('external resource management checks remain with Enterprise', async () => {
+  const repo = {
+    get: (key: string) =>
+      Promise.resolve(
+        key === 'group' ? { slug: slug(key), name: 'Group', owner: 'alice' } : undefined,
+      ),
+    team: (_key: string, team: string) => Promise.resolve(team === 'team'),
+  }
+  expect(await canManageEnterprise(repo, 'alice', 'group')).toBe(true)
+  expect(await canManageEnterprise(repo, 'bob', 'group')).toBe(false)
+  expect(await requireManagedEnterprise(repo, 'alice', 'GROUP', 'TEAM')).toEqual({
+    key: 'group',
+    team: 'team',
+  })
+  await expect(requireManagedEnterprise(repo, 'bob', 'group')).rejects.toThrow('ADMIN_REQUIRED')
+  await expect(requireManagedEnterprise(repo, 'alice', 'missing')).rejects.toThrow('Not found')
+  await expect(requireManagedEnterprise(repo, 'alice', 'group', 'missing')).rejects.toThrow(
+    'Not found',
+  )
 })

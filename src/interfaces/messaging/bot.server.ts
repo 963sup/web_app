@@ -1,16 +1,17 @@
+import { fanoutCommittedActivity } from '../web/activity.server'
+import type { IssueActivityEvent } from '../../modules/issues/domain/issues-issue-activity.events'
+import type { DiscussionActivityEvent } from '../../modules/discussions/domain/discussions-discussion-activity.events'
 import {
   canAccessProjectOwner,
   project,
 } from '../../modules/project/application/project-project.commands'
 import { discussion } from '../../modules/discussions/application/discussions-discussion.commands'
 import { issueLookup } from '../../modules/issues/application/issues-issue-access.queries'
-import { issue } from '../../modules/issues/application/issues-issue.commands'
+import { executeResolvedIssue } from '../../modules/issues/adapters/issues-workspace.inbound'
 import {
-  slug as enterpriseSlug,
-  teamId as enterpriseTeamId,
-} from '../../modules/enterprise/domain/enterprise-enterprise.aggregates'
-import {
+  canManageEnterprise,
   canReadEnterprise,
+  requireManagedEnterprise,
   scopeQuery,
 } from '../../modules/enterprise/application/enterprise-scope.queries'
 import {
@@ -167,8 +168,10 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
 
   const now = Date.now()
 
+  const issueEvents: Array<IssueActivityEvent> = []
+  const discussionEvents: Array<DiscussionActivityEvent> = []
   try {
-    return await withBotExecutionStores(
+    const committedReply = await withBotExecutionStores(
       async (
         accounts,
         organizations,
@@ -180,6 +183,8 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         bots,
         discussions,
       ) => {
+        issueEvents.length = 0
+        discussionEvents.length = 0
         function remember(reply: string) {
           if (receiptKey) bots.recordReceipt(receiptKey, reply, now + receiptTtlMs)
           return reply
@@ -254,7 +259,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         const repoAccess = anyRepositoryAccess(repositories, access, actor, enterpriseScope)
         const lookupIssue = issueLookup(issues, repoAccess)
 
-        const { resolveOwner, displayUser } = createUserDirectory(
+        const { resolveOwner, displayUser, resolveMentions } = createUserDirectory(
           accounts,
           async (slug) => (await organizations.load(login(slug))) ?? null,
         )
@@ -302,8 +307,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         ) {
           if (slot === 'enterprise' && ctx.enterprise) {
             if (ctx.enterprise.boundBy === actor) return true
-            const group = await enterprises.get(ctx.enterprise.slug)
-            return group?.owner === actor
+            return canManageEnterprise(enterprises, actor, ctx.enterprise.slug)
           }
           if (slot === 'organization' && ctx.organization) {
             if (ctx.organization.boundBy === actor) return true
@@ -312,8 +316,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
           if (slot === 'team' && ctx.team) {
             if (ctx.team.boundBy === actor) return true
             if (ctx.team.kind === 'enterprise') {
-              const group = await enterprises.get(ctx.team.enterprise)
-              return group?.owner === actor
+              return canManageEnterprise(enterprises, actor, ctx.team.enterprise)
             }
             return canManageDirectTeam(organizations, access, ctx.team.org, ctx.team.team, actor)
           }
@@ -511,10 +514,11 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
             return remember('已綁定 Organization 槽位：orgs/' + orgScope)
           }
           if (parsed.slot === 'enterprise') {
-            const entKey = enterpriseSlug(parsed.enterprise)
-            const group = await enterprises.get(entKey)
-            if (!group) throw Error('Not found')
-            if (group.owner !== actor) throw Error('ADMIN_REQUIRED')
+            const { key: entKey } = await requireManagedEnterprise(
+              enterprises,
+              actor,
+              parsed.enterprise,
+            )
             ctx.enterprise = { slug: entKey, boundBy: actor, updatedAt: now }
             bots.saveGroupContext(groupKey, ctx)
             return remember('已綁定 Enterprise 槽位：enterprises/' + entKey)
@@ -530,12 +534,13 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
             bots.saveGroupContext(groupKey, ctx)
             return remember('已綁定 Organization Team 槽位：orgs/' + orgScope + '/teams/' + tSlug)
           }
-          const entKey = enterpriseSlug(parsed.scope)
-          const eTeam = enterpriseTeamId(parsed.team)
-          const group = await enterprises.get(entKey)
-          if (!group) throw Error('Not found')
-          if (group.owner !== actor) throw Error('ADMIN_REQUIRED')
-          if (!(await enterprises.team(entKey, eTeam))) throw Error('Not found')
+          const { key: entKey, team: eTeam } = await requireManagedEnterprise(
+            enterprises,
+            actor,
+            parsed.scope,
+            parsed.team,
+          )
+          if (eTeam === undefined) throw Error('Not found')
           ctx.team = {
             kind: 'enterprise',
             enterprise: entKey,
@@ -580,16 +585,12 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
 
         if (parsed.kind === 'viewIssue') {
           const target = await resolveRepo(parsed.owner, parsed.repo)
-          const res = await issue(
-            issues,
-            sequence,
-            repoAccess,
+          const res = await executeResolvedIssue(
+            { issues, sequence, repoAccess },
             actor,
+            target,
             {
               action: 'view',
-              kind: target.kind,
-              ownerId: target.targetId,
-              name: target.repo,
               number: parsed.number,
             },
             now,
@@ -617,16 +618,12 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
 
         if (parsed.kind === 'listIssues') {
           const target = await resolveRepo(parsed.owner, parsed.repo)
-          const res = await issue(
-            issues,
-            sequence,
-            repoAccess,
+          const res = await executeResolvedIssue(
+            { issues, sequence, repoAccess },
             actor,
+            target,
             {
               action: 'list',
-              kind: target.kind,
-              ownerId: target.targetId,
-              name: target.repo,
             },
             now,
           )
@@ -665,20 +662,18 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
 
         if (parsed.kind === 'createIssue') {
           const target = await resolveRepo(parsed.owner, parsed.repo)
-          const created = await issue(
-            issues,
-            sequence,
-            repoAccess,
+          const created = await executeResolvedIssue(
+            { issues, sequence, repoAccess },
             actor,
+            { ...target, ownerHandle: target.slug },
             {
               action: 'create',
-              kind: target.kind,
-              ownerId: target.targetId,
-              name: target.repo,
               title: parsed.title,
               body: parsed.body,
+              mentionedAccountIds: await resolveMentions(parsed.body),
             },
             now,
+            { emitActivity: (event) => issueEvents.push(event) },
           )
           if (!('number' in created) || typeof created.number !== 'number') throw Error('Failed')
           const ref = target.slug + '/' + target.repo + '#' + created.number
@@ -691,20 +686,18 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
 
         if (parsed.kind === 'commentIssue') {
           const target = await resolveRepo(parsed.owner, parsed.repo)
-          await issue(
-            issues,
-            sequence,
-            repoAccess,
+          await executeResolvedIssue(
+            { issues, sequence, repoAccess },
             actor,
+            { ...target, ownerHandle: target.slug },
             {
               action: 'comment',
-              kind: target.kind,
-              ownerId: target.targetId,
-              name: target.repo,
               number: parsed.number,
               body: parsed.body,
+              mentionedAccountIds: await resolveMentions(parsed.body),
             },
             now,
+            { emitActivity: (event) => issueEvents.push(event) },
           )
           const ref = target.slug + '/' + target.repo + '#' + parsed.number
           const url = makeUrl(
@@ -716,21 +709,18 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
 
         if (parsed.kind === 'closeIssue' || parsed.kind === 'reopenIssue') {
           const target = await resolveRepo(parsed.owner, parsed.repo)
-          await issue(
-            issues,
-            sequence,
-            repoAccess,
+          await executeResolvedIssue(
+            { issues, sequence, repoAccess },
             actor,
+            { ...target, ownerHandle: target.slug },
             {
               action: 'state',
-              kind: target.kind,
-              ownerId: target.targetId,
-              name: target.repo,
               number: parsed.number,
               state: parsed.kind === 'closeIssue' ? 'closed' : 'open',
               reason: parsed.kind === 'closeIssue' ? parsed.reason : undefined,
             },
             now,
+            { emitActivity: (event) => issueEvents.push(event) },
           )
           const ref = target.slug + '/' + target.repo + '#' + parsed.number
           const url = makeUrl(
@@ -836,11 +826,14 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
               action: 'create',
               kind: target.kind,
               ownerId: target.targetId,
+              ownerHandle: target.slug,
               name: target.repo,
               title: parsed.title,
               body: parsed.body,
+              mentionedAccountIds: await resolveMentions(parsed.body),
             },
             now,
+            { emitActivity: (event) => discussionEvents.push(event) },
           )
           if (!('number' in created) || typeof created.number !== 'number') throw Error('Failed')
           const url = makeUrl(
@@ -863,11 +856,14 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
               action: 'comment',
               kind: target.kind,
               ownerId: target.targetId,
+              ownerHandle: target.slug,
               name: target.repo,
               number: parsed.number,
               body: parsed.body,
+              mentionedAccountIds: await resolveMentions(parsed.body),
             },
             now,
+            { emitActivity: (event) => discussionEvents.push(event) },
           )
           const url = makeUrl(
             origin,
@@ -952,6 +948,8 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         )
       },
     )
+    await fanoutCommittedActivity(issueEvents, discussionEvents, now)
+    return committedReply
   } catch (error) {
     const message = error instanceof Error ? error.message : ''
     if (message === 'NO_REPO_BINDING') {

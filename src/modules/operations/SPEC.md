@@ -58,7 +58,7 @@ Platform 為發行權及初始資產的歸屬主體；Authorized Issuer（Treasu
 - 發行 Transaction 必須記錄 ActorAccountId（實際發行操作人員），與交易識別碼、發行數量及 Platform Wallet 入帳原子保存；重試不得重複入帳或覆寫原始操作者。
 - 發行授權不等於 Wallet 轉移授權；兩者分別驗證。
 
-初始 Issuer 的實際 AccountId 尚待指定，不在規格中保存帳戶值。多位 Issuer、授權委派、額度、審批及職責分離延後；最小發行授權及 ActorAccountId 持久化已實作。伺服器設定鍵為 WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID；未設定時拒絕發行。尚未開放公開入口。
+初始 Issuer 的實際 AccountId 尚待指定，不在規格中保存帳戶值。多位 Issuer、授權委派、額度、審批及職責分離延後；最小發行授權及 ActorAccountId 持久化已實作。伺服器設定鍵為 WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID；未設定時拒絕發行。尚未開放公開入口。首次有效發行時若 Platform Wallet 不存在，在同一交易以零餘額起始並建立發行後餘額與交易紀錄；無獨立初始化授權。
 
 ### Wallet（錢包）
 
@@ -68,7 +68,7 @@ Wallet 是 Contribution 的資產持有模型，由 Operations 的 Finance 邏�
 | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | WalletId | 錢包識別碼                                                                                                                     |
 | Owner    | 資產持有主體；Platform、Enterprise、Team、EnterpriseTeam、Account、Organization、Repository 為合法持有主體，引用既有權威識別碼 |
-| Balance  | 持有的 Contribution 數量；目前由 Firestore Wallet 文件保存，與交易紀錄原子更新                                                                         |
+| Balance  | 持有的 Contribution 數量；目前由 Firestore Wallet 文件保存，與交易紀錄原子更新                                                 |
 
 #### 基本規則
 
@@ -110,12 +110,17 @@ Wallet 是 Contribution 的資產持有模型，由 Operations 的 Finance 邏�
 
 #### 基本規則
 
+- MVP 以 (OrganizationId, Level) 唯一識別現行薪資帶；Level 為去除首尾空白、區分大小寫的 1–100 字元字串。
+- 僅有效帳號且為當前 Organization Owner 可設定、查詢及列出薪資帶；授權與持久化在同一交易。
+- SetSalaryBand、GetSalaryBand、ListSalaryBands 已接入 Firestore operationsSalaryBands；透過既有 POST /api/identity 的 salaryBand action 使用，尚無 UI。
 - Minimum、Midpoint、Maximum 為非負整數，Minimum <= Midpoint <= Maximum。
 - 每個組織可獨立設定不同職級的薪資帶；不同職級的區間可以重疊。
 - 薪資帶是薪酬參考區間，不代表實際應付薪資或已持有的代幣餘額。
 - 建立、調整或刪除薪資帶不得直接發行、支付或轉移代幣，亦不得改變代幣總供應量。
 
 ### Attendance（出勤）
+
+已建立 Firestore 持久化及可信組裝入口：operationsAttendances 保存紀錄，operationsActiveAttendances 以 AccountId 唯一鎖定進行中出勤；打卡、切換、結束與指標更新原子完成。實際成員及 Repository 資格政策尚未接入，未開放公開 API。
 
 Repository 是打卡及工作的發生場域，Organization 是人力管理與出勤治理的歸屬。Operations 擁有唯一的權威出勤紀錄；個人、Organization 與 Repository 的查詢及統計均由該紀錄推導。
 
@@ -197,6 +202,8 @@ Document 是具有獨立識別及生命週期的營運資訊載體，由 Operati
 - 文件操作須依其歸屬及既有身分驗證權限，不建立平行身分或成員資格模型。
 - 文件不得取代 Contribution、Wallet、SalaryBand 或 Attendance 的權威資料。
 
+已建立最小 Firestore 持久化：operationsDocuments 保存目前版本指標，operationsDocumentRevisions 保存不可覆寫版本；建立及更新在同一交易完成，提供可信組裝入口及必須注入的授權契約，未開放公開 API。沿用現有字串內容與候選 Scope，不代表已確認產品格式或歸屬政策。
+
 文件格式、歸屬範圍、封存與刪除規則、附件、審核、發布及簽署流程待確認；不預先建立這些衍生模型。
 
 ## 待確認決策
@@ -207,7 +214,7 @@ Document 是具有獨立識別及生命週期的營運資訊載體，由 Operati
 - Wallet 持有主體及唯一性已確認：Platform、Enterprise、Team、EnterpriseTeam、Account、Organization、Repository 各一個 Wallet。建立時機及生命週期待確認。
 - 分配路徑：所有新發行資產必須先進入 Platform Wallet（已確認）；後續分配至企業、組織、團隊或個人的路徑及授權仍待確認。
 - 發行總量上限、發行時機、初始 Issuer 的實際 AccountId、代幣銷毀、兌換、轉移授權及帳本與餘額實作規則；MVP 發行授權設計已確認。
-- 是否限制同一組織內每個職級僅有一個現行薪資帶。
+- 職級來源、薪資帶計價週期及歷史版本政策待確認；MVP 每組織每職級一筆現行薪資帶。
 - 個人薪酬的定義、分配與支付規則。
 
 目前採 Firestore 中心化帳本基線；不以區塊鏈或智能合約為必要條件。

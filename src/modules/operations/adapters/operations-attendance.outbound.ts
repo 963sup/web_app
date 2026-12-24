@@ -1,0 +1,62 @@
+import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
+import { clockIn, transferAttendance } from '../domain/operations-attendance.aggregates'
+import type { Attendance } from '../domain/operations-attendance.aggregates'
+import type { AttendanceStore } from '../ports/operations-attendance.ports'
+
+export function attendances(db: Database, tx: Transaction): AttendanceStore {
+  const records = db.collection('operationsAttendances')
+  const active = db.collection('operationsActiveAttendances')
+  function key(id: string) {
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw Error('Invalid attendance key')
+    return id
+  }
+  function restore(row: unknown, id: string, accountId: string): Attendance {
+    if (!row || typeof row !== 'object') throw Error('Invalid attendance snapshot')
+    const data = row as Attendance
+    if (
+      data.id !== id ||
+      data.accountId !== accountId ||
+      data.clockOutAt !== undefined ||
+      !Array.isArray(data.segments) ||
+      !data.segments.length
+    )
+      throw Error('Invalid attendance snapshot')
+    const first = data.segments[0]
+    let result = clockIn(
+      id,
+      data.organizationId,
+      accountId,
+      first.id,
+      first.repositoryId,
+      data.clockInAt,
+    )
+    for (const segment of data.segments.slice(1)) {
+      result = transferAttendance(result, segment.id, segment.repositoryId, segment.startedAt)
+    }
+    if (
+      result.segments.some((segment, i) => {
+        const stored = data.segments[i]
+        return segment.startedAt !== stored.startedAt || segment.endedAt !== stored.endedAt
+      })
+    )
+      throw Error('Invalid attendance segments')
+    return result
+  }
+  return {
+    async active(accountId) {
+      const pointer = (await tx.get(active.doc(key(accountId)))).data()
+      if (!pointer) return null
+      if (typeof pointer.id !== 'string') throw Error('Invalid attendance pointer')
+      const row = (await tx.get(records.doc(key(pointer.id)))).data()
+      return restore(row, pointer.id, accountId)
+    },
+    create(attendance) {
+      tx.create(records.doc(key(attendance.id)), attendance)
+      tx.create(active.doc(key(attendance.accountId)), { id: attendance.id })
+    },
+    save(attendance) {
+      tx.set(records.doc(key(attendance.id)), attendance)
+      if (attendance.clockOutAt !== undefined) tx.delete(active.doc(key(attendance.accountId)))
+    },
+  }
+}

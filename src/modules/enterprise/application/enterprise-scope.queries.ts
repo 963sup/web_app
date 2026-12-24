@@ -1,4 +1,4 @@
-import { teamId, validSeat } from '../domain/enterprise-enterprise.aggregates'
+import { slug, teamId, validSeat } from '../domain/enterprise-enterprise.aggregates'
 import type { EnterpriseTeamMembership } from '../domain/enterprise-enterprise.aggregates'
 import type { GroupStore } from '../domain/enterprise-enterprise.repositories'
 import type { EnterpriseScope } from '../ports/enterprise-scope.ports'
@@ -65,4 +65,28 @@ export async function canReadEnterprise(
   const mine = await access.organizations(actor)
   if (!mine.length) return false
   return hasActiveEnterpriseMembership(await repo.links(key), mine)
+}
+
+// Resource-owner checks for external entry points; group binding itself stays in Messaging.
+export async function canManageEnterprise(
+  repo: Pick<GroupStore, 'get'>,
+  actor: string,
+  key: string,
+) {
+  return (await repo.get(key))?.owner === actor
+}
+
+export async function requireManagedEnterprise(
+  repo: Pick<GroupStore, 'get' | 'team'>,
+  actor: string,
+  raw: string,
+  rawTeam?: string,
+) {
+  const key = slug(raw)
+  const team = rawTeam === undefined ? undefined : teamId(rawTeam)
+  const group = await repo.get(key)
+  if (!group) throw Error('Not found')
+  if (group.owner !== actor) throw Error('ADMIN_REQUIRED')
+  if (team !== undefined && !(await repo.team(key, team))) throw Error('Not found')
+  return { key, team }
 }

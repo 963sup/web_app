@@ -24,7 +24,8 @@ function revision(
     !authorAccountId.trim() ||
     !Number.isSafeInteger(at) ||
     at < 0 ||
-    !Number.isSafeInteger(version)
+    !Number.isSafeInteger(version) ||
+    version < 1
   )
     throw Error('Invalid revision')
   return { documentId, version, content, authorAccountId, createdAt: at }
@@ -37,7 +38,13 @@ export function createDocument(
   authorAccountId: string,
   at: number,
 ): Document {
-  if (!id.trim() || !title.trim() || !scope.id.trim()) throw Error('Invalid document')
+  if (
+    !id.trim() ||
+    !title.trim() ||
+    !scope.id.trim() ||
+    !['organization', 'repository'].includes(scope.kind)
+  )
+    throw Error('Invalid document')
   return {
     id,
     title,

@@ -1,4 +1,4 @@
-import { manage } from './governance.server'
+import { manage, salaryBandOperation, workforceOperation } from './governance.server'
 import { flushNotificationOutbox } from './notifications.server'
 import { workspace } from './workspace.server'
 import { current, exchange, logout } from './identity.server'
@@ -52,6 +52,8 @@ export async function identityRequest(request: Request) {
         .get('cookie')
         ?.match(/(?:^|;\s*)__Host-web-app=([a-f0-9-]{72})(?:;|$)/)?.[1] ?? null
     const { action, provider, credential, operation } = await request.json()
+    if (action === 'salaryBand' && token) return json(await salaryBandOperation(token, operation))
+    if (action === 'workforce' && token) return json(await workforceOperation(token, operation))
     if (action === 'manage' && token) {
       if (!operation || typeof operation !== 'object') return json(null, 400)
       const result = await manage(token, operation)

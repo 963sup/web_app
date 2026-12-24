@@ -1,0 +1,53 @@
+import { contribution } from './operations-contribution.value-objects'
+import { requestApproval, decideApproval } from './operations-approval.value-objects'
+import type { Approval } from './operations-approval.value-objects'
+import type { JobGrade } from './operations-job-grade.aggregates'
+import { salaryBand } from './operations-salary-band.aggregates'
+import type { SalaryBand } from './operations-salary-band.aggregates'
+
+export type Compensation = Readonly<{
+  id: string
+  organizationId: string
+  accountId: string
+  jobGradeId: string
+  rate: number
+  effectiveFrom: number
+  band: SalaryBand
+  approval: Approval
+}>
+
+export function proposeCompensation(
+  input: Omit<Compensation, 'approval' | 'band'>,
+  grade: JobGrade,
+  band: SalaryBand,
+  actor: string,
+  at: number,
+): Compensation {
+  const range = salaryBand(band)
+  if (
+    !input.id.trim() ||
+    !input.accountId.trim() ||
+    grade.archived ||
+    input.organizationId !== grade.organizationId ||
+    input.organizationId !== range.organizationId ||
+    input.jobGradeId !== grade.id ||
+    range.level !== grade.code ||
+    contribution(input.rate) < range.minimum ||
+    input.rate > range.maximum ||
+    !Number.isSafeInteger(input.effectiveFrom) ||
+    input.effectiveFrom < at
+  )
+    throw Error('Invalid compensation')
+  return { ...input, band: range, approval: requestApproval(actor, at) }
+}
+
+export function decideCompensation(
+  value: Compensation,
+  status: 'approved' | 'rejected',
+  actor: string,
+  at: number,
+  reason: string,
+): Compensation {
+  if (status === 'approved' && at > value.effectiveFrom) throw Error('Effective date elapsed')
+  return { ...value, approval: decideApproval(value.approval, status, actor, at, reason) }
+}

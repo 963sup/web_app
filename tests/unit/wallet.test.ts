@@ -43,10 +43,11 @@ test('wallet service checks authorization and rejects replay conflicts', async (
   const platform = { kind: 'platform' } as const
   const account = { kind: 'account', accountId: 'a' } as const
   await expect(denied.create(platform)).rejects.toThrow('Denied')
-  await ops.create(platform)
   await ops.create(account)
   await expect(denied.issue('i', 100, 'issuer')).rejects.toThrow('Denied')
+  expect(await ops.get(platform)).toBeNull()
   expect((await ops.issue('i', 100, 'issuer')).actorAccountId).toBe('issuer')
+  expect((await ops.get(platform))?.balance).toBe(100)
   await ops.issue('i', 100, 'issuer')
   await expect(ops.issue('i', 100, 'other')).rejects.toThrow('conflict')
   await ops.transfer('t', platform, account, 40)

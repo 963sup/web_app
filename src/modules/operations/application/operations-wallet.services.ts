@@ -31,10 +31,12 @@ export function walletOperations(store: WalletStore, authorize: WalletAuthorizat
       const owner = { kind: 'platform' } as const
       if (!actorAccountId.trim() || !(await authorize({ action: 'issue', owner, actorAccountId })))
         throw Error('Denied')
-      const target = await requireWallet(owner)
+      const existing = await store.load(walletId(owner))
+      const target = existing ?? createWallet(walletId(owner), owner)
       const prior = await store.loadTransaction(id)
       if (prior) {
         if (
+          !existing ||
           prior.kind !== 'issuance' ||
           prior.actorAccountId !== actorAccountId ||
           prior.to !== target.id ||
@@ -45,7 +47,8 @@ export function walletOperations(store: WalletStore, authorize: WalletAuthorizat
       }
       const result = issue(id, target, amount, walletId(owner), actorAccountId)
       store.record(result.transaction)
-      store.save(result.target)
+      if (existing) store.save(result.target)
+      else store.create(result.target)
       return result.transaction
     },
     async transfer(id: string, sourceOwner: WalletOwner, targetOwner: WalletOwner, amount: number) {
