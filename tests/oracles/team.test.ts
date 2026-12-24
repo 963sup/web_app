@@ -3,7 +3,7 @@ import {
   ancestry,
   effective,
   permits,
-} from '../../src/contexts/organization/domain/organization-team.aggregates'
+} from '../../src/modules/organization/domain/organization-team.aggregates'
 
 const tree = new Map([
   ['root', ''],

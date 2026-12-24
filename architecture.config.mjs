@@ -90,7 +90,7 @@ export const contexts = {
 }
 const slug = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*'
 const name = '(?!(?:utils|helpers|common|misc)[.])' + slug
-const root = 'src/contexts/[^/]+/'
+const root = 'src/modules/[^/]+/'
 const role = (types) => name + '[.](?:' + types + ')[.]ts'
 const ui = name + '(?:[.](?:client|server))?[.]tsx?'
 
@@ -165,7 +165,7 @@ const testFiles = new RegExp(
     '$',
 )
 const areas = {
-  'src/contexts': Object.keys(contexts),
+  'src/modules': Object.keys(contexts),
   'src/platform': Object.keys(platform),
   'src/composition': runtimes,
   'src/shared': sharedAreas,
@@ -192,6 +192,7 @@ const domainRoles =
   'aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions'
 const applicationRoles = 'commands|queries|sagas|event-handlers|dtos|mappers|services|validators'
 const presentationRoles = 'components[.]tsx|(?:hooks|query-options|schemas)[.]ts'
+const moduleInfraRoles = 'config|di|migrations'
 
 // [layer prefix, filename pattern, allowed local targets]. External imports are constrained separately.
 export const layers = {
@@ -237,6 +238,22 @@ export const layers = {
     slug + '-' + name + '[.](?:' + presentationRoles + ')',
     ['presentation', 'contracts', 'platform', 'shared'],
   ],
+  moduleInfra: [
+    root + 'infrastructure/',
+    slug + '-' + name + '[.](?:' + moduleInfraRoles + ')[.]ts',
+    [
+      'moduleInfra',
+      'domain',
+      'application',
+      'ports',
+      'contracts',
+      'inputAdapter',
+      'outputAdapter',
+      'infrastructure',
+      'platform',
+      'shared',
+    ],
+  ],
   infrastructure: [
     'src/infrastructure/',
     areaPaths(infrastructurePaths),
@@ -255,6 +272,7 @@ export const layers = {
       'ports',
       'inputAdapter',
       'outputAdapter',
+      'moduleInfra',
       'infrastructure',
       'platform',
       'shared',
@@ -315,7 +333,7 @@ const interaction = new RegExp(
 export function contractPath(ref) {
   const [provider, operation] = ref.split('/')
   return (
-    'src/contexts/' +
+    'src/modules/' +
     provider +
     '/contracts/' +
     operation +
@@ -376,8 +394,8 @@ export function validateRegistry(registry) {
   for (const id of graph.keys()) visit(id)
 }
 
-const domainDecisionFile = /^src\/contexts\/([^/]+)\/domain\/([^/]+)[.]policies[.]ts$/
-const applicationDecisionFile = /^src\/contexts\/([^/]+)\/application\/([^/]+)[.]commands[.]ts$/
+const domainDecisionFile = /^src\/modules\/([^/]+)\/domain\/([^/]+)[.]policies[.]ts$/
+const applicationDecisionFile = /^src\/modules\/([^/]+)\/application\/([^/]+)[.]commands[.]ts$/
 
 function parseDecision(path) {
   const domainMatch = domainDecisionFile.exec(path)
@@ -413,12 +431,12 @@ export function validateUsage(modules, registry = contexts) {
     if (!source.startsWith('src/') || area === 'shared') continue
     for (const { resolved } of dependencies) {
       if (!imports.has(resolved)) imports.set(resolved, new Set())
-      imports.get(resolved).add(area === 'contexts' ? 'contexts/' + id : area)
+      imports.get(resolved).add(area === 'modules' ? 'modules/' + id : area)
     }
   }
   for (const [id, { consumes }] of Object.entries(registry)) {
     for (const ref of consumes)
-      if (!imports.get(contractPath(ref))?.has('contexts/' + id))
+      if (!imports.get(contractPath(ref))?.has('modules/' + id))
         throw Error('Unused interaction: ' + id + ' -> ' + ref)
   }
   for (const { source } of modules) {
@@ -427,11 +445,12 @@ export function validateUsage(modules, registry = contexts) {
   }
 }
 
-const contextScopedPatterns = {
+const moduleScopedPatterns = {
   domain: '[.](?:' + domainRoles + ')[.]ts$',
   application: '[.](?:' + applicationRoles + '|ports)[.]ts$',
   adapters: '[.](?:inbound|outbound)[.]ts$',
   presentation: '[.](?:' + presentationRoles + ')$',
+  infrastructure: '[.](?:' + moduleInfraRoles + ')[.]ts$',
 }
 
 export function allowed(path, registry = contexts) {
@@ -439,7 +458,7 @@ export function allowed(path, registry = contexts) {
   const [top, area, id] = path.split('/')
   if (
     top === 'src' &&
-    area === 'contexts' &&
+    area === 'modules' &&
     id &&
     id !== 'AGENTS.md' &&
     !Object.hasOwn(registry, id)
@@ -452,13 +471,21 @@ export function allowed(path, registry = contexts) {
       ['tests/contracts/architecture.test.mjs', 'tests/contracts/matrix.test.mjs'].includes(path)
     )
   if (frameworkFiles.includes(path)) return true
-  if (top === 'src' && area === 'contexts') {
+  if (top === 'src' && area === 'modules') {
     const parts = path.split('/')
     if (parts.length === 4 && parts[3] === 'AGENTS.md') return true
-    if (Object.hasOwn(contextScopedPatterns, parts[3])) {
+    if (parts[3] === 'tests') {
+      return (
+        parts.length === 5 &&
+        new RegExp('^' + id + '-' + name + '[.](?:unit|integration|contract)[.]test[.]ts$').test(
+          parts[4],
+        )
+      )
+    }
+    if (Object.hasOwn(moduleScopedPatterns, parts[3])) {
       if (
         parts.length !== 5 ||
-        !new RegExp('^' + id + '-' + name + contextScopedPatterns[parts[3]]).test(parts[4])
+        !new RegExp('^' + id + '-' + name + moduleScopedPatterns[parts[3]]).test(parts[4])
       )
         return false
     }

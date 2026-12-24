@@ -1,27 +1,27 @@
 import { repositoryId } from '../../src/shared/kernel/repository-id'
 import { expect, test } from 'vitest'
-import { accountId } from '../../src/contexts/identity/domain/identity-account-id.value-objects'
-import { restoreAccount } from '../../src/contexts/identity/domain/identity-account.aggregates'
-import { login } from '../../src/contexts/organization/domain/organization-login.value-objects'
-import { slug } from '../../src/contexts/enterprise/domain/enterprise-enterprise.aggregates'
+import { accountId } from '../../src/modules/identity/domain/identity-account-id.value-objects'
+import { restoreAccount } from '../../src/modules/identity/domain/identity-account.aggregates'
+import { login } from '../../src/modules/organization/domain/organization-login.value-objects'
+import { slug } from '../../src/modules/enterprise/domain/enterprise-enterprise.aggregates'
 import {
   decodeSubject,
   encodeSubject,
-} from '../../src/contexts/collaboration/domain/collaboration-grant-subject.value-objects'
-import { visibility } from '../../src/contexts/collaboration/domain/collaboration-visibility.value-objects'
+} from '../../src/modules/collaboration/domain/collaboration-grant-subject.value-objects'
+import { visibility } from '../../src/modules/collaboration/domain/collaboration-visibility.value-objects'
 import {
   allocationId,
   assignmentId,
   workerId,
-} from '../../src/contexts/operations/domain/operations-resource.value-objects'
+} from '../../src/modules/operations/domain/operations-resource.value-objects'
 import {
   elapsed,
   instant,
-} from '../../src/contexts/operations/domain/operations-effective-period.value-objects'
-import { balance } from '../../src/contexts/operations/domain/operations-money.value-objects'
-import { resourceCommand } from '../../src/contexts/operations/application/operations-resource-input.validators'
-import type { ResourceCommand } from '../../src/contexts/operations/application/operations-resources-input.ports'
-import type { Schedule } from '../../src/contexts/operations/domain/operations-schedule.repositories'
+} from '../../src/modules/operations/domain/operations-effective-period.value-objects'
+import { balance } from '../../src/modules/operations/domain/operations-money.value-objects'
+import { resourceCommand } from '../../src/modules/operations/application/operations-resource-input.validators'
+import type { ResourceCommand } from '../../src/modules/operations/application/operations-resources-input.ports'
+import type { Schedule } from '../../src/modules/operations/domain/operations-schedule.repositories'
 
 type Accepts<TExpected, TActual> = [TActual] extends [TExpected] ? true : false
 const id = '7e12fa58-6eee-4caa-8d49-576bf09266cb'

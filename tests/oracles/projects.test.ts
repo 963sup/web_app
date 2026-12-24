@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'vitest'
-import type { IssueLookup } from '../../src/contexts/issues/contracts/issue-access.query.contract'
-import type { OrganizationAccess } from '../../src/contexts/organization/contracts/access.query.contract'
-import { project } from '../../src/contexts/project/application/project-project.commands'
-import { projectField } from '../../src/contexts/project/application/project-project-field.commands'
+import type { IssueLookup } from '../../src/modules/issues/contracts/issue-access.query.contract'
+import type { OrganizationAccess } from '../../src/modules/organization/contracts/access.query.contract'
+import { project } from '../../src/modules/project/application/project-project.commands'
+import { projectField } from '../../src/modules/project/application/project-project-field.commands'
 import type {
   Project,
   ProjectItem,
-} from '../../src/contexts/project/domain/project-project.aggregates'
-import type { ProjectStore } from '../../src/contexts/project/domain/project-project.repositories'
-import type { ProjectField } from '../../src/contexts/project/domain/project-project-field.aggregates'
+} from '../../src/modules/project/domain/project-project.aggregates'
+import type { ProjectStore } from '../../src/modules/project/domain/project-project.repositories'
+import type { ProjectField } from '../../src/modules/project/domain/project-project-field.aggregates'
 import type { SequenceStore } from '../../src/platform/execution/sequence.contract'
 import { repositoryId } from '../../src/shared/kernel/repository-id'
 

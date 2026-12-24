@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'vitest'
-import type { AnyRepositoryAccess } from '../../src/contexts/collaboration/contracts/repository-access.query.contract'
-import { discussion } from '../../src/contexts/discussions/application/discussions-discussion.commands'
-import type { DiscussionActivityEvent } from '../../src/contexts/discussions/contracts/discussion-activity.integration-event'
+import type { AnyRepositoryAccess } from '../../src/modules/collaboration/contracts/repository-access.query.contract'
+import { discussion } from '../../src/modules/discussions/application/discussions-discussion.commands'
+import type { DiscussionActivityEvent } from '../../src/modules/discussions/contracts/discussion-activity.integration-event'
 import type {
   Discussion,
   DiscussionComment,
-} from '../../src/contexts/discussions/domain/discussions-discussion.aggregates'
-import type { DiscussionStore } from '../../src/contexts/discussions/domain/discussions-discussion.repositories'
+} from '../../src/modules/discussions/domain/discussions-discussion.aggregates'
+import type { DiscussionStore } from '../../src/modules/discussions/domain/discussions-discussion.repositories'
 import type { SequenceStore } from '../../src/platform/execution/sequence.contract'
 import { repositoryId } from '../../src/shared/kernel/repository-id'
 

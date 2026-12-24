@@ -25,16 +25,16 @@ export function boundaries(registry = contexts) {
       rule(layer + '-boundary', match(layerPath(layer)), { pathNot: grants(layer) }),
     ),
     ...Object.entries(registry).map(([id, { consumes }]) =>
-      rule('context-' + id, '^src/contexts/' + id + '/', {
-        path: '^src/contexts/',
+      rule('context-' + id, '^src/modules/' + id + '/', {
+        path: '^src/modules/',
         pathNot:
-          '^src/contexts/(?:' +
+          '^src/modules/(?:' +
           id +
           '/' +
           consumes
             .map(
               (ref) =>
-                '|' + contractPath(ref).slice('src/contexts/'.length).replaceAll('.', '[.]') + '$',
+                '|' + contractPath(ref).slice('src/modules/'.length).replaceAll('.', '[.]') + '$',
             )
             .join('') +
           ')',
@@ -59,7 +59,7 @@ export function boundaries(registry = contexts) {
     }),
     rule(
       'platform-public',
-      '^src/(?:contexts/|interfaces/|composition/client/|router[.]|routeTree[.])',
+      '^src/(?:modules/|interfaces/|composition/client/|router[.]|routeTree[.])',
       { path: '^src/platform/', pathNot: '[.]contract[.]ts$' },
     ),
     rule('platform-data-only', '^src/', {
@@ -78,7 +78,7 @@ export function boundaries(registry = contexts) {
       dependencyTypesNot: ['type-only'],
     }),
     rule('client-composition', '^src/composition/client/', {
-      path: '^src/(?:composition/server/|contexts/[^/]+/(?!contracts/)|infrastructure/.*[.]server[.])',
+      path: '^src/(?:composition/server/|modules/[^/]+/(?!contracts/)|infrastructure/.*[.]server[.])',
     }),
     rule('server-composition', '^src/composition/server/', {
       path: '^src/(?:composition/client/|infrastructure/.*[.]client[.])',
@@ -91,11 +91,14 @@ export function boundaries(registry = contexts) {
       path: '^src/(?:interfaces/routes/|router[.]tsx|routeTree[.]gen[.]ts)',
     }),
     rule('test-suite-isolation', '^tests/([^/]+)/', { path: '^tests/(?!$1/)' }),
+    rule('no-module-tests-in-prod', '^src/(?!modules/[^/]+/tests/)', {
+      path: '^src/modules/[^/]+/tests/',
+    }),
     rule('e2e-public-surface', '^tests/e2e/', {
-      path: '^src/(?:contexts|platform|composition|infrastructure)/',
+      path: '^src/(?:modules|platform|composition|infrastructure)/',
     }),
     rule('feature-private-ui', '^src/interfaces/features/[^/]+/(?:components|hooks)/', {
-      path: '^src/(?:contexts|platform|composition)/|[.]server[.]',
+      path: '^src/(?:modules|platform|composition)/|[.]server[.]',
     }),
     rule('app-feature', '^src/interfaces/app/', { path: '^src/interfaces/features/' }),
     rule('feature-reach', '^src/interfaces/features/([^/]+)/', {
@@ -105,18 +108,18 @@ export function boundaries(registry = contexts) {
     rule('shared-reach', '^src/shared/', { reachable: true, path: '^src/(?!shared/)' }),
     rule(
       'client-reach',
-      '^src/(?:composition/client/|interfaces/.*[.]client[.]|contexts/[^/]+/presentation/)',
+      '^src/(?:composition/client/|interfaces/.*[.]client[.]|modules/[^/]+/presentation/)',
       {
         reachable: true,
         path: '[.]server[.]',
       },
     ),
-    rule('contract-owner', '^src/contexts/([^/]+)/contracts/', { path: '^src/contexts/(?!$1/)' }),
+    rule('contract-owner', '^src/modules/([^/]+)/contracts/', { path: '^src/modules/(?!$1/)' }),
     rule('feature-isolation', '^src/interfaces/features/([^/]+)/', {
       path: '^src/interfaces/features/(?!$1/)',
     }),
     rule('presentation-only', '^src/interfaces/(?:components|hooks)/', {
-      path: '^src/(?:contexts|platform|composition|interfaces/(?:features|routes))/',
+      path: '^src/(?:modules|platform|composition|interfaces/(?:features|routes))/',
     }),
     rule('thin-client', '^src/interfaces/(?!app/bootstrap[.]client[.]ts$|.*[.]server[.])', {
       path: '^src/composition/',
@@ -124,36 +127,32 @@ export function boundaries(registry = contexts) {
     rule('no-raw-services', '^src/interfaces/', {
       path: '^src/composition/server/root[.]server[.]ts$',
     }),
-    rule('ui-contract', '^src/(?:interfaces/|contexts/[^/]+/presentation/)', {
-      path: '^src/contexts/[^/]+/contracts/.*[.]integration-event[.]ts$',
+    rule('ui-contract', '^src/(?:interfaces/|modules/[^/]+/presentation/)', {
+      path: '^src/modules/[^/]+/contracts/.*[.]integration-event[.]ts$',
     }),
-    rule('private-context', '^src/contexts/([^/]+)/', {
-      path: '^src/contexts/(?!$1/)[^/]+/(?!contracts/)',
+    rule('private-context', '^src/modules/([^/]+)/', {
+      path: '^src/modules/(?!$1/)[^/]+/(?!contracts/)',
     }),
-    rule('domain-value-objects', '^src/contexts/[^/]+/domain/.*[.]value-objects[.]ts$', {
-      path: '^src/contexts/[^/]+/domain/.*[.](?:aggregates|entities|policies|specifications|services|factories|repositories|events)[.]ts$',
+    rule('domain-value-objects', '^src/modules/[^/]+/domain/.*[.]value-objects[.]ts$', {
+      path: '^src/modules/[^/]+/domain/.*[.](?:aggregates|entities|policies|specifications|services|factories|repositories|events)[.]ts$',
     }),
-    rule('domain-exceptions', '^src/contexts/[^/]+/domain/.*[.]exceptions[.]ts$', {
-      path: '^src/contexts/[^/]+/domain/.*[.](?!exceptions[.]ts$)[^/]+[.]ts$',
+    rule('domain-exceptions', '^src/modules/[^/]+/domain/.*[.]exceptions[.]ts$', {
+      path: '^src/modules/[^/]+/domain/.*[.](?!exceptions[.]ts$)[^/]+[.]ts$',
     }),
-    rule('domain-repositories-type-only', '^src/contexts/[^/]+/domain/.*[.]repositories[.]ts$', {
+    rule('domain-repositories-type-only', '^src/modules/[^/]+/domain/.*[.]repositories[.]ts$', {
       dependencyTypesNot: ['type-only'],
     }),
-    rule('domain-events', '^src/contexts/[^/]+/domain/.*[.]events[.]ts$', {
-      path: '^src/contexts/[^/]+/domain/.*[.](?:policies|specifications|services|factories|repositories)[.]ts$',
+    rule('domain-events', '^src/modules/[^/]+/domain/.*[.]events[.]ts$', {
+      path: '^src/modules/[^/]+/domain/.*[.](?:policies|specifications|services|factories|repositories)[.]ts$',
     }),
-    rule('presentation-schemas', '^src/contexts/[^/]+/presentation/.*[.]schemas[.]ts$', {
-      path: '^src/contexts/[^/]+/presentation/.*[.](?:components[.]tsx|(?:hooks|query-options)[.]ts)$',
+    rule('presentation-schemas', '^src/modules/[^/]+/presentation/.*[.]schemas[.]ts$', {
+      path: '^src/modules/[^/]+/presentation/.*[.](?:components[.]tsx|(?:hooks|query-options)[.]ts)$',
     }),
-    rule(
-      'presentation-query-options',
-      '^src/contexts/[^/]+/presentation/.*[.]query-options[.]ts$',
-      {
-        path: '^src/contexts/[^/]+/presentation/.*[.](?:components[.]tsx|hooks[.]ts)$',
-      },
-    ),
-    rule('presentation-hooks', '^src/contexts/[^/]+/presentation/.*[.]hooks[.]ts$', {
-      path: '^src/contexts/[^/]+/presentation/.*[.]components[.]tsx$',
+    rule('presentation-query-options', '^src/modules/[^/]+/presentation/.*[.]query-options[.]ts$', {
+      path: '^src/modules/[^/]+/presentation/.*[.](?:components[.]tsx|hooks[.]ts)$',
+    }),
+    rule('presentation-hooks', '^src/modules/[^/]+/presentation/.*[.]hooks[.]ts$', {
+      path: '^src/modules/[^/]+/presentation/.*[.]components[.]tsx$',
     }),
     ...Object.entries(infrastructure).flatMap(([area, { uses, sdk }]) => {
       const prefix = 'src/infrastructure/' + area + '/'
@@ -185,7 +184,7 @@ export function boundaries(registry = contexts) {
     }),
     rule(
       'server-only',
-      '^src/(?:interfaces/(?!.*[.]server[.])|contexts/[^/]+/presentation/|router[.]|.*[.]client[.])',
+      '^src/(?:interfaces/(?!.*[.]server[.])|modules/[^/]+/presentation/|router[.]|.*[.]client[.])',
       {
         path: '[.]server[.]|(?:^|/)(?:firebase-admin|@vercel/oidc|google-auth-library)(?:/|$)',
       },

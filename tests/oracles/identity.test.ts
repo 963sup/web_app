@@ -1,14 +1,14 @@
 import { expect, test } from 'vitest'
-import { externalIdentity } from '../../src/contexts/identity/domain/identity-external-identity.value-objects'
-import { accountId } from '../../src/contexts/identity/domain/identity-account-id.value-objects'
+import { externalIdentity } from '../../src/modules/identity/domain/identity-external-identity.value-objects'
+import { accountId } from '../../src/modules/identity/domain/identity-account-id.value-objects'
 import {
   access,
   bind,
   register,
   unbind,
-} from '../../src/contexts/identity/domain/identity-account.aggregates'
-import { exchangeAccount } from '../../src/contexts/identity/application/identity-exchange.commands'
-import type { Account } from '../../src/contexts/identity/domain/identity-account.aggregates'
+} from '../../src/modules/identity/domain/identity-account.aggregates'
+import { exchangeAccount } from '../../src/modules/identity/application/identity-exchange.commands'
+import type { Account } from '../../src/modules/identity/domain/identity-account.aggregates'
 
 const a = accountId('7e12fa58-6eee-4caa-8d49-576bf09266cb')
 const b = accountId('a84ee8fa-2a10-4c93-a0f5-bcd47ad53ec0')

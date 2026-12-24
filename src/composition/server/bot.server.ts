@@ -1,23 +1,20 @@
-import { project } from '../../contexts/project/application/project-project.commands'
-import { discussion } from '../../contexts/discussions/application/discussions-discussion.commands'
-import { issueLookup } from '../../contexts/issues/application/issues-issue-access.queries'
-import { issue } from '../../contexts/issues/application/issues-issue.commands'
+import { project } from '../../modules/project/application/project-project.commands'
+import { discussion } from '../../modules/discussions/application/discussions-discussion.commands'
+import { issueLookup } from '../../modules/issues/application/issues-issue-access.queries'
+import { issue } from '../../modules/issues/application/issues-issue.commands'
 import {
   slug as enterpriseSlug,
   teamId as enterpriseTeamId,
-} from '../../contexts/enterprise/domain/enterprise-enterprise.aggregates'
-import { scopeQuery } from '../../contexts/enterprise/application/enterprise-scope.queries'
-import { anyRepositoryAccess } from '../../contexts/collaboration/application/collaboration-repository.queries'
-import { accessQuery } from '../../contexts/organization/application/organization-access.queries'
-import {
-  login,
-  teamSlug,
-} from '../../contexts/organization/domain/organization-login.value-objects'
-import { exchangeAccount } from '../../contexts/identity/application/identity-exchange.commands'
-import { currentAccount } from '../../contexts/identity/application/identity-current-account.queries'
-import { claimHandle, register } from '../../contexts/identity/domain/identity-account.aggregates'
-import { accountId } from '../../contexts/identity/domain/identity-account-id.value-objects'
-import { externalIdentity } from '../../contexts/identity/domain/identity-external-identity.value-objects'
+} from '../../modules/enterprise/domain/enterprise-enterprise.aggregates'
+import { scopeQuery } from '../../modules/enterprise/application/enterprise-scope.queries'
+import { anyRepositoryAccess } from '../../modules/collaboration/application/collaboration-repository.queries'
+import { accessQuery } from '../../modules/organization/application/organization-access.queries'
+import { login, teamSlug } from '../../modules/organization/domain/organization-login.value-objects'
+import { exchangeAccount } from '../../modules/identity/application/identity-exchange.commands'
+import { currentAccount } from '../../modules/identity/application/identity-current-account.queries'
+import { claimHandle, register } from '../../modules/identity/domain/identity-account.aggregates'
+import { accountId } from '../../modules/identity/domain/identity-account-id.value-objects'
+import { externalIdentity } from '../../modules/identity/domain/identity-external-identity.value-objects'
 import { handle } from '../../shared/primitives/handle'
 import { digest } from '../../platform/session/session.server'
 import type { BotGroupContext } from '../../platform/execution/bot.port'

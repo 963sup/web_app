@@ -1,14 +1,14 @@
 import {
   closeBooking,
   displayStatus,
-} from '../../src/contexts/operations/domain/operations-booking.aggregates'
+} from '../../src/modules/operations/domain/operations-booking.aggregates'
 import { expect, test } from 'vitest'
 import {
   contains,
   overlaps,
   period,
-} from '../../src/contexts/operations/domain/operations-effective-period.value-objects'
-import { transition } from '../../src/contexts/operations/domain/operations-asset.aggregates'
+} from '../../src/modules/operations/domain/operations-effective-period.value-objects'
+import { transition } from '../../src/modules/operations/domain/operations-asset.aggregates'
 
 test('half-open periods, containment and overlap in either order', () => {
   const a = period(10, 20)

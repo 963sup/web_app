@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
-import { reserve } from '../../src/contexts/operations/domain/operations-budget.aggregates'
-import { nextVersion } from '../../src/contexts/operations/domain/operations-document.aggregates'
-import { capacity } from '../../src/contexts/operations/domain/operations-license.aggregates'
+import { reserve } from '../../src/modules/operations/domain/operations-budget.aggregates'
+import { nextVersion } from '../../src/modules/operations/domain/operations-document.aggregates'
+import { capacity } from '../../src/modules/operations/domain/operations-license.aggregates'
 
 test('budget conserves minor units', () => {
   const b = { available: 31, currency: 'USD', closed: false, start: 10, end: 20 }

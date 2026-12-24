@@ -8,7 +8,7 @@
 
 | 區域 | 路徑 | 責任 | 放置範例 |
 | --- | --- | --- | --- |
-| `contexts` | `src/contexts/<context>/` | 有權拒絕業務狀態轉換的所有者 | 停權、組織資格、儲存庫授權、議題編號、資源排程 |
+| `modules` | `src/modules/<module>/` | 有權拒絕業務狀態轉換的業務模組（含領域、用例、轉接器、專屬前端呈現、單模組 DI/設定與測試） | 停權、組織資格、儲存庫授權、議題編號、資源排程 |
 | `platform` | `src/platform/<capability>/` | 跨入口共用且不依賴供應商的執行機制 | 將已驗證的工作階段轉為本次請求的執行主體、單調遞增序號 |
 | `interfaces` | `src/interfaces/` | 接收輸入、轉換傳輸格式與呈現結果 | TanStack 路由、功能畫面、表單、訊息入口 |
 | `infrastructure` | `src/infrastructure/<area>/` | 外部技術、設定驗證與供應商連線 | Firebase Admin、LINE SDK、Telegram Bot、結構化日誌 |
@@ -77,19 +77,19 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    composition --> contexts
     composition --> infrastructure
+    composition --> modules
     composition --> platform
     composition --> shared
-    contexts --> infrastructure
-    contexts --> platform
-    contexts --> shared
     infrastructure --> platform
     infrastructure -.-> shared
     interfaces --> composition
-    interfaces -.-> contexts
+    interfaces -.-> modules
     interfaces -.-> platform
     interfaces -.-> shared
+    modules --> infrastructure
+    modules --> platform
+    modules --> shared
     platform -.-> shared
 ```
 
@@ -107,8 +107,9 @@ flowchart TD
 | inputAdapter | inputAdapter、ports、application、contracts、platform、shared | 無 |
 | outputAdapter | outputAdapter、ports、domain、contracts、infrastructure、platform、shared | 無 |
 | presentation | presentation、contracts、platform、shared | react、react-dom、@tanstack/react-router、@tanstack/react-start、@tanstack/react-query、@tanstack/react-form |
+| moduleInfra | moduleInfra、domain、application、ports、contracts、inputAdapter、outputAdapter、infrastructure、platform、shared | 無 |
 | infrastructure | infrastructure、platform、shared | firebase、@firebase、firebase-admin、@vercel/oidc、google-auth-library、@upstash/redis、@line、grammy、@grammyjs、@upstash/qstash、@opentelemetry |
-| composition | composition、application、domain、contracts、ports、inputAdapter、outputAdapter、infrastructure、platform、shared | 無 |
+| composition | composition、application、domain、contracts、ports、inputAdapter、outputAdapter、moduleInfra、infrastructure、platform、shared | 無 |
 | shared | shared | 無 |
 | interfaces | interfaces、presentation、contracts、composition、platform、shared | react、react-dom、@tanstack/react-router、@tanstack/react-start |
 
@@ -130,13 +131,15 @@ flowchart TD
 src/
   router.tsx
   routeTree.gen.ts                 # 自動生成，禁止手改
-  contexts/
-    <context>/                     # identity | organization | enterprise | collaboration | operations | issues | discussions | project | notifications
+  modules/
+    <module>/                      # identity | organization | enterprise | collaboration | operations | issues | discussions | project | notifications
       AGENTS.md
-      domain/                      # 扁平結構，<context>-<name>.{aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions}.ts
-      application/                 # 扁平結構，<context>-<name>.{commands|queries|sagas|event-handlers|dtos|mappers|services|ports|validators}.ts
-      adapters/                    # 扁平結構，<context>-<name>.{inbound|outbound}.ts
-      presentation/                # 扁平結構，<context>-<name>.{components.tsx|hooks.ts|query-options.ts|schemas.ts}
+      domain/                      # 扁平結構，<module>-<name>.{aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions}.ts
+      application/                 # 扁平結構，<module>-<name>.{commands|queries|sagas|event-handlers|dtos|mappers|services|ports|validators}.ts
+      adapters/                    # 扁平結構，<module>-<name>.{inbound|outbound}.ts
+      presentation/                # 扁平結構，<module>-<name>.{components.tsx|hooks.ts|query-options.ts|schemas.ts}
+      infrastructure/              # 扁平結構，<module>-<name>.{config|di|migrations}.ts
+      tests/                       # 扁平結構，<module>-<name>.{unit|integration|contract}.test.ts
       contracts/
   platform/
     request/context.contract.ts
@@ -226,8 +229,8 @@ tooling/oracle-lint/
 
 | 來源 | 可使用的 Platform 能力 |
 | --- | --- |
-| Context `domain`、`contracts`、`application/*.ports.ts`、`shared` | 不可引用 |
-| Context `application`、`adapters`、`presentation`、一般介面、瀏覽器組裝 | 僅以 `import type` 匯入公開 `*.contract.ts`；純呈現元件及共用 `hooks` 不可引用 |
+| Module `domain`、`contracts`、`application/*.ports.ts`、`shared` | 不可引用 |
+| Module `application`、`adapters`、`presentation`、`infrastructure`、一般介面、瀏覽器組裝 | 僅以 `import type` 匯入公開 `*.contract.ts`；純呈現元件及共用 `hooks` 不可引用 |
 | `infrastructure` | 僅以 `import type` 匯入 `*.port.ts` |
 | `composition/server` | 組裝 `*.server.ts` 實作與用例；介面不可直接引用內部 `request.server.ts` 或 `root.server.ts` |
 | `platform` 各能力 | 本區、`shared`、及 `architecture.config.mjs` 登錄允許的其他能力契約；不得依賴外部套件、業務模組或技術實作 |
@@ -255,7 +258,7 @@ tooling/oracle-lint/
 
 ## 八大 Context 邊界與交易
 
-### 1. Identity (`src/contexts/identity`)
+### 1. Identity (`src/modules/identity`)
 
 - **擁有事實與集合**：`accounts`（`Account` 聚合根，UUID v4 `AccountId`）、`identities`（唯一索引）、`handles`（個人 `@handle` 唯一預留）、`proofs`（外部交換收據）、`links`（短效跨裝置綁定碼）。Platform 的 `SessionStore` 於 `sessions` 僅存憑證雜湊指向的快照。
 - **核心規則與交易**：
@@ -267,7 +270,7 @@ tooling/oracle-lint/
   - Bot 僅驗證發言者外部身分執行單次請求，不建立瀏覽器 Session。
 - **驗證**：`tests/oracles/identity.test.ts`、`tests/integration/identity.test.ts`、`tests/integration/login.test.ts`、`tests/e2e/identity.spec.ts`。
 
-### 2. Organization (`src/contexts/organization`)
+### 2. Organization (`src/modules/organization`)
 
 - **擁有事實與集合**：`organizations`、`handles`（組織代號唯一預留）、`memberships`、`invitations`，以及組織文件下的 `teams` 與 `teamMemberships`。公開查詢契約：`organization/access.query`。
 - **成員與邀請**：
@@ -280,7 +283,7 @@ tooling/oracle-lint/
   - `teamMemberships` 以 `(teamSlug, accountId)` 為鍵，僅存直接 `member` 或 `maintainer`。一般成員資格向祖先推導（直接角色優先），維護權不繼承且僅 Owner 可任免。移出組織時於同筆交易清除該帳號於此組織的所有直接團隊資格，重新加入不復原。直接名冊每頁 25 人。
 - **驗證**：`tests/oracles/organization.test.ts`、`tests/oracles/team.test.ts`、`tests/integration/governance.test.ts`、`tests/integration/team.test.ts`、`tests/e2e/identity.spec.ts`。
 
-### 3. Enterprise (`src/contexts/enterprise`)
+### 3. Enterprise (`src/modules/enterprise`)
 
 - **擁有事實與集合**：`enterprises`、`affiliations`、以及企業文件下的 `teams`、`seats`。消費：`organization/access.query`；公開查詢契約：`enterprise/scope.query`。
 - **核心規則與交易**：
@@ -289,7 +292,7 @@ tooling/oracle-lint/
   - 企業團隊成員綁定來源組織的歸屬版本與成員資格版本，任一失效即停止授權（採邏輯失效，無背景清除）。既有無版本成員沿用原始標記，重新加入取得新版本。
 - **驗證**：`tests/oracles/enterprise.test.ts`、`tests/integration/enterprise.test.ts`、`tests/e2e/repository.spec.ts`。
 
-### 4. Collaboration (`src/contexts/collaboration`)
+### 4. Collaboration (`src/modules/collaboration`)
 
 - **擁有事實與集合**：`repositories`、`repositoryGrants`。消費：`organization/access.query`、`enterprise/scope.query`；公開查詢契約：`collaboration/repository-access.query`。
 - **核心規則與交易**：
@@ -299,7 +302,7 @@ tooling/oracle-lint/
   - 移除組織成員或刪除團隊前先讀取該組織相關授權，治理命令成功後於同筆交易撤銷；重新加入或重建同名團隊不恢復舊授權。跨組織與個人儲存庫授權保留。
 - **驗證**：`tests/oracles/repository.test.ts`、`tests/integration/repository.test.ts`、`tests/e2e/repository.spec.ts`。
 
-### 5. Operations (`src/contexts/operations`)
+### 5. Operations (`src/modules/operations`)
 
 - **擁有事實與集合**：`operations/{org}` 下的 `workers`、`terms`（工作關係）、`links`、`assets`、`bookings`、`calendars/*/entries`（日程索引）、`places`、`sites`、`duty`、`changes`、`receipts`、`budgets`、`funding`、`documents`、`revisions`、`licenses`、`resourceChanges`。消費：`organization/access.query`、`collaboration/repository-access.query`。
 - **排程與人員／設備（Workforce & Physical）**：
@@ -317,7 +320,7 @@ tooling/oracle-lint/
   - 三類寫入皆以 `(org, actor, requestUuid)` 辨識重送（同意圖回傳原識別、衝突意圖拒絕），收據與狀態同筆提交，清單每頁 25 筆。
 - **驗證**：`tests/oracles/operations.test.ts`、`tests/oracles/attendance.test.ts`、`tests/oracles/resources.test.ts`、`tests/integration/operations.test.ts`、`tests/integration/attendance.test.ts`、`tests/integration/resources.test.ts`、`tests/e2e/operations.spec.ts`、`tests/e2e/attendance.spec.ts`。
 
-### 6. Issues (`src/contexts/issues`)
+### 6. Issues (`src/modules/issues`)
 
 - **擁有事實與集合**：`issues`（鍵 `repositoryId + '_' + number`）、`issueComments`。消費：`collaboration/repository-access.query`；公開查詢契約：`issues/issue-access.query`。
 - **核心規則與交易**：
@@ -326,7 +329,7 @@ tooling/oracle-lint/
   - 標題 1–200 字元、正文上限 8,000 字元、正規化標籤至多 10 個。
 - **驗證**：`tests/oracles/issues.test.ts`。
 
-### 7. Discussions (`src/contexts/discussions`)
+### 7. Discussions (`src/modules/discussions`)
 
 - **擁有事實與集合**：`discussions`（鍵 `repositoryId + '_' + number`）、`discussionComments`。消費：`collaboration/repository-access.query`。
 - **核心規則與交易**：
@@ -334,7 +337,7 @@ tooling/oracle-lint/
   - 所有讀寫皆於同一交易透過 `collaboration/repository-access.query` 授權：`announcements` 分類建立／編輯、鎖定／解鎖與版主管理需寫入或管理權；鎖定後僅具管理／寫入權者可回覆；編輯討論限作者或具寫入／管理權者；Q&A 最佳解答僅適用於 `qna` 分類且須指向本討論的既有回覆。
 - **驗證**：`tests/oracles/discussions.test.ts`。
 
-### 8. Project (`src/contexts/project`)
+### 8. Project (`src/modules/project`)
 
 - **擁有事實與集合**：`projects`（鍵 `ownerKind + ':' + ownerId + ':' + number`）、`projectItems`。消費：`organization/access.query`、`issues/issue-access.query`。
 - **核心規則與交易**：
@@ -347,10 +350,10 @@ tooling/oracle-lint/
 
 ### 新增 Context 流程
 
-1. 在 `architecture.config.mjs` 的 `contexts` 以 kebab-case 登錄 `purpose`、`owns`、`decides`、`consumes`，並於同一變更提供首個實際用例與 `src/contexts/<context>/AGENTS.md`。
-2. `owns`（權威事實）與 `decides`（可拒絕命令）皆全庫唯一；所有 Context 的 `domain/`、`application/`、`adapters/`、`presentation/` 維持扁平結構（不可建子目錄）並以 `<context>-` 為檔名前綴。
+1. 在 `architecture.config.mjs` 的 `contexts` 以 kebab-case 登錄 `purpose`、`owns`、`decides`、`consumes`，並於同一變更提供首個實際用例與 `src/modules/<module>/AGENTS.md`。
+2. `owns`（權威事實）與 `decides`（可拒絕命令）皆全庫唯一；所有模組的 `domain/`、`application/`、`adapters/`、`presentation/`、`infrastructure/`、`tests/` 維持扁平結構（不可建子目錄）並以 `<module>-` 為檔名前綴。
 3. `consumes` 僅能直接引用提供方 `contracts/` 下的 `*.query.contract.ts`、`*.command.contract.ts`、`*.projection.contract.ts` 或 `*.integration-event.ts`。契約依賴圖必須無環。
-4. `decides` 登錄的 `<slug>` 對應 `application/<context>-<slug>.commands.ts` 與 `domain/<context>-<slug>.policies.ts`（各自至多一份）。登錄不授予資料庫權限，命令執行時須重新驗證資格。
+4. `decides` 登錄的 `<slug>` 對應 `application/<module>-<slug>.commands.ts` 與 `domain/<module>-<slug>.policies.ts`（各自至多一份）。登錄不授予資料庫權限，命令執行時須重新驗證資格。
 
 ```js
 // architecture.config.mjs 登錄範例（未啟用）
@@ -379,9 +382,9 @@ orders: {
 
 ### 前端、間接相依與動態載入限制
 
-- **前端邊界**：路由組合多個功能或 Context 專屬 `presentation/`；`contexts/<context>/presentation/` 可使用 React 與 TanStack UI／Query／Form 套件，僅允許引用本層、`contracts/`（禁止 `*.integration-event.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達 `domain/`、`application/`、`adapters/`、`infrastructure/`、`composition/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。`interfaces/app` 不可引用功能；功能不得直接或經中介抵達其他功能；`components/` 與 `hooks/` 僅接受呈現資料或回呼；`components/ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
-- **Shared 門檻**：`src/shared/` 每個檔案須至少有 2 個獨立直接消費方（同一 Context 或同一技術層多檔僅計 1 次），且相依路徑不可離開 `shared/`。
-- **瀏覽器隔離**：`composition/client`、`contexts/*/presentation/` 與 `interfaces` 中的 client 模組不可直接或經中介抵達任何 `.server.ts`。
+- **前端邊界**：路由組合多個功能或模組專屬 `presentation/`；`modules/<module>/presentation/` 可使用 React 與 TanStack UI／Query／Form 套件，僅允許引用本層、`contracts/`（禁止 `*.integration-event.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達 `domain/`、`application/`、`adapters/`、`infrastructure/`、`composition/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。`interfaces/app` 不可引用功能；功能不得直接或經中介抵達其他功能；`components/` 與 `hooks/` 僅接受呈現資料或回呼；`components/ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
+- **Shared 門檻**：`src/shared/` 每個檔案須至少有 2 個獨立直接消費方（同一模組或同一技術層多檔僅計 1 次），且相依路徑不可離開 `shared/`。
+- **瀏覽器隔離**：`composition/client`、`modules/*/presentation/` 與 `interfaces` 中的 client 模組不可直接或經中介抵達任何 `.server.ts`。
 - **跨 Context 契約**：消費者在內部轉換外部契約，禁止從自己的 `contracts/` 轉匯其他 Context 的契約。
 - **動態載入與服務綁定**：手寫 TypeScript 禁止計算式模組路徑、`require` 與 `import.meta.glob`；需要延遲載入時以靜態鍵映射字面匯入（例如 `{ details: () => import('./details') }`）。Composition 僅以具名靜態匯入與具名函式宣告提供操作，ESLint 追蹤 `getServices()` 綁定（含別名），禁止轉匯、預設匯出或直接回傳服務／SDK 實例。
 - **治理驗證**：`pnpm check:architecture` 依序執行檔案白名單、dependency-cruiser、`ARCHITECTURE.md` 同步核對、Oracle ESLint 及暫存目錄隔離正反例與變異測試。

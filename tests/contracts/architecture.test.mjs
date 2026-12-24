@@ -45,40 +45,44 @@ await test('a decision has one policy owner and one implementation per role', ()
     sales: { purpose: 'Sell', owns: ['order'], decides: ['place'], consumes: [] },
     billing: { purpose: 'Bill', owns: ['invoice'], decides: ['refund'], consumes: [] },
   }
-  assert.equal(allowed('src/contexts/sales/domain/sales-refund.policies.ts', map), false)
-  assert.equal(allowed('src/contexts/billing/domain/billing-refund.policies.ts', map), true)
+  assert.equal(allowed('src/modules/sales/domain/sales-refund.policies.ts', map), false)
+  assert.equal(allowed('src/modules/billing/domain/billing-refund.policies.ts', map), true)
   const files = [
     'billing/domain/billing-refund.policies',
     'billing/application/billing-refund.commands',
     'sales/domain/sales-refund.policies',
-  ].map((path) => ({ source: 'src/contexts/' + path + '.ts', dependencies: [] }))
+  ].map((path) => ({ source: 'src/modules/' + path + '.ts', dependencies: [] }))
   assert.doesNotThrow(() => validateUsage(files.slice(0, 2), map))
   assert.throws(() => validateUsage(files, map), /Duplicate decision/)
 })
 await test('paths and ownership fail closed', () => {
   validateRegistry(registry)
   for (const path of [
-    'src/contexts/orders/application/order/orders-place.commands.ts',
-    'src/contexts/orders/domain/order/orders-order-id.value-objects.ts',
-    'src/contexts/orders/application/product/orders-place.commands.ts',
-    'src/contexts/orders/application/orders-publish.commands.ts',
-    'src/contexts/orders/application/place.commands.ts',
-    'src/contexts/orders/application/catalog-place.commands.ts',
-    'src/contexts/orders/application/orders-place.command.ts',
-    'src/contexts/orders/ports/inbound/order.port.ts',
-    'src/contexts/orders/ports/outbound/order.port.ts',
-    'src/contexts/orders/adapters/inbound/orders-form.inbound.ts',
-    'src/contexts/orders/adapters/outbound/orders-store.outbound.ts',
-    'src/contexts/orders/adapters/store.outbound.ts',
-    'src/contexts/orders/presentation/order.components.tsx',
-    'src/contexts/orders/presentation/catalog-order.components.tsx',
-    'src/contexts/orders/presentation/orders-order.components.ts',
-    'src/contexts/orders/presentation/orders-order.hooks.tsx',
-    'src/contexts/orders/domain/order/nested/orders-id.value-objects.ts',
-    'src/contexts/orders/domain/order.aggregates.ts',
-    'src/contexts/orders/domain/catalog-order.aggregates.ts',
-    'src/contexts/orders/domain/orders-order.aggregate.ts',
-    'src/contexts/orders/domain/orders-order-id.vo.ts',
+    'src/modules/orders/application/order/orders-place.commands.ts',
+    'src/modules/orders/domain/order/orders-order-id.value-objects.ts',
+    'src/modules/orders/application/product/orders-place.commands.ts',
+    'src/modules/orders/application/orders-publish.commands.ts',
+    'src/modules/orders/application/place.commands.ts',
+    'src/modules/orders/application/catalog-place.commands.ts',
+    'src/modules/orders/application/orders-place.command.ts',
+    'src/modules/orders/ports/inbound/order.port.ts',
+    'src/modules/orders/ports/outbound/order.port.ts',
+    'src/modules/orders/adapters/inbound/orders-form.inbound.ts',
+    'src/modules/orders/adapters/outbound/orders-store.outbound.ts',
+    'src/modules/orders/adapters/store.outbound.ts',
+    'src/modules/orders/presentation/order.components.tsx',
+    'src/modules/orders/presentation/catalog-order.components.tsx',
+    'src/modules/orders/presentation/orders-order.components.ts',
+    'src/modules/orders/presentation/orders-order.hooks.tsx',
+    'src/modules/orders/infrastructure/store.di.ts',
+    'src/modules/orders/infrastructure/catalog-store.di.ts',
+    'src/modules/orders/tests/order.unit.test.ts',
+    'src/modules/orders/tests/catalog-order.unit.test.ts',
+    'src/modules/orders/domain/order/nested/orders-id.value-objects.ts',
+    'src/modules/orders/domain/order.aggregates.ts',
+    'src/modules/orders/domain/catalog-order.aggregates.ts',
+    'src/modules/orders/domain/orders-order.aggregate.ts',
+    'src/modules/orders/domain/orders-order-id.vo.ts',
     'src/infrastructure/firebase.server.ts',
     'src/infrastructure/other/client.server.ts',
     'src/infrastructure/redis/cache.client.ts',
@@ -103,41 +107,47 @@ await test('paths and ownership fail closed', () => {
     'src/platform/unknown/value.contract.ts',
     'src/utils/helper.ts',
     'src/services/user.ts',
-    'src/contexts/unknown/domain/unknown-user.entities.ts',
-    'src/contexts/orders/domain/foo.ts',
-    'src/contexts/orders/domain/orders-utils.entities.ts',
-    'src/contexts/orders/ports/order.port.ts',
+    'src/modules/unknown/domain/unknown-user.entities.ts',
+    'src/modules/orders/domain/foo.ts',
+    'src/modules/orders/domain/orders-utils.entities.ts',
+    'src/modules/orders/ports/order.port.ts',
     'src/interfaces/app/i18n/generated/backdoor.ts',
     'tests/unit/test.ts',
   ]) {
     assert.equal(allowed(path, registry), false, path)
   }
   for (const path of [
-    'src/contexts/orders/domain/orders-order.aggregates.ts',
-    'src/contexts/orders/domain/orders-line.entities.ts',
-    'src/contexts/orders/domain/orders-order-id.value-objects.ts',
-    'src/contexts/orders/domain/orders-place.policies.ts',
-    'src/contexts/orders/domain/orders-eligible.specifications.ts',
-    'src/contexts/orders/domain/orders-pricing.services.ts',
-    'src/contexts/orders/domain/orders-order.factories.ts',
-    'src/contexts/orders/domain/orders-order.repositories.ts',
-    'src/contexts/orders/domain/orders-placed.events.ts',
-    'src/contexts/orders/domain/orders-order.exceptions.ts',
-    'src/contexts/orders/application/orders-place.commands.ts',
-    'src/contexts/orders/application/orders-summary.queries.ts',
-    'src/contexts/orders/application/orders-checkout.sagas.ts',
-    'src/contexts/orders/application/orders-placed.event-handlers.ts',
-    'src/contexts/orders/application/orders-summary.dtos.ts',
-    'src/contexts/orders/application/orders-summary.mappers.ts',
-    'src/contexts/orders/application/orders-checkout.services.ts',
-    'src/contexts/orders/application/orders-store.ports.ts',
-    'src/contexts/orders/application/orders-input.validators.ts',
-    'src/contexts/orders/adapters/orders-form.inbound.ts',
-    'src/contexts/orders/adapters/orders-store.outbound.ts',
-    'src/contexts/orders/presentation/orders-card.components.tsx',
-    'src/contexts/orders/presentation/orders-card.hooks.ts',
-    'src/contexts/orders/presentation/orders-card.query-options.ts',
-    'src/contexts/orders/presentation/orders-card.schemas.ts',
+    'src/modules/orders/domain/orders-order.aggregates.ts',
+    'src/modules/orders/domain/orders-line.entities.ts',
+    'src/modules/orders/domain/orders-order-id.value-objects.ts',
+    'src/modules/orders/domain/orders-place.policies.ts',
+    'src/modules/orders/domain/orders-eligible.specifications.ts',
+    'src/modules/orders/domain/orders-pricing.services.ts',
+    'src/modules/orders/domain/orders-order.factories.ts',
+    'src/modules/orders/domain/orders-order.repositories.ts',
+    'src/modules/orders/domain/orders-placed.events.ts',
+    'src/modules/orders/domain/orders-order.exceptions.ts',
+    'src/modules/orders/application/orders-place.commands.ts',
+    'src/modules/orders/application/orders-summary.queries.ts',
+    'src/modules/orders/application/orders-checkout.sagas.ts',
+    'src/modules/orders/application/orders-placed.event-handlers.ts',
+    'src/modules/orders/application/orders-summary.dtos.ts',
+    'src/modules/orders/application/orders-summary.mappers.ts',
+    'src/modules/orders/application/orders-checkout.services.ts',
+    'src/modules/orders/application/orders-store.ports.ts',
+    'src/modules/orders/application/orders-input.validators.ts',
+    'src/modules/orders/adapters/orders-form.inbound.ts',
+    'src/modules/orders/adapters/orders-store.outbound.ts',
+    'src/modules/orders/presentation/orders-card.components.tsx',
+    'src/modules/orders/presentation/orders-card.hooks.ts',
+    'src/modules/orders/presentation/orders-card.query-options.ts',
+    'src/modules/orders/presentation/orders-card.schemas.ts',
+    'src/modules/orders/infrastructure/orders-settings.config.ts',
+    'src/modules/orders/infrastructure/orders-store.di.ts',
+    'src/modules/orders/infrastructure/orders-init.migrations.ts',
+    'src/modules/orders/tests/orders-order.unit.test.ts',
+    'src/modules/orders/tests/orders-order.integration.test.ts',
+    'src/modules/orders/tests/orders-order.contract.test.ts',
     'src/infrastructure/line/liff.client.ts',
     'src/infrastructure/telegram/bot.server.ts',
     'src/composition/server/orders.server.ts',
@@ -145,7 +155,7 @@ await test('paths and ownership fail closed', () => {
     'tests/oracles/order.test.ts',
     'tests/e2e/cart/checkout.spec.ts',
     'tests/unit/orders/place.test.ts',
-    'src/contexts/orders/AGENTS.md',
+    'src/modules/orders/AGENTS.md',
     'src/interfaces/features/cart/components/row.tsx',
     'src/interfaces/features/cart/hooks/use-items.ts',
     'src/platform/request/context.contract.ts',
@@ -189,14 +199,14 @@ await test('context cycles and unused permissions fail even when files are acycl
   )
   assert.throws(() => validateUsage([], registry), /Unused/)
   const edge = (source) => ({ source, dependencies: [{ resolved: 'src/shared/kernel/key.ts' }] })
-  const first = edge('src/contexts/orders/domain/orders-order.entities.ts')
+  const first = edge('src/modules/orders/domain/orders-order.entities.ts')
   assert.throws(
     () =>
       validateUsage(
         [
           { source: 'src/shared/kernel/key.ts', dependencies: [] },
           first,
-          edge('src/contexts/orders/application/orders-place.commands.ts'),
+          edge('src/modules/orders/application/orders-place.commands.ts'),
         ],
         {},
       ),
@@ -207,7 +217,7 @@ await test('context cycles and unused permissions fail even when files are acycl
       [
         { source: 'src/shared/kernel/key.ts', dependencies: [] },
         first,
-        edge('src/contexts/catalog/domain/catalog-item.entities.ts'),
+        edge('src/modules/catalog/domain/catalog-item.entities.ts'),
       ],
       {},
     ),
@@ -222,27 +232,29 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     join(cwd, 'rules.mjs'),
     'export default ' + JSON.stringify({ ...config, forbidden: boundaries(registry) }),
   )
-  const domain = 'contexts/orders/domain/orders-order.aggregates'
-  const domainVo = 'contexts/orders/domain/orders-order-id.value-objects'
-  const domainErr = 'contexts/orders/domain/orders-order.exceptions'
-  const domainErrBad = 'contexts/orders/domain/orders-invalid.exceptions'
-  const domainRepo = 'contexts/orders/domain/orders-order.repositories'
-  const domainEvent = 'contexts/orders/domain/orders-placed.events'
-  const domainPolicy = 'contexts/orders/domain/orders-place.policies'
-  const command = 'contexts/orders/application/orders-place.commands'
-  const port = 'contexts/orders/application/orders-store.ports'
-  const inboundAdapter = 'contexts/orders/adapters/orders-form.inbound'
-  const adapter = 'contexts/orders/adapters/orders-store.outbound'
-  const uiComp = 'contexts/orders/presentation/orders-card.components'
-  const uiHook = 'contexts/orders/presentation/orders-card.hooks'
-  const uiQuery = 'contexts/orders/presentation/orders-card.query-options'
-  const uiSchema = 'contexts/orders/presentation/orders-card.schemas'
-  const uiSchemaBad = 'contexts/orders/presentation/orders-bad.schemas'
-  const uiQueryBad = 'contexts/orders/presentation/orders-bad.query-options'
-  const uiHookBad = 'contexts/orders/presentation/orders-bad.hooks'
-  const contract = 'contexts/catalog/contracts/item.query.contract'
-  const reverse = 'contexts/orders/contracts/order.contract'
-  const target = 'contexts/catalog/domain/catalog-item.entities'
+  const domain = 'modules/orders/domain/orders-order.aggregates'
+  const domainVo = 'modules/orders/domain/orders-order-id.value-objects'
+  const domainErr = 'modules/orders/domain/orders-order.exceptions'
+  const domainErrBad = 'modules/orders/domain/orders-invalid.exceptions'
+  const domainRepo = 'modules/orders/domain/orders-order.repositories'
+  const domainEvent = 'modules/orders/domain/orders-placed.events'
+  const domainPolicy = 'modules/orders/domain/orders-place.policies'
+  const command = 'modules/orders/application/orders-place.commands'
+  const port = 'modules/orders/application/orders-store.ports'
+  const inboundAdapter = 'modules/orders/adapters/orders-form.inbound'
+  const adapter = 'modules/orders/adapters/orders-store.outbound'
+  const uiComp = 'modules/orders/presentation/orders-card.components'
+  const uiHook = 'modules/orders/presentation/orders-card.hooks'
+  const uiQuery = 'modules/orders/presentation/orders-card.query-options'
+  const uiSchema = 'modules/orders/presentation/orders-card.schemas'
+  const uiSchemaBad = 'modules/orders/presentation/orders-bad.schemas'
+  const uiQueryBad = 'modules/orders/presentation/orders-bad.query-options'
+  const uiHookBad = 'modules/orders/presentation/orders-bad.hooks'
+  const moduleDi = 'modules/orders/infrastructure/orders-store.di'
+  const moduleTest = 'modules/orders/tests/orders-order.unit.test'
+  const contract = 'modules/catalog/contracts/item.query.contract'
+  const reverse = 'modules/orders/contracts/order.contract'
+  const target = 'modules/catalog/domain/catalog-item.entities'
   const context = 'platform/request/context.contract'
   const gate = 'platform/authorization/gate.server'
   const store = 'platform/session/store.port'
@@ -332,15 +344,15 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [command, target, 'private-context'],
     [contract, reverse, 'context-catalog'],
     [command, contract, null],
-    [command, 'contexts/catalog/contracts/other.query.contract', 'context-orders'],
-    [command, 'contexts/catalog/contracts/price-changed.integration-event', null],
+    [command, 'modules/catalog/contracts/other.query.contract', 'context-orders'],
+    [command, 'modules/catalog/contracts/price-changed.integration-event', null],
     ['interfaces/features/cart/view', 'interfaces/features/catalog/view', 'feature-isolation'],
     ['interfaces/components/button', 'interfaces/features/cart/view', 'presentation-only'],
     ['interfaces/features/cart/view', port, 'interfaces-boundary'],
-    ['interfaces/features/cart/view', 'contexts/orders/contracts/cart.projection.contract', null],
+    ['interfaces/features/cart/view', 'modules/orders/contracts/cart.projection.contract', null],
     [
       'interfaces/features/cart/view',
-      'contexts/orders/contracts/placed.integration-event',
+      'modules/orders/contracts/placed.integration-event',
       'ui-contract',
     ],
     ['interfaces/features/cart/view', 'composition/client/root.client', 'thin-client'],
@@ -361,8 +373,8 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [uiComp, uiHook, null],
     [uiHook, uiQuery, null],
     [uiQuery, uiSchema, null],
-    [uiComp, 'contexts/orders/contracts/cart.projection.contract', null],
-    [uiComp, 'contexts/orders/contracts/placed.integration-event', 'ui-contract'],
+    [uiComp, 'modules/orders/contracts/cart.projection.contract', null],
+    [uiComp, 'modules/orders/contracts/placed.integration-event', 'ui-contract'],
     [uiComp, domain, 'presentation-boundary'],
     [uiComp, command, 'presentation-boundary'],
     [uiComp, adapter, 'presentation-boundary'],
@@ -370,6 +382,12 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [uiSchemaBad, uiHook, 'presentation-schemas'],
     [uiQueryBad, uiHook, 'presentation-query-options'],
     [uiHookBad, uiComp, 'presentation-hooks'],
+    ['composition/server/orders.server', moduleDi, null],
+    [moduleDi, adapter, null],
+    [moduleDi, command, null],
+    [uiComp, moduleDi, 'presentation-boundary'],
+    [domain, moduleDi, 'domain-boundary'],
+    [command, moduleTest, 'no-module-tests-in-prod'],
   ]
   const files = new Map()
   for (const [from, to] of edges) {
@@ -446,11 +464,11 @@ await test('the CI entry rejects raw services and accepts a clean boundary', (t)
     ].join('\n'),
   )
   for (const dir of ['orders/application', 'catalog/contracts'])
-    mkdirSync(join(cwd, 'src/contexts', dir), { recursive: true })
+    mkdirSync(join(cwd, 'src/modules', dir), { recursive: true })
   for (const file of ['item.query.contract', 'price-changed.integration-event'])
-    writeFileSync(join(cwd, 'src/contexts/catalog/contracts/' + file + '.ts'), 'export {}')
+    writeFileSync(join(cwd, 'src/modules/catalog/contracts/' + file + '.ts'), 'export {}')
   writeFileSync(
-    join(cwd, 'src/contexts/orders/application/orders-place.commands.ts'),
+    join(cwd, 'src/modules/orders/application/orders-place.commands.ts'),
     "import '../../catalog/contracts/item.query.contract'; import '../../catalog/contracts/price-changed.integration-event'",
   )
   const check = () =>
@@ -641,15 +659,15 @@ await test('Identity eligibility drives a membership command through a public co
     'export default ' + JSON.stringify({ ...config, forbidden: boundaries(map) }),
   )
   put(
-    'src/contexts/identity/contracts/eligible.query.contract.ts',
+    'src/modules/identity/contracts/eligible.query.contract.ts',
     'export type Eligible = (id:string)=>boolean',
   )
   put(
-    'src/contexts/identity/application/identity-eligible.queries.ts',
+    'src/modules/identity/application/identity-eligible.queries.ts',
     "export function eligible(id:string){return id==='active'}",
   )
   put(
-    'src/contexts/organization/application/organization-join.commands.ts',
+    'src/modules/organization/application/organization-join.commands.ts',
     [
       "import type {Eligible} from '../../identity/contracts/eligible.query.contract.ts'",
       'export function join(id:string,eligible:Eligible,members:Set<string>){',
@@ -660,8 +678,8 @@ await test('Identity eligibility drives a membership command through a public co
   put(
     'src/composition/server/membership.server.ts',
     [
-      "import {eligible} from '../../contexts/identity/application/identity-eligible.queries.ts'",
-      "import {join} from '../../contexts/organization/application/organization-join.commands.ts'",
+      "import {eligible} from '../../modules/identity/application/identity-eligible.queries.ts'",
+      "import {join} from '../../modules/organization/application/organization-join.commands.ts'",
       'export function request(id:string,members:Set<string>){return join(id,eligible,members)}',
     ].join('\n'),
   )
@@ -681,7 +699,7 @@ await test('Identity eligibility drives a membership command through a public co
   assert.equal(request('active', members), true)
   assert.deepEqual([...members], ['active'])
   put(
-    'src/contexts/organization/contracts/bridge.contract.ts',
+    'src/modules/organization/contracts/bridge.contract.ts',
     "export type {Eligible} from '../../identity/contracts/eligible.query.contract.ts'",
   )
   const invalid = graph()
@@ -698,9 +716,9 @@ await test('renaming a foreign policy cannot relocate its decision predicate', a
   const visit = (filename) =>
     rule.create({ filename, report: (issue) => findings.push(issue.message) })
   const predicate = { id: { name: 'canRefund' } }
-  visit('/src/contexts/billing/domain/billing-refund.policies.ts').FunctionDeclaration(predicate)
+  visit('/src/modules/billing/domain/billing-refund.policies.ts').FunctionDeclaration(predicate)
   assert.equal(findings.length, 0)
-  visit('/src/contexts/sales/domain/sales-place.policies.ts').FunctionDeclaration(predicate)
+  visit('/src/modules/sales/domain/sales-place.policies.ts').FunctionDeclaration(predicate)
   visit('/src/interfaces/features/orders/view.tsx').FunctionDeclaration(predicate)
   assert.equal(findings.length, 2)
 })
@@ -709,22 +727,19 @@ await test('Collaboration consumes public Organization and Enterprise queries', 
   const rule = boundaries().find((r) => r.name === 'context-collaboration')
   assert.ok(rule)
   const allowedTarget = new RegExp(rule.to.pathNot)
-  assert.match('src/contexts/organization/contracts/access.query.contract.ts', allowedTarget)
-  assert.match('src/contexts/enterprise/contracts/scope.query.contract.ts', allowedTarget)
+  assert.match('src/modules/organization/contracts/access.query.contract.ts', allowedTarget)
+  assert.match('src/modules/enterprise/contracts/scope.query.contract.ts', allowedTarget)
   assert.doesNotMatch(
-    'src/contexts/enterprise/application/enterprise-scope.queries.ts',
+    'src/modules/enterprise/application/enterprise-scope.queries.ts',
     allowedTarget,
   )
   const enterprise = new RegExp(
     boundaries().find((r) => r.name === 'context-enterprise').to.pathNot,
   )
-  assert.match('src/contexts/organization/contracts/access.query.contract.ts', enterprise)
+  assert.match('src/modules/organization/contracts/access.query.contract.ts', enterprise)
+  assert.doesNotMatch('src/modules/organization/domain/organization-team.aggregates.ts', enterprise)
   assert.doesNotMatch(
-    'src/contexts/organization/domain/organization-team.aggregates.ts',
-    enterprise,
-  )
-  assert.doesNotMatch(
-    'src/contexts/collaboration/domain/collaboration-repository.aggregates.ts',
+    'src/modules/collaboration/domain/collaboration-repository.aggregates.ts',
     enterprise,
   )
   for (const path of [
@@ -733,7 +748,7 @@ await test('Collaboration consumes public Organization and Enterprise queries', 
     'identity/domain/identity-account.aggregates.ts',
     'organization/contracts/unregistered.query.contract.ts',
   ]) {
-    assert.doesNotMatch('src/contexts/' + path, allowedTarget)
+    assert.doesNotMatch('src/modules/' + path, allowedTarget)
   }
 })
 
@@ -742,15 +757,15 @@ await test('Operations reads only registered access contracts', () => {
     boundaries().find((r) => r.name === 'context-operations').to.pathNot,
   )
   assert.match(
-    'src/contexts/collaboration/contracts/repository-access.query.contract.ts',
+    'src/modules/collaboration/contracts/repository-access.query.contract.ts',
     accessPaths,
   )
-  assert.match('src/contexts/organization/contracts/access.query.contract.ts', accessPaths)
+  assert.match('src/modules/organization/contracts/access.query.contract.ts', accessPaths)
   assert.doesNotMatch(
-    'src/contexts/collaboration/application/collaboration-repository.queries.ts',
+    'src/modules/collaboration/application/collaboration-repository.queries.ts',
     accessPaths,
   )
-  assert.doesNotMatch('src/contexts/enterprise/contracts/scope.query.contract.ts', accessPaths)
+  assert.doesNotMatch('src/modules/enterprise/contracts/scope.query.contract.ts', accessPaths)
 })
 
 await test('domain, application, adapters and presentation stay flat even for registered facts', () => {
@@ -767,8 +782,11 @@ await test('domain, application, adapters and presentation stay flat even for re
     ['presentation', 'operations-budget.hooks.ts'],
     ['presentation', 'operations-budget.query-options.ts'],
     ['presentation', 'operations-budget.schemas.ts'],
+    ['infrastructure', 'operations-budget.di.ts'],
+    ['infrastructure', 'operations-budget.config.ts'],
+    ['tests', 'operations-budget.unit.test.ts'],
   ]) {
-    const root = 'src/contexts/operations/' + layer + '/'
+    const root = 'src/modules/operations/' + layer + '/'
     assert.equal(allowed(root + file), true, file)
     for (const prefix of ['finance/', 'budget/', 'finance/budget/'])
       assert.equal(allowed(root + prefix + file), false, prefix + file)

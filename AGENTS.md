@@ -46,25 +46,26 @@ Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 
 | Area | Path | Owns | Local Guide |
 | --- | --- | --- | --- |
-| Contexts | `src/contexts/<context>/` | Business facts (`owns`), policy decisions (`decides`), aggregates, use cases, outbound persistence adapters | `src/contexts/AGENTS.md` |
+| Modules | `src/modules/<module>/` | Business facts (`owns`), policy decisions (`decides`), aggregates, use cases, adapters, presentation, single-module DI/config, tests | `src/modules/AGENTS.md` |
 | Platform | `src/platform/<capability>/` | Provider-neutral cross-entry runtime mechanisms (`request`, `session`, `authorization`, `execution`, `audit`, `storage`, `tenancy`) | `src/platform/AGENTS.md` |
 | Interfaces | `src/interfaces/` | TanStack routes, features, reusable UI components, hooks, app shell, i18n, global styles | `src/interfaces/AGENTS.md` |
 | Infrastructure | `src/infrastructure/<area>/` | External SDKs, config validation, Firebase/LINE/Telegram/HTTP/Redis/Messaging/Observability clients | `src/infrastructure/AGENTS.md` |
 | Composition | `src/composition/{server,client}/` | Environment-specific wiring of providers, adapters, transactions, and narrow operations | `src/composition/AGENTS.md` |
 | Shared | `src/shared/{primitives,kernel}/` | Pure values and agreed kernel concepts with `>= 2` independent direct consumers | `src/shared/AGENTS.md` |
 
-### Registered Business Contexts
+### Registered Business Modules
 
-| Context | Purpose | Consumes | Local Guide |
+| Module | Purpose | Consumes | Local Guide |
 | --- | --- | --- | --- |
-| `identity` | Account eligibility, external login bindings, handle ownership | — | `src/contexts/identity/AGENTS.md` |
-| `organization` | Organizations, memberships, invitations, hierarchical teams | — | `src/contexts/organization/AGENTS.md` |
-| `enterprise` | Enterprises, organization affiliations, cross-org enterprise teams | `organization/access.query` | `src/contexts/enterprise/AGENTS.md` |
-| `collaboration` | Repository visibility (`private`/`internal`) and explicit access grants | `organization/access.query`, `enterprise/scope.query` | `src/contexts/collaboration/AGENTS.md` |
-| `operations` | Workforce, physical assets, work locations, attendance, budgets, documents, licenses | `organization/access.query`, `collaboration/repository-access.query` | `src/contexts/operations/AGENTS.md` |
-| `issues` | Repository-scoped numbered issues (`#N`) and comments | `collaboration/repository-access.query` | `src/contexts/issues/AGENTS.md` |
-| `discussions` | Repository-scoped numbered discussions (`#N`), categories, locks, Q&A answers, replies | `collaboration/repository-access.query` | `src/contexts/discussions/AGENTS.md` |
-| `project` | Owner-scoped numbered planning projects (`#N`), draft items, linked issue items | `organization/access.query`, `issues/issue-access.query` | `src/contexts/project/AGENTS.md` |
+| `identity` | Account eligibility, external login bindings, handle ownership | — | `src/modules/identity/AGENTS.md` |
+| `organization` | Organizations, memberships, invitations, hierarchical teams | — | `src/modules/organization/AGENTS.md` |
+| `enterprise` | Enterprises, organization affiliations, cross-org enterprise teams | `organization/access.query` | `src/modules/enterprise/AGENTS.md` |
+| `collaboration` | Repository visibility (`private`/`internal`) and explicit access grants | `organization/access.query`, `enterprise/scope.query` | `src/modules/collaboration/AGENTS.md` |
+| `operations` | Workforce, physical assets, work locations, attendance, budgets, documents, licenses | `organization/access.query`, `collaboration/repository-access.query` | `src/modules/operations/AGENTS.md` |
+| `issues` | Repository-scoped numbered issues (`#N`) and comments | `collaboration/repository-access.query` | `src/modules/issues/AGENTS.md` |
+| `discussions` | Repository-scoped numbered discussions (`#N`), categories, locks, Q&A answers, replies | `collaboration/repository-access.query` | `src/modules/discussions/AGENTS.md` |
+| `project` | Owner-scoped numbered planning projects (`#N`), draft items, linked issue items | `organization/access.query`, `issues/issue-access.query` | `src/modules/project/AGENTS.md` |
+| `notifications` | User notification inbox, thread subscriptions, and channel delivery preferences | `issues/issue-activity.integration-event`, `discussions/discussion-activity.integration-event`, `collaboration/repository-access.query`, `identity/channel-binding.query` | `src/modules/notifications/AGENTS.md` |
 
 ## Non-Negotiable Rules
 

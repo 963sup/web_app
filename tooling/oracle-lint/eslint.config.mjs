@@ -75,7 +75,7 @@ export function decisionOwnership(registry) {
         if (!owner) return
         const { id, decision } = owner
         if (
-          path.includes('/src/contexts/' + id + '/domain/') &&
+          path.includes('/src/modules/' + id + '/domain/') &&
           path.endsWith('/' + id + '-' + decision + '.policies.ts')
         )
           return

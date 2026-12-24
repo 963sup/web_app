@@ -2,8 +2,8 @@ import { expect, test } from 'vitest'
 import {
   approve,
   validSeat,
-} from '../../src/contexts/enterprise/domain/enterprise-enterprise.aggregates'
-import { internalRead } from '../../src/contexts/collaboration/domain/collaboration-repository.aggregates'
+} from '../../src/modules/enterprise/domain/enterprise-enterprise.aggregates'
+import { internalRead } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
 
 test('approval requires exact pending revision, enterprise authority and a still-authorized requester', () => {
   const pending = { org: 'a', enterprise: 'group', id: 'one', requester: 'alice', active: false }

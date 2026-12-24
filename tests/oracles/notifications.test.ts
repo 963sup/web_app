@@ -2,30 +2,30 @@ import { describe, expect, test } from 'vitest'
 import type {
   AnyRepositoryAccess,
   RepositoryAssigneeEligibility,
-} from '../../src/contexts/collaboration/contracts/repository-access.query.contract'
-import type { DiscussionActivityEvent } from '../../src/contexts/discussions/contracts/discussion-activity.integration-event'
+} from '../../src/modules/collaboration/contracts/repository-access.query.contract'
+import type { DiscussionActivityEvent } from '../../src/modules/discussions/contracts/discussion-activity.integration-event'
 import type {
   AccountChannelInfo,
   AccountChannelLookup,
-} from '../../src/contexts/identity/contracts/channel-binding.query.contract'
-import type { IssueActivityEvent } from '../../src/contexts/issues/contracts/issue-activity.integration-event'
+} from '../../src/modules/identity/contracts/channel-binding.query.contract'
+import type { IssueActivityEvent } from '../../src/modules/issues/contracts/issue-activity.integration-event'
 import {
   handleDiscussionActivity,
   handleIssueActivity,
-} from '../../src/contexts/notifications/application/notifications-activity.event-handlers'
-import { notification } from '../../src/contexts/notifications/application/notifications-notification.commands'
-import { subscription } from '../../src/contexts/notifications/application/notifications-subscription.commands'
+} from '../../src/modules/notifications/application/notifications-activity.event-handlers'
+import { notification } from '../../src/modules/notifications/application/notifications-notification.commands'
+import { subscription } from '../../src/modules/notifications/application/notifications-subscription.commands'
 import {
   notificationDocKey,
   restoreNotification,
-} from '../../src/contexts/notifications/domain/notifications-notification.aggregates'
-import type { Notification } from '../../src/contexts/notifications/domain/notifications-notification.aggregates'
-import { restoreNotificationPreference } from '../../src/contexts/notifications/domain/notifications-notification-preference.aggregates'
-import type { NotificationPreference } from '../../src/contexts/notifications/domain/notifications-notification-preference.aggregates'
-import { isInQuietHours } from '../../src/contexts/notifications/domain/notifications-notification.policies'
-import type { NotificationStore } from '../../src/contexts/notifications/domain/notifications-notification.repositories'
-import { restoreSubscription } from '../../src/contexts/notifications/domain/notifications-subscription.aggregates'
-import type { ThreadSubscription } from '../../src/contexts/notifications/domain/notifications-subscription.aggregates'
+} from '../../src/modules/notifications/domain/notifications-notification.aggregates'
+import type { Notification } from '../../src/modules/notifications/domain/notifications-notification.aggregates'
+import { restoreNotificationPreference } from '../../src/modules/notifications/domain/notifications-notification-preference.aggregates'
+import type { NotificationPreference } from '../../src/modules/notifications/domain/notifications-notification-preference.aggregates'
+import { isInQuietHours } from '../../src/modules/notifications/domain/notifications-notification.policies'
+import type { NotificationStore } from '../../src/modules/notifications/domain/notifications-notification.repositories'
+import { restoreSubscription } from '../../src/modules/notifications/domain/notifications-subscription.aggregates'
+import type { ThreadSubscription } from '../../src/modules/notifications/domain/notifications-subscription.aggregates'
 import type { OutboxEvent, OutboxWriter } from '../../src/platform/execution/outbox.contract'
 import { repositoryId } from '../../src/shared/kernel/repository-id'
 

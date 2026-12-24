@@ -2,7 +2,7 @@
 
 ## Role
 
-Top-level application source organized into six enforced architectural areas (`contexts`, `platform`, `interfaces`, `infrastructure`, `composition`, `shared`).
+Top-level application source organized into six enforced architectural areas (`modules`, `platform`, `interfaces`, `infrastructure`, `composition`, `shared`).
 
 ## Rules
 

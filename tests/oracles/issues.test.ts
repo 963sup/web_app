@@ -2,25 +2,25 @@ import { describe, expect, test } from 'vitest'
 import type {
   AnyRepositoryAccess,
   RepositoryAssigneeEligibility,
-} from '../../src/contexts/collaboration/contracts/repository-access.query.contract'
+} from '../../src/modules/collaboration/contracts/repository-access.query.contract'
 import {
   claimHandle,
   register,
-} from '../../src/contexts/identity/domain/identity-account.aggregates'
-import { accountId } from '../../src/contexts/identity/domain/identity-account-id.value-objects'
-import { externalIdentity } from '../../src/contexts/identity/domain/identity-external-identity.value-objects'
-import { issue } from '../../src/contexts/issues/application/issues-issue.commands'
-import { issueLookup } from '../../src/contexts/issues/application/issues-issue-access.queries'
-import { issueRelation } from '../../src/contexts/issues/application/issues-issue-relation.commands'
-import { milestone } from '../../src/contexts/issues/application/issues-milestone.commands'
-import type { IssueActivityEvent } from '../../src/contexts/issues/contracts/issue-activity.integration-event'
-import type { Issue, IssueComment } from '../../src/contexts/issues/domain/issues-issue.aggregates'
-import type { IssueStore } from '../../src/contexts/issues/domain/issues-issue.repositories'
+} from '../../src/modules/identity/domain/identity-account.aggregates'
+import { accountId } from '../../src/modules/identity/domain/identity-account-id.value-objects'
+import { externalIdentity } from '../../src/modules/identity/domain/identity-external-identity.value-objects'
+import { issue } from '../../src/modules/issues/application/issues-issue.commands'
+import { issueLookup } from '../../src/modules/issues/application/issues-issue-access.queries'
+import { issueRelation } from '../../src/modules/issues/application/issues-issue-relation.commands'
+import { milestone } from '../../src/modules/issues/application/issues-milestone.commands'
+import type { IssueActivityEvent } from '../../src/modules/issues/contracts/issue-activity.integration-event'
+import type { Issue, IssueComment } from '../../src/modules/issues/domain/issues-issue.aggregates'
+import type { IssueStore } from '../../src/modules/issues/domain/issues-issue.repositories'
 import type {
   IssueDependency,
   IssueSublink,
-} from '../../src/contexts/issues/domain/issues-issue-relation.entities'
-import type { Milestone } from '../../src/contexts/issues/domain/issues-milestone.aggregates'
+} from '../../src/modules/issues/domain/issues-issue-relation.entities'
+import type { Milestone } from '../../src/modules/issues/domain/issues-milestone.aggregates'
 import type { SequenceStore } from '../../src/platform/execution/sequence.contract'
 import { repositoryId } from '../../src/shared/kernel/repository-id'
 import { handle, isReservedHandle } from '../../src/shared/primitives/handle'

@@ -11,7 +11,7 @@ import config, { boundaries } from '../../.dependency-cruiser.mjs'
 const registry = {
   orders: { purpose: 'Purchase', owns: ['order'], decides: ['place'], consumes: [] },
 }
-const context = 'contexts/orders/'
+const context = 'modules/orders/'
 const sample = {
   domain: context + 'domain/orders-NAME.entities',
   ports: context + 'application/orders-NAME.ports',
@@ -20,6 +20,7 @@ const sample = {
   inputAdapter: context + 'adapters/orders-NAME.inbound',
   outputAdapter: context + 'adapters/orders-NAME.outbound',
   presentation: context + 'presentation/orders-NAME.schemas',
+  moduleInfra: context + 'infrastructure/orders-NAME.di',
   platform: 'platform/request/NAME.contract',
   infrastructure: 'infrastructure/firebase/NAME.server',
   composition: 'composition/server/NAME.server',
@@ -97,8 +98,8 @@ await test('all layer pairs and import forms match the graph policy', (t) => {
     {
       name: 'mutant',
       severity: 'error',
-      from: { path: '^src/contexts/orders/application/.*[.]queries[.]ts$' },
-      to: { path: '^src/contexts/orders/domain/' },
+      from: { path: '^src/modules/orders/application/.*[.]queries[.]ts$' },
+      to: { path: '^src/modules/orders/domain/' },
     },
   ])
   assert.equal(narrowed.filter((c) => c.permit).length, Object.keys(forms).length)
