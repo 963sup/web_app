@@ -123,13 +123,13 @@ export const infrastructure = {
   observability: { uses: [], sdk: '@opentelemetry' },
 }
 // Each fixed directory declares the filenames it owns. Dynamic segments stay local.
-const runtimes = ['server', 'client']
 const sharedAreas = ['kernel', 'primitives']
 const hook = 'use-' + slug + '[.]ts'
 const component = name + '[.]tsx?'
 const interfaces = {
   routes: '(?:__root|[a-z0-9_$-]+(?:[.][a-z0-9_$-]+)*)[.]tsx?',
   app: ui,
+  'app/server': name + '[.]server[.]ts',
   'app/styles': name + '[.]css',
   'app/i18n':
     'generated/(?:[.](?:gitignore|prettierignore)|README[.]md|messages/package[.]json|(?:messages|registry|runtime|server|messages/[a-zA-Z0-9_-]+)(?:[.]d[.]ts|[.]js))',
@@ -172,7 +172,6 @@ const testFiles = new RegExp(
 const areas = {
   'src/modules': Object.keys(contexts),
   'src/platform': Object.keys(platform),
-  'src/composition': runtimes,
   'src/shared': sharedAreas,
   'src/interfaces': Object.keys(interfaces),
   'src/infrastructure': Object.keys(infrastructure),
@@ -260,13 +259,11 @@ export const layers = {
     areaPaths(infrastructurePaths),
     ['infrastructure', 'platform', 'shared'],
   ],
-  composition: [
-    'src/composition/',
-    areaPaths(
-      Object.fromEntries(runtimes.map((runtime) => [runtime, name + '[.]' + runtime + '[.]ts'])),
-    ),
+  wiring: [
+    'src/interfaces/app/',
+    '(?:server/' + name + '[.]server[.]ts|' + name + '[.]client[.]ts)',
     [
-      'composition',
+      'wiring',
       'application',
       'domain',
       'dtos',
@@ -283,7 +280,7 @@ export const layers = {
   interfaces: [
     'src/interfaces/',
     areaPaths(interfaces),
-    ['interfaces', 'presentation', 'dtos', 'composition', 'platform', 'shared'],
+    ['interfaces', 'wiring', 'presentation', 'dtos', 'platform', 'shared'],
   ],
 }
 
@@ -304,9 +301,11 @@ export const providerPattern =
   '^(?:' + [...external.infrastructure, '@google-cloud', '@tanstack/ai'].join('|') + ')(?:/|$)'
 export const frameworkFiles = ['src/router.tsx', 'src/routeTree.gen.ts']
 export const layerPath = (id) => {
+  if (id === 'wiring')
+    return 'src/interfaces/app/(?:server/[^/]+[.]server[.]ts$|[^/]+[.]client[.]ts$)'
   if (id === 'interfaces')
     return (
-      '(?:src/interfaces/|' +
+      '(?:src/interfaces/(?!app/(?:server/[^/]+[.]server[.]ts$|[^/]+[.]client[.]ts$))|' +
       frameworkFiles.map((file) => file.replaceAll('.', '[.]') + '$').join('|') +
       ')'
     )

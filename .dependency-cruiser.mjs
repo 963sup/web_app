@@ -57,17 +57,16 @@ export function boundaries(registry = contexts) {
     rule('platform-port', '^src/platform/.*[.]port[.]ts$', {
       path: '^src/platform/.*[.]server[.]ts$',
     }),
-    rule(
-      'platform-public',
-      '^src/(?:modules/|interfaces/|composition/client/|router[.]|routeTree[.])',
-      { path: '^src/platform/', pathNot: '[.]contract[.]ts$' },
-    ),
+    rule('platform-public', '^src/(?:modules/|interfaces/(?!app/server/)|router[.]|routeTree[.])', {
+      path: '^src/platform/',
+      pathNot: '[.]contract[.]ts$',
+    }),
     rule('platform-data-only', '^src/', {
       path: '^src/platform/.*[.]contract[.]ts$',
       dependencyTypesNot: ['type-only'],
     }),
-    rule('internal-request', '^src/interfaces/', {
-      path: '^src/composition/server/request[.]server[.]ts$',
+    rule('internal-request', '^src/interfaces/(?!app/server/)', {
+      path: '^src/interfaces/app/server/request[.]server[.]ts$',
     }),
     rule('platform-port-only', '^src/infrastructure/', {
       path: '^src/platform/',
@@ -77,11 +76,11 @@ export function boundaries(registry = contexts) {
       path: '^src/platform/.*[.]port[.]ts$',
       dependencyTypesNot: ['type-only'],
     }),
-    rule('client-composition', '^src/composition/client/', {
-      path: '^src/(?:composition/server/|modules/[^/]+/(?!ports/[^/]+[.]ports[.]ts$|application/[^/]+[.]dtos[.]ts$)|infrastructure/.*[.]server[.])',
+    rule('client-wiring', '^src/interfaces/app/[^/]+[.]client[.]ts$', {
+      path: '^src/(?:interfaces/app/server/|modules/|platform/|infrastructure/.*[.]server[.])',
     }),
-    rule('server-composition', '^src/composition/server/', {
-      path: '^src/(?:composition/client/|infrastructure/.*[.]client[.])',
+    rule('server-wiring', '^src/interfaces/app/server/', {
+      path: '^src/(?:interfaces/app/[^/]+[.]client[.]ts$|infrastructure/.*[.]client[.])',
     }),
     rule('primitive-isolation', '^src/shared/primitives/', { path: '^src/shared/kernel/' }),
     rule('ui-isolation', '^src/interfaces/components/ui/', {
@@ -95,35 +94,35 @@ export function boundaries(registry = contexts) {
       path: '^src/modules/[^/]+/tests/',
     }),
     rule('e2e-public-surface', '^tests/e2e/', {
-      path: '^src/(?:modules|platform|composition|infrastructure)/',
+      path: '^src/(?:modules|platform|infrastructure|interfaces/app/server)/',
     }),
     rule('shared-reach', '^src/shared/', { reachable: true, path: '^src/(?!shared/)' }),
-    rule(
-      'client-reach',
-      '^src/(?:composition/client/|interfaces/.*[.]client[.]|modules/[^/]+/presentation/)',
-      {
-        reachable: true,
-        path: '[.]server[.]',
-      },
-    ),
+    rule('client-reach', '^src/(?:interfaces/.*[.]client[.]|modules/[^/]+/presentation/)', {
+      reachable: true,
+      path: '[.]server[.]',
+    }),
     rule(
       'contract-owner',
       '^src/modules/([^/]+)/(?:ports/[^/]+[.]ports[.]ts$|application/[^/]+[.]dtos[.]ts$|domain/[^/]+[.]events[.]ts$)',
       { path: '^src/modules/(?!$1/)' },
     ),
     rule('presentation-only', '^src/interfaces/(?:components|hooks)/', {
-      path: '^src/(?:modules|platform|composition|interfaces/routes)/',
+      path: '^src/(?:modules|platform|infrastructure|interfaces/(?:routes|app/server)/|interfaces/app/[^/]+[.]client[.]ts$)',
     }),
-    rule('thin-client', '^src/interfaces/(?!app/bootstrap[.]client[.]ts$|.*[.]server[.])', {
-      path: '^src/composition/',
+    rule(
+      'thin-client',
+      '^src/interfaces/(?!routes/|app/server/|app/[^/]+[.]client[.]ts$|.*[.]server[.])',
+      {
+        path: '^src/interfaces/app/(?:server/|[^/]+[.]client[.]ts$)',
+      },
+    ),
+    rule('no-raw-services', '^src/interfaces/(?!app/server/)', {
+      path: '^src/interfaces/app/server/root[.]server[.]ts$',
     }),
-    rule('no-raw-services', '^src/interfaces/', {
-      path: '^src/composition/server/root[.]server[.]ts$',
-    }),
-    rule('ui-contract', '^src/(?:interfaces/|modules/[^/]+/presentation/)', {
+    rule('ui-contract', '^src/(?:interfaces/(?!app/server/)|modules/[^/]+/presentation/)', {
       path: '^src/modules/[^/]+/domain/.*[.]events[.]ts$',
     }),
-    rule('routes-only-modules', '^src/interfaces/(?!routes/)', {
+    rule('routes-only-modules', '^src/interfaces/(?!routes/|app/server/)', {
       path: '^src/modules/',
     }),
     rule('routes-only-presentation-reach', '^src/interfaces/(?!routes/)', {

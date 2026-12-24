@@ -2,7 +2,7 @@
 
 ## Role
 
-Reusable cross-route presentation components built from props, callbacks, and `components/ui/` primitives.
+Reusable cross-route presentation components built from propscallbacksand `components/ui/` primitives.
 
 ## Rules
 
@@ -12,7 +12,7 @@ Reusable cross-route presentation components built from props, callbacks, and `c
 
 ## Must Not
 
-- Import from `src/modules/`, `src/interfaces/routes/`, `src/platform/`, `src/composition/`, or any `*.server.ts` module.
+- Import from `src/modules/`, `src/interfaces/routes/`, `src/platform/`, `src/interfaces/app/server/`, or any `*.server.ts` module.
 - Perform business data fetching or domain logic inside shared presentation components.
 
 ## Verification

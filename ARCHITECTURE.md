@@ -4,15 +4,14 @@
 
 > **AI Agent 速查原則**：路徑白名單、Context 登錄（`owns` / `decides` / `consumes`）與層級授權以 `architecture.config.mjs` 為唯一機器真相；各目錄細節規則見對應 `AGENTS.md`。
 
-## 六區責任
+## 五區責任
 
 | 區域 | 路徑 | 責任 | 放置範例 |
 | --- | --- | --- | --- |
-| `modules` | `src/modules/<module>/` | 有權拒絕業務狀態轉換的業務模組（含領域、用例、轉接器、專屬前端呈現、單模組 DI/設定與測試） | 停權、組織資格、儲存庫授權、議題編號、資源排程 |
+| `modules` | `src/modules/<module>/` | 有權拒絕業務狀態轉換的業務模組（含領域、Ports、用例、轉接器、專屬前端呈現、單模組 DI/設定與測試） | 停權、組織資格、儲存庫授權、議題編號、資源排程 |
 | `platform` | `src/platform/<capability>/` | 跨入口共用且不依賴供應商的執行機制 | 將已驗證的工作階段轉為本次請求的執行主體、單調遞增序號 |
-| `interfaces` | `src/interfaces/` | 薄路由轉接、多模組畫面組合、通用版面與傳輸格式轉換 | TanStack 薄路由、共用 `Shell`、訊息入口 |
+| `interfaces` | `src/interfaces/` | 薄路由轉接、多模組畫面組合、通用版面、應用入口與執行期接線（`app/server/*.server.ts`、`app/bootstrap.client.ts`） | TanStack 薄路由、共用 `Shell`、伺服器交易注入、跨模組聚合與事件扇出 |
 | `infrastructure` | `src/infrastructure/<area>/` | 外部技術、設定驗證與供應商連線 | Firebase Admin、LINE SDK、Telegram Bot、結構化日誌 |
-| `composition` | `src/composition/{server,client}/` | 依執行環境組裝跨模組交易、授權閘門、跨模組聚合與事件扇出 | 伺服器交易注入、跨模組 `home`/`owner` 聚合、事件扇出 |
 | `shared` | `src/shared/{primitives,kernel}/` | 穩定且有 `>= 2` 個獨立直接使用者的純概念 | `RepositoryId`、正規化 `@handle`、基礎值驗證 |
 
 ## 多入口應用流程
@@ -27,7 +26,7 @@ flowchart TD
     L["LINE MINI App"] --> I
     T["Telegram Mini App"] --> I
     B["Messaging Bot (私訊 / 群組)"] --> I
-    I --> C["Server Composition 公開操作"]
+    I --> C["App Server Wiring 公開操作"]
     C --> G{"請求授權"}
     G -->|拒絕| R["拒絕結果"]
     G -->|允許| U["Context 用例"]
@@ -42,7 +41,7 @@ flowchart TD
 ```
 
 - 寫入可直接回傳操作結果；僅在查詢需要不同模型時才建立獨立投影。
-- 用例透過 outbound port 或型別契約使用外部與平台能力，由 `composition/server` 注入實作。
+- 用例透過 outbound port 或型別契約使用外部與平台能力，由 `interfaces/app/server/` 注入實作。
 
 ## 身分與授權流程
 
@@ -58,7 +57,7 @@ flowchart TD
     W["Bot 訊息 (私訊 / 群組)"] --> T["驗證 Webhook 與發言者外部身分"]
     T --> Q["依發言者個人帳號驗證權限並執行指令"]
     C --> P["Platform · resolvePrincipal"]
-    P --> F["Composition 凍結 RequestContext"]
+    P --> F["App Server Wiring 凍結 RequestContext"]
     F --> G{"Platform · isAuthorized 有主體嗎？"}
     G -->|無| N["回傳 null"]
     G -->|有| D{"注入的 decide 回傳 true？"}
@@ -69,7 +68,7 @@ flowchart TD
 - 請求 ID 不得為空白（空白 ID 會拋錯）。本人查詢於授權回呼內重讀帳號狀態。
 - 授權閘門不匯入業務模組。新增身分時，交易內另驗證近期工作階段與帳號所有權。
 
-## 六區原始碼相依方向
+## 五區原始碼相依方向
 
 箭頭由匯入方指向被匯入方。實線是目前手寫 `src/` 的跨區匯入，虛線是允許但尚未使用的方向。圖只列跨區關係，個別檔案仍受下方相依規則及執行環境限制。
 
@@ -77,16 +76,12 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    composition --> infrastructure
-    composition --> modules
-    composition --> platform
-    composition --> shared
     infrastructure --> platform
     infrastructure -.-> shared
-    interfaces --> composition
+    interfaces --> infrastructure
     interfaces --> modules
-    interfaces -.-> platform
-    interfaces -.-> shared
+    interfaces --> platform
+    interfaces --> shared
     modules --> infrastructure
     modules --> platform
     modules --> shared
@@ -109,9 +104,9 @@ flowchart TD
 | presentation | presentation、dtos、platform、shared | react、react-dom、@tanstack/react-router、@tanstack/react-start、@tanstack/react-query、@tanstack/react-form |
 | moduleInfra | moduleInfra、domain、application、ports、dtos、inputAdapter、outputAdapter、infrastructure、platform、shared | 無 |
 | infrastructure | infrastructure、platform、shared | firebase、@firebase、firebase-admin、@vercel/oidc、google-auth-library、@upstash/redis、@line、grammy、@grammyjs、@upstash/qstash、@opentelemetry |
-| composition | composition、application、domain、dtos、ports、inputAdapter、outputAdapter、moduleInfra、infrastructure、platform、shared | 無 |
+| wiring | wiring、application、domain、dtos、ports、inputAdapter、outputAdapter、moduleInfra、infrastructure、platform、shared | 無 |
 | shared | shared | 無 |
-| interfaces | interfaces、presentation、dtos、composition、platform、shared | react、react-dom、@tanstack/react-router、@tanstack/react-start |
+| interfaces | interfaces、wiring、presentation、dtos、platform、shared | react、react-dom、@tanstack/react-router、@tanstack/react-start |
 
 <!-- architecture:end -->
 
@@ -152,18 +147,19 @@ src/
   interfaces/
     routes/
     app/
+      bootstrap.client.ts
+      entry.server.ts
+      identity.server.ts
+      workspace-api.ts
+      server/
+        root.server.ts
+        request.server.ts
+        {identity,governance,workspace,notifications,bot,bot-command,provider}.server.ts
       i18n/generated/              # 自動生成，禁止手改
       styles/
     components/
       ui/
     hooks/
-  composition/
-    server/
-      root.server.ts
-      request.server.ts
-      {identity,governance,workspace,bot,bot-command,provider}.server.ts
-    client/
-      identity.client.ts
   infrastructure/
     config/
     firebase/
@@ -193,8 +189,8 @@ tooling/oracle-lint/
 | --- | --- | --- |
 | 業務規則 | 由可拒絕操作的 Context 擁有 | 使用同一事實的模型與操作成群後依 `owns` 登錄；僅具獨立決策權時才拆新 Context |
 | 新頁面 | `routes/` 薄轉接組合各模組 `presentation/` | 所有單模組畫面與表單皆放 `modules/<module>/presentation/`；跨模組頁面由 `routes/` 以 slot／callback 組合；跨模組通用版面或 hook 確認共用後放 `interfaces/{components,hooks}/` |
-| 新互動入口 | `app/bootstrap.client.ts` 接入 `composition/client` | 平台差異收在技術介面，`interfaces/app/` 不放 React 業務畫面；單模組工作區／治理／推播入口收斂至 `modules/<module>/adapters/<module>-*.inbound.ts`，透過 `ports/*.ports.ts` 解耦 |
-| 新技術服務 | `infrastructure/<area>` 持有連線 | 在使用方的 `adapters/*.outbound.ts` 轉換資料，單模組組合放 `modules/<module>/infrastructure/*.di.ts`，跨模組交易由 `composition/server` 組裝 |
+| 新互動入口 | `app/bootstrap.client.ts` 直接接線瀏覽器 SDK | 平台差異收在技術介面，`interfaces/app/` 不放 React 業務畫面；單模組工作區／治理／推播入口收斂至 `modules/<module>/adapters/<module>-*.inbound.ts`，透過 `ports/*.ports.ts` 解耦 |
+| 新技術服務 | `infrastructure/<area>` 持有連線 | 在使用方的 `adapters/*.outbound.ts` 轉換資料，單模組組合放 `modules/<module>/infrastructure/*.di.ts`，跨模組交易由 `interfaces/app/server/` 組裝 |
 | 跨模組型別 | 先放在擁有者的 `ports/<module>-<name>.ports.ts` 或 `domain/<module>-<name>.events.ts` | 確認 `>= 2` 個獨立直接消費方且具相同語意與變更理由才進 `shared/kernel`；`primitives` 不可反向引用 `kernel` |
 | 新測試 | 依驗證行為選測試套件 | 同一能力多案例時可加一層能力目錄；禁止測試套件互相匯入 |
 
@@ -228,7 +224,7 @@ tooling/oracle-lint/
 | Module `domain`、`ports`、`application/*.dtos.ts`、`shared` | 不可引用 |
 | Module `application`、`adapters`、`presentation`、`infrastructure`、一般介面、瀏覽器組裝 | 僅以 `import type` 匯入公開 `*.contract.ts`；純呈現元件及共用 `hooks` 不可引用 |
 | `infrastructure` | 僅以 `import type` 匯入 `*.port.ts` |
-| `composition/server` | 組裝 `*.server.ts` 實作與用例；介面不可直接引用內部 `request.server.ts` 或 `root.server.ts` |
+| `interfaces/app/server` | 組裝 `*.server.ts` 實作與用例；其餘介面不可直接引用內部 `request.server.ts` 或 `root.server.ts` |
 | `platform` 各能力 | 本區、`shared`、及 `architecture.config.mjs` 登錄允許的其他能力契約；不得依賴外部套件、業務模組或技術實作 |
 
 - 契約不引用 Port 或實作；Port 不引用實作。
@@ -242,8 +238,8 @@ tooling/oracle-lint/
 | 位置 | 責任 |
 | --- | --- |
 | `src/interfaces/routes` | 薄路由轉接（參數解析、載入資料、掛載 `Shell`、以 slot／callback 組合多模組 `presentation/`） |
-| `src/composition/server/root.server.ts` | 延遲組裝伺服器依賴；在同一交易中注入帳號、Session、序號、Bot 與各 Context 儲存實作 |
-| `src/composition/server/workspace.server.ts` | 驗證工作階段與請求主體、建立 `UserDirectoryPort` 並委派單模組 `adapters/*-workspace.inbound.ts`、組裝跨模組聚合（`home` / `owner`）與提交後通知扇出 |
+| `src/interfaces/app/server/root.server.ts` | 延遲組裝伺服器依賴；在同一交易中注入帳號、Session、序號、Bot 與各 Context 儲存實作 |
+| `src/interfaces/app/server/workspace.server.ts` | 驗證工作階段與請求主體、建立 `UserDirectoryPort` 並委派單模組 `adapters/*-workspace.inbound.ts`、組裝跨模組聚合（`home` / `owner`）與提交後通知扇出 |
 | `src/infrastructure` | 設定、日誌與供應商連線；業務集合名稱與領域映射由使用它的 Context 管理 |
 
 ## 領域識別與持久化重建
@@ -364,7 +360,7 @@ orders: {
 
 ### Infrastructure 登錄
 
-基礎設施的目錄、執行環境（`.server.ts` / `.client.ts`）與相依關係由 `architecture.config.mjs` 的 `infrastructure` 登錄控制。技術區僅可引用本區與 `uses` 列出的區域；跨供應商協作由 `composition` 注入，避免服務彼此初始化。
+基礎設施的目錄、執行環境（`.server.ts` / `.client.ts`）與相依關係由 `architecture.config.mjs` 的 `infrastructure` 登錄控制。技術區僅可引用本區與 `uses` 列出的區域；跨供應商協作由 `interfaces/app/server/` 注入，避免服務彼此初始化。
 
 | 目錄 | 責任 | 執行環境 |
 | --- | --- | --- |
@@ -379,9 +375,9 @@ orders: {
 
 ### 前端、間接相依與動態載入限制
 
-- **前端邊界**：介面層中**僅有 `interfaces/routes/`** 可直接引用 `src/modules/`（僅保留薄路由轉接，透過 slot／callback 組合多個模組的 `presentation/` 與 `*.dtos.ts`）；所有單模組頁面與表單畫面一律收斂至 `modules/<module>/presentation/`；`interfaces/app`、`interfaces/components`、`interfaces/hooks` 禁止直接引用 `src/modules/` 或間接抵達 `modules/*/presentation/`（`interfaces/features/` 已廢除）。`modules/<module>/presentation/` 彼此完全禁止互引，僅允許引用本模組的 `presentation/`、本模組 `application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達其他模組、`domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/`、`composition/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。`components/` 與 `hooks/` 僅接受呈現資料或回呼；`components/ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
+- **前端邊界**：UI 介面層中**僅有 `interfaces/routes/`** 可直接引用 `src/modules/`（僅保留薄路由轉接，透過 slot／callback 組合多個模組的 `presentation/` 與 `*.dtos.ts`）；所有單模組頁面與表單畫面一律收斂至 `modules/<module>/presentation/`；`interfaces/app`（不含 `app/server/`）、`interfaces/components`、`interfaces/hooks` 禁止直接引用 `src/modules/`，且 `interfaces/routes/` 以外皆禁止直接或間接抵達 `modules/*/presentation/`（`interfaces/features/` 與 `src/composition/` 已廢除）。`modules/<module>/presentation/` 彼此完全禁止互引，僅允許引用本模組的 `presentation/`、本模組 `application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達其他模組、`domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。`components/` 與 `hooks/` 僅接受呈現資料或回呼；`components/ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
 - **Shared 門檻**：`src/shared/` 每個檔案須至少有 2 個獨立直接消費方（同一模組或同一技術層多檔僅計 1 次），且相依路徑不可離開 `shared/`。
-- **瀏覽器隔離**：`composition/client`、`modules/*/presentation/` 與 `interfaces` 中的 client 模組不可直接或經中介抵達任何 `.server.ts`。
+- **瀏覽器隔離**：`interfaces/app/*.client.ts`、`modules/*/presentation/` 與 `interfaces` 中的 client 模組不可直接或經中介抵達任何 `.server.ts`。
 - **跨模組契約**：`modules/A` 僅可引用已登錄 `consumes` 的 `modules/B` `*.ports.ts` 與 `*.events.ts`；消費者在內部轉換外部契約，禁止在自己的 `*.ports.ts`、`*.dtos.ts` 或 `*.events.ts` 轉匯其他模組的契約。
-- **動態載入與服務綁定**：手寫 TypeScript 禁止計算式模組路徑、`require` 與 `import.meta.glob`；需要延遲載入時以靜態鍵映射字面匯入（例如 `{ details: () => import('./details') }`）。Composition 僅以具名靜態匯入與具名函式宣告提供操作，ESLint 追蹤 `getServices()` 綁定（含別名），禁止轉匯、預設匯出或直接回傳服務／SDK 實例。
+- **動態載入與服務綁定**：手寫 TypeScript 禁止計算式模組路徑、`require` 與 `import.meta.glob`；需要延遲載入時以靜態鍵映射字面匯入（例如 `{ details: () => import('./details') }`）。`interfaces/app/server/` 僅以具名靜態匯入與具名函式宣告提供操作，ESLint 追蹤 `getServices()` 綁定（含別名），禁止轉匯、預設匯出或直接回傳服務／SDK 實例。
 - **治理驗證**：`pnpm check:architecture` 依序執行檔案白名單、dependency-cruiser、`ARCHITECTURE.md` 同步核對、Oracle ESLint 及暫存目錄隔離正反例與變異測試。

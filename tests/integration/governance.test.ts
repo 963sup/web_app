@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
-import { current, exchange } from '../../src/composition/server/identity.server'
-import { changeStatus, manage } from '../../src/composition/server/governance.server'
-import { getServices } from '../../src/composition/server/root.server'
+import { current, exchange } from '../../src/interfaces/app/server/identity.server'
+import { changeStatus, manage } from '../../src/interfaces/app/server/governance.server'
+import { getServices } from '../../src/interfaces/app/server/root.server'
 
 test('transactional membership and account lifecycle', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')

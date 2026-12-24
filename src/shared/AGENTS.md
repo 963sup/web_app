@@ -12,7 +12,7 @@ Pure, provider-independent values (`primitives/`) and agreed cross-context domai
 
 ## Must Not
 
-- Import from `contexts/`, `platform/`, `infrastructure/`, `composition/`, `interfaces/`, or external packages.
+- Import from `modules/`, `platform/`, `infrastructure/`, `interfaces/`, or external packages.
 - Rely on shared-to-shared imports to satisfy the two-consumer rule.
 
 ## Verification

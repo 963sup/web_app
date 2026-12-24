@@ -1,8 +1,12 @@
-import { credentials } from '../../composition/client/identity.client'
+import { google } from '../../infrastructure/firebase/auth.client'
+import { line } from '../../infrastructure/line/liff.client'
+import { telegram } from '../../infrastructure/telegram/mini-app.client'
 
 export async function loginProof(
   provider: 'firebase' | 'line' | 'telegram',
   used?: ReadonlySet<string>,
 ) {
-  return credentials(provider, used)
+  if (provider === 'firebase') return google()
+  if (provider === 'line') return line(used)
+  return telegram(used)
 }

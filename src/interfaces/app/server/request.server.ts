@@ -1,7 +1,7 @@
-import { isAuthorized } from '../../platform/authorization/gate.server'
-import { resolvePrincipal } from '../../platform/session/principal.server'
-import type { Principal, RequestContext } from '../../platform/request/context.contract'
-import type { VerifiedSession } from '../../platform/session/principal.server'
+import { isAuthorized } from '../../../platform/authorization/gate.server'
+import { resolvePrincipal } from '../../../platform/session/principal.server'
+import type { Principal, RequestContext } from '../../../platform/request/context.contract'
+import type { VerifiedSession } from '../../../platform/session/principal.server'
 
 // Internal server entry. The caller supplies authoritative time and a verified snapshot.
 export async function authorizeRequest(

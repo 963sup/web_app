@@ -13,7 +13,7 @@ Provider-independent runtime mechanisms shared across entry points (`request`, `
 
 ## Must Not
 
-- Import external npm packages, `infrastructure/`, `contexts/`, `composition/`, or `interfaces/`.
+- Import external npm packages, `infrastructure/`, `modules/`, or `interfaces/`.
 - Expose SDKs, global mutable request state, service registries, or cross-context data access.
 
 ## Verification

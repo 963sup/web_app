@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { authorizeRequest } from '../../src/composition/server/request.server'
+import { authorizeRequest } from '../../src/interfaces/app/server/request.server'
 
 const session = { userId: 'u1', issuedAtMs: 100, expiresAtMs: 200, revoked: false }
 test('only active, verified sessions reach the owner decision', async () => {

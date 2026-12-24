@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
-import { exchange } from '../../src/composition/server/identity.server'
-import { changeStatus, manage } from '../../src/composition/server/governance.server'
-import { getServices } from '../../src/composition/server/root.server'
+import { exchange } from '../../src/interfaces/app/server/identity.server'
+import { changeStatus, manage } from '../../src/interfaces/app/server/governance.server'
+import { getServices } from '../../src/interfaces/app/server/root.server'
 
 test('operations ownership, scheduling and isolation', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')

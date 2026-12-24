@@ -1,7 +1,7 @@
 import { budgetId } from '../../src/modules/operations/domain/operations-resource.value-objects'
 import { accountId } from '../../src/modules/identity/domain/identity-account-id.value-objects'
 import { expect, test } from 'vitest'
-import { getServices, withIdentity } from '../../src/composition/server/root.server'
+import { getServices, withIdentity } from '../../src/interfaces/app/server/root.server'
 
 test('malformed snapshots are rejected before use in all five contexts', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')

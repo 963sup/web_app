@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { getServices } from '../../src/composition/server/root.server'
+import { getServices } from '../../src/interfaces/app/server/root.server'
 
 test('local Auth and Firestore work while anonymous clients are denied', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')

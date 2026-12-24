@@ -12,7 +12,7 @@ Stable cross-context domain concepts agreed upon by `>= 2` independent business 
 
 ## Must Not
 
-- Import from `contexts/`, `platform/`, `infrastructure/`, `composition/`, `interfaces/`, or external packages.
+- Import from `modules/`, `platform/`, `infrastructure/`, `interfaces/`, or external packages.
 - Hide context-specific policies inside kernel types.
 
 ## Verification

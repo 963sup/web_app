@@ -7,7 +7,7 @@ Provider-neutral, append-only audit trail sink (`sink.contract.ts`, `sink.port.t
 ## Rules
 
 - Expose write-only `AuditSink` (`append`) via `sink.contract.ts` (`import type` for contexts) and `sink.port.ts` (`import type` for `infrastructure/firebase/audit.server.ts`).
-- Use `recordAudit` in server composition to validate action slugs, scope, target, and timestamps, deep-freeze the entry, and reject forbidden sensitive summary keys fail-closed.
+- Use `recordAudit` in server wiring (`src/interfaces/app/server/`) to validate action slugs, scope, target, and timestamps, deep-freeze the entry, and reject forbidden sensitive summary keys fail-closed.
 - Keep audit querying, retention policies, and viewer authorization inside a dedicated business context (`contexts/`), never in `platform/audit`.
 
 ## Must Not

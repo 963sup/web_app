@@ -23,7 +23,7 @@ const sample = {
   moduleInfra: context + 'infrastructure/orders-NAME.di',
   platform: 'platform/request/NAME.contract',
   infrastructure: 'infrastructure/firebase/NAME.server',
-  composition: 'composition/server/NAME.server',
+  wiring: 'interfaces/app/server/NAME.server',
   shared: 'shared/kernel/NAME',
   interfaces: 'interfaces/routes/NAME.server',
 }
@@ -109,13 +109,13 @@ await test('documentation responds to real imports and rejects drift', () => {
   const base = 'before\n<!-- architecture:begin -->\n<!-- architecture:end -->\nafter'
   const graph = [
     {
-      source: 'src/composition/server/root.server.ts',
+      source: 'src/interfaces/app/server/root.server.ts',
       dependencies: [{ resolved: 'src/infrastructure/firebase/admin.server.ts' }],
     },
   ]
   const rendered = synchronize(base, graph)
-  assert.match(rendered, /composition --> infrastructure/)
-  assert.match(rendered, /composition -[.]-> platform/)
+  assert.match(rendered, /interfaces --> infrastructure/)
+  assert.match(rendered, /interfaces -[.]-> platform/)
   assert.equal(synchronize(rendered, graph), rendered)
   assert.notEqual(synchronize(rendered, []), rendered)
   assert.equal(synchronize(rendered.replace('domain、shared', 'shared'), graph), rendered)

@@ -2,7 +2,7 @@
 
 ## Role
 
-Top-level application source organized into six enforced architectural areas (`modules`, `platform`, `interfaces`, `infrastructure`, `composition`, `shared`).
+Top-level application source organized into five enforced architectural areas (`modules`, `platform`, `interfaces`, `infrastructure`, `shared`).
 
 ## Rules
 
@@ -10,7 +10,7 @@ Top-level application source organized into six enforced architectural areas (`m
 - Use `kebab-case` filenames matching the target layer's role suffix in `architecture.config.mjs`.
 - Keep all module dependencies statically visible; for runtime selection, map known keys to literal dynamic import loaders (e.g. `{ details: () => import('./details') }`).
 - Use `platform/` only for provider-neutral execution mechanisms; consume cross-area platform data strictly via `import type` on `*.contract.ts`.
-- Keep server composition internal and keep business decisions with their owning context.
+- Keep server wiring internal under `src/interfaces/app/server/` and keep business decisions with their owning module.
 
 ## Must Not
 

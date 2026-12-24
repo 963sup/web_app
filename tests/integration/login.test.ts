@@ -1,8 +1,8 @@
-import { verifyLogin } from '../../src/composition/server/provider.server'
+import { verifyLogin } from '../../src/interfaces/app/server/provider.server'
 import { expect, test, vi } from 'vitest'
 import { createHmac } from 'node:crypto'
 import { identityRequest } from '../../src/interfaces/app/identity.server'
-import { getServices } from '../../src/composition/server/root.server'
+import { getServices } from '../../src/interfaces/app/server/root.server'
 
 test('Telegram login through HTTP, trusted cookie, replay, private bot and logout', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')

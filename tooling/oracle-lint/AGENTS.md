@@ -11,7 +11,7 @@ Isolated ESLint workspace running TanStack Oracle AST governance rules (`eslint.
 
 ## Must Not
 
-- Weaken, disable, or add exemptions to Oracle rules (`getServices` binding checks, composition exports, dynamic imports) to accommodate non-compliant application imports.
+- Weaken, disable, or add exemptions to Oracle rules (`getServices` binding checks, server wiring exports, dynamic imports) to accommodate non-compliant application imports.
 
 ## Verification
 

@@ -91,8 +91,9 @@ await test('paths and ownership fail closed', () => {
     'src/infrastructure/firebase/admin.client.ts',
     'src/infrastructure/firebase/nested/store.server.ts',
     'src/infrastructure/line/bot.ts',
-    'src/composition/root.server.ts',
-    'src/composition/client/admin.server.ts',
+    'src/composition/server/root.server.ts',
+    'src/composition/client/identity.client.ts',
+    'src/interfaces/app/server/admin.client.ts',
     'src/interfaces/styles/other.css',
     'src/interfaces/components/ui/data.server.ts',
     'src/shared/helpers/date.ts',
@@ -152,8 +153,8 @@ await test('paths and ownership fail closed', () => {
     'src/modules/orders/tests/orders-order.contract.test.ts',
     'src/infrastructure/line/liff.client.ts',
     'src/infrastructure/telegram/bot.server.ts',
-    'src/composition/server/orders.server.ts',
-    'src/composition/client/bootstrap.client.ts',
+    'src/interfaces/app/server/orders.server.ts',
+    'src/interfaces/app/bootstrap.client.ts',
     'tests/oracles/order.test.ts',
     'tests/e2e/cart/checkout.spec.ts',
     'tests/unit/orders/place.test.ts',
@@ -266,10 +267,10 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [reverse, context, 'dtos-boundary'],
     [command, context, null],
     ['interfaces/app/leak', context, 'platform-data-only'],
-    ['interfaces/app/guard.server', 'composition/server/access.server', null],
-    ['composition/server/access.server', 'composition/server/request.server', null],
+    ['interfaces/app/guard.server', 'interfaces/app/server/access.server', null],
+    ['interfaces/app/server/access.server', 'interfaces/app/server/request.server', null],
     [gate, command, 'platform-boundary'],
-    ['interfaces/app/guard.server', 'composition/server/request.server', 'internal-request'],
+    ['interfaces/app/guard.server', 'interfaces/app/server/request.server', 'internal-request'],
     [store, 'platform/session/unsafe.server', 'platform-port'],
     [command, gate, 'platform-public'],
     [adapter, context, null],
@@ -277,7 +278,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['interfaces/app/guard.server', gate, 'platform-public'],
     ['interfaces/components/ui/header', context, 'presentation-only'],
     ['shared/kernel/id', context, 'shared-boundary'],
-    ['composition/server/access.server', gate, null],
+    ['interfaces/app/server/access.server', gate, null],
     [gate, context, null],
     [gate, store, 'platform-authorization'],
     [gate, 'firebase-admin/app', 'platform-boundary'],
@@ -297,16 +298,12 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [command, 'platform/audit/record.server', 'platform-public'],
     ['infrastructure/firebase/audit.server', 'platform/audit/sink.port', null],
     ['infrastructure/firebase/storage.server', 'platform/storage/blob.port', null],
-    ['interfaces/app/bootstrap.client', 'composition/client/bootstrap.client', null],
-    ['interfaces/app/bootstrap.client', 'composition/server/start.server', 'server-only'],
+    ['interfaces/routes/index', 'interfaces/app/bootstrap.client', null],
+    ['interfaces/app/bootstrap.client', 'interfaces/app/server/start.server', 'server-only'],
     ['interfaces/hooks/use-items', contract, 'presentation-only'],
-    [
-      'composition/client/start.client',
-      'infrastructure/firebase/admin.server',
-      'client-composition',
-    ],
-    ['composition/client/start.client', 'infrastructure/line/liff.client', null],
-    ['composition/server/start.server', 'composition/client/start.client', 'server-composition'],
+    ['interfaces/app/start.client', 'infrastructure/firebase/admin.server', 'client-wiring'],
+    ['interfaces/app/start.client', 'infrastructure/line/liff.client', null],
+    ['interfaces/app/server/start.server', 'interfaces/app/start.client', 'server-wiring'],
     ['shared/primitives/token', 'shared/kernel/id', 'primitive-isolation'],
     ['shared/kernel/id', 'shared/primitives/value', null],
     ['interfaces/components/ui/card', 'interfaces/components/list', 'ui-isolation'],
@@ -337,7 +334,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [inboundAdapter, adapter, 'inputAdapter-boundary'],
     [adapter, command, 'outputAdapter-boundary'],
     ['infrastructure/observability/logging.server', domain, 'infrastructure-boundary'],
-    ['composition/server/root.server', 'interfaces/routes/index', 'composition-boundary'],
+    ['interfaces/app/server/root.server', 'interfaces/routes/index', 'wiring-boundary'],
     ['interfaces/routes/index', domain, 'interfaces-boundary'],
     ['interfaces/routes/index', uiComp, null],
     ['interfaces/routes/index', 'modules/catalog/presentation/catalog-card.components', null],
@@ -358,10 +355,10 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['interfaces/app/start', 'modules/orders/application/orders-cart.dtos', 'routes-only-modules'],
     ['interfaces/app/start', uiComp, 'routes-only-modules'],
     ['interfaces/app/start', 'modules/orders/domain/orders-placed.events', 'ui-contract'],
-    ['interfaces/app/view', 'composition/client/root.client', 'thin-client'],
-    ['interfaces/app/handler.server', 'composition/server/root.server', 'no-raw-services'],
+    ['interfaces/app/view', 'interfaces/app/root.client', 'thin-client'],
+    ['interfaces/app/handler.server', 'interfaces/app/server/root.server', 'no-raw-services'],
     ['shared/kernel/amount', domain, 'shared-boundary'],
-    ['interfaces/app/view.client', 'composition/server/root.server', 'server-only'],
+    ['interfaces/app/view.client', 'interfaces/app/server/root.server', 'server-only'],
     ['interfaces/app/view.client', 'firebase-admin/app', 'server-sdk'],
     ['shared/kernel/one', 'shared/kernel/two', 'no-cycles'],
     ['shared/kernel/two', 'shared/kernel/one', 'no-cycles'],
@@ -386,7 +383,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [uiSchemaBad, uiHook, 'presentation-schemas'],
     [uiQueryBad, uiHook, 'presentation-query-options'],
     [uiHookBad, uiComp, 'presentation-hooks'],
-    ['composition/server/orders.server', moduleDi, null],
+    ['interfaces/app/server/orders.server', moduleDi, null],
     [moduleDi, adapter, null],
     [moduleDi, command, null],
     [uiComp, moduleDi, 'presentation-boundary'],
@@ -450,7 +447,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
 await test('the CI entry rejects raw services and accepts a clean boundary', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'web-ci-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
-  for (const path of ['tests', 'src/interfaces/app', 'src/composition/server', 'scripts'])
+  for (const path of ['tests', 'src/interfaces/app/server', 'scripts'])
     mkdirSync(join(cwd, path), { recursive: true })
   for (const file of ['scripts/check-structure.mjs', '.dependency-cruiser.mjs', 'tsconfig.json'])
     copyFileSync(file, join(cwd, file))
@@ -484,16 +481,19 @@ await test('the CI entry rejects raw services and accepts a clean boundary', (t)
       encoding: 'utf8',
       env: { ...process.env, PATH: resolve('node_modules/.bin') + ':' + process.env.PATH },
     })
-  writeFileSync(join(cwd, 'src/composition/server/root.server.ts'), 'export {}')
+  writeFileSync(join(cwd, 'src/interfaces/app/server/root.server.ts'), 'export {}')
   const handler = join(cwd, 'src/interfaces/app/handler.server.ts')
-  writeFileSync(handler, "import '../../composition/server/root.server'")
+  writeFileSync(handler, "import './server/root.server'")
   const rejected = check()
   assert.equal(rejected.status, 1)
   assert.match(rejected.stderr, /no-raw-services/)
   writeFileSync(handler, 'export {}')
   const browser = join(cwd, 'tests/e2e')
   mkdirSync(browser)
-  writeFileSync(join(browser, 'home.spec.ts'), "import '../../src/composition/server/root.server'")
+  writeFileSync(
+    join(browser, 'home.spec.ts'),
+    "import '../../src/interfaces/app/server/root.server'",
+  )
   const invalidTest = check()
   assert.equal(invalidTest.status, 1)
   assert.match(invalidTest.stderr, /e2e-public-surface/)
@@ -558,7 +558,7 @@ await test('transitive isolation survives removal of direct boundary rules', (t)
   assert.ok(run('routes-only-modules').includes('routes-only-presentation-reach'))
 })
 
-const lint = (input, filename = 'src/composition/server/access.server.ts') =>
+const lint = (input, filename = 'src/interfaces/app/server/access.server.ts') =>
   spawnSync(
     resolve('tooling/oracle-lint/node_modules/.bin/eslint'),
     [
@@ -615,7 +615,7 @@ await test('service aliases, destructuring and nested wrappers fail closed', () 
   )
   assert.equal(accepted.status, 0, accepted.stdout)
 })
-await test('composition rejects service forwarding and allows an operation', () => {
+await test('server wiring rejects service forwarding and allows an operation', () => {
   const rejected = lint(
     [
       "import {getServices} from './root.server'",
@@ -677,10 +677,10 @@ await test('Identity eligibility drives a membership command through a public co
     ].join('\n'),
   )
   put(
-    'src/composition/server/membership.server.ts',
+    'src/interfaces/app/server/membership.server.ts',
     [
-      "import {eligible} from '../../modules/identity/application/identity-eligible.queries.ts'",
-      "import {join} from '../../modules/organization/application/organization-join.commands.ts'",
+      "import {eligible} from '../../../modules/identity/application/identity-eligible.queries.ts'",
+      "import {join} from '../../../modules/organization/application/organization-join.commands.ts'",
       'export function request(id:string,members:Set<string>){return join(id,eligible,members)}',
     ].join('\n'),
   )
@@ -693,7 +693,7 @@ await test('Identity eligibility drives a membership command through a public co
   const valid = graph()
   assert.equal(valid.status, 0, valid.stderr + valid.stdout.slice(-400))
   validateUsage(JSON.parse(valid.stdout).modules, map)
-  const { request } = await import(join(cwd, 'src/composition/server/membership.server.ts'))
+  const { request } = await import(join(cwd, 'src/interfaces/app/server/membership.server.ts'))
   const members = new Set()
   assert.equal(request('disabled', members), false)
   assert.equal(members.size, 0)

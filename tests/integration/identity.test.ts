@@ -1,6 +1,11 @@
 import { expect, test } from 'vitest'
-import { getServices } from '../../src/composition/server/root.server'
-import { botAccount, current, exchange, logout } from '../../src/composition/server/identity.server'
+import { getServices } from '../../src/interfaces/app/server/root.server'
+import {
+  botAccount,
+  current,
+  exchange,
+  logout,
+} from '../../src/interfaces/app/server/identity.server'
 
 test('atomic ownership, one-use proofs, revocation and suspension', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')

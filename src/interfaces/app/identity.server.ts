@@ -1,8 +1,8 @@
-import { manage } from '../../composition/server/governance.server'
-import { flushNotificationOutbox } from '../../composition/server/notifications.server'
-import { workspace } from '../../composition/server/workspace.server'
-import { current, exchange, logout } from '../../composition/server/identity.server'
-import { botStatus, verifyLogin } from '../../composition/server/provider.server'
+import { manage } from './server/governance.server'
+import { flushNotificationOutbox } from './server/notifications.server'
+import { workspace } from './server/workspace.server'
+import { current, exchange, logout } from './server/identity.server'
+import { botStatus, verifyLogin } from './server/provider.server'
 
 const name = '__Host-web-app'
 function cookie(token: string) {

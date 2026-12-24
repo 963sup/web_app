@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { executeBotMessage } from '../../src/composition/server/bot.server'
-import { botHelpText, parseBotCommand } from '../../src/composition/server/bot-command.server'
+import { executeBotMessage } from '../../src/interfaces/app/server/bot.server'
+import { botHelpText, parseBotCommand } from '../../src/interfaces/app/server/bot-command.server'
 import { extractLineEvents, verifyLineWebhook } from '../../src/infrastructure/line/identity.server'
 
 const destination = 'Ubot123456'

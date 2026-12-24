@@ -8,7 +8,7 @@ Server-only queue transport, delivery acknowledgements, and retry mechanics (`@u
 
 - Use `*.server.ts` filenames only (`serverOnly: true`, `uses: ['http']`).
 - Keep business idempotency, replay receipts, and state transitions in the consuming context.
-- Inject delivery functions and configuration through `src/composition/server/`.
+- Inject delivery functions and configuration through `src/interfaces/app/server/`.
 
 ## Must Not
 

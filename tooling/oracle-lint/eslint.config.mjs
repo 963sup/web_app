@@ -120,7 +120,7 @@ export default [
   { ignores: ['src/routeTree.gen.ts', 'src/interfaces/app/i18n/generated/**'] },
   { files: ['**/*.ts', '**/*.tsx'], languageOptions: { parser } },
   {
-    files: ['src/composition/**/*.ts'],
+    files: ['src/interfaces/app/server/**/*.ts'],
     plugins: { architecture: { rules: { 'service-access': serviceAccess } } },
 
     rules: {
@@ -130,18 +130,18 @@ export default [
         ...staticModules,
         {
           selector: 'ImportNamespaceSpecifier, ImportExpression',
-          message: 'Use named static imports in composition.',
+          message: 'Use named static imports in server wiring.',
         },
         {
           selector:
             'ExportAllDeclaration, ExportDefaultDeclaration, ExportNamedDeclaration:not([declaration.type="FunctionDeclaration"])',
           message:
-            'Composition exposes named operation functions only. Do not forward imported services.',
+            'Server wiring exposes named operation functions only. Do not forward imported services.',
         },
         {
           selector:
             'ReturnStatement > CallExpression[callee.name="getServices"], ReturnStatement > MemberExpression[object.callee.name="getServices"]',
-          message: 'Keep raw services inside composition.',
+          message: 'Keep raw services inside server wiring.',
         },
       ],
     },

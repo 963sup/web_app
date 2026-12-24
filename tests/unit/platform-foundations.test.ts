@@ -31,7 +31,7 @@ import {
   platformOutbox,
   platformStorage,
   withPlatform,
-} from '../../src/composition/server/root.server'
+} from '../../src/interfaces/app/server/root.server'
 import type { AuditEntry, AuditSink } from '../../src/platform/audit/sink.contract'
 import type {
   IdempotencyReceipt,

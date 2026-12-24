@@ -2,12 +2,12 @@
 
 ## Role
 
-Minimal, immutable per-request identity contract (`context.contract.ts`) constructed and frozen by trusted server composition.
+Minimal, immutable per-request identity contract (`context.contract.ts`) constructed and frozen by trusted server wiring (`src/interfaces/app/server/`).
 
 ## Rules
 
 - Keep `RequestContext` minimal (non-blank `requestId` and minimal internal principal).
-- Create and freeze a fresh `RequestContext` per request inside trusted `composition/server/request.server.ts`.
+- Create and freeze a fresh `RequestContext` per request inside trusted `src/interfaces/app/server/request.server.ts`.
 - Reject blank request IDs immediately.
 
 ## Must Not
