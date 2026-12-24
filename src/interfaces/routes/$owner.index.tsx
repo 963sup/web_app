@@ -8,7 +8,8 @@ import type { OwnerTeamItem } from '../../modules/organization/presentation/orga
 import { ProjectOwnerSection } from '../../modules/project/presentation/project-list.components'
 import type { OwnerProjectItem } from '../../modules/project/presentation/project-list.components'
 import { callWorkspace } from '../web/workspace-api'
-import { Shell, useWorkspace } from './__root'
+import { PageLayout } from './-shell'
+import { useWorkspace } from './-workspace'
 
 type OwnerView =
   | {
@@ -57,7 +58,7 @@ function OwnerPage() {
   const canCreateProject = data ? (data.kind === 'user' ? data.isSelf : true) : false
 
   return (
-    <Shell crumbs={[{ label: slug }]} loading={loading} error={error}>
+    <PageLayout crumbs={[{ label: slug }]} loading={loading} error={error}>
       {data && (
         <>
           <header className="flex flex-wrap items-baseline justify-between gap-2">
@@ -96,6 +97,7 @@ function OwnerPage() {
               key={data.org}
               organizationId={data.org}
               canAdmin={data.canAdmin}
+              repositories={data.repos}
               post={(action, operation) => callWorkspace(operation, action)}
             />
           )}
@@ -112,6 +114,6 @@ function OwnerPage() {
           )}
         </>
       )}
-    </Shell>
+    </PageLayout>
   )
 }

@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | `modules` | `src/modules/<module>/` | 有權拒絕業務狀態轉換的業務模組（含領域、Ports、用例、轉接器、專屬前端呈現、單模組 DI/設定與測試） | 停權、組織資格、儲存庫授權、議題編號、資產交易 |
 | `platform` | `src/platform/<capability>/` | 跨入口共用且不依賴供應商的執行機制 | 將已驗證的工作階段轉為本次請求的執行主體、單調遞增序號 |
-| `interfaces` | `src/interfaces/` | 薄路由轉接、多模組畫面組合、通用版面、應用入口與執行期接線（Web、Messaging、Webhook 與各通道 client adapter） | TanStack 薄路由、共用 `Shell`、伺服器交易注入、跨模組聚合與事件扇出 |
+| `interfaces` | `src/interfaces/` | 薄路由轉接、多模組畫面組合、通用版面、應用入口與執行期接線（Web、Messaging、Webhook 與各通道 client adapter） | TanStack 薄路由、共用 `AppShell`、伺服器交易注入、跨模組聚合與事件扇出 |
 | `infrastructure` | `src/infrastructure/<area>/` | 外部技術、設定驗證與供應商連線 | Firebase Admin、LINE SDK、Telegram Bot、結構化日誌 |
 | `shared` | `src/shared/{primitives,kernel}/` | 穩定且有 `>= 2` 個獨立直接使用者的純概念 | `RepositoryId`、正規化 `@handle`、基礎值驗證 |
 
@@ -243,7 +243,7 @@ tooling/oracle-lint/
 
 | 位置 | 責任 |
 | --- | --- |
-| `src/interfaces/routes` | 薄路由轉接（參數解析、載入資料、掛載 `Shell`、以 slot／callback 組合多模組 `presentation/`） |
+| `src/interfaces/routes` | 薄路由轉接（參數解析、載入資料、掛載 `PageLayout`、以 slot／callback 組合多模組 `presentation/`） |
 | `src/infrastructure/firebase/runtime.server.ts` | 延遲初始化與交易執行；僅可信組裝方可引用 |
 | `src/interfaces/web/{identity,session,provider,governance,notifications}.server.ts` | 登入、Session 注入、治理與通知執行 |
 | `src/interfaces/messaging/{bot,bot-account,bot-command}.server.ts` | 共用 Bot 指令解析、帳號與交易協調 |
@@ -305,3 +305,5 @@ orders: {
 - **治理驗證**：`pnpm check:architecture` 依序執行檔案白名單、dependency-cruiser、`ARCHITECTURE.md` 同步核對、Oracle ESLint 及暫存目錄隔離正反例與變異測試。
 
 - **UI 元件強制規則**：共用 UI primitives 唯一來源為 `src/interfaces/shadcn/`。路由及模組呈現層禁止直接使用原生 button、input、select、textarea、dialog；語意化 HTML 版面仍允許。由架構檢查的 AST 規則強制執行。
+
+- **Responsive App Shell**：根路由只掛載一次 `AppShell`（`interfaces/routes/-shell.tsx`），行動端底部導航與桌面側欄共用路由目的地；`PageLayout` 僅負責頁面路徑、載入與錯誤狀態。LINE、Telegram 與 Web 共用佈局，不重複初始化通道 SDK。

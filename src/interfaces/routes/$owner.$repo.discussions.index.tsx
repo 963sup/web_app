@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { DiscussionsList } from '../../modules/discussions/presentation/discussions-list.components'
 import type { DiscussionListView } from '../../modules/discussions/presentation/discussions-list.components'
 import { callWorkspace } from '../web/workspace-api'
-import { useWorkspace } from './__root'
+import { useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/$owner/$repo/discussions/')({
   component: DiscussionsListPage,

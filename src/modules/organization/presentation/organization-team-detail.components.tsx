@@ -1,4 +1,5 @@
 import { Button } from '@/interfaces/shadcn/button'
+import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Input } from '@/interfaces/shadcn/input'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -170,11 +171,14 @@ export function OrganizationOwnerTeamsSection({
             placeholder="新團隊 slug（如 platform）"
             className="min-w-40 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
           />
-          <Input
-            name="parent"
-            placeholder="上層團隊（選填）"
-            className="min-w-36 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
-          />
+          <NativeSelect name="parent" aria-label="上層團隊" className="min-w-36 flex-1">
+            <NativeSelectOption value="">無（頂層）</NativeSelectOption>
+            {teams.map((team) => (
+              <NativeSelectOption key={team.team} value={team.team}>
+                {team.team}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
           <Button
             type="submit"
             disabled={busy}

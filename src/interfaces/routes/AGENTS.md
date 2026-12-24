@@ -8,7 +8,7 @@ Flat TanStack Router file-based route definitions (`__root.tsx`, `index.tsx`, `$
 
 - Keep cross-module layout helpers in `-*.tsx` and `-*.ts` files ignored by the router; they must not import modules, server code, or route definitions. Do not create `-ui/`. Compose cross-module views in the owning route. Do not create `interfaces/components/` or `interfaces/hooks/`. Keep module-specific hooks and components in the owning module presentation layer.
 - Keep route filenames flat and compliant with TanStack Router naming conventions.
-- Keep route files thin: parse route params/search inputs, call workspace/server loaders, mount `Shell`, and compose one or more modules' `presentation/` views via props/slots (only routes compose module presentation).
+- Keep route files thin: parse route params/search inputs, call workspace/server loaders, mount `PageLayout`, and compose one or more modules' `presentation/` views via props/slots (only routes compose module presentation).
 - Place all single-module page bodies, forms, and interactive views in `src/modules/<module>/presentation/<module>-<name>.components.tsx` rather than inlining them in route files.
 - Delegate authorization and writes to server use cases via narrow composed operations.
 
@@ -21,3 +21,5 @@ Flat TanStack Router file-based route definitions (`__root.tsx`, `index.tsx`, `$
 ## Verification
 
 - `pnpm build`, `pnpm check:architecture`, and `pnpm test:e2e`
+
+- Root route mounts exactly one responsive `AppShell` from `-shell.tsx`; mobile bottom navigation and desktop sidebar share destinations. PageLayout owns breadcrumbs and page states only. Do not add duplicate global navigation or channel-specific shells. Use safe-area CSS and shadcn controls.

@@ -6,7 +6,8 @@ import type {
   PreferenceView,
 } from '../../modules/notifications/presentation/notifications-inbox.components'
 import { callWorkspace } from '../web/workspace-api'
-import { Shell, useWorkspace } from './__root'
+import { PageLayout } from './-shell'
+import { useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/notifications')({ component: NotificationsPage })
 
@@ -20,7 +21,7 @@ function NotificationsPage() {
   )
 
   return (
-    <Shell crumbs={[{ label: '通知中心' }]} loading={inbox.loading} error={inbox.error}>
+    <PageLayout crumbs={[{ label: '通知中心' }]} loading={inbox.loading} error={inbox.error}>
       {inbox.data && (
         <NotificationsInbox
           inbox={inbox.data}
@@ -34,6 +35,6 @@ function NotificationsPage() {
           }}
         />
       )}
-    </Shell>
+    </PageLayout>
   )
 }

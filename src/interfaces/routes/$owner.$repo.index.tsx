@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { CollaborationRepositoryOverview } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import type { RepoDetailView } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import { callWorkspace } from '../web/workspace-api'
-import { useWorkspace } from './__root'
+import { useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/$owner/$repo/')({ component: RepoIndexPage })
 

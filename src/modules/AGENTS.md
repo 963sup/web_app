@@ -40,3 +40,5 @@ Bounded business modules that own authoritative facts (`owns`), policy decisions
 
 - `pnpm check:architecture`
 - `pnpm test` and `pnpm firebase:exec 'pnpm test:integration'`
+
+- Presentation MUST prefer context-derived values, then authorized entity selection, then safe defaults, and only then free text. Use task-specific actions instead of generic API operation selectors; do not invent entity IDs or permissions. Keep business rules server-authoritative.

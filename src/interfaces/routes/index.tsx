@@ -9,7 +9,7 @@ import { OrganizationGovernancePanel } from '../../modules/organization/presenta
 import { title } from '../i18n/generated/messages.js'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import type { ReactNode } from 'react'
-import { useWorkspace } from './__root'
+import { useWorkspace } from './-workspace'
 
 const loginProof = createClientOnlyFn(
   async (provider: LoginProvider, used?: ReadonlySet<string>) => {
@@ -57,7 +57,7 @@ function HomeWorkspaceBar({ userId }: { userId: string }) {
 
 function Home() {
   return (
-    <main className="grid min-h-screen place-items-center content-center gap-6 bg-background p-5 text-foreground">
+    <main className="grid min-h-[60dvh] min-w-0 place-items-center content-center gap-6 bg-background p-5 text-foreground">
       <h1>{title({}, { locale: 'zh-TW' })}</h1>
       <Login
         loginProof={loginProof}

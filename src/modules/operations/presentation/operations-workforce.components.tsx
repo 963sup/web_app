@@ -2,13 +2,33 @@ import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { Label } from '@/interfaces/shadcn/label'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 
 type Post = (
   action: 'workforce' | 'salaryBand',
   operation: Record<string, unknown>,
 ) => Promise<unknown>
+type WorkforceView = {
+  members: Array<{ id: string; label: string }>
+  attendance: { organizationId: string; clockInAt: number } | null
+  grades: Array<{ id: string; code: string; name: string }>
+  salaryRequests: Array<{
+    id: string
+    jobGradeId: string
+    minimum: number
+    midpoint: number
+    maximum: number
+  }>
+  compensationRequests: Array<{
+    id: string
+    accountId: string
+    label: string
+    jobGradeId: string
+    rate: number
+    effectiveFrom: number
+  }>
+}
 type Field = readonly [name: string, label: string, type?: string]
 const actions: Record<string, { label: string; fields: ReadonlyArray<Field> }> = {
   clockIn: { label: '上班打卡', fields: [['repositoryName', '場域名稱']] },
@@ -25,7 +45,7 @@ const actions: Record<string, { label: string; fields: ReadonlyArray<Field> }> =
   proposeSalaryBand: {
     label: '申請薪資帶',
     fields: [
-      ['jobGradeId', '職級 ID'],
+      ['jobGradeId', '職級'],
       ['minimum', '每小時下限', 'number'],
       ['midpoint', '每小時中點', 'number'],
       ['maximum', '每小時上限', 'number'],
@@ -34,15 +54,15 @@ const actions: Record<string, { label: string; fields: ReadonlyArray<Field> }> =
   decideSalaryBand: {
     label: '審核薪資帶',
     fields: [
-      ['id', '申請 ID'],
+      ['id', '待審批申請'],
       ['reason', '理由'],
     ],
   },
   proposeCompensation: {
     label: '申請個人薪酬',
     fields: [
-      ['accountId', '帳號 ID'],
-      ['jobGradeId', '職級 ID'],
+      ['accountId', '成員'],
+      ['jobGradeId', '職級'],
       ['rate', '每小時 Contribution', 'number'],
       ['effectiveFrom', '生效時間', 'datetime-local'],
     ],
@@ -50,7 +70,7 @@ const actions: Record<string, { label: string; fields: ReadonlyArray<Field> }> =
   decideCompensation: {
     label: '審核個人薪酬',
     fields: [
-      ['id', '申請 ID'],
+      ['id', '待審批申請'],
       ['reason', '理由'],
     ],
   },
@@ -69,26 +89,74 @@ const actions: Record<string, { label: string; fields: ReadonlyArray<Field> }> =
 export function OperationsWorkforce({
   organizationId,
   canAdmin,
+  repositories,
   post,
 }: {
   organizationId: string
   canAdmin: boolean
+  repositories: ReadonlyArray<{ name: string; permission: string }>
   post: Post
 }) {
-  const [action, setAction] = useState('clockIn')
+  const [action, setAction] = useState('')
+  const [view, setView] = useState<WorkforceView | null>(null)
+  const [viewError, setViewError] = useState(false)
+  const [refresh, setRefresh] = useState(0)
+  useEffect(() => {
+    let alive = true
+    setView(null)
+    setViewError(false)
+    void post('workforce', { action: 'view', organizationId })
+      .then((value) => {
+        if (alive) setView(value as WorkforceView)
+      })
+      .catch(() => {
+        if (alive) setViewError(true)
+      })
+    return () => {
+      alive = false
+    }
+  }, [organizationId, refresh])
+
   const [outcome, setOutcome] = useState<
     { kind: 'idle' | 'busy' } | { kind: 'success' | 'error'; message: string }
   >({ kind: 'idle' })
   const busy = outcome.kind === 'busy'
   const result = outcome.kind === 'success' ? outcome.message : ''
+  const [bands, setBands] = useState<
+    Array<{ jobGradeId: string; minimum: number; midpoint: number; maximum: number }>
+  >([])
   const error = outcome.kind === 'error' ? outcome.message : ''
-  const available = Object.entries(actions).filter(
-    ([key]) => canAdmin || ['clockIn', 'transferAttendance', 'clockOut'].includes(key),
-  )
-  const selected = available.find(([key]) => key === action) ?? available[0]
+  const available = Object.entries(actions).filter(([key]) => {
+    if (key === 'clockIn') return !!view && !view.attendance
+    if (key === 'clockOut') return !!view?.attendance
+    if (key === 'transferAttendance') return view?.attendance?.organizationId === organizationId
+    return canAdmin
+  })
+  const selected = available.find(([key]) => key === action)
+  const gradeName = (id: string) => view?.grades.find((grade) => grade.id === id)?.name ?? '職級'
+  const requests =
+    action === 'decideSalaryBand'
+      ? (view?.salaryRequests ?? []).map((r) => ({
+          id: r.id,
+          label:
+            gradeName(r.jobGradeId) + ' · ' + r.minimum + ' / ' + r.midpoint + ' / ' + r.maximum,
+        }))
+      : (view?.compensationRequests ?? []).map((r) => ({
+          id: r.id,
+          label:
+            gradeName(r.jobGradeId) +
+            ' · 每小時 ' +
+            r.rate +
+            ' · ' +
+            new Date(r.effectiveFrom).toLocaleString('zh-TW') +
+            ' · ' +
+            r.label,
+        }))
+  const writable = repositories.filter((repo) => ['write', 'admin'].includes(repo.permission))
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
+    if (!selected || busy) return
     const [key, config] = selected
     const operation: Record<string, unknown> = { action: key, organizationId }
     for (const [name, , type] of config.fields) {
@@ -104,14 +172,11 @@ export function OperationsWorkforce({
     if (key.startsWith('decide')) operation.status = form.get('status')
     setOutcome({ kind: 'busy' })
     try {
-      setOutcome({
-        kind: 'success',
-        message: JSON.stringify(
-          await post(key === 'list' ? 'salaryBand' : 'workforce', operation),
-          null,
-          2,
-        ),
-      })
+      const response = await post(key === 'list' ? 'salaryBand' : 'workforce', operation)
+      if (key === 'list') setBands((response as { bands: typeof bands }).bands)
+      setOutcome({ kind: 'success', message: config.label + '完成' })
+      setAction('')
+      setRefresh((n) => n + 1)
     } catch {
       setOutcome({ kind: 'error', message: '操作失敗，請確認資料、權限及目前狀態。' })
     }
@@ -119,56 +184,196 @@ export function OperationsWorkforce({
   return (
     <section className="space-y-3 rounded border border-border p-4">
       <h2 className="text-lg font-semibold">人力與薪酬</h2>
-      <Label className="block">
-        操作{' '}
-        <NativeSelect
-          disabled={busy}
-          value={selected[0]}
-          onChange={(event) => {
-            setAction(event.target.value)
-            setOutcome({ kind: 'idle' })
-          }}
-        >
-          {available.map(([key, config]) => (
-            <NativeSelectOption key={key} value={key}>
-              {config.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </Label>
-      <form key={selected[0]} className="space-y-2" onSubmit={(event) => void submit(event)}>
-        {selected[1].fields.map(([name, label, type]) => (
-          <Label key={name} className="block">
-            {label}
-            <Input
-              className="ml-2 rounded border border-input bg-transparent p-1"
-              name={name}
-              type={type ?? 'text'}
-              min={type === 'number' ? 0 : undefined}
-              required
-              disabled={busy}
-            />
-          </Label>
-        ))}
-        {selected[0].startsWith('decide') && (
-          <Label>
-            決定{' '}
-            <NativeSelect name="status" disabled={busy}>
-              <NativeSelectOption value="approved">核准</NativeSelectOption>
-              <NativeSelectOption value="rejected">駁回</NativeSelectOption>
-            </NativeSelect>
-          </Label>
-        )}
-        <Button className="rounded bg-secondary px-3 py-2" disabled={busy} type="submit">
-          {busy ? '處理中' : '執行'}
+      <p role="status" className="text-sm text-muted-foreground">
+        {viewError
+          ? '無法取得出勤狀態'
+          : !view
+            ? '載入出勤狀態…'
+            : view.attendance
+              ? '上班中 · ' + new Date(view.attendance.clockInAt).toLocaleString('zh-TW')
+              : '尚未上班'}
+      </p>
+      {viewError && (
+        <Button type="button" variant="outline" onClick={() => setRefresh((n) => n + 1)}>
+          重新載入
         </Button>
-      </form>
+      )}
+      <div className="grid grid-cols-2 gap-2" aria-label="出勤操作">
+        {available
+          .filter(([key]) => ['clockIn', 'transferAttendance', 'clockOut'].includes(key))
+          .map(([key, config]) => (
+            <Button
+              key={key}
+              type="button"
+              variant={action === key ? 'default' : 'outline'}
+              aria-pressed={action === key}
+              disabled={busy}
+              className="h-12 whitespace-normal"
+              onClick={() => {
+                setAction(key)
+                setOutcome({ kind: 'idle' })
+              }}
+            >
+              {config.label}
+            </Button>
+          ))}
+      </div>
+      {canAdmin && (
+        <div className="grid gap-2 border-t pt-3">
+          <h3 className="font-medium">薪酬與結算</h3>
+          <div className="grid grid-cols-2 gap-2">
+            {available
+              .filter(([key]) => !['clockIn', 'transferAttendance', 'clockOut'].includes(key))
+              .map(([key, config]) => (
+                <Button
+                  key={key}
+                  type="button"
+                  variant={action === key ? 'default' : 'outline'}
+                  aria-pressed={action === key}
+                  disabled={busy}
+                  className="h-12 whitespace-normal"
+                  onClick={() => {
+                    setAction(key)
+                    setOutcome({ kind: 'idle' })
+                  }}
+                >
+                  {config.label}
+                </Button>
+              ))}
+          </div>
+        </div>
+      )}
+      {selected && (
+        <form
+          key={selected[0]}
+          className="grid gap-3 rounded-lg border bg-card p-3"
+          onSubmit={(event) => void submit(event)}
+        >
+          <h3 className="font-medium">{selected[1].label}</h3>
+          {selected[1].fields.map(([name, label, type]) => (
+            <Label key={name} className="grid gap-2">
+              {label}
+              {name === 'repositoryName' ? (
+                <NativeSelect
+                  name={name}
+                  required
+                  disabled={busy || !writable.length}
+                  defaultValue={writable.length === 1 ? writable[0].name : ''}
+                  className="w-full"
+                >
+                  <NativeSelectOption value="">選擇工作場域</NativeSelectOption>
+                  {writable.map((repo) => (
+                    <NativeSelectOption key={repo.name} value={repo.name}>
+                      {repo.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              ) : name === 'jobGradeId' ? (
+                <NativeSelect
+                  name={name}
+                  required
+                  disabled={busy || !view?.grades.length}
+                  defaultValue={view?.grades.length === 1 ? view.grades[0].id : ''}
+                  className="w-full"
+                >
+                  <NativeSelectOption value="">選擇職級</NativeSelectOption>
+                  {view?.grades.map((grade) => (
+                    <NativeSelectOption key={grade.id} value={grade.id}>
+                      {grade.code} · {grade.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              ) : name === 'accountId' ? (
+                <NativeSelect
+                  name={name}
+                  required
+                  disabled={busy || !view?.members.length}
+                  defaultValue=""
+                  className="w-full"
+                >
+                  <NativeSelectOption value="">選擇成員</NativeSelectOption>
+                  {view?.members.map((member) => (
+                    <NativeSelectOption key={member.id} value={member.id}>
+                      {member.label}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              ) : name === 'id' ? (
+                <NativeSelect
+                  name={name}
+                  required
+                  disabled={busy || !requests.length}
+                  defaultValue=""
+                  className="w-full"
+                >
+                  <NativeSelectOption value="">選擇待審批申請</NativeSelectOption>
+                  {requests.map((request) => (
+                    <NativeSelectOption key={request.id} value={request.id}>
+                      {request.label}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              ) : (
+                <Input
+                  name={name}
+                  type={type ?? 'text'}
+                  min={type === 'number' ? 0 : undefined}
+                  required
+                  disabled={busy}
+                  className="h-11"
+                />
+              )}
+            </Label>
+          ))}
+          {selected[1].fields.some(([name]) => name === 'repositoryName') && !writable.length && (
+            <p className="text-sm text-muted-foreground">目前沒有可寫入的工作場域。</p>
+          )}
+          {selected[1].fields.some(([name]) => name === 'id') && !requests.length && (
+            <p className="text-sm text-muted-foreground">目前沒有可審批的申請。</p>
+          )}
+          {selected[0].startsWith('decide') && (
+            <Label>
+              決定{' '}
+              <NativeSelect name="status" required defaultValue="" disabled={busy}>
+                <NativeSelectOption value="">選擇審批決定</NativeSelectOption>
+                <NativeSelectOption value="approved">核准</NativeSelectOption>
+                <NativeSelectOption value="rejected">駁回</NativeSelectOption>
+              </NativeSelect>
+            </Label>
+          )}
+          <Button
+            className="rounded bg-secondary px-3 py-2"
+            disabled={
+              busy ||
+              (selected[1].fields.some(([name]) => name === 'accountId') &&
+                !view?.members.length) ||
+              (selected[1].fields.some(([name]) => name === 'id') && !requests.length) ||
+              (selected[1].fields.some(([name]) => name === 'jobGradeId') &&
+                !view?.grades.length) ||
+              (selected[1].fields.some(([name]) => name === 'repositoryName') && !writable.length)
+            }
+            type="submit"
+          >
+            {busy ? '處理中' : '確認' + selected[1].label}
+          </Button>
+        </form>
+      )}
       {error && <p role="alert">{error}</p>}
       {result && (
-        <pre className="overflow-auto text-xs" aria-live="polite">
+        <p role="status" className="rounded border bg-muted p-3 text-sm">
           {result}
-        </pre>
+        </p>
       )}
+      {bands.map((band) => (
+        <div key={band.jobGradeId} className="rounded border p-3 text-sm">
+          <p className="font-medium">
+            {view?.grades.find((grade) => grade.id === band.jobGradeId)?.name ?? '職級'}
+          </p>
+          <p>
+            下限 {band.minimum} · 中點 {band.midpoint} · 上限 {band.maximum}
+          </p>
+        </div>
+      ))}
     </section>
   )
 }

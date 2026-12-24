@@ -2,7 +2,8 @@ import { createFileRoute } from '@tanstack/react-router'
 import { OrganizationTeamDetail } from '../../modules/organization/presentation/organization-team-detail.components'
 import type { TeamView } from '../../modules/organization/presentation/organization-team-detail.components'
 import { callWorkspace } from '../web/workspace-api'
-import { Shell, useWorkspace } from './__root'
+import { PageLayout } from './-shell'
+import { useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/orgs/$org/teams/$team')({ component: TeamPage })
 
@@ -13,7 +14,7 @@ function TeamPage() {
   )
 
   return (
-    <Shell
+    <PageLayout
       crumbs={[{ label: org, to: '/' + org }, { label: 'teams' }, { label: team }]}
       loading={loading}
       error={error}
@@ -27,6 +28,6 @@ function TeamPage() {
           reload()
         }}
       />
-    </Shell>
+    </PageLayout>
   )
 }

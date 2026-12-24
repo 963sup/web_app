@@ -47,6 +47,18 @@ test('transactional membership and account lifecycle', async () => {
       name: 'L1',
       rank: 1,
     })) as { id: string }
+    await expect(
+      workforceOperation(a.token, { action: 'view', organizationId: org }),
+    ).resolves.toMatchObject({
+      attendance: null,
+      members: [{ id: a.userId, label: a.userId }],
+      salaryRequests: [],
+      compensationRequests: [],
+      grades: [{ id: grade.id, code: 'L1', name: 'L1' }],
+    })
+    await expect(
+      workforceOperation(b.token, { action: 'view', organizationId: org }),
+    ).rejects.toThrow('Denied')
     band.jobGradeId = grade.id
     const proposal = (await workforceOperation(a.token, {
       ...band,
@@ -81,7 +93,26 @@ test('transactional membership and account lifecycle', async () => {
     expect(await run(b.token, 'mine')).toHaveLength(1)
     expect(await run(a.token, 'members')).toHaveLength(2)
     await expect(run(b.token, 'owner', b.userId)).rejects.toThrow()
+    await expect(
+      workforceOperation(b.token, { action: 'view', organizationId: org }),
+    ).resolves.toMatchObject({
+      attendance: null,
+      grades: [],
+      members: [],
+      salaryRequests: [],
+      compensationRequests: [],
+    })
     await run(a.token, 'owner', b.userId)
+    await expect(
+      workforceOperation(b.token, { action: 'view', organizationId: org }),
+    ).resolves.toMatchObject({
+      salaryRequests: [
+        { id: proposal.id, jobGradeId: grade.id, minimum: 10, midpoint: 20, maximum: 30 },
+      ],
+    })
+    await expect(
+      workforceOperation(a.token, { action: 'view', organizationId: org }),
+    ).resolves.toMatchObject({ salaryRequests: [] })
     await workforceOperation(b.token, {
       action: 'decideSalaryBand',
       id: proposal.id,
@@ -108,6 +139,13 @@ test('transactional membership and account lifecycle', async () => {
       rate: 20,
       effectiveFrom: Date.now() + 60000,
     })) as { id: string }
+    await expect(
+      workforceOperation(b.token, { action: 'view', organizationId: org }),
+    ).resolves.toMatchObject({
+      compensationRequests: [
+        { id: compensation.id, accountId: b.userId, jobGradeId: grade.id, rate: 20 },
+      ],
+    })
     await workforceOperation(b.token, {
       action: 'decideCompensation',
       id: compensation.id,

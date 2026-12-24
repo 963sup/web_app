@@ -102,3 +102,44 @@ export function compensations(db: Database, tx: Transaction): CompensationStore 
     },
   }
 }
+
+export async function listJobGrades(db: Database, tx: Transaction, org: string) {
+  const rows = await tx.get(db.collection('operationsJobGrades').where('organizationId', '==', org))
+  return rows.docs
+    .map((doc) => {
+      const row = doc.data()
+      if (row.organizationId !== org || typeof row.archived !== 'boolean')
+        throw Error('Invalid grade snapshot')
+      return { ...jobGrade(row as Parameters<typeof jobGrade>[0]), archived: row.archived }
+    })
+    .filter((grade) => !grade.archived)
+    .sort((a, b) => a.rank - b.rank || a.code.localeCompare(b.code))
+    .map(({ id, code, name }) => ({ id, code, name }))
+}
+
+export async function pendingCompensations(
+  db: Database,
+  tx: Transaction,
+  org: string,
+  actor: string,
+) {
+  const rows = await tx.get(
+    db.collection('operationsCompensations').where('organizationId', '==', org),
+  )
+  const store = compensations(db, tx)
+  const values = await Promise.all(rows.docs.map((doc) => store.load(doc.id)))
+  return values.flatMap((value) =>
+    value && value.approval.status === 'pending' && value.approval.requestedBy !== actor
+      ? [
+          {
+            id: value.id,
+            accountId: value.accountId,
+            jobGradeId: value.jobGradeId,
+            rate: value.rate,
+            effectiveFrom: value.effectiveFrom,
+            membershipRevision: value.membershipRevision,
+          },
+        ]
+      : [],
+  )
+}

@@ -2,7 +2,8 @@ import { createFileRoute } from '@tanstack/react-router'
 import { EnterpriseDetail } from '../../modules/enterprise/presentation/enterprise-detail.components'
 import type { EnterpriseDetailView } from '../../modules/enterprise/presentation/enterprise-detail.components'
 import { callWorkspace } from '../web/workspace-api'
-import { Shell, useWorkspace } from './__root'
+import { PageLayout } from './-shell'
+import { useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/enterprises/$enterprise')({ component: EnterprisePage })
 
@@ -14,12 +15,12 @@ function EnterprisePage() {
   )
 
   return (
-    <Shell
+    <PageLayout
       crumbs={[{ label: 'enterprises' }, { label: enterprise }]}
       loading={loading}
       error={error}
     >
       {data && <EnterpriseDetail data={data} />}
-    </Shell>
+    </PageLayout>
   )
 }

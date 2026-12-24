@@ -2,7 +2,8 @@ import { createFileRoute } from '@tanstack/react-router'
 import { ProjectBoard } from '../../modules/project/presentation/project-board.components'
 import type { ProjectView } from '../../modules/project/presentation/project-board.components'
 import { callWorkspace } from '../web/workspace-api'
-import { Shell, useWorkspace } from './__root'
+import { PageLayout } from './-shell'
+import { useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/users/$owner/projects/$number')({
   component: UserProjectPage,
@@ -16,7 +17,7 @@ function UserProjectPage() {
   )
 
   return (
-    <Shell
+    <PageLayout
       crumbs={[{ label: owner, to: '/' + owner }, { label: 'Project #' + number }]}
       loading={loading}
       error={error}
@@ -30,6 +31,6 @@ function UserProjectPage() {
           }}
         />
       )}
-    </Shell>
+    </PageLayout>
   )
 }

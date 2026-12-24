@@ -5,7 +5,7 @@ import type {
   MilestoneListView,
 } from '../../modules/issues/presentation/issues-list.components'
 import { callWorkspace } from '../web/workspace-api'
-import { useWorkspace } from './__root'
+import { useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/$owner/$repo/issues/')({ component: IssuesListPage })
 

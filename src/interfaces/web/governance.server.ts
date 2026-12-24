@@ -1,9 +1,16 @@
-import { salaryBandVersions } from '../../modules/operations/adapters/operations-salary-band-version.outbound'
+import {
+  pendingSalaryBands,
+  salaryBandVersions,
+} from '../../modules/operations/adapters/operations-salary-band-version.outbound'
 import { salaryBandVersionOperations } from '../../modules/operations/application/operations-salary-band-version.services'
 import { attendances } from '../../modules/operations/adapters/operations-attendance.outbound'
 import { attendanceOperations } from '../../modules/operations/application/operations-attendance.services'
 import { anyRepositoryAccess } from '../../modules/collaboration/application/collaboration-repository.queries'
-import { compensations } from '../../modules/operations/adapters/operations-compensation.outbound'
+import {
+  compensations,
+  listJobGrades,
+  pendingCompensations,
+} from '../../modules/operations/adapters/operations-compensation.outbound'
 import { settlements } from '../../modules/operations/adapters/operations-settlement.outbound'
 import { compensationOperations } from '../../modules/operations/application/operations-compensation.services'
 import { settlementOperations } from '../../modules/operations/application/operations-settlement.services'
@@ -25,6 +32,7 @@ import {
   handleAccountMethods,
   handleAccountSessions,
   isEligibleAccount,
+  loadCurrentAccountView,
 } from '../../modules/identity/application/identity-account.services'
 import { createUserDirectory } from '../../modules/identity/application/identity-directory.services'
 import { handleOrganizationGovernance } from '../../modules/organization/adapters/organization-governance.inbound'
@@ -237,6 +245,66 @@ export async function workforceOperation(token: string, input: unknown) {
       source,
     )
     switch (row.action) {
+      case 'view': {
+        const org = access.scope(str('organizationId'))
+        if (!(await access.membership(org, actor))) throw Error('Denied')
+        const active = await attendances(db, tx).active(actor)
+        const owner = (await access.role(org, actor)) === 'owner'
+        const members: Array<{ id: string; label: string }> = []
+        if (owner) {
+          let cursor = ''
+          do {
+            const page = await registry(db, tx).list('org', org, cursor)
+            for (const member of page) {
+              const account = await loadCurrentAccountView(accounts, member.userId)
+              if (account)
+                members.push({
+                  id: member.userId,
+                  label: account.handle ? '@' + account.handle : member.userId,
+                })
+            }
+            if (page.length < 25) {
+              cursor = ''
+              continue
+            }
+            cursor = org + '_' + page[page.length - 1].userId
+          } while (cursor)
+        }
+        return {
+          members,
+          attendance: active
+            ? { organizationId: active.organizationId, clockInAt: active.clockInAt }
+            : null,
+          grades: owner ? await listJobGrades(db, tx, org) : [],
+          salaryRequests: owner ? await pendingSalaryBands(db, tx, org, actor) : [],
+          compensationRequests: owner
+            ? (
+                await Promise.all(
+                  (await pendingCompensations(db, tx, org, actor)).map(async (request) => {
+                    if (
+                      !(await permitted({
+                        actorAccountId: actor,
+                        organizationId: org,
+                        accountId: request.accountId,
+                        membershipRevision: request.membershipRevision,
+                      }))
+                    )
+                      return null
+                    const { id, accountId, jobGradeId, rate, effectiveFrom } = request
+                    return {
+                      id,
+                      accountId,
+                      label: members.find((member) => member.id === accountId)?.label ?? accountId,
+                      jobGradeId,
+                      rate,
+                      effectiveFrom,
+                    }
+                  }),
+                )
+              ).filter((request) => request !== null)
+            : [],
+        }
+      }
       case 'proposeSalaryBand':
       case 'decideSalaryBand': {
         const operations = salaryBandVersionOperations(

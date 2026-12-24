@@ -30,3 +30,29 @@ export function salaryBandVersions(db: Database, tx: Transaction): SalaryBandVer
     },
   }
 }
+
+export async function pendingSalaryBands(
+  db: Database,
+  tx: Transaction,
+  org: string,
+  actor: string,
+) {
+  const rows = await tx.get(
+    db.collection('operationsSalaryBandVersions').where('band.organizationId', '==', org),
+  )
+  const store = salaryBandVersions(db, tx)
+  const values = await Promise.all(rows.docs.map((doc) => store.load(doc.id)))
+  return values.flatMap((value) =>
+    value && value.approval.status === 'pending' && value.approval.requestedBy !== actor
+      ? [
+          {
+            id: value.id,
+            jobGradeId: value.band.jobGradeId,
+            minimum: value.band.minimum,
+            midpoint: value.band.midpoint,
+            maximum: value.band.maximum,
+          },
+        ]
+      : [],
+  )
+}

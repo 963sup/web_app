@@ -8,7 +8,7 @@ import type {
 import { NotificationSubscriptionButton } from '../../modules/notifications/presentation/notifications-inbox.components'
 import type { SubscriptionView } from '../../modules/notifications/presentation/notifications-inbox.components'
 import { callWorkspace } from '../web/workspace-api'
-import { useWorkspace } from './__root'
+import { useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/$owner/$repo/issues/$number')({ component: IssueDetailPage })
 

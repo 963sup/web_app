@@ -1,12 +1,12 @@
 import { Link, Outlet, createFileRoute } from '@tanstack/react-router'
-import { Shell } from './__root'
+import { PageLayout } from './-shell'
 
 export const Route = createFileRoute('/$owner/$repo')({ component: RepoLayout })
 
 function RepoLayout() {
   const { owner, repo } = Route.useParams()
   return (
-    <Shell
+    <PageLayout
       crumbs={[
         { label: owner, to: '/' + owner },
         { label: repo, to: '/' + owner + '/' + repo },
@@ -61,6 +61,6 @@ function RepoLayout() {
         </nav>
       </div>
       <Outlet />
-    </Shell>
+    </PageLayout>
   )
 }
