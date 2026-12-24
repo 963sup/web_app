@@ -35,9 +35,11 @@ function field(data: FormData, key: string) {
 export function OrganizationGovernancePanel({
   userId,
   renderModules,
+  security = false,
   post,
 }: {
   userId: string
+  security?: boolean
   post: GovernancePost
   renderModules: (ctx: {
     org: string
@@ -47,7 +49,7 @@ export function OrganizationGovernancePanel({
   }) => ReactNode
 }) {
   const [creating, setCreating] = useState(false)
-  const [tab, setTab] = useState<Tab>('mine')
+  const [tab, setTab] = useState<Tab>(security ? 'methods' : 'mine')
   const [org, setOrg] = useState('')
   const [owner, setOwner] = useState(false)
   const [rows, setRows] = useState<Array<Row>>([])
@@ -78,7 +80,7 @@ export function OrganizationGovernancePanel({
     }
   }
   useEffect(() => {
-    void run('mine')
+    void run(security ? 'methods' : 'mine')
   }, [])
   const last = rows.at(-1)
   const selected = tab === 'members' || tab === 'sent'
@@ -98,13 +100,15 @@ export function OrganizationGovernancePanel({
   }
   return (
     <fieldset disabled={busy} className="grid min-w-0 gap-4 border-b border-input pb-5">
-      <details className="text-xs text-muted-foreground">
-        <summary>帳號識別資訊</summary>
-        <p className="break-all">{userId}</p>
-      </details>
+      {security && (
+        <details className="text-xs text-muted-foreground">
+          <summary>帳號識別資訊</summary>
+          <p className="break-all">{userId}</p>
+        </details>
+      )}
       {renderModules({ org, selected, owner, post })}
       <nav className="flex flex-wrap gap-2">
-        {(['mine', 'inbox', 'sessions', 'methods'] as const).map((t) => (
+        {(security ? (['sessions', 'methods'] as const) : (['mine', 'inbox'] as const)).map((t) => (
           <Button
             type="button"
             variant={tab === t ? 'default' : 'outline'}

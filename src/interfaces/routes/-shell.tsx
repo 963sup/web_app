@@ -7,13 +7,14 @@ import { postIdentity } from '../web/workspace-api'
 const destinations = [
   { to: '/', label: '首頁' },
   { to: '/notifications', label: '通知' },
+  { to: '/profile', label: '我的' },
 ] as const
 
 function Navigation({ mobile = false }: { mobile?: boolean }) {
   return (
     <nav
       aria-label={mobile ? '行動主導航' : '桌面主導航'}
-      className={mobile ? 'grid grid-cols-2 gap-2' : 'grid gap-2'}
+      className={mobile ? 'grid grid-cols-3 gap-2' : 'grid gap-2'}
     >
       {destinations.map(({ to, label }) => (
         <Button

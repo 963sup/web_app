@@ -1,57 +1,23 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { createClientOnlyFn } from '@tanstack/react-start'
 import { Repositories } from '../../modules/collaboration/presentation/collaboration-repositories.components'
 import { Enterprises } from '../../modules/enterprise/presentation/enterprise-enterprises.components'
-import { IdentityHandleForm } from '../../modules/identity/presentation/identity-handle.components'
 import { Login } from '../../modules/identity/presentation/identity-login.components'
-import type { LoginProvider } from '../../modules/identity/presentation/identity-login.components'
+import { loginProof, sendIdentity } from '../web/identity-login'
 import { OrganizationGovernancePanel } from '../../modules/organization/presentation/organization-governance.components'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
-import type { ReactNode } from 'react'
 import { useWorkspace } from './-workspace'
 
-const loginProof = createClientOnlyFn(
-  async (provider: LoginProvider, used?: ReadonlySet<string>) => {
-    if (provider === 'firebase') return (await import('../web/login.client')).loginProof()
-    if (provider === 'line') return (await import('../line/mini-app/login.client')).loginProof(used)
-    return (await import('../telegram/mini-app/login.client')).loginProof(used)
-  },
-)
-
-const sendIdentity = (action: string, provider?: LoginProvider, credential?: string) =>
-  postIdentity<{ userId: string; providers: Array<LoginProvider> } | null>({
-    action,
-    provider,
-    credential,
-  })
 const manageIdentity = (operation: Record<string, string | number>) =>
   postIdentity({ action: 'manage', operation })
 
 export const Route = createFileRoute('/')({ component: Home })
 
 function HomeWorkspaceBar({ userId }: { userId: string }) {
-  const { data, reload } = useWorkspace<HomeSummary>('home:' + userId, () =>
+  const { data } = useWorkspace<HomeSummary>('home:' + userId, () =>
     callWorkspace<HomeSummary>({ op: 'home' }),
   )
   if (!data || !Array.isArray(data.organizations)) return null
-  return (
-    <HomeSummaryBar
-      data={data}
-      handleSlot={
-        <IdentityHandleForm
-          currentHandle={data.handle}
-          onClaim={async (nextHandle) => {
-            const res = await callWorkspace<{ handle: string }>({
-              op: 'claimHandle',
-              handle: nextHandle,
-            })
-            reload()
-            return res
-          }}
-        />
-      }
-    />
-  )
+  return <HomeSummaryBar data={data} />
 }
 
 function Home() {
@@ -110,7 +76,7 @@ type HomeSummary = {
   enterprises: Array<string>
 }
 
-function HomeSummaryBar({ data, handleSlot }: { data: HomeSummary; handleSlot?: ReactNode }) {
+function HomeSummaryBar({ data }: { data: HomeSummary }) {
   const selfSlug = data.handle ?? data.userId
 
   return (
@@ -127,10 +93,7 @@ function HomeSummaryBar({ data, handleSlot }: { data: HomeSummary; handleSlot?: 
           </Link>
         </div>
       </div>
-      <details>
-        <summary className="cursor-pointer text-muted-foreground">設定個人代號</summary>
-        <div className="pt-3">{handleSlot}</div>
-      </details>
+
       <div className="flex flex-wrap gap-1.5 text-xs">
         {data.organizations.map((o) => (
           <Link
