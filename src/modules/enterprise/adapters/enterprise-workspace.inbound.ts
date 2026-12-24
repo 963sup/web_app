@@ -1,5 +1,5 @@
-import type { UserDirectoryPort } from '../../identity/application/identity-directory.ports'
-import type { OrganizationAccess } from '../../organization/application/organization-access.ports'
+import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
+import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 import { enterprise } from '../application/enterprise-enterprise.commands'
 
 export type EnterpriseWorkspaceInput = {

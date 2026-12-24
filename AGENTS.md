@@ -69,8 +69,8 @@ Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 
 ## Non-Negotiable Rules
 
-1. **Flat context layers**: Keep `domain/` and `application/` files directly under their layer directory without subdirectories.
-2. **Pure domain & contracts**: Keep `domain/`, `application/*.dtos.ts`, and `application/*.ports.ts` independent of UI, infrastructure, and `platform/`.
+1. **Flat context layers**: Keep `domain/`, `ports/`, `application/`, `adapters/`, `presentation/`, and `infrastructure/` files directly under their layer directory without subdirectories.
+2. **Pure domain & ports**: Keep `domain/`, `ports/*.ports.ts`, and `application/*.dtos.ts` independent of UI, infrastructure, and `platform/`.
 3. **Explicit cross-context contracts**: Cross-context reads/writes go only through registered `consumes` contracts in `architecture.config.mjs`. Never read or write another context's Firestore collections.
 4. **Server/client isolation**: Keep provider clients in `src/infrastructure/` and wire them lazily in `src/composition/server/root.server.ts`. Never import Admin SDKs from routes or expose server services to browser code.
 5. **No secret or PII logging**: Never commit credentials or emulator data. Never log credentials, tokens, user data, or raw SDK errors.

@@ -215,7 +215,7 @@ export const layers = {
   ],
   dtos: [root + 'application/', slug + '-' + name + '[.]dtos[.]ts', ['dtos', 'shared']],
   ports: [
-    root + 'application/',
+    root + 'ports/',
     slug + '-' + name + '[.]ports[.]ts',
     ['ports', 'domain', 'dtos', 'shared'],
   ],
@@ -311,7 +311,7 @@ export const layerPath = (id) => {
       ')'
     )
   if (id === 'dtos') return root + 'application/[^/]+[.]dtos[.]ts$'
-  if (id === 'ports') return root + 'application/[^/]+[.]ports[.]ts$'
+  if (id === 'ports') return root + 'ports/[^/]+[.]ports[.]ts$'
   if (id === 'application') return root + 'application/[^/]+[.](?:' + applicationRoles + ')[.]ts$'
   if (id === 'inputAdapter') return root + 'adapters/[^/]+[.]inbound[.]ts$'
   if (id === 'outputAdapter') return root + 'adapters/[^/]+[.]outbound[.]ts$'
@@ -335,7 +335,7 @@ export function contractPath(ref) {
   return (
     'src/modules/' +
     provider +
-    (operation.endsWith('.events') ? '/domain/' : '/application/') +
+    (operation.endsWith('.events') ? '/domain/' : '/ports/') +
     provider +
     '-' +
     operation +
@@ -448,7 +448,8 @@ export function validateUsage(modules, registry = contexts) {
 
 const moduleScopedPatterns = {
   domain: '[.](?:' + domainRoles + ')[.]ts$',
-  application: '[.](?:' + applicationRoles + '|dtos|ports)[.]ts$',
+  ports: '[.]ports[.]ts$',
+  application: '[.](?:' + applicationRoles + '|dtos)[.]ts$',
   adapters: '[.](?:inbound|outbound)[.]ts$',
   presentation: '[.](?:' + presentationRoles + ')$',
   infrastructure: '[.](?:' + moduleInfraRoles + ')[.]ts$',

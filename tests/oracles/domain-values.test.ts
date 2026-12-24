@@ -20,7 +20,7 @@ import {
 } from '../../src/modules/operations/domain/operations-effective-period.value-objects'
 import { balance } from '../../src/modules/operations/domain/operations-money.value-objects'
 import { resourceCommand } from '../../src/modules/operations/application/operations-resource-input.validators'
-import type { ResourceCommand } from '../../src/modules/operations/application/operations-resources-input.ports'
+import type { ResourceCommand } from '../../src/modules/operations/ports/operations-resources-input.ports'
 import type { Schedule } from '../../src/modules/operations/domain/operations-schedule.repositories'
 
 type Accepts<TExpected, TActual> = [TActual] extends [TExpected] ? true : false

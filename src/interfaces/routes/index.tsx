@@ -2,19 +2,48 @@ import { createFileRoute } from '@tanstack/react-router'
 import { createClientOnlyFn } from '@tanstack/react-start'
 import { Repositories } from '../../modules/collaboration/presentation/collaboration-repositories.components'
 import { Enterprises } from '../../modules/enterprise/presentation/enterprise-enterprises.components'
+import { IdentityHandleForm } from '../../modules/identity/presentation/identity-handle.components'
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import type { LoginProvider } from '../../modules/identity/presentation/identity-login.components'
 import { Attendance } from '../../modules/operations/presentation/operations-attendance.components'
 import { Resources } from '../../modules/operations/presentation/operations-resources.components'
 import { OrganizationGovernancePanel } from '../../modules/organization/presentation/organization-governance.components'
 import { title } from '../app/i18n/generated/messages.js'
-import { HomeBar } from '../app/workspace-home-bar'
+import { callWorkspace } from '../app/workspace-api'
+import { HomeSummaryBar } from '../components/home-summary'
+import type { HomeSummary } from '../components/home-summary'
+import { useWorkspace } from '../hooks/use-workspace'
 
 const loginProof = createClientOnlyFn(async (provider: LoginProvider, used?: ReadonlySet<string>) =>
   (await import('../app/bootstrap.client')).loginProof(provider, used),
 )
 
 export const Route = createFileRoute('/')({ component: Home })
+
+function HomeWorkspaceBar({ userId }: { userId: string }) {
+  const { data, reload } = useWorkspace<HomeSummary>('home:' + userId, () =>
+    callWorkspace<HomeSummary>({ op: 'home' }),
+  )
+  if (!data || !Array.isArray(data.organizations)) return null
+  return (
+    <HomeSummaryBar
+      data={data}
+      handleSlot={
+        <IdentityHandleForm
+          currentHandle={data.handle}
+          onClaim={async (nextHandle) => {
+            const res = await callWorkspace<{ handle: string }>({
+              op: 'claimHandle',
+              handle: nextHandle,
+            })
+            reload()
+            return res
+          }}
+        />
+      }
+    />
+  )
+}
 
 function Home() {
   return (
@@ -24,7 +53,7 @@ function Home() {
         loginProof={loginProof}
         panel={(userId) => (
           <div className="grid gap-4">
-            <HomeBar key={'bar:' + userId} userId={userId} />
+            <HomeWorkspaceBar key={'bar:' + userId} userId={userId} />
             <OrganizationGovernancePanel
               key={userId}
               userId={userId}

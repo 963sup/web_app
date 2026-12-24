@@ -15,7 +15,7 @@ const context = 'modules/orders/'
 const sample = {
   domain: context + 'domain/orders-NAME.entities',
   dtos: context + 'application/orders-NAME.dtos',
-  ports: context + 'application/orders-NAME.ports',
+  ports: context + 'ports/orders-NAME.ports',
   application: context + 'application/orders-NAME.queries',
   inputAdapter: context + 'adapters/orders-NAME.inbound',
   outputAdapter: context + 'adapters/orders-NAME.outbound',

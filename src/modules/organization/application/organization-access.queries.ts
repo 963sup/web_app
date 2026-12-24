@@ -1,7 +1,7 @@
 import { login, teamSlug } from '../domain/organization-login.value-objects'
 import { ancestry } from '../domain/organization-team.aggregates'
 import type { Registry } from '../domain/organization-organization.repositories'
-import type { OrganizationAccess } from './organization-access.ports'
+import type { OrganizationAccess } from '../ports/organization-access.ports'
 
 export function accessQuery(repo: Registry): OrganizationAccess {
   return {

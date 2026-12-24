@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/application/collaboration-repository-access.ports'
+import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import { uuidV4 } from '../../../shared/primitives/values'
 import {
   notificationThreadKind,

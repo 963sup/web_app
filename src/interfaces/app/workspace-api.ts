@@ -7,8 +7,3 @@ export async function callWorkspace<T>(operation: Record<string, unknown>): Prom
   if (!response.ok) throw Error('Denied')
   return response.json() as Promise<T>
 }
-
-export function formValue(form: HTMLFormElement, name: string) {
-  const value = new FormData(form).get(name)
-  return typeof value === 'string' ? value.trim() : ''
-}

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import type {
   AnyRepositoryAccess,
   RepositoryAssigneeEligibility,
-} from '../../src/modules/collaboration/application/collaboration-repository-access.ports'
+} from '../../src/modules/collaboration/ports/collaboration-repository-access.ports'
 import {
   claimHandle,
   register,

@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
-export type InboxItem = {
+type InboxItem = {
   id: string
   reason: string
   threadKind: 'issue' | 'discussion'

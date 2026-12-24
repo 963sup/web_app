@@ -1,5 +1,5 @@
-import type { AnyRepositoryAccess } from '../../collaboration/application/collaboration-repository-access.ports'
-import type { UserDirectoryPort } from '../../identity/application/identity-directory.ports'
+import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
+import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import { discussion } from '../application/discussions-discussion.commands'
 

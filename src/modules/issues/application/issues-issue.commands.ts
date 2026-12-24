@@ -1,7 +1,7 @@
 import type {
   AnyRepositoryAccess,
   RepositoryAssigneeEligibility,
-} from '../../collaboration/application/collaboration-repository-access.ports'
+} from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import type { IssueActivityEvent } from '../domain/issues-issue-activity.events'
 import {

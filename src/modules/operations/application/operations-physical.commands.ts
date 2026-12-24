@@ -1,7 +1,7 @@
 import type { AssetAllocation } from '../domain/operations-booking.aggregates'
 import { overlaps } from '../domain/operations-effective-period.value-objects'
 import type { Schedule } from '../domain/operations-schedule.repositories'
-import type { ScheduleInput } from './operations-schedule.ports'
+import type { ScheduleInput } from '../ports/operations-schedule.ports'
 import { label } from '../domain/operations-resource.value-objects'
 import { assetCode, transition } from '../domain/operations-asset.aggregates'
 

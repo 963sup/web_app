@@ -1,5 +1,5 @@
-import type { UserDirectoryPort } from '../../identity/application/identity-directory.ports'
-import type { OrganizationAccess } from '../application/organization-access.ports'
+import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
+import type { OrganizationAccess } from '../ports/organization-access.ports'
 import { directTeamRole } from '../application/organization-access.queries'
 import { govern } from '../application/organization-govern.commands'
 

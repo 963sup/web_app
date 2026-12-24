@@ -1,12 +1,12 @@
 import { decodeSubject, encodeSubject } from '../domain/collaboration-grant-subject.value-objects'
-import type { EnterpriseScope } from '../../enterprise/application/enterprise-scope.ports'
+import type { EnterpriseScope } from '../../enterprise/ports/enterprise-scope.ports'
 import { visibility } from '../domain/collaboration-visibility.value-objects'
 import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
 import { createRepository, edit } from '../domain/collaboration-repository.aggregates'
 import { repositoryName } from '../domain/collaboration-repository-name.value-objects'
 import { authority, directory, view } from './collaboration-repository.queries'
 import type { Catalog } from '../domain/collaboration-repository.repositories'
-import type { OrganizationAccess } from '../../organization/application/organization-access.ports'
+import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 
 export type RepositoryInput = {
   kind?: string

@@ -1,4 +1,4 @@
-export type ResolvedOwner = {
+type ResolvedOwner = {
   kind: 'personal' | 'organization'
   targetId: string
   slug: string

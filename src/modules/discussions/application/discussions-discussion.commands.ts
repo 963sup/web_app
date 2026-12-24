@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/application/collaboration-repository-access.ports'
+import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import type { DiscussionActivityEvent } from '../domain/discussions-discussion-activity.events'
 import {

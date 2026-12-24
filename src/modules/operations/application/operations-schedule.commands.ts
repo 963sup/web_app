@@ -1,4 +1,4 @@
-import type { ScheduleInput } from './operations-schedule.ports'
+import type { ScheduleInput } from '../ports/operations-schedule.ports'
 import { assignWorker, workforce } from './operations-workforce.commands'
 import { allocateAsset, physical } from './operations-physical.commands'
 import {
@@ -8,8 +8,8 @@ import {
   engagementId,
   uuid,
 } from '../domain/operations-resource.value-objects'
-import type { OrganizationAccess } from '../../organization/application/organization-access.ports'
-import type { RepositoryAccess } from '../../collaboration/application/collaboration-repository-access.ports'
+import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
+import type { RepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import { closeBooking } from '../domain/operations-booking.aggregates'
 import type { Schedule } from '../domain/operations-schedule.repositories'
 import { assetCode } from '../domain/operations-asset.aggregates'

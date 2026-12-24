@@ -117,8 +117,8 @@ flowchart TD
 
 上圖與表格由 `pnpm architecture:sync` 依政策與手寫來源的相依圖自動更新，禁止手動修改自動生成標記之間的內容。CI 只核對，不改寫。前兩張流程圖描述執行順序，改動用例時須人工審查其流程與目標狀態。
 
-- 平台公開契約與基礎設施所需的平台 Port 只允許型別匯入（`import type`）；`domain`、`dtos`、`ports`、`shared` 不得引用 `platform`。
-- 跨模組僅限在 `consumes` 登錄的 `application/*.ports.ts` 與 `domain/*.events.ts`（禁止跨模組匯入 `*.dtos.ts` 或任何其他檔案）；`modules/*/presentation/` 彼此完全隔離；介面層中只有 `interfaces/routes/` 可直接引用 `src/modules/`；供應商套件受區域與伺服器／瀏覽器邊界限制。
+- 平台公開契約與基礎設施所需的平台 Port 只允許型別匯入（`import type`）；`domain`、`ports`、`dtos`、`shared` 不得引用 `platform`。
+- 跨模組僅限在 `consumes` 登錄的 `ports/*.ports.ts` 與 `domain/*.events.ts`（禁止跨模組匯入 `*.dtos.ts` 或任何其他檔案）；`modules/*/presentation/` 彼此完全隔離；介面層中只有 `interfaces/routes/` 可直接引用 `src/modules/`；供應商套件受區域與伺服器／瀏覽器邊界限制。
 - 介面僅由伺服器處理函式與指定的瀏覽器啟動入口組裝操作；組裝層禁止動態匯入與轉匯。
 - 未解析的 `src/` 匯入、未登錄外部套件、Node 內建模組與根目錄工具預設拒絕。
 - `tests/contracts/matrix.test.mjs` 在隔離暫存目錄逐對驗證直接、型別、延遲及轉匯相依，並以變異測試確認放寬 `domain` 與收緊 `application` 規則皆會被偵測。條件式限制、業務所有權、間接路徑與 AST 另有獨立反例測試於 `tests/contracts/architecture.test.mjs`。
@@ -135,7 +135,8 @@ src/
     <module>/                      # identity | organization | enterprise | collaboration | operations | issues | discussions | project | notifications
       AGENTS.md
       domain/                      # 扁平結構，<module>-<name>.{aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions}.ts
-      application/                 # 扁平結構，<module>-<name>.{commands|queries|sagas|event-handlers|dtos|mappers|services|ports|validators}.ts
+      ports/                       # 扁平結構，六邊形進出埠契約 <module>-<name>.ports.ts
+      application/                 # 扁平結構，<module>-<name>.{commands|queries|sagas|event-handlers|dtos|mappers|services|validators}.ts
       adapters/                    # 扁平結構，<module>-<name>.{inbound|outbound}.ts
       presentation/                # 扁平結構，<module>-<name>.{components.tsx|hooks.ts|query-options.ts|schemas.ts}
       infrastructure/              # 扁平結構，<module>-<name>.{config|di|migrations}.ts
@@ -192,9 +193,9 @@ tooling/oracle-lint/
 | --- | --- | --- |
 | 業務規則 | 由可拒絕操作的 Context 擁有 | 使用同一事實的模型與操作成群後依 `owns` 登錄；僅具獨立決策權時才拆新 Context |
 | 新頁面 | `routes/` 薄轉接組合各模組 `presentation/` | 所有單模組畫面與表單皆放 `modules/<module>/presentation/`；跨模組頁面由 `routes/` 以 slot／callback 組合；跨模組通用版面或 hook 確認共用後放 `interfaces/{components,hooks}/` |
-| 新互動入口 | `app/bootstrap.client.ts` 接入 `composition/client` | 平台差異收在技術介面，單模組工作區入口收斂至 `modules/<module>/adapters/<module>-*.inbound.ts`，透過 `application/*.ports.ts` 解耦跨模組解析 |
+| 新互動入口 | `app/bootstrap.client.ts` 接入 `composition/client` | 平台差異收在技術介面，`interfaces/app/` 不放 React 業務畫面；單模組工作區／治理／推播入口收斂至 `modules/<module>/adapters/<module>-*.inbound.ts`，透過 `ports/*.ports.ts` 解耦 |
 | 新技術服務 | `infrastructure/<area>` 持有連線 | 在使用方的 `adapters/*.outbound.ts` 轉換資料，單模組組合放 `modules/<module>/infrastructure/*.di.ts`，跨模組交易由 `composition/server` 組裝 |
-| 跨模組型別 | 先放在擁有者的 `application/<module>-<name>.ports.ts` 或 `domain/<module>-<name>.events.ts` | 確認 `>= 2` 個獨立直接消費方且具相同語意與變更理由才進 `shared/kernel`；`primitives` 不可反向引用 `kernel` |
+| 跨模組型別 | 先放在擁有者的 `ports/<module>-<name>.ports.ts` 或 `domain/<module>-<name>.events.ts` | 確認 `>= 2` 個獨立直接消費方且具相同語意與變更理由才進 `shared/kernel`；`primitives` 不可反向引用 `kernel` |
 | 新測試 | 依驗證行為選測試套件 | 同一能力多案例時可加一層能力目錄；禁止測試套件互相匯入 |
 
 > **範例**：顯示訂單金額時，先在 `modules/orders/presentation/orders-summary.components.tsx` 呈現查詢投影，由 `interfaces/routes/` 組合多模組畫面；能否退款由訂單用例重新驗證。新增 Telegram 入口僅轉換輸入與輸出，不複製退款規則。（此例為說明用途，非已啟用模組。）
@@ -224,7 +225,7 @@ tooling/oracle-lint/
 
 | 來源 | 可使用的 Platform 能力 |
 | --- | --- |
-| Module `domain`、`application/*.{dtos,ports}.ts`、`shared` | 不可引用 |
+| Module `domain`、`ports`、`application/*.dtos.ts`、`shared` | 不可引用 |
 | Module `application`、`adapters`、`presentation`、`infrastructure`、一般介面、瀏覽器組裝 | 僅以 `import type` 匯入公開 `*.contract.ts`；純呈現元件及共用 `hooks` 不可引用 |
 | `infrastructure` | 僅以 `import type` 匯入 `*.port.ts` |
 | `composition/server` | 組裝 `*.server.ts` 實作與用例；介面不可直接引用內部 `request.server.ts` 或 `root.server.ts` |
@@ -347,8 +348,8 @@ tooling/oracle-lint/
 ### 新增 Context 流程
 
 1. 在 `architecture.config.mjs` 的 `contexts` 以 kebab-case 登錄 `purpose`、`owns`、`decides`、`consumes`，並於同一變更提供首個實際用例與 `src/modules/<module>/AGENTS.md`。
-2. `owns`（權威事實）與 `decides`（可拒絕命令）皆全庫唯一；所有模組的 `domain/`、`application/`、`adapters/`、`presentation/`、`infrastructure/`、`tests/` 維持扁平結構（不可建子目錄）並以 `<module>-` 為檔名前綴。
-3. `consumes` 僅能直接引用提供方的 `application/<provider>-<name>.ports.ts` 或 `domain/<provider>-<name>.events.ts`（禁止跨模組引用 `*.dtos.ts`）。契約依賴圖必須無環。
+2. `owns`（權威事實）與 `decides`（可拒絕命令）皆全庫唯一；所有模組的 `domain/`、`ports/`、`application/`、`adapters/`、`presentation/`、`infrastructure/`、`tests/` 維持扁平結構（不可建子目錄）並以 `<module>-` 為檔名前綴。
+3. `consumes` 僅能直接引用提供方的 `ports/<provider>-<name>.ports.ts` 或 `domain/<provider>-<name>.events.ts`（禁止跨模組引用 `*.dtos.ts`）。契約依賴圖必須無環。
 4. `decides` 登錄的 `<slug>` 對應 `application/<module>-<slug>.commands.ts` 與 `domain/<module>-<slug>.policies.ts`（各自至多一份）。登錄不授予資料庫權限，命令執行時須重新驗證資格。
 
 ```js

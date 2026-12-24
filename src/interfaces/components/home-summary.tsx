@@ -1,9 +1,7 @@
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
-import { callWorkspace, formValue } from './workspace-api'
-import { useWorkspace } from '../hooks/use-workspace'
+import type { ReactNode } from 'react'
 
-type HomeSummary = {
+export type HomeSummary = {
   userId: string
   handle: string | null
   unreadNotifications?: number
@@ -14,14 +12,13 @@ type HomeSummary = {
   enterprises: Array<string>
 }
 
-export function HomeBar({ userId }: { userId: string }) {
-  const { data, reload } = useWorkspace<HomeSummary>('home:' + userId, () =>
-    callWorkspace<HomeSummary>({ op: 'home' }),
-  )
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState('')
-
-  if (!data || !Array.isArray(data.organizations)) return null
+export function HomeSummaryBar({
+  data,
+  handleSlot,
+}: {
+  data: HomeSummary
+  handleSlot?: ReactNode
+}) {
   const selfSlug = data.handle ?? data.userId
 
   return (
@@ -44,44 +41,7 @@ export function HomeBar({ userId }: { userId: string }) {
           </Link>
         </div>
       </div>
-      <form
-        className="flex gap-2"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          const next = formValue(e.currentTarget, 'handle')
-          if (!next) return
-          setBusy(true)
-          setNote('')
-          try {
-            const res = await callWorkspace<{ handle: string }>({
-              op: 'claimHandle',
-              handle: next,
-            })
-            setNote('已設定個人代號 @' + res.handle)
-            reload()
-          } catch {
-            setNote('代號已被使用或為系統保留字，請換一個。')
-          } finally {
-            setBusy(false)
-          }
-        }}
-      >
-        <input
-          name="handle"
-          defaultValue={data.handle ?? ''}
-          placeholder="設定個人 @handle（如 alice）"
-          maxLength={39}
-          disabled={busy}
-          className="min-w-0 flex-1 rounded border border-slate-600 bg-slate-900 px-2.5 py-1.5 text-white"
-        />
-        <button
-          disabled={busy}
-          className="rounded bg-white px-3 py-1.5 font-medium text-slate-950 disabled:opacity-50"
-        >
-          {data.handle ? '更新' : '設定'}
-        </button>
-      </form>
-      {note && <p className="text-xs text-amber-300">{note}</p>}
+      {handleSlot}
       <div className="flex flex-wrap gap-1.5 text-xs">
         {data.organizations.map((o) => (
           <Link

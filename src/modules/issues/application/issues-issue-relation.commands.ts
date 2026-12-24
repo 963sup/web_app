@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/application/collaboration-repository-access.ports'
+import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { IssueActivityEvent } from '../domain/issues-issue-activity.events'
 import { issueNumber } from '../domain/issues-issue.aggregates'
 import { createDependency, createSublink } from '../domain/issues-issue-relation.entities'

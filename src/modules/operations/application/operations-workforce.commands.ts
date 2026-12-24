@@ -1,7 +1,7 @@
 import type { WorkAssignment } from '../domain/operations-booking.aggregates'
 import { assignable } from '../domain/operations-worker.aggregates'
 import type { Schedule } from '../domain/operations-schedule.repositories'
-import type { ScheduleInput } from './operations-schedule.ports'
+import type { ScheduleInput } from '../ports/operations-schedule.ports'
 import { engagementId, label, uuid, workerId } from '../domain/operations-resource.value-objects'
 import { period } from '../domain/operations-effective-period.value-objects'
 

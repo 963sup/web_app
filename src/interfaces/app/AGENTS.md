@@ -8,10 +8,11 @@ Application-wide entry points, provider setup, server entry handlers (`entry.ser
 
 - Defer platform SDK startup until needed; wire browser composition via `bootstrap.client.ts` and expose narrow capabilities to views.
 - Keep generated localization in `app/i18n/generated/` and global styling in `app/styles/`.
-- Assemble module `presentation/` views in `src/interfaces/routes/` and pass data/callbacks via props.
+- Keep `app/` strictly to entry/transport/bootstrap helpers (`entry.server.ts`, `identity.server.ts`, `bootstrap.client.ts`, `workspace-api.ts`); place single-module UI views in `src/modules/<module>/presentation/` and generic cross-route shells in `src/interfaces/components/`.
 
 ## Must Not
 
+- Place React business views or stateful feature bars inside `src/interfaces/app/`.
 - Import `src/modules/` or `src/interfaces/routes/` directly from `app/` (`routes-only-modules`, `routes-only-presentation-reach`, `route-direction`).
 - Import internal `composition/server/request.server.ts` or `root.server.ts` directly.
 

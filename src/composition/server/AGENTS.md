@@ -9,7 +9,7 @@ Server-side composition modules (`*.server.ts`) that bind request handlers and w
 - Use `*.server.ts` filenames only; keep `root.server.ts` and `request.server.ts` internal to `composition/server/`.
 - Cache only process-safe provider clients; construct per-request identity, clocks, and transactions fresh on every call.
 - Call `authorizeRequest` only after loading a trusted server-side session snapshot, server clock (`Date.now()`), and owner-supplied policy function.
-- Delegate single-module workspace/command dispatch and view shaping to `src/modules/<module>/adapters/<module>-*.inbound.ts` using registered `application/*.ports.ts` (e.g. `identity/directory.ports`); keep `composition/server/` focused on transaction boundaries, cross-module aggregations, and post-commit event fan-out.
+- Delegate single-module workspace/governance/delivery dispatch and view shaping to `src/modules/<module>/adapters/<module>-*.inbound.ts` using registered `ports/*.ports.ts` (e.g. `identity/directory.ports`); keep `composition/server/` focused on transaction boundaries, cross-module aggregations, and post-commit event fan-out.
 - Expose narrow, public-data-returning operations to `interfaces/` handlers.
 
 ## Must Not

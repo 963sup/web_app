@@ -1,6 +1,6 @@
 import type { Schedule } from '../domain/operations-schedule.repositories'
-import type { AttendanceInput } from './operations-attendance.ports'
-import type { RepositoryAccess } from '../../collaboration/application/collaboration-repository-access.ports'
+import type { AttendanceInput } from '../ports/operations-attendance.ports'
+import type { RepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import { key } from '../domain/operations-resource.value-objects'
 import { fence, point } from '../domain/operations-work-location.aggregates'
 

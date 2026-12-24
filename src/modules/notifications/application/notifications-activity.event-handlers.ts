@@ -1,6 +1,6 @@
-import type { RepositoryAssigneeEligibility } from '../../collaboration/application/collaboration-repository-access.ports'
+import type { RepositoryAssigneeEligibility } from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { DiscussionActivityEvent } from '../../discussions/domain/discussions-discussion-activity.events'
-import type { AccountChannelLookup } from '../../identity/application/identity-channel-binding.ports'
+import type { AccountChannelLookup } from '../../identity/ports/identity-channel-binding.ports'
 import type { IssueActivityEvent } from '../../issues/domain/issues-issue-activity.events'
 import type { OutboxEvent, OutboxWriter } from '../../../platform/execution/outbox.contract'
 import type { RepositoryId } from '../../../shared/kernel/repository-id'

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { AnyRepositoryAccess } from '../../src/modules/collaboration/application/collaboration-repository-access.ports'
+import type { AnyRepositoryAccess } from '../../src/modules/collaboration/ports/collaboration-repository-access.ports'
 import { discussion } from '../../src/modules/discussions/application/discussions-discussion.commands'
 import type { DiscussionActivityEvent } from '../../src/modules/discussions/domain/discussions-discussion-activity.events'
 import type {

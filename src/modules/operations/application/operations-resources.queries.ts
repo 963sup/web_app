@@ -1,4 +1,4 @@
-import type { Resources } from './operations-resources.ports'
+import type { Resources } from '../ports/operations-resources.ports'
 
 export async function resourcePage(
   store: Resources,

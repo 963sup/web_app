@@ -4,7 +4,7 @@ import { claimHandle } from '../domain/identity-account.aggregates'
 import type { Account } from '../domain/identity-account.aggregates'
 import { accountId } from '../domain/identity-account-id.value-objects'
 import type { AccountId } from '../domain/identity-account-id.value-objects'
-import type { OrganizationLookupPort, UserDirectoryPort } from './identity-directory.ports'
+import type { OrganizationLookupPort, UserDirectoryPort } from '../ports/identity-directory.ports'
 
 export type HandleDirectoryStore = {
   load: (id: AccountId) => Promise<Account | null>

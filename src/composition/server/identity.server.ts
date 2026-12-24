@@ -1,18 +1,15 @@
-import { accountId } from '../../modules/identity/domain/identity-account-id.value-objects'
-import { attendance } from '../../modules/operations/application/operations-attendance.commands'
-import { accessQuery } from '../../modules/organization/application/organization-access.queries'
-import { scopeQuery } from '../../modules/enterprise/application/enterprise-scope.queries'
 import { repositoryAccess } from '../../modules/collaboration/application/collaboration-repository.queries'
-import { exchangeAccount } from '../../modules/identity/application/identity-exchange.commands'
+import { scopeQuery } from '../../modules/enterprise/application/enterprise-scope.queries'
 import { currentAccount } from '../../modules/identity/application/identity-current-account.queries'
+import { exchangeAccount } from '../../modules/identity/application/identity-exchange.commands'
+import { accountId } from '../../modules/identity/domain/identity-account-id.value-objects'
 import { externalIdentity } from '../../modules/identity/domain/identity-external-identity.value-objects'
+import type { Action, VerifiedProof } from '../../modules/identity/ports/identity-exchange.ports'
+import { handleOperationsBotAttendance } from '../../modules/operations/adapters/operations-governance.inbound'
+import { accessQuery } from '../../modules/organization/application/organization-access.queries'
 import { digest, issue, recentActor } from '../../platform/session/session.server'
 import { authorizeRequest } from './request.server'
 import { withIdentity } from './root.server'
-import type {
-  Action,
-  VerifiedProof,
-} from '../../modules/identity/application/identity-exchange.ports'
 
 export async function exchange(action: Action, input: VerifiedProof, previous: string | null) {
   const identity = externalIdentity(input.provider, input.issuer, input.subject)
@@ -74,24 +71,13 @@ export async function botAccount(
       )
       if (!command || !active) return active
       const access = accessQuery(organizations)
-      const org = access.scope(command.org)
-      const result = await attendance(
-        schedules(org),
-        access,
-        repositoryAccess(repositories, access, id, scopeQuery(enterprises, access)),
-        org,
+      const repoAccess = repositoryAccess(repositories, access, id, scopeQuery(enterprises, access))
+      return handleOperationsBotAttendance(
+        { schedules, access, repoAccess },
         id,
         command,
         Date.now(),
       )
-      if ('state' in result) return result.state
-      if (result.rows)
-        return (
-          result.rows
-            .map((r) => (r && 'at' in r ? new Date(r.at).toISOString() + ' ' + r.action : ''))
-            .join('\n') || '無紀錄'
-        )
-      return false
     },
   )
 }

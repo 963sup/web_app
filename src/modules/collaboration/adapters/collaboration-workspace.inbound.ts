@@ -1,6 +1,6 @@
-import type { EnterpriseScope } from '../../enterprise/application/enterprise-scope.ports'
-import type { UserDirectoryPort } from '../../identity/application/identity-directory.ports'
-import type { OrganizationAccess } from '../../organization/application/organization-access.ports'
+import type { EnterpriseScope } from '../../enterprise/ports/enterprise-scope.ports'
+import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
+import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 import { repository } from '../application/collaboration-repository.commands'
 
 export type CollaborationWorkspaceInput = {

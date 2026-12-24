@@ -1,5 +1,5 @@
-import type { AnyRepositoryAccess } from '../../collaboration/application/collaboration-repository-access.ports'
-import type { UserDirectoryPort } from '../../identity/application/identity-directory.ports'
+import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
+import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import { notification } from '../application/notifications-notification.commands'
 import type { NotificationInput } from '../application/notifications-notification.commands'
 import { subscription } from '../application/notifications-subscription.commands'

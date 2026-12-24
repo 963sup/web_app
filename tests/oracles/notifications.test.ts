@@ -2,12 +2,12 @@ import { describe, expect, test } from 'vitest'
 import type {
   AnyRepositoryAccess,
   RepositoryAssigneeEligibility,
-} from '../../src/modules/collaboration/application/collaboration-repository-access.ports'
+} from '../../src/modules/collaboration/ports/collaboration-repository-access.ports'
 import type { DiscussionActivityEvent } from '../../src/modules/discussions/domain/discussions-discussion-activity.events'
 import type {
   AccountChannelInfo,
   AccountChannelLookup,
-} from '../../src/modules/identity/application/identity-channel-binding.ports'
+} from '../../src/modules/identity/ports/identity-channel-binding.ports'
 import type { IssueActivityEvent } from '../../src/modules/issues/domain/issues-issue-activity.events'
 import {
   handleDiscussionActivity,

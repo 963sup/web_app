@@ -1,7 +1,7 @@
 import { content, nextVersion } from '../domain/operations-document.aggregates'
 import { documentId, label } from '../domain/operations-resource.value-objects'
-import type { Resources } from './operations-resources.ports'
-import type { ResourceCommand } from './operations-resources-input.ports'
+import type { Resources } from '../ports/operations-resources.ports'
+import type { ResourceCommand } from '../ports/operations-resources-input.ports'
 
 export async function document(
   store: Pick<Resources, 'document' | 'saveDocument' | 'revision' | 'publish'>,

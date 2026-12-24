@@ -1,4 +1,4 @@
-import type { ResourceCommand, ResourceInput } from './operations-resources-input.ports'
+import type { ResourceCommand, ResourceInput } from '../ports/operations-resources-input.ports'
 import { uuid } from '../domain/operations-resource.value-objects'
 
 export function resourceCommand(raw: ResourceInput): ResourceCommand {

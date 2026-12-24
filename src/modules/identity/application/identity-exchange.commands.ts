@@ -2,7 +2,7 @@ import { accountId } from '../domain/identity-account-id.value-objects'
 import { access, bind, register } from '../domain/identity-account.aggregates'
 import type { AccountRepository } from '../domain/identity-account.repositories'
 import type { Identity } from '../domain/identity-external-identity.value-objects'
-import type { Action } from './identity-exchange.ports'
+import type { Action } from '../ports/identity-exchange.ports'
 
 export async function exchangeAccount(
   repo: AccountRepository,

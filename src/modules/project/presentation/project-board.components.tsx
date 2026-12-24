@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
-export type ProjectFieldView = {
+type ProjectFieldView = {
   id: string
   name: string
   kind: 'text' | 'number' | 'date' | 'single_select' | 'iteration'

@@ -30,7 +30,7 @@ export type IssueDetailView = {
   canComment: boolean
 }
 
-export type RelationItem = {
+type RelationItem = {
   issueId: string
   redacted: boolean
   title: string

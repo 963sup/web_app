@@ -1,8 +1,8 @@
 import { capacity, seatCount } from '../domain/operations-license.aggregates'
 import { period } from '../domain/operations-effective-period.value-objects'
 import { label, licenseId, uuid } from '../domain/operations-resource.value-objects'
-import type { Resources } from './operations-resources.ports'
-import type { ResourceCommand } from './operations-resources-input.ports'
+import type { Resources } from '../ports/operations-resources.ports'
+import type { ResourceCommand } from '../ports/operations-resources-input.ports'
 
 export async function license(
   store: Pick<Resources, 'license' | 'saveLicense'>,

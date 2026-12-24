@@ -78,7 +78,7 @@ export function boundaries(registry = contexts) {
       dependencyTypesNot: ['type-only'],
     }),
     rule('client-composition', '^src/composition/client/', {
-      path: '^src/(?:composition/server/|modules/[^/]+/(?!application/[^/]+[.]dtos[.]ts$)|infrastructure/.*[.]server[.])',
+      path: '^src/(?:composition/server/|modules/[^/]+/(?!ports/[^/]+[.]ports[.]ts$|application/[^/]+[.]dtos[.]ts$)|infrastructure/.*[.]server[.])',
     }),
     rule('server-composition', '^src/composition/server/', {
       path: '^src/(?:composition/client/|infrastructure/.*[.]client[.])',
@@ -108,7 +108,7 @@ export function boundaries(registry = contexts) {
     ),
     rule(
       'contract-owner',
-      '^src/modules/([^/]+)/(?:application/[^/]+[.](?:ports|dtos)[.]ts$|domain/[^/]+[.]events[.]ts$)',
+      '^src/modules/([^/]+)/(?:ports/[^/]+[.]ports[.]ts$|application/[^/]+[.]dtos[.]ts$|domain/[^/]+[.]events[.]ts$)',
       { path: '^src/modules/(?!$1/)' },
     ),
     rule('presentation-only', '^src/interfaces/(?:components|hooks)/', {
@@ -134,7 +134,7 @@ export function boundaries(registry = contexts) {
       path: '^src/modules/(?!$1/)',
     }),
     rule('private-context', '^src/modules/([^/]+)/', {
-      path: '^src/modules/(?!$1/)[^/]+/(?!application/[^/]+[.]ports[.]ts$|domain/[^/]+[.]events[.]ts$)',
+      path: '^src/modules/(?!$1/)[^/]+/(?!ports/[^/]+[.]ports[.]ts$|domain/[^/]+[.]events[.]ts$)',
     }),
     rule('domain-value-objects', '^src/modules/[^/]+/domain/.*[.]value-objects[.]ts$', {
       path: '^src/modules/[^/]+/domain/.*[.](?:aggregates|entities|policies|specifications|services|factories|repositories|events)[.]ts$',

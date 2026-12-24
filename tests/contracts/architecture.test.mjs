@@ -136,7 +136,7 @@ await test('paths and ownership fail closed', () => {
     'src/modules/orders/application/orders-summary.dtos.ts',
     'src/modules/orders/application/orders-summary.mappers.ts',
     'src/modules/orders/application/orders-checkout.services.ts',
-    'src/modules/orders/application/orders-store.ports.ts',
+    'src/modules/orders/ports/orders-store.ports.ts',
     'src/modules/orders/application/orders-input.validators.ts',
     'src/modules/orders/adapters/orders-form.inbound.ts',
     'src/modules/orders/adapters/orders-store.outbound.ts',
@@ -243,7 +243,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
   const domainEvent = 'modules/orders/domain/orders-placed.events'
   const domainPolicy = 'modules/orders/domain/orders-place.policies'
   const command = 'modules/orders/application/orders-place.commands'
-  const port = 'modules/orders/application/orders-store.ports'
+  const port = 'modules/orders/ports/orders-store.ports'
   const inboundAdapter = 'modules/orders/adapters/orders-form.inbound'
   const adapter = 'modules/orders/adapters/orders-store.outbound'
   const uiComp = 'modules/orders/presentation/orders-card.components'
@@ -255,7 +255,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
   const uiHookBad = 'modules/orders/presentation/orders-bad.hooks'
   const moduleDi = 'modules/orders/infrastructure/orders-store.di'
   const moduleTest = 'modules/orders/tests/orders-order.unit.test'
-  const contract = 'modules/catalog/application/catalog-item.ports'
+  const contract = 'modules/catalog/ports/catalog-item.ports'
   const reverse = 'modules/orders/application/orders-order.dtos'
   const target = 'modules/catalog/domain/catalog-item.entities'
   const context = 'platform/request/context.contract'
@@ -351,7 +351,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [command, 'modules/catalog/application/catalog-item.dtos', 'private-context'],
     [contract, reverse, 'context-catalog'],
     [command, contract, null],
-    [command, 'modules/catalog/application/catalog-other.ports', 'context-orders'],
+    [command, 'modules/catalog/ports/catalog-other.ports', 'context-orders'],
     [command, 'modules/catalog/domain/catalog-price-changed.events', null],
     ['interfaces/components/button', 'interfaces/routes/details', 'presentation-only'],
     ['interfaces/routes/index', port, 'interfaces-boundary'],
@@ -467,16 +467,16 @@ await test('the CI entry rejects raw services and accepts a clean boundary', (t)
       'export const validateUsage = modules => policy.validateUsage(modules,contexts)',
     ].join('\n'),
   )
-  for (const dir of ['orders/application', 'catalog/application', 'catalog/domain'])
+  for (const dir of ['orders/application', 'catalog/ports', 'catalog/domain'])
     mkdirSync(join(cwd, 'src/modules', dir), { recursive: true })
-  writeFileSync(join(cwd, 'src/modules/catalog/application/catalog-item.ports.ts'), 'export {}')
+  writeFileSync(join(cwd, 'src/modules/catalog/ports/catalog-item.ports.ts'), 'export {}')
   writeFileSync(
     join(cwd, 'src/modules/catalog/domain/catalog-price-changed.events.ts'),
     'export {}',
   )
   writeFileSync(
     join(cwd, 'src/modules/orders/application/orders-place.commands.ts'),
-    "import '../../catalog/application/catalog-item.ports'; import '../../catalog/domain/catalog-price-changed.events'",
+    "import '../../catalog/ports/catalog-item.ports'; import '../../catalog/domain/catalog-price-changed.events'",
   )
   const check = () =>
     spawnSync(process.execPath, ['scripts/check-structure.mjs'], {
@@ -660,7 +660,7 @@ await test('Identity eligibility drives a membership command through a public co
     'export default ' + JSON.stringify({ ...config, forbidden: boundaries(map) }),
   )
   put(
-    'src/modules/identity/application/identity-eligible.ports.ts',
+    'src/modules/identity/ports/identity-eligible.ports.ts',
     'export type Eligible = (id:string)=>boolean',
   )
   put(
@@ -670,7 +670,7 @@ await test('Identity eligibility drives a membership command through a public co
   put(
     'src/modules/organization/application/organization-join.commands.ts',
     [
-      "import type {Eligible} from '../../identity/application/identity-eligible.ports.ts'",
+      "import type {Eligible} from '../../identity/ports/identity-eligible.ports.ts'",
       'export function join(id:string,eligible:Eligible,members:Set<string>){',
       'if(!eligible(id))return false',
       'members.add(id);return true}',
@@ -701,7 +701,7 @@ await test('Identity eligibility drives a membership command through a public co
   assert.deepEqual([...members], ['active'])
   put(
     'src/modules/organization/application/organization-bridge.dtos.ts',
-    "export type {Eligible} from '../../identity/application/identity-eligible.ports.ts'",
+    "export type {Eligible} from '../../identity/ports/identity-eligible.ports.ts'",
   )
   const invalid = graph()
   assert.ok(invalid.stdout, invalid.stderr)
@@ -728,8 +728,8 @@ await test('Collaboration consumes public Organization and Enterprise queries', 
   const rule = boundaries().find((r) => r.name === 'context-collaboration')
   assert.ok(rule)
   const allowedTarget = new RegExp(rule.to.pathNot)
-  assert.match('src/modules/organization/application/organization-access.ports.ts', allowedTarget)
-  assert.match('src/modules/enterprise/application/enterprise-scope.ports.ts', allowedTarget)
+  assert.match('src/modules/organization/ports/organization-access.ports.ts', allowedTarget)
+  assert.match('src/modules/enterprise/ports/enterprise-scope.ports.ts', allowedTarget)
   assert.doesNotMatch(
     'src/modules/enterprise/application/enterprise-scope.queries.ts',
     allowedTarget,
@@ -737,7 +737,7 @@ await test('Collaboration consumes public Organization and Enterprise queries', 
   const enterprise = new RegExp(
     boundaries().find((r) => r.name === 'context-enterprise').to.pathNot,
   )
-  assert.match('src/modules/organization/application/organization-access.ports.ts', enterprise)
+  assert.match('src/modules/organization/ports/organization-access.ports.ts', enterprise)
   assert.doesNotMatch('src/modules/organization/domain/organization-team.aggregates.ts', enterprise)
   assert.doesNotMatch(
     'src/modules/collaboration/domain/collaboration-repository.aggregates.ts',
@@ -747,7 +747,7 @@ await test('Collaboration consumes public Organization and Enterprise queries', 
     'organization/domain/organization-team.aggregates.ts',
     'organization/application/organization-access.queries.ts',
     'identity/domain/identity-account.aggregates.ts',
-    'organization/application/organization-unregistered.ports.ts',
+    'organization/ports/organization-unregistered.ports.ts',
   ]) {
     assert.doesNotMatch('src/modules/' + path, allowedTarget)
   }
@@ -758,26 +758,27 @@ await test('Operations reads only registered access contracts', () => {
     boundaries().find((r) => r.name === 'context-operations').to.pathNot,
   )
   assert.match(
-    'src/modules/collaboration/application/collaboration-repository-access.ports.ts',
+    'src/modules/collaboration/ports/collaboration-repository-access.ports.ts',
     accessPaths,
   )
-  assert.match('src/modules/organization/application/organization-access.ports.ts', accessPaths)
+  assert.match('src/modules/organization/ports/organization-access.ports.ts', accessPaths)
   assert.doesNotMatch(
     'src/modules/collaboration/application/collaboration-repository.queries.ts',
     accessPaths,
   )
-  assert.doesNotMatch('src/modules/enterprise/application/enterprise-scope.ports.ts', accessPaths)
+  assert.doesNotMatch('src/modules/enterprise/ports/enterprise-scope.ports.ts', accessPaths)
 })
 
-await test('domain, application, adapters and presentation stay flat even for registered facts', () => {
+await test('domain, ports, application, adapters and presentation stay flat even for registered facts', () => {
+  assert.equal(allowed('src/modules/operations/application/operations-resources.ports.ts'), false)
   for (const [layer, file] of [
     ['domain', 'operations-budget.aggregates.ts'],
     ['domain', 'operations-money.value-objects.ts'],
     ['domain', 'operations-budget.policies.ts'],
+    ['ports', 'operations-resources.ports.ts'],
     ['application', 'operations-budget.commands.ts'],
     ['application', 'operations-resources.queries.ts'],
     ['application', 'operations-resources.services.ts'],
-    ['application', 'operations-resources.ports.ts'],
     ['adapters', 'operations-resources.outbound.ts'],
     ['presentation', 'operations-budget.components.tsx'],
     ['presentation', 'operations-budget.hooks.ts'],

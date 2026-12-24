@@ -8,7 +8,7 @@ import {
   revision as restoreRevision,
 } from './operations-resources-mapper.outbound'
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
-import type { Resources } from '../application/operations-resources.ports'
+import type { Resources } from '../ports/operations-resources.ports'
 
 export function resources(db: Database, tx: Transaction, org: string): Resources {
   const root = db.collection('operations').doc(org)

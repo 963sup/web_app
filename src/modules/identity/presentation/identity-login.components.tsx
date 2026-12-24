@@ -19,8 +19,8 @@ const clientErrors = {
 }
 
 export type LoginProvider = keyof typeof labels
-export type LoginErrorCode = keyof typeof clientErrors
-export type LoginProofResult =
+type LoginErrorCode = keyof typeof clientErrors
+type LoginProofResult =
   | { status: 'proof'; credential: string }
   | { status: 'redirect' }
   | { status: 'error'; code: LoginErrorCode }
