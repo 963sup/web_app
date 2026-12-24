@@ -16,10 +16,13 @@ export async function handleCollaborationGovernance(
     enterpriseScope: EnterpriseScope
     eligible: Parameters<typeof repository>[4]
     directory: UserDirectoryPort
+    organizationTeams: (org: string) => Promise<Array<string>>
+    enterpriseTeams: (org: string) => Promise<Array<string>>
   },
   actor: string,
   input: RepositoryInput,
 ) {
+  if (input.action === 'grantChoices') return repositoryGrantChoices(deps, actor, input)
   const target =
     input.action === 'grant' || input.action === 'revoke'
       ? await resolveOptionalHandle(deps.directory, input.target)
@@ -32,4 +35,33 @@ export async function handleCollaborationGovernance(
     deps.eligible,
     deps.enterpriseScope,
   )
+}
+
+export async function repositoryGrantChoices(
+  deps: {
+    repositories: Parameters<typeof repository>[0]
+    access: OrganizationAccess
+    enterpriseScope: EnterpriseScope
+    eligible: Parameters<typeof repository>[4]
+    directory: UserDirectoryPort
+    organizationTeams: (org: string) => Promise<Array<string>>
+    enterpriseTeams: (org: string) => Promise<Array<string>>
+  },
+  actor: string,
+  input: RepositoryInput,
+) {
+  await repository(
+    deps.repositories,
+    deps.access,
+    actor,
+    { ...input, action: 'access' },
+    deps.eligible,
+    deps.enterpriseScope,
+  )
+  if (input.kind !== 'organization') return { teams: [], enterpriseTeams: [] }
+  const org = deps.access.scope(input.ownerId ?? '')
+  return {
+    teams: await deps.organizationTeams(org),
+    enterpriseTeams: await deps.enterpriseTeams(org),
+  }
 }

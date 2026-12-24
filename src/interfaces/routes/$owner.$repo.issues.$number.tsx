@@ -18,6 +18,11 @@ function IssueDetailPage() {
     `issue:${owner}:${repo}:${number}`,
     () => callWorkspace<IssueDetailView>({ op: 'issue', owner, repo, action: 'view', number }),
   )
+  const issueOptions = useWorkspace<{
+    items: Array<{ number: number; title: string; labels: Array<string> }>
+  }>(`issue-options:${owner}:${repo}`, () =>
+    callWorkspace({ op: 'issue', owner, repo, action: 'list' }),
+  )
   const relations = useWorkspace<IssueRelationView>(`rel:${owner}:${repo}:${number}`, () =>
     callWorkspace<IssueRelationView>({ op: 'issueRelation', owner, repo, action: 'view', number }),
   )
@@ -59,6 +64,7 @@ function IssueDetailPage() {
       repo={repo}
       data={data}
       relations={relations.data}
+      issueOptions={issueOptions.data?.items ?? []}
       milestones={milestones.data?.milestones ?? []}
       subscriptionSlot={
         <NotificationSubscriptionButton
@@ -81,6 +87,7 @@ function IssueDetailPage() {
       onMutate={async (payload, op = 'issue') => {
         await callWorkspace({ op, owner, repo, number, ...payload })
         reload()
+        issueOptions.reload()
         if (op === 'issueRelation') relations.reload()
       }}
     />

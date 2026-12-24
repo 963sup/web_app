@@ -1,3 +1,4 @@
+import { IssueLabels } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
@@ -59,6 +60,7 @@ export function IssuesList({
   onCreateMilestone: (payload: { title: string; dueOn: number | null }) => Promise<void>
   onToggleMilestoneState: (number: number, nextState: 'open' | 'closed') => Promise<void>
 }) {
+  const [creating, setCreating] = useState(false)
   const [filter, setFilter] = useState<'all' | 'open' | 'closed'>('open')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
@@ -69,6 +71,11 @@ export function IssuesList({
   return (
     <div className="grid gap-4">
       {data.canWrite && (
+        <Button type="button" onClick={() => setCreating((value) => !value)}>
+          {creating ? '取消新增' : '新增議題'}
+        </Button>
+      )}
+      {data.canWrite && creating && (
         <form
           className="grid gap-2 rounded-xl border border-border bg-card p-4"
           onSubmit={async (e) => {
@@ -85,6 +92,7 @@ export function IssuesList({
                 milestoneNumber: rawMilestone ? Number(rawMilestone) : null,
               })
               form.reset()
+              setCreating(false)
               setNote(`已建立 #${res.number}`)
             } catch {
               setNote('建立議題失敗，請檢查標題與權限。')
@@ -107,11 +115,7 @@ export function IssuesList({
             className="rounded border border-border bg-background px-3 py-1.5 text-sm"
           />
           <div className="flex flex-wrap gap-2">
-            <Input
-              name="labels"
-              placeholder="標籤（以逗號分隔，如 bug, governance）"
-              className="min-w-44 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
-            />
+            <IssueLabels options={data.items.flatMap((item) => item.labels)} />
             {openMilestones.length > 0 && (
               <NativeSelect
                 name="milestoneNumber"

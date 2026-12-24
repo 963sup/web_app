@@ -1,3 +1,4 @@
+import { repositoryGrantChoices } from './collaboration-governance.inbound'
 import type { EnterpriseScope } from '../../enterprise/ports/enterprise-scope.ports'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
@@ -20,6 +21,8 @@ export async function handleCollaborationWorkspace(
     enterpriseScope: EnterpriseScope
     eligible: Parameters<typeof repository>[4]
     directory: UserDirectoryPort
+    organizationTeams: (org: string) => Promise<Array<string>>
+    enterpriseTeams: (org: string) => Promise<Array<string>>
   },
   actor: string,
   input: CollaborationWorkspaceInput,
@@ -79,6 +82,14 @@ export async function handleCollaborationWorkspace(
       affiliated: detail.affiliated,
       visibility: detail.visibility,
       grants,
+      grantChoices:
+        detail.permission === 'admin'
+          ? await repositoryGrantChoices(deps, actor, {
+              kind: resolved.kind,
+              ownerId: resolved.targetId,
+              name: input.repo,
+            })
+          : { teams: [], enterpriseTeams: [] },
       canWrite: detail.permission === 'write' || detail.permission === 'admin',
       canAdmin: detail.permission === 'admin',
     }

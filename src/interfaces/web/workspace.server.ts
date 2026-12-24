@@ -335,7 +335,19 @@ export async function workspace(token: string, payload: unknown) {
 
       if (op === 'repo' || op === 'repoAction') {
         return handleCollaborationWorkspace(
-          { repositories, access, enterpriseScope, eligible, directory },
+          {
+            repositories,
+            access,
+            enterpriseScope,
+            eligible,
+            directory,
+            organizationTeams: async (org) =>
+              (await organizations.teams(org).all()).map((team) => team.team),
+            enterpriseTeams: async (org) => {
+              const link = await enterprises.link(org)
+              return link?.active ? enterprises.teams(link.enterprise) : []
+            },
+          },
           actor,
           { ...input, op },
         )

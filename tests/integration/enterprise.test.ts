@@ -111,6 +111,8 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     await expect(repo(b.token, 'visibility', 'private')).rejects.toThrow()
     await expect(ent(b.token, 'createTeam')).rejects.toThrow()
     await ent(a.token, 'createTeam')
+    await expect(repo(a.token, 'grantChoices')).resolves.toMatchObject({ enterpriseTeams: ['ops'] })
+    await expect(repo(b.token, 'grantChoices')).rejects.toThrow('Denied')
     await expect(ent(a.token, 'teamCandidates', other)).resolves.toEqual([
       { user: b.userId, label: b.userId },
     ])

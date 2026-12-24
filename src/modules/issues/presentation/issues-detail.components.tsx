@@ -1,3 +1,4 @@
+import { IssueLabels } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
@@ -77,6 +78,7 @@ export function IssuesDetail({
   data,
   relations,
   milestones,
+  issueOptions,
   subscriptionSlot,
   onMutate,
 }: {
@@ -85,9 +87,11 @@ export function IssuesDetail({
   data: IssueDetailView
   relations: IssueRelationView | null
   milestones: ReadonlyArray<IssueMilestoneOption>
+  issueOptions: ReadonlyArray<{ number: number; title: string; labels: Array<string> }>
   subscriptionSlot?: ReactNode
   onMutate: (payload: Record<string, unknown>, op?: string) => Promise<void>
 }) {
+  const [relationScope, setRelationScope] = useState('local')
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
   const [note, setNote] = useState('')
@@ -288,11 +292,9 @@ export function IssuesDetail({
             className="rounded border border-border bg-background px-3 py-1.5 text-sm"
           />
           <div className="flex flex-wrap gap-2">
-            <Input
-              name="labels"
-              defaultValue={current.labels.join(', ')}
-              placeholder="標籤（以逗號分隔）"
-              className="min-w-44 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
+            <IssueLabels
+              options={issueOptions.flatMap((item) => item.labels)}
+              initial={current.labels}
             />
             <Button
               type="submit"
@@ -402,11 +404,39 @@ export function IssuesDetail({
                 form.reset()
               }}
             >
-              <Input
-                name="target"
-                placeholder="#編號 或 owner/repo#編號"
-                className="min-w-40 flex-1 rounded border border-border bg-background px-2 py-1 text-xs"
-              />
+              <NativeSelect
+                aria-label="議題範圍"
+                value={relationScope}
+                onChange={(event) => setRelationScope(event.target.value)}
+              >
+                <NativeSelectOption value="local">目前儲存庫</NativeSelectOption>
+                <NativeSelectOption value="external">其他儲存庫</NativeSelectOption>
+              </NativeSelect>
+              {relationScope === 'local' ? (
+                <NativeSelect
+                  name="target"
+                  required
+                  defaultValue=""
+                  aria-label="選擇議題"
+                  className="w-full"
+                >
+                  <NativeSelectOption value="">選擇議題</NativeSelectOption>
+                  {issueOptions
+                    .filter((item) => item.number !== current.number)
+                    .map((item) => (
+                      <NativeSelectOption key={item.number} value={item.number}>
+                        #{item.number} {item.title}
+                      </NativeSelectOption>
+                    ))}
+                </NativeSelect>
+              ) : (
+                <Input
+                  name="target"
+                  required
+                  placeholder="owner/repo#編號"
+                  className="min-w-0 flex-1"
+                />
+              )}
               <NativeSelect
                 name="relAction"
                 defaultValue="addSubIssue"

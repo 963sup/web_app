@@ -12,6 +12,7 @@ export type RepoDetailView = {
   permission: 'read' | 'write' | 'admin'
   visibility: 'internal' | 'private'
   affiliated: boolean
+  grantChoices: { teams: Array<string>; enterpriseTeams: Array<string> }
   grants: Array<{ type: string; target: string; label: string; level: string }>
   canWrite: boolean
   canAdmin: boolean
@@ -34,6 +35,7 @@ export function CollaborationRepositoryOverview({
   data: RepoDetailView
   onMutate: (payload: Record<string, string | number | undefined>) => Promise<void>
 }) {
+  const [grantType, setGrantType] = useState('grant')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
 
@@ -149,6 +151,8 @@ export function CollaborationRepositoryOverview({
           >
             <NativeSelect
               name="grantType"
+              value={grantType}
+              onChange={(event) => setGrantType(event.target.value)}
               className="rounded border border-border bg-background px-2 py-1.5 text-sm"
             >
               <NativeSelectOption value="grant">個人（@handle 或 UUID）</NativeSelectOption>
@@ -159,12 +163,34 @@ export function CollaborationRepositoryOverview({
                 <NativeSelectOption value="enterpriseTeam">企業團隊</NativeSelectOption>
               )}
             </NativeSelect>
-            <Input
-              name="target"
-              required
-              placeholder="@handle / UUID / 團隊 slug"
-              className="min-w-44 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
-            />
+            {grantType === 'grant' ? (
+              <Input
+                key="person"
+                name="target"
+                required
+                placeholder="協作者 @handle"
+                className="min-w-0 flex-1"
+              />
+            ) : (
+              <NativeSelect
+                key={grantType}
+                name="target"
+                required
+                defaultValue=""
+                aria-label="選擇授權團隊"
+                className="w-full"
+              >
+                <NativeSelectOption value="">選擇團隊</NativeSelectOption>
+                {(grantType === 'team'
+                  ? data.grantChoices.teams
+                  : data.grantChoices.enterpriseTeams
+                ).map((team) => (
+                  <NativeSelectOption key={team} value={team}>
+                    {team}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            )}
             <NativeSelect
               name="level"
               className="rounded border border-border bg-background px-2 py-1.5 text-sm"

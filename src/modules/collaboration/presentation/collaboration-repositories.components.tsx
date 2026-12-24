@@ -44,6 +44,11 @@ export function Repositories({ org, user, owner, post }: Props) {
   const entries = view && view.mode !== 'detail' ? view.entries : []
   const detail = view?.mode === 'detail' ? view.detail : null
   const grants = view?.mode === 'detail' ? view.grants : []
+  const [grantType, setGrantType] = useState('grant')
+  const [grantChoices, setGrantChoices] = useState<{
+    teams: Array<string>
+    enterpriseTeams: Array<string>
+  }>({ teams: [], enterpriseTeams: [] })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const scope = org ? 'organization:' + org : 'personal:' + user
@@ -63,6 +68,12 @@ export function Repositories({ org, user, owner, post }: Props) {
         result.permission === 'admin'
           ? ((await post({ ...base, action: 'access' })) as Array<Grant>)
           : []
+      setGrantType('grant')
+      setGrantChoices(
+        result.permission === 'admin'
+          ? ((await post({ ...base, action: 'grantChoices' })) as typeof grantChoices)
+          : { teams: [], enterpriseTeams: [] },
+      )
       setView({ mode: 'detail', detail: result, grants: rights })
     } catch {
       setView(null)
@@ -165,16 +176,42 @@ export function Repositories({ org, user, owner, post }: Props) {
                   })
                 }}
               >
-                <NativeSelect name="action" aria-label="授權對象" className="bg-muted p-2">
+                <NativeSelect
+                  name="action"
+                  value={grantType}
+                  onChange={(event) => setGrantType(event.target.value)}
+                  aria-label="授權對象"
+                  className="bg-muted p-2"
+                >
                   {detail.affiliated && (
-                    <NativeSelectOption value="enterpriseTeam">企業團隊代號</NativeSelectOption>
+                    <NativeSelectOption value="enterpriseTeam">企業團隊</NativeSelectOption>
                   )}
-                  <NativeSelectOption value="grant">帳號 ID（可授權組織外人員）</NativeSelectOption>
+                  <NativeSelectOption value="grant">個人（可授權組織外人員）</NativeSelectOption>
                   {detail.owner.startsWith('organization:') && (
-                    <NativeSelectOption value="team">同組織團隊代號</NativeSelectOption>
+                    <NativeSelectOption value="team">同組織團隊</NativeSelectOption>
                   )}
                 </NativeSelect>
-                <Input name="target" required placeholder="帳號 ID 或團隊代號" />
+                {grantType === 'grant' ? (
+                  <Input key="person" name="target" required placeholder="協作者 @handle" />
+                ) : (
+                  <NativeSelect
+                    key={grantType}
+                    name="target"
+                    required
+                    defaultValue=""
+                    aria-label="選擇授權團隊"
+                    className="w-full"
+                  >
+                    <NativeSelectOption value="">選擇團隊</NativeSelectOption>
+                    {(grantType === 'team' ? grantChoices.teams : grantChoices.enterpriseTeams).map(
+                      (team) => (
+                        <NativeSelectOption key={team} value={team}>
+                          {team}
+                        </NativeSelectOption>
+                      ),
+                    )}
+                  </NativeSelect>
+                )}
                 <NativeSelect name="level" aria-label="權限" className="bg-muted p-2">
                   <NativeSelectOption value="read">讀取</NativeSelectOption>
                   <NativeSelectOption value="write">寫入</NativeSelectOption>
