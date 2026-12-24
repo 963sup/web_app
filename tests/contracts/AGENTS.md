@@ -1,7 +1,21 @@
-# contracts
+# Tests: Contracts (`tests/contracts`)
 
-Test consumer-visible contracts with *.test.ts or *.test.tsx. The architecture.test.mjs Node suite runs separately under pnpm check:architecture. Use isolated fixtures and verify both exit statuses.
+## Role
 
-matrix.test.mjs exercises every layer pair using the real dependency-cruiser CLI.
-Keep the positive and negative controls independent of the rule compiler. Include a representative
-source and target for each new layer. Mutations belong in isolated fixtures only.
+Consumer-visible contract tests (`*.test.ts`, `*.test.tsx`) plus Node-run architecture governance suites (`architecture.test.mjs`, `matrix.test.mjs`).
+
+## Rules
+
+- Keep `architecture.test.mjs` and `matrix.test.mjs` runnable under `node --test` via `pnpm check:architecture`.
+- Run fixture mutations in isolated temporary directories and verify both exit statuses (pass and fail) plus `ARCHITECTURE.md` drift detection.
+- In `matrix.test.mjs`, test every layer pair through the real `depcruise` CLI with independent positive/negative controls and include a representative source/target for any new layer.
+
+## Must Not
+
+- Derive positive/negative matrix expectations from the rule compiler itself (keep expectations independent).
+- Mutate repository files directly during test runs.
+
+## Verification
+
+- `pnpm check:architecture`
+- `pnpm test`

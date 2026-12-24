@@ -1,4 +1,21 @@
-# Authorization
+# Platform: Authorization (`src/platform/authorization`)
 
-Enforce a decision supplied by the owning use case. Require an authenticated principal and explicit approval.
-Never infer permission from a session, role string or UI projection. Recheck mutable facts within the write transaction.
+## Role
+
+Provider-neutral authorization gate (`gate.server.ts`) that enforces an owner-supplied decision against an authenticated `RequestContext`.
+
+## Rules
+
+- Require an authenticated principal and explicit boolean `true` approval from the owning context's `decide` callback.
+- Return `null` on denial and propagate unexpected exceptions from `decide`.
+- Recheck mutable authorization facts inside the owning context's write transaction; request-time gating never replaces write-time checks.
+
+## Must Not
+
+- Infer permissions from session fields, role strings, or UI projections.
+- Import `contexts/`, `platform/session/`, or `infrastructure/`.
+
+## Verification
+
+- `tests/unit/platform.test.ts`
+- Run `pnpm test` and `pnpm check:architecture`

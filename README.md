@@ -1,10 +1,14 @@
 # web_app
 
-這個 TanStack Start 開發基座保留 LINE、Telegram、Firebase、shadcn、TanStack、Vitest 與 ast-grep。預裝 SDK 尚未連接正式服務。
+基於 TanStack Start 的模組化單體開發基座，整合 LINE、Telegram、Firebase、shadcn/ui、TanStack、Vitest、Playwright 與 ast-grep。預裝 SDK 預設不連接正式服務。
 
-## 初次使用
+> **AI Agent 與開發者導覽**：操作規範見 [`AGENTS.md`](AGENTS.md)，系統架構與八大業務邊界見 [`ARCHITECTURE.md`](ARCHITECTURE.md)，機器執行的路徑與相依白名單見 [`architecture.config.mjs`](architecture.config.mjs)。
 
-準備 Node.js 26.15.0。Firebase 模擬器另需 JDK 25。
+## 環境需求與初次使用
+
+- **Node.js**：`26.15.0`（見 `.node-version` 與 `package.json`）
+- **pnpm**：`12.29.0`
+- **JDK**：`25`（僅執行 Firebase 本機模擬器時需要）
 
 ```sh
 npm install -g pnpm@12.29.0
@@ -13,150 +17,106 @@ pnpm check
 pnpm dev
 ```
 
-依終端顯示的網址開啟首頁。可用 TANSTACK_DEVTOOLS=1 pnpm dev 開啟開發工具。首次建置產生路由與多語系檔案，請先建置再單獨執行型別檢查或單元測試。
+- 依終端顯示網址開啟首頁；需要開發工具時執行 `TANSTACK_DEVTOOLS=1 pnpm dev`。
+- 首次建置會產生 `src/routeTree.gen.ts` 與 `src/interfaces/app/i18n/generated/*`；請先建置再單獨執行型別檢查或單元測試，且切勿手動編輯生成檔案。
 
-## 驗證
+## 常用驗證指令
 
-- pnpm check 依序執行建置、型別、Lint、格式、相依邊界及 Vitest。
-- pnpm exec playwright install --with-deps chromium 後執行 pnpm test:e2e。
-- pnpm dev:firebase 啟動 demo-web-app，限本機使用。Auth 19099、Firestore 18080、Storage 19199、UI 14000。規則預設拒絕所有用戶端讀寫。
-- pnpm analyze:knip 納入 pnpm check。knip.json 逐項列出預留套件與間接載入的工具，新增依賴仍需通過檢查。
-- pnpm check:oracles 以隔離工作區執行 TanStack Oracle 規則。ESLint 的 TypeScript 解析器要求低於 6.1，因此只在此工具內使用 TypeScript 6。應用型別檢查維持 TypeScript 7。
-- skills-lock.json 管理六項本地技能。TanStack 套件透過 pnpm-workspace.yaml 另外提供技能。
+| 指令 | 用途 |
+| --- | --- |
+| `pnpm check` | 依序執行 `build`、`typecheck`、`lint`、`format:check`、`check:architecture`、`test`、`analyze:knip` |
+| `pnpm check:architecture` | 檢查路徑白名單、相依邊界、文件同步、Oracle ESLint 與 `tests/contracts/*.test.mjs` |
+| `pnpm check:dependencies` | 核對目錄、實際匯入、使用情況與 `ARCHITECTURE.md` 生成區 |
+| `pnpm architecture:sync` | 審查跨區變更後更新 `ARCHITECTURE.md` 的原始碼方向圖與相依矩陣 |
+| `pnpm check:oracles` | 於隔離工作區 `tooling/oracle-lint` 執行 TanStack Oracle ESLint（因 ESLint TS 解析器需求，僅該工具內使用 TypeScript 6；應用程式維持 TypeScript 7） |
+| `pnpm test` | 執行 Vitest 單元、一般契約與 Oracle 測試 |
+| `pnpm firebase:exec 'pnpm test:integration'` | 啟動本機模擬器執行整合測試 |
+| `pnpm test:e2e` | 執行 Playwright 端對端測試（首次需先執行 `pnpm exec playwright install --with-deps chromium`） |
+| `pnpm dev:firebase` | 啟動本機 `demo-web-app` 模擬器（Auth `19099`、Firestore `18080`、Storage `19199`、UI `14000`；規則預設拒絕所有用戶端讀寫） |
+| `pnpm analyze:knip` | 檢查未使用檔案與依賴（已納入 `pnpm check`；`knip.json` 逐項列管預留套件與間接載入工具） |
 
-## 伺服器基礎設施
+- `skills-lock.json` 管理 6 項本地技能；TanStack 套件另透過 `pnpm-workspace.yaml` 提供技能。
 
-參閱 [架構與責任](ARCHITECTURE.md)。首頁無需設定 Firebase。
-使用 JDK 25，先停止同一組連接埠上的模擬器，再執行以下任一指令。
+## 伺服器基礎設施與模擬器
+
+首頁匿名瀏覽無需設定 Firebase。需本機驗證 Firestore / Auth 時，先確認 JDK 25 已就緒且同組連接埠未殘留模擬器，再執行：
 
 ```sh
 pnpm firebase:exec 'pnpm test:integration'
 pnpm firebase:exec 'pnpm dev'
 ```
 
-腳本設定 WEB_APP_ENV=local 和 WEB_APP_FIREBASE_PROJECT=demo-web-app。
-Firebase CLI 將模擬器位址傳給子程序。單獨啟動 dev:firebase 時，其他終端需自行設定上述值及
-FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:19099、FIRESTORE_EMULATOR_HOST=127.0.0.1:18080。
+- 腳本自動設定 `WEB_APP_ENV=local` 與 `WEB_APP_FIREBASE_PROJECT=demo-web-app`，並由 Firebase CLI 傳入模擬器位址。
+- 若單獨執行 `pnpm dev:firebase`，其他終端需自行設定上述兩個變數及 `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:19099`、`FIRESTORE_EMULATOR_HOST=127.0.0.1:18080`。
+- 雲端部署時將 `WEB_APP_ENV` 設為 `preview` 或 `production`，以 `WEB_APP_FIREBASE_PROJECT` 指向獨立 Firebase 專案，由執行環境提供 Application Default Credentials，且**不得**設定模擬器位址。部署前請核對專案與服務身分的對應關係。
 
-部署時分別設定 WEB_APP_ENV 為 preview 或 production，以 WEB_APP_FIREBASE_PROJECT
-指向各自獨立的 Firebase 專案。由執行環境提供 Application Default Credentials。
-雲端不得設定模擬器位址。部署前由營運者核對專案與服務身分的對應關係。
+## 架構與相依治理
 
-## 架構與擴充
+- 新增或修改任何模組前，先讀 [`ARCHITECTURE.md`](ARCHITECTURE.md) 與目標目錄的 `AGENTS.md`。
+- [`architecture.config.mjs`](architecture.config.mjs) 統一管理合法路徑、8 個已啟用 Context 的所有權與跨區相依。
+- 套件已安裝不代表所有區域可匯入；新服務須明確宣告技術區與執行環境，新增業務時 `domain/` 與 `application/` 維持扁平。
 
-先讀 [六區責任與目錄樹](ARCHITECTURE.md) 和目標目錄的 AGENTS.md。
-[架構設定](architecture.config.mjs) 管理合法位置、業務所有權和跨區相依。
-執行 `pnpm check:architecture` 檢查邊界，執行 `pnpm test` 驗證請求與授權行為。
+## 登入與入口設定
 
-登入、本人查詢與綁定由 Identity 和 Platform 共同處理。
-租戶隔離及共用執行機制只保留規範。新增業務時先實作第一條用例，domain 與 application 維持扁平。
+請使用獨立的測試或正式專案。所有機密僅置於伺服器環境；所有 `VITE_` 變數皆為公開建置設定。
 
-## 相依治理
-
-- `pnpm check:dependencies` 核對目錄、實際匯入、使用情況和架構文件的生成區。
-- `pnpm architecture:sync` 在檢視跨區變更後更新 ARCHITECTURE.md 的原始碼方向圖與矩陣。
-- `pnpm check:architecture` 另執行語法規則、獨立反例、矩陣和變異測試。提交前執行 `pnpm check`。
-
-套件已安裝不代表所有區域可以匯入。新服務需明確指定其技術區與執行環境。
-
-## 登入設定
-
-請使用獨立的測試或正式專案。機密只放在伺服器部署環境。所有 VITE_ 變數皆為公開建置設定。
-
-| 入口 | 設定 |
+| 入口 | 環境變數與必要設定 |
 | --- | --- |
-| 共用 | WEB_APP_ORIGIN 設為完整 HTTPS origin，不含尾斜線。配置 WEB_APP_ENV、WEB_APP_FIREBASE_PROJECT，非 WIF 環境使用 Admin 預設憑證 |
-| Vercel 正式環境 | WEB_APP_WIF_PROJECT_NUMBER 設為 Google Cloud 專案編號。Firebase Auth 與 Firestore 共用 WIF，服務帳號除 Firestore 權限外須有 firebaseauth.users.get，以檢查撤銷與帳號停用 |
-| Google | 啟用 Firebase Google 登入並授權網域。VITE_FIREBASE_API_KEY、VITE_FIREBASE_AUTH_DOMAIN、VITE_FIREBASE_PROJECT 必須對應同一專案 |
-| LINE | VITE_LIFF_ID、WEB_APP_LINE_CHANNEL_ID，啟用 openid。Bot 與登入 Channel 必須在同一 LINE Provider |
-| Telegram | WEB_APP_TELEGRAM_BOT_TOKEN，從官方 Mini App 啟動並保留 tgWebAppData |
-| LINE Bot | POST /api/hooks/line，使用 WEB_APP_LINE_CHANNEL_SECRET、WEB_APP_LINE_DESTINATION、WEB_APP_LINE_ACCESS_TOKEN |
-| Telegram Bot | POST /api/hooks/telegram，設定 webhook secret_token 與 WEB_APP_TELEGRAM_WEBHOOK_SECRET 一致 |
+| 共用 | `WEB_APP_ORIGIN`（完整 HTTPS origin，不含尾斜線）、`WEB_APP_ENV`、`WEB_APP_FIREBASE_PROJECT`；非 WIF 環境使用 Admin 預設憑證 |
+| Vercel 正式環境 | `WEB_APP_WIF_PROJECT_NUMBER`（Google Cloud 專案編號）；服務帳號除 Firestore 權限外，須具 `firebaseauth.users.get` 以檢查撤銷與停用 |
+| Google | 啟用 Firebase Google 登入並授權網域；`VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_AUTH_DOMAIN`、`VITE_FIREBASE_PROJECT` 須對應同一專案 |
+| LINE | `VITE_LIFF_ID`、`WEB_APP_LINE_CHANNEL_ID`（啟用 `openid`）；Bot 與登入 Channel 須屬同一 LINE Provider |
+| Telegram | `WEB_APP_TELEGRAM_BOT_TOKEN`，由官方 Mini App 啟動並保留 `tgWebAppData` |
+| LINE Bot | Webhook `POST /api/hooks/line`，設定 `WEB_APP_LINE_CHANNEL_SECRET`、`WEB_APP_LINE_DESTINATION`、`WEB_APP_LINE_ACCESS_TOKEN` |
+| Telegram Bot | Webhook `POST /api/hooks/telegram`，設定 `secret_token` 與 `WEB_APP_TELEGRAM_WEBHOOK_SECRET` 一致 |
 
-首頁首次註冊請勾選同意建立帳號。已綁定者直接登入。切換裝置時，在未登入的新入口選「跨裝置綁定」取得碼，
-再到剛登入的原帳號選同一功能貼上本人取得的碼。請勿代輸他人的碼。完成後重新開啟新入口取得新證明登入。
-Bot 在私人對話使用 /me。登入端點 POST /api/identity 僅接受指定來源的 JSON。
-外部證明採五分鐘時效並拒絕重送，逾時請重新驗證。Session 有效七天，登出僅撤銷本裝置。
-供應商撤銷在重新交換時檢查，應用程式帳號停權在每次受保護操作檢查。
+- 首次註冊請於首頁勾選同意建立帳號；已綁定者直接登入。
+- 跨裝置綁定：於未登入的新入口選「跨裝置綁定」取得短效碼，再到剛登入（5 分鐘內）的原帳號貼上本人取得的碼（切勿代輸他人碼）；完成後重新開啟新入口以新證明登入。
+- `POST /api/identity` 僅接受指定來源的 JSON。外部證明 5 分鐘有效且拒絕重送；Session 有效 7 天，登出僅撤銷本裝置；停權於每次受保護操作重驗。
+- 請在 Firestore 為 `sessions`、`links`、`proofs` 的 `expiresAt` 啟用 TTL 清理（存取判定不依賴背景清除時機）。正式上線前需逐一實測 Google 彈窗、LIFF、Telegram WebView 與雙平台 Bot。
 
-在 Firestore 為 sessions、links、proofs 的 expiresAt 設定 TTL 清除過期文件。存取判定不依賴背景清除時間。
-測試使用 demo-web-app，正式環境需逐一驗證 Google 彈窗、LIFF、Telegram WebView 與兩個 Bot 私訊。
+## 功能導覽
 
-## 帳號與組織
+### 帳號、組織與團隊
 
-登入後在「我的組織」輸入代號與名稱，建立者自動成為 Owner。
-代號限 1 至 39 個英數字元與中間單一連字號，不分大小寫，建立後固定。
-選擇組織，貼上另一位已註冊使用者的帳號 ID。對方在「收到的邀請」接受或拒絕。
-邀請有效七天，Owner 可在「已送出邀請」撤銷。邀請只出現在應用程式內。
-「登入紀錄」顯示有效工作階段與登入時間，可個別或全部登出。
-解除綁定需在登入後五分鐘內完成，成功後需用剩餘方式重新登入。
-停權與恢復僅提供伺服器操作 changeStatus，沒有公開管理端點。唯一 Owner 停權前應先安排其他 Owner。
+- **組織**：於「我的組織」輸入代號（1–39 英數字與中間單一連字號，不分大小寫，建立後不可改）與名稱，建立者自動為 Owner。
+- **成員與邀請**：Owner 貼上已註冊帳號 ID 發送應用內邀請（有效 7 天，可於「已送出邀請」撤銷）；受邀者於「收到的邀請」接受或拒絕。
+- **帳號安全**：「登入紀錄」可單筆或全部登出；解除綁定須於登入後 5 分鐘內完成且不可移除最後登入方式；停權／恢復僅限伺服器操作 `changeStatus`（唯一 Owner 停權前請先指派其他 Owner）。
+- **組織團隊**：於選定組織按「組織團隊」按需載入。Owner 可建立頂層／子團隊、調整父節點及任免維護者；維護者僅能增減本團隊一般成員。僅無子團隊與直接成員的團隊可刪除；移出組織同步清除該組織所有直接團隊資格。
 
-## 組織團隊
+### 儲存庫與企業協作
 
-登入後從「我的組織」選擇組織，再按「組織團隊」。只有主動開啟時才載入團隊清單。
-Owner 可以建立頂層團隊，選定一支團隊後可建立子團隊或調整父團隊。
-按「重新整理團隊」回到頂層。代號沿用組織代號格式，在各組織內唯一。
-只能刪除沒有子團隊和直接成員的團隊。
+- **儲存庫**：個人本人或組織 Owner 可建立（名稱 1–100 英數字、`.`、`_`、`-`，不分大小寫，不可為 `.` 或 `..`）。新儲存庫預設私人；個人儲存庫僅限私人。
+- **授權**：支援直接授權帳號 ID 或同組織團隊（讀取／寫入，重複送出即更新）；多來源合併取最高權限。直接分享給非組織成員即為外部協作者，不授予組織資格。
+- **企業與跨組織**：企業建立者為唯一企業 Owner（企業與企業團隊代號為 1–39 英數字與中間單一連字號）。組織 Owner 申請歸屬、企業 Owner 核准；任一方 Owner 可取消或解除。
+- **企業內部與跨組織授權**：組織 Owner 可開放儲存庫為 `Internal`（同企業組織成員讀取）或授權企業團隊讀取／寫入。解除歸屬後重新加入須重設 `Internal`、企業團隊資格與相關授權。
 
-先邀請對方加入組織，再以帳號 ID 加入團隊。Owner 可任免直接成員為維護者。
-維護者只能增減本團隊的一般成員。團隊列表標示本人資格，選定團隊後列出直接成員。
-若顯示「繼承成員」，需在所屬子團隊調整直接資格。移出組織會清除該組織的所有直接團隊資格。
+### 議題、討論與規劃專案
 
-## 私人儲存庫
+- **議題（Issues）**：於儲存庫頁（`/$owner/$repo/issues`）建立、檢視、留言、編輯與開關議題（`#1, #2, #3` 單調遞增不重用）。具儲存庫讀權可檢視與留言；建立、編輯與變更狀態需寫入或管理權。
+- **討論（Discussions）**：於儲存庫頁（`/$owner/$repo/discussions`）發起討論與回覆，支援 `general`、`qna`、`ideas`、`announcements` 四分類、鎖定討論與 Q&A 最佳解答。公告分類與鎖定管理需寫入或管理權。
+- **規劃專案（Projects）**：於個人（`/users/$owner/projects/$number`）或組織（`/orgs/$org/projects/$number`）管理編號專案，追蹤草稿項目或關聯儲存庫議題（`todo` / `in_progress` / `done`）。關聯議題採雙重授權，無權讀取來源儲存庫者僅見遮罩項目，避免私人議題外洩。
 
-登入後按「個人儲存庫」，或從「我的組織」選定組織後按該組織的儲存庫按鈕。
-個人本人或組織 Owner 可建立儲存庫。名稱為 1 至 100 個英數字、點、底線或連字號，
-不分大小寫，不能是單點或雙點。相同名稱可分屬不同擁有者。
+### Bot 私訊與群組指令
 
-在儲存庫內輸入已註冊帳號 ID，或選擇同組織團隊代號，再選讀取或寫入。
-送出即生效，對同一對象再送出會更新等級。寫入可修改儲存庫說明，無法管理授權。
-直接分享給非組織成員即建立外部協作關係，不會授予組織或團隊資格。
-「直接分享給我」顯示直接授權等級，進入儲存庫後顯示所有來源合併的有效權限。
-透過團隊取得的儲存庫可在所屬組織內找到。撤銷單一來源不會移除其他有效來源。
+Bot 權限一律依發言者已綁定的個人帳號即時驗證。於 LINE 或 Telegram 輸入 `指令` 查看完整列表：
 
-## 企業與跨組織協作
+- **1:1 私訊**：
+  - 帳號：`註冊 [代號]`、`/me`
+  - 議題：`owner/repo#編號`、`issues owner/repo`、`開單 owner/repo 標題`、`留言 / 結案 / 重開 owner/repo#編號`
+  - 討論：`討論清單 owner/repo`、`討論 owner/repo#編號`、`發起討論 owner/repo 標題`、`回覆 owner/repo#編號 內容`
+  - 專案：`專案 owner#編號 加入 owner/repo#編號`、`專案 owner#編號 草稿 標題`
+  - 出勤：`目前狀態 / 出勤 / 休息 / 結束休息 / 取消移動 <組織代號>`（需定位的操作請改用 Mini App）
+- **群組聊天室（需 `@Bot`）**：
+  - 槽位綁定：`綁定 owner/repo | owner#P | orgs/組織 | orgs/組織/teams/團隊 | enterprises/企業 | enterprises/企業/teams/團隊`、`綁定`（查看）、`解除綁定 [repo|project|team|org|enterprise|全部]`
+  - 綁定儲存庫／專案後，可省略前綴直接操作議題、討論與專案；註冊、個人狀態、出勤與非公開詳情一律限制於 1:1 私訊。
 
-從「我的企業」建立企業，或由組織 Owner 輸入企業與組織代號申請歸屬。
-企業建立者是唯一企業 Owner。企業與團隊代號使用 1 至 39 個英數字及中間單一連字號。
-企業 Owner 開啟該企業核准申請。任一方 Owner 可取消申請或解除歸屬。
-企業 Owner 選擇企業團隊，指定有效來源組織與帳號 ID 加入成員，也可逐人移除。
+### 營運資源、出勤與預算／文件／授權
 
-組織 Owner 在所屬儲存庫按「開放企業內部讀取」並確認，或直接授權企業團隊讀取或寫入。
-在「我的企業」選擇已關聯組織，再開啟該組織的儲存庫清單。Internal 僅提供讀取。
-改為私人會取消企業範圍的預設讀取，仍保留個別來源的明確授權。
-解除歸屬後重新加入必須重新設定 Internal、企業團隊資格和受影響的企業團隊授權。
+於擁有的組織展開「營運資源」（須先建立同組織儲存庫），所有有效期間皆採半開區間 `[開始, 結束)`，伺服器以毫秒時間戳記驗證：
 
-## 營運資源
-
-登入後在「我的組織」選取擁有的組織，展開「營運資源」。先建立同組織的儲存庫。
-
-- 登記設備後用設備編號配置。時段可相接，不可重疊。開始前可取消，使用中可提前解除。
-- 登記人員可暫不填帳號。以人員 ID 建立工作關係，再用工作關係 ID 指派至儲存庫。
-  可從清單取得各 ID。工作關係結束前需先處理尚未到期的指派。
-- 時間以裝置當地時間輸入，伺服器採毫秒時間戳記，結束時刻不計入期間。
-- 使用組織代號查詢「我的工作指派」。有儲存庫讀取權時可另查「儲存庫資源摘要」。
-  人員清單、設備與完整歷史限組織 Owner。個人及跨組織配置未開放。
-
-### 出勤與地點
-
-組織 Owner 登記工作地點（預設半徑 100 公尺），選取地點並配置到儲存庫。
-Web、LINE MINI App、Telegram Mini App 共用「出勤與地點」。查目前狀態，
-輸入「營運資源 → 我的工作指派」的 ID，再查地點並選取。移動填目的地指派與地點。
-簽到、簽退、開始移動、抵達需要 HTTPS 或 localhost 的定位許可，精度至多
-50 公尺，取樣至多 60 秒。定位由裝置提供，不保證本人在場。無背景追蹤。
-LINE、Telegram 私訊輸入「目前狀態 studio」「出勤 studio」「休息 studio」
-「結束休息 studio」「取消移動 studio」，以實際組織代號替換 studio。
-需要定位的操作請開啟 Mini App。群組不回傳出勤資料。
-
-### 預算、文件與授權
-
-在「營運資源」切換資源操作。管理預算與授權前，先選取自己擁有的組織。
-清單提供後續操作需要的 ID。有效期間包含開始時間，不含結束時間。
-
-- 建立預算時輸入正整數，TWD 用元，USD 用美分。以相同幣別配置到可寫的組織儲存庫。
-  從「預算配置紀錄」取得配置 ID，解除所有配置後才能關閉。餘額不代表已付款金額。
-- 文件限組織儲存庫，文字上限 8,000 個 UTF-16 單位。讀取時空白版號表示最新。
-  發布請填目前版本號，若版本已變動請先讀取最新版。封存後仍可讀取歷史版本。
-- 登記 1 至 100 席的授權，輸入有效組織成員的帳號 ID 指派或撤銷。
-  成員以「我的使用權」查詢本人資格。終止後不可再指派。
+- **設備與人員排程**：登記設備與人員（人員可暫不綁定帳號），建立工作關係並配置至儲存庫；設備時段可相接不可重疊。組織成員可查「我的工作指派」，具儲存庫讀權可查「儲存庫資源摘要」（不含個資）；完整名冊與歷史限組織 Owner。
+- **出勤與地點**：組織 Owner 登記工作地點（預設半徑 100 公尺）並配置至儲存庫。Web、LINE MINI App、Telegram Mini App 共用「出勤與地點」；簽到、簽退、開始移動、抵達需 HTTPS 或 `localhost` 定位許可（精度 `<= 50m`、取樣 `<= 60s`），無背景追蹤，歷史紀錄與聊天回覆不暴露座標。
+- **預算（Finance）**：以正整數建立（TWD 元／USD 美分），同幣別配置至可寫組織儲存庫；解除全部配置後才可關閉。
+- **文件（Information）**：限組織儲存庫，正文上限 8,000 UTF-16 單位；讀取空白版號為最新，發布須帶目前版號以防覆寫衝突；封存後仍可讀取歷史版本。
+- **授權（Intangible）**：登記 1–100 席授權，指派或撤銷有效組織成員（離開再加入不復活）；成員透過「我的使用權」查詢資格；終止後不可再指派。

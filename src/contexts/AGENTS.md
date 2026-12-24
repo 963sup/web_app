@@ -1,27 +1,27 @@
-# Business contexts
+# Business Contexts (`src/contexts`)
 
-Register purpose, owned facts and direct dependencies before adding the first use case.
-Document vocabulary and invariants with the decision that owns them. Test each rejected transition.
-Keep domain decisions pure. Application orchestrates ports. Publish only stable contracts across boundaries.
-Keep persistence mappings in outbound adapters. Never write another context's collections.
+## Role
 
-Ask who may reject a transition. Record that owner's command in decides and facts in owns.
-Keep domain and application flat. Put each file directly in its layer. Name it for the business concept and role.
-Declare each consumed provider operation in consumes. Use a command for a requested change,
-a query for authoritative facts, a projection for display, an integration event for an accepted fact.
-Check freshness inside sensitive transactions. Specify replay and failure behavior for async delivery.
-Keep translation at the consumer boundary. Never re-export a provider's private model.
+Bounded business domains that own authoritative facts (`owns`), policy decisions (`decides`), aggregates, use cases, public contracts, and outbound persistence adapters.
 
-Every activated context must include AGENTS.md with its vocabulary, rejected transitions,
-data ownership, public interactions and verification entry points. Instantiate only layers used
-by the first vertical slice. Do not create a second repository interface for the same operation.
+## Rules
 
-Keep published contracts local to their owner. Translate consumed contracts inside the use case or adapter rather than forwarding another owner's types through a public barrel.
+- Register `purpose`, `owns`, `decides`, and `consumes` in `architecture.config.mjs` before adding a context's first use case.
+- Keep `domain/` and `application/` flat (no subdirectories); name each file by business concept and role suffix (`*.aggregate.ts`, `*.vo.ts`, `*.command.ts`, `*.query.ts`, `*.policy.ts`, etc.).
+- Register each decision slug once in `decides`; its `application/<slug>.command.ts` and `domain/<slug>.policy.ts` may each exist at most once.
+- Declare every cross-context dependency in `consumes` using `*.query`, `*.command`, `*.projection`, or `*.integration-event` contracts, and translate foreign types at the consumer boundary.
+- Keep `domain/` pure; `application/` orchestrates ports and rechecks mutable authorization/freshness facts inside write transactions; `adapters/outbound/` owns persistence mapping and snapshot validation.
+- Every activated context must include `AGENTS.md` with sections: `Registry`, `Data Ownership`, `Vocabulary & Invariants`, `Rejected Transitions`, and `Verification`.
+- Instantiate only layers required by the vertical slice; test each rejected transition and boundary threshold against independent expected outcomes.
 
-Register each decision once in decides. Its command and policy use that exact slug and may
-each occur once in their respective layers. For refund-order, define canRefundOrder
-in refund-order.policy.ts only. Return its result to other consumers through projections.
-Test the threshold and both adjacent values against independent expected outcomes.
+## Must Not
 
-Application and adapters may consume platform contract types. Keep domain, public contracts
-and ports independent of platform. The owner decides access and rechecks mutable facts on writes.
+- Import `platform/` from `domain/`, `contracts/`, or `ports/` (only `application/` and `adapters/` may `import type` from `platform/*/*.contract.ts`).
+- Read or write another context's Firestore collections directly.
+- Re-export another context's private model or forward external contracts through a context's own `contracts/` barrel.
+- Create duplicate repository interfaces for the same operation.
+
+## Verification
+
+- `pnpm check:architecture`
+- `pnpm test` and `pnpm firebase:exec 'pnpm test:integration'`

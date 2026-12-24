@@ -1,14 +1,23 @@
-# Composition
+# Composition (`src/composition`)
 
-Assemble concrete providers and adapters here. Construct services lazily and keep request state out of singletons.
-Return narrow operations to handlers. Never serialize service instances into route data.
+## Role
 
-Keep raw root services internal. Bind consumer ports to provider operations here.
-Expose narrow server functions to handlers and map results to public projections.
+Environment-specific wiring layer (`server/` and `client/`) that lazily constructs providers, binds adapters to ports, and exposes narrow operations to `interfaces/`.
 
-Export named function declarations for operations. Do not re-export bindings or return a client,
-service container or raw SDK result. Map the result to the public contract inside the operation.
+## Rules
 
-Use named static imports. Access getServices through an immediate client method call only.
-Do not retain a getter reference, extract clients or pass them through closures. Map results
-to explicit data before returning. Preserve the getter's binding when reviewing aliases.
+- Construct services lazily and keep all per-request state out of process-level singletons.
+- Export named static function declarations (`export async function ...`) for narrow operations, using named static imports only.
+- Access `getServices()` strictly through an immediate client method call (e.g. `getServices().db.runTransaction(...)`) and map results to explicit public projections inside the operation.
+- Keep raw root services internal to `src/composition/server/root.server.ts`.
+
+## Must Not
+
+- Re-export bindings, use default exports, or retain/pass `getServices` getters or extracted SDK clients through variables or closures.
+- Return raw service instances, SDK results, or unmapped internal records to handlers or route loaders.
+- Use dynamic imports or mix `client/` and `server/` runtime boundaries.
+
+## Verification
+
+- `pnpm check:architecture` (includes Oracle ESLint `getServices` binding checks)
+- `pnpm firebase:exec 'pnpm test:integration'`

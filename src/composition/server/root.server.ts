@@ -1,4 +1,5 @@
-import { projectStore } from '../../contexts/projects/adapters/outbound/project.repository'
+import { projectStore } from '../../contexts/project/adapters/outbound/project.repository'
+import { discussionStore } from '../../contexts/discussions/adapters/outbound/discussion.repository'
 import { issueStore } from '../../contexts/issues/adapters/outbound/issue.repository'
 import { resources } from '../../contexts/operations/adapters/outbound/resources.repository'
 import { scheduleStore } from '../../contexts/operations/adapters/outbound/schedule.repository'
@@ -6,6 +7,7 @@ import { groups } from '../../contexts/enterprise/adapters/outbound/enterprise.r
 import { catalog } from '../../contexts/collaboration/adapters/outbound/catalog.repository'
 import { registry } from '../../contexts/organization/adapters/outbound/organization.repository'
 import { accounts } from '../../contexts/identity/adapters/outbound/account.repository'
+import { botStore } from '../../infrastructure/firebase/bot.server'
 import { sequences } from '../../infrastructure/firebase/sequence.server'
 import { sessions } from '../../infrastructure/firebase/session.server'
 import { readConfig } from '../../infrastructure/config/env.server'
@@ -40,6 +42,8 @@ export async function withIdentity<T>(
     issues: ReturnType<typeof issueStore>,
     projects: ReturnType<typeof projectStore>,
     sequence: ReturnType<typeof sequences>,
+    bots: ReturnType<typeof botStore>,
+    discussions: ReturnType<typeof discussionStore>,
   ) => Promise<T>,
 ) {
   const db = getServices().firestore
@@ -54,6 +58,8 @@ export async function withIdentity<T>(
       issueStore(db, tx),
       projectStore(db, tx),
       sequences(db, tx),
+      botStore(db, tx),
+      discussionStore(db, tx),
     ),
   )
 }

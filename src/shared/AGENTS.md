@@ -1,7 +1,21 @@
-# Shared
+# Shared (`src/shared`)
 
-Keep primitives and agreed kernel concepts pure and independent of providers.
-Require multiple consumers with identical meaning before extracting code. Leave business policies with their owner.
+## Role
 
-Identify two independent direct consumers and verify identical semantics and reasons to change.
-Move a single-owner abstraction back to its owner. Shared-to-shared imports do not establish demand.
+Pure, provider-independent values (`primitives/`) and agreed cross-context domain concepts (`kernel/`).
+
+## Rules
+
+- Extract a file into `src/shared/` only when `>= 2` independent direct consumers share identical semantics and reasons to change (multiple files in the same context or same technical area count as 1 consumer).
+- Keep business policies with their owning context; move any single-owner abstraction back to its owner.
+- Ensure every dependency stays strictly inside `src/shared/`.
+
+## Must Not
+
+- Import from `contexts/`, `platform/`, `infrastructure/`, `composition/`, `interfaces/`, or external packages.
+- Rely on shared-to-shared imports to satisfy the two-consumer rule.
+
+## Verification
+
+- `pnpm check:architecture` (enforces two-consumer rule via `validateUsage`)
+- `pnpm test`

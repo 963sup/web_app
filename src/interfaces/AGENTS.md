@@ -1,12 +1,25 @@
-# Interfaces
+# Interfaces (`src/interfaces`)
 
-Keep TanStack file routes flat. Delegate business decisions to use cases through server handlers.
-Keep browser imports free of server modules. Follow components.json aliases for shadcn.
-Verify visible behavior with Playwright. Do not eagerly initialize unrelated platform SDKs.
+## Role
 
-Use server handlers and narrow composed operations. Render projections including allowed actions.
-Validate form input for feedback. Recheck permissions, prices and transitions in the owning use case.
-Reuse a responsive feature across platforms. Compose sibling features in routes.
-Keep URL state in Router, remote data in Query, drafts in Form and local interaction in React.
-Use Store only for shared transient state. Introduce DB only for a real local collection.
-Never mirror server data in multiple stores. Keep components and hooks free of feature dependencies.
+Transport and UI boundary (`routes/`, `app/`, `features/`, `components/`, `hooks/`) that parses inputs, invokes composed server operations, and renders projections across Web, LINE MINI App, and Telegram Mini App.
+
+## Rules
+
+- Keep TanStack file routes flat under `routes/`; compose sibling features in routes rather than linking features directly.
+- Delegate all business decisions and authorization to server use cases through narrow composed operations; render allowed actions from returned projections.
+- Validate form inputs for immediate user feedback, while rechecking permissions, pricing, and state transitions in the owning server use case.
+- Place state in its canonical home: URL state in TanStack Router, remote data in TanStack Query, drafts in Form, local interaction in React state, shared transient UI state in Store, and DB only for real local collections.
+- Reuse responsive features across platforms and initialize platform SDKs lazily only where needed.
+- Follow `components.json` aliases for shadcn/ui components.
+
+## Must Not
+
+- Import server-only modules (`*.server.ts`) or Admin SDKs into browser bundles (directly or transitively).
+- Mirror server data across multiple client stores or derive authoritative role permissions in UI code.
+- Introduce feature dependencies into `app/`, `components/`, or `hooks/`.
+
+## Verification
+
+- `pnpm check:architecture`
+- `pnpm test:e2e`

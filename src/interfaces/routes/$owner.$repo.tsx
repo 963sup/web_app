@@ -34,6 +34,22 @@ function RepoLayout() {
           >
             Issues
           </Link>
+          <Link
+            to="/$owner/$repo/discussions"
+            params={{ owner, repo }}
+            activeProps={{ className: 'rounded bg-slate-800 px-3 py-1.5 font-medium text-white' }}
+            inactiveProps={{ className: 'rounded px-3 py-1.5 text-slate-400 hover:text-white' }}
+          >
+            Discussions
+          </Link>
+          <Link
+            to="/$owner/$repo/projects"
+            params={{ owner, repo }}
+            activeProps={{ className: 'rounded bg-slate-800 px-3 py-1.5 font-medium text-white' }}
+            inactiveProps={{ className: 'rounded px-3 py-1.5 text-slate-400 hover:text-white' }}
+          >
+            Projects
+          </Link>
         </nav>
       </div>
       <Outlet />

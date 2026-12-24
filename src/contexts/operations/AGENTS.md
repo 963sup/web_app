@@ -1,22 +1,41 @@
-# Operations
+# Context: Operations (`src/contexts/operations`)
 
-Keep the five resource categories in the vocabulary. Use flat domain and application files
-with their existing business names and role suffixes. Do not add category prefixes.
+## Registry
 
-Own organization workers, engagements, assignments, assets and allocations.
-Read current organization and repository authority through registered queries in the same transaction.
-A worker need not have a login. Assignment never grants access. Only owners manage resources.
-Keep names and links out of repository summaries. Reject overlapping physical allocations,
-out-of-term assignments and replay with different intent. Preserve closed records.
-Run operations oracles and emulator integration tests before changing transitions.
+- **Purpose**: Govern workforce, physical assets, budgets, documents and license seats
+- **Owns**: `worker`, `engagement`, `assignment`, `asset`, `allocation`, `work-location`, `attendance`, `movement`, `workforce`, `physical`, `finance`, `budget`, `information`, `document`, `intangible`, `license`
+- **Decides**: `schedule`, `attendance`, `workforce`, `physical`, `work-location`, `budget`, `document`, `license`
+- **Consumes**: `organization/access.query`, `collaboration/repository-access.query`
+- **Publishes**: none
 
-Operations also owns work locations, attendance and movement. Owner controls locations.
-Only the linked worker changes duty. Use the same transaction for duty, immutable changes
-and replay receipts. Never project coordinates in history or chat. Keep exit possible
-with the entry fence after assignment expiry. Run attendance oracles, integration and E2E.
+## Data Ownership
 
-Finance owns budgets and funding, Information owns documents and immutable revisions,
-Intangible owns licenses and membership-bound seats. Use resource ports within the same
-request transaction. Never trust client permissions or expose account rosters in lists.
-Preserve the observed document head, integer currency units and seat bounds under races.
-Run tests/oracles/resources.test.ts, tests/integration/resources.test.ts and operations E2E.
+All collections live under `operations/{org}/`:
+- **Workforce & Physical**: `workers`, `terms` (engagements), `links`, `assets`, `bookings`, `calendars/{scope}/entries`
+- **Locations & Attendance**: `places`, `sites`, `duty`, `changes`, `receipts`
+- **Finance / Information / Intangible**: `budgets`, `funding`, `documents`, `revisions`, `licenses`, `resourceChanges`
+
+## Vocabulary & Invariants
+
+- Keep all five resource categories (`Workforce`, `Physical`, `Finance`, `Information`, `Intangible`) in vocabulary, while keeping `domain/` and `application/` files flat with existing business names and role suffixes (no category prefixes or subdirectories).
+- Read live organization and repository authority through registered queries inside the same Firestore transaction; preserve stable `RepositoryId` across catalog writes.
+- A `Worker` need not have a login account; work assignments never grant repository access. Only organization owners manage resource configurations; repository summaries omit worker names and account links.
+- Half-open intervals `[start, end)` in epoch milliseconds govern schedules, licenses, and allocations; cancellations/early ends remove calendar index entries while preserving historical records.
+- Attendance uses the organization worker as consistency boundary, committing `duty`, immutable `changes`, and replay `receipts` in one transaction. Exit remains possible using the entry geofence snapshot even after assignment expiry. Coordinates are never projected in history or chat replies.
+- Finance uses integer minor units (TWD yuan / USD cents); Information enforces optimistic head version matching with immutable revisions (body `<= 8000` UTF-16 units); Intangible caps licenses at 1–100 membership-revision-bound seats and prunes stale seats before writes.
+- Resource writes deduplicate replays by `(org, actor, requestUuid)`: identical intent returns the original ID; conflicting intent fails closed.
+
+## Rejected Transitions
+
+- Overlapping physical asset allocations, out-of-term work assignments, or non-owner resource management.
+- Replay requests carrying the same idempotency key with different intent.
+- Modifying/closing a budget with active funding, publishing a document against a stale head revision, or exceeding license seat bounds.
+- Allowing non-linked accounts to mutate another worker's attendance duty, or leaking GPS coordinates into history/chat projections.
+- Trusting client permissions or exposing member/worker rosters in public repository summaries.
+
+## Verification
+
+- `tests/oracles/operations.test.ts`, `tests/oracles/attendance.test.ts`, `tests/oracles/resources.test.ts`
+- `tests/integration/operations.test.ts`, `tests/integration/attendance.test.ts`, `tests/integration/resources.test.ts`
+- `tests/e2e/operations.spec.ts`, `tests/e2e/attendance.spec.ts`
+- Run `pnpm test`, `pnpm firebase:exec 'pnpm test:integration'`, and `pnpm test:e2e`

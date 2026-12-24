@@ -1,50 +1,84 @@
-# web_app
+# web_app — AI Agent Guide
 
-Use the pinned Node and pnpm versions in package.json. Install with pnpm install --frozen-lockfile.
-Run pnpm check before submitting changes and pnpm test:e2e for browser behavior.
-Keep domain and application files directly under their context layer, without subdirectories.
-Keep routes in src/interfaces/routes. Keep domain logic independent of UI and infrastructure.
-Use the demo-web-app emulators for local Firebase work. Never commit credentials or emulator data.
-Regenerate route and message outputs through the build. Do not edit generated files.
+Primary operating manual for AI agents working in this repository. Keep all changes consistent with `architecture.config.mjs` (machine-enforced source of truth) and `ARCHITECTURE.md` (system design & boundaries).
 
-Read ARCHITECTURE.md before changing boundaries. Add contexts only for real business decisions.
-Keep provider clients in infrastructure and assemble them lazily in src/composition/server/root.server.ts.
-Never import Admin SDKs from routes or pass server services to browser code.
-Use public contracts across contexts. Add a failing example for each new boundary or invariant.
-For config, Firebase, or composition changes run pnpm firebase:exec 'pnpm test:integration'.
-Keep emulator ports aligned with firebase.json. Never log credentials, tokens, user data or raw SDK errors.
+## Source of Truth
 
-Use architecture.config.mjs as the source of truth for paths, registered ownership and layer targets.
-Read the applicable nested AGENTS.md. For policy changes update both accepted and rejected examples
-in tests/contracts/architecture.test.mjs and run pnpm check:architecture before the full check.
+| Artifact | Purpose | Edit Rule |
+| --- | --- | --- |
+| `architecture.config.mjs` | Legal file paths, layer grants, context ownership (`owns`/`decides`/`consumes`), platform/infrastructure registries | Edit only when adding/changing registered boundaries; update tests together |
+| `ARCHITECTURE.md` | Six-area model, flowcharts, trust boundaries, all 8 context contracts & transactions, generated dependency matrix | Never hand-edit between `<!-- architecture:begin -->` and `<!-- architecture:end -->`; run `pnpm architecture:sync` |
+| `**/AGENTS.md` (50 scoped files) | Local rules, invariants, rejected transitions, and test entry points per directory | Always read the target directory's `AGENTS.md` before editing files inside it |
+| `package.json` | Pinned toolchain (`node 26.15.0`, `pnpm 12.29.0`) and canonical verification commands | Install with `pnpm install --frozen-lockfile` |
+| `src/routeTree.gen.ts`, `src/interfaces/app/i18n/generated/*` | Build-generated route tree and Paraglide i18n outputs | Never edit by hand; regenerate via build or `pnpm i18n:compile` |
 
-## Default change workflow
+## Commands
 
-1. Identify the user action, the facts it changes and who can reject it. Find that owner's existing
-   use case, callers and tests before creating files. For a display change try a projection first.
-2. Reuse operations across Web, LINE and Telegram. Add a port only for a real external capability.
-   Prefer the existing provider and dependency set. Split a context only for independent decisions.
-3. Trace affected imports and consumers with TypeScript references. Use Graphify or Repomix for
-   unclear cross-module impact. For authorization, concurrency or replay risks first record the
-   invariant and independent expected outcome, then exercise a counterexample with tests or Oracles.
-4. Review the diff for duplicate decisions, mirrored UI state, unused contracts and premature shared
-   abstractions. Remove superseded paths. Report behavior verified and residual risks.
+| Command | Scope |
+| --- | --- |
+| `pnpm install --frozen-lockfile` | Install exact pinned dependencies |
+| `pnpm check` | Full gate: build, typecheck, lint, format check, `check:architecture`, Vitest suites, Knip |
+| `pnpm check:architecture` | File path whitelist, dependency-cruiser graph, doc drift check, Oracle ESLint, `tests/contracts/*.test.mjs` |
+| `pnpm check:dependencies` | Structure, import graph, usage, and `ARCHITECTURE.md` sync check |
+| `pnpm architecture:sync` | Regenerate the mermaid graph and dependency matrix in `ARCHITECTURE.md` after reviewed cross-area changes |
+| `pnpm test` | Unit, contract, and oracle Vitest suites (`tests/unit`, `tests/contracts`, `tests/oracles`) |
+| `pnpm firebase:exec 'pnpm test:integration'` | Emulator integration tests (`demo-web-app`, Auth `19099`, Firestore `18080`, Storage `19199`, UI `14000`) |
+| `pnpm test:e2e` | Playwright browser end-to-end tests (`tests/e2e`) |
+| `pnpm i18n:compile` | Recompile localization catalogs from `messages/` |
 
-Use the responsibility tree in ARCHITECTURE.md to place new work. Fixed areas require scoped
-AGENTS.md guidance. Grow capabilities under their owner without parallel folders or forwarding files.
+## Six-Area Placement Map
 
-Choose the owner using the six areas in ARCHITECTURE.md. Use platform for provider-neutral runtime
-mechanisms, contexts for policy and infrastructure for providers. Review src/platform/AGENTS.md
-before changing request handling. Exercise denial, expiry and concurrent request isolation.
+Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 
-When a flow or cross-area import changes, review the three diagrams in ARCHITECTURE.md.
-Trace calls separately from imports. Mark target wiring explicitly and verify implemented
-edges against hand-written src imports. Check allowed edges against architecture.config.mjs
-and .dependency-cruiser.mjs. Never add a dependency just to match a diagram.
+| Area | Path | Owns | Local Guide |
+| --- | --- | --- | --- |
+| Contexts | `src/contexts/<context>/` | Business facts (`owns`), policy decisions (`decides`), aggregates, use cases, outbound persistence adapters | `src/contexts/AGENTS.md` |
+| Platform | `src/platform/<capability>/` | Provider-neutral cross-entry runtime mechanisms (`request`, `session`, `authorization`, `execution`, `tenancy`) | `src/platform/AGENTS.md` |
+| Interfaces | `src/interfaces/` | TanStack routes, features, reusable UI components, hooks, app shell, i18n, global styles | `src/interfaces/AGENTS.md` |
+| Infrastructure | `src/infrastructure/<area>/` | External SDKs, config validation, Firebase/LINE/Telegram/HTTP/Redis/Messaging/Observability clients | `src/infrastructure/AGENTS.md` |
+| Composition | `src/composition/{server,client}/` | Environment-specific wiring of providers, adapters, transactions, and narrow operations | `src/composition/AGENTS.md` |
+| Shared | `src/shared/{primitives,kernel}/` | Pure values and agreed kernel concepts with `>= 2` independent direct consumers | `src/shared/AGENTS.md` |
 
-Review new imports against the generated matrix. Change layer grants only in architecture.config.mjs.
-Never edit the generated direction diagram or matrix by hand. Run pnpm architecture:sync after
-reviewing a changed cross-area edge and commit the reviewed diff. Preserve independent negative cases.
+### Registered Business Contexts
 
-For resource changes run the Operations oracles and emulator tests. Preserve repository IDs
-across catalog writes. Verify personal assignments and repository summaries independently.
+| Context | Purpose | Consumes | Local Guide |
+| --- | --- | --- | --- |
+| `identity` | Account eligibility, external login bindings, handle ownership | — | `src/contexts/identity/AGENTS.md` |
+| `organization` | Organizations, memberships, invitations, hierarchical teams | — | `src/contexts/organization/AGENTS.md` |
+| `enterprise` | Enterprises, organization affiliations, cross-org enterprise teams | `organization/access.query` | `src/contexts/enterprise/AGENTS.md` |
+| `collaboration` | Repository visibility (`private`/`internal`) and explicit access grants | `organization/access.query`, `enterprise/scope.query` | `src/contexts/collaboration/AGENTS.md` |
+| `operations` | Workforce, physical assets, work locations, attendance, budgets, documents, licenses | `organization/access.query`, `collaboration/repository-access.query` | `src/contexts/operations/AGENTS.md` |
+| `issues` | Repository-scoped numbered issues (`#N`) and comments | `collaboration/repository-access.query` | `src/contexts/issues/AGENTS.md` |
+| `discussions` | Repository-scoped numbered discussions (`#N`), categories, locks, Q&A answers, replies | `collaboration/repository-access.query` | `src/contexts/discussions/AGENTS.md` |
+| `project` | Owner-scoped numbered planning projects (`#N`), draft items, linked issue items | `organization/access.query`, `issues/issue-access.query` | `src/contexts/project/AGENTS.md` |
+
+## Non-Negotiable Rules
+
+1. **Flat context layers**: Keep `domain/` and `application/` files directly under their layer directory without subdirectories.
+2. **Pure domain & contracts**: Keep `domain/`, `contracts/`, and `ports/` independent of UI, infrastructure, and `platform/`.
+3. **Explicit cross-context contracts**: Cross-context reads/writes go only through registered `consumes` contracts in `architecture.config.mjs`. Never read or write another context's Firestore collections.
+4. **Server/client isolation**: Keep provider clients in `src/infrastructure/` and wire them lazily in `src/composition/server/root.server.ts`. Never import Admin SDKs from routes or expose server services to browser code.
+5. **No secret or PII logging**: Never commit credentials or emulator data. Never log credentials, tokens, user data, or raw SDK errors.
+6. **Authorized write transactions**: Recheck mutable authorization and eligibility facts inside the write transaction; never trust client roles or UI projections.
+7. **Emulator alignment**: Use `demo-web-app` emulators locally and keep ports aligned with `firebase.json`.
+8. **No generated edits or speculative abstractions**: Never hand-edit `src/routeTree.gen.ts`, `src/interfaces/app/i18n/generated/*`, or the generated block in `ARCHITECTURE.md`. Grow capabilities under their owner without parallel folders or forwarding barrels.
+
+## Default Change Workflow
+
+1. **Identify ownership first**: Determine the user action, the business facts it changes, and who can reject it. Inspect that owner's `AGENTS.md`, existing use case, callers, and tests before creating files. For display-only changes, prefer a projection.
+2. **Reuse across entry points**: Share operations across Web, LINE, and Telegram. Add a port only for a real external capability. Prefer existing providers and dependencies. Split a context only for independent decision authority.
+3. **Trace impact and prove invariants**:
+   - Trace affected imports and consumers via TypeScript references (use Graphify or Repomix for unclear cross-module impact).
+   - For authorization, concurrency, or replay risks: record the invariant and independent expected outcome first, then exercise a counterexample in `tests/oracles/` or `tests/integration/`.
+   - When changing flows or cross-area imports: review the diagrams in `ARCHITECTURE.md`, check `architecture.config.mjs` and `.dependency-cruiser.mjs`, and never add a dependency solely to match a diagram.
+   - When changing policy/boundaries: update both accepted and rejected cases in `tests/contracts/architecture.test.mjs`, run `pnpm architecture:sync` if cross-area edges changed, and run `pnpm check:architecture` before `pnpm check`.
+4. **Audit diff before finishing**: Remove duplicate decisions, mirrored UI state, unused contracts, superseded paths, and premature shared abstractions.
+
+## Verification Checklist
+
+- **Any code change**: `pnpm check`
+- **Boundary, path, or import change**: `pnpm check:architecture` (and `pnpm architecture:sync` if cross-area edges changed)
+- **Config, Firebase, transaction, or composition change**: `pnpm firebase:exec 'pnpm test:integration'`
+- **Platform request/session/authorization change**: Review `src/platform/AGENTS.md`; verify denial, exact expiry boundaries, and concurrent request isolation
+- **Operations resource/attendance change**: Run Operations & Attendance oracles (`tests/oracles/operations.test.ts`, `tests/oracles/resources.test.ts`, `tests/oracles/attendance.test.ts`) and emulator tests; preserve stable repository IDs across catalog writes and verify personal assignments and repository summaries independently
+- **Browser / UI behavior change**: `pnpm test:e2e`

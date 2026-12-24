@@ -1,12 +1,23 @@
-# Source layout
+# Source Layout (`src`)
 
-Consult architecture.config.mjs before adding a file. Choose its owner and use the narrowest existing layer.
-Use kebab-case names. Keep framework-generated routes and localization output untouched.
-Do not hide application code in tooling, generated output or generic helper folders.
-Run pnpm check:architecture after moving files or changing imports.
+## Role
 
-Keep module edges statically visible. For runtime selection map known keys to loaders with
-literal import paths. Never construct module specifiers from runtime values or use glob imports.
+Top-level application source organized into six enforced architectural areas (`contexts`, `platform`, `interfaces`, `infrastructure`, `composition`, `shared`).
 
-Use the registered platform areas for execution mechanisms only. Cross-area public data uses
-type-only contracts. Keep server composition internal and business decisions with their owner.
+## Rules
+
+- Consult `architecture.config.mjs` and `ARCHITECTURE.md` before creating or moving any file; place code in the narrowest owning layer.
+- Use `kebab-case` filenames matching the target layer's role suffix in `architecture.config.mjs`.
+- Keep all module dependencies statically visible; for runtime selection, map known keys to literal dynamic import loaders (e.g. `{ details: () => import('./details') }`).
+- Use `platform/` only for provider-neutral execution mechanisms; consume cross-area platform data strictly via `import type` on `*.contract.ts`.
+- Keep server composition internal and keep business decisions with their owning context.
+
+## Must Not
+
+- Edit generated files (`src/routeTree.gen.ts`, `src/interfaces/app/i18n/generated/*`).
+- Hide application code in `tooling/`, generated output, or generic helper folders (`utils`, `helpers`, `common`, `misc`).
+- Construct dynamic module specifiers from runtime values, call `require`, or use `import.meta.glob`.
+
+## Verification
+
+- Run `pnpm check:architecture` after adding, moving, or rewiring files.

@@ -1,6 +1,22 @@
-# server
+# Server Composition (`src/composition/server`)
 
-Bind request handlers to narrow use cases in *.server.ts. Keep the raw root private to composition. Supply trusted identity per request and cache only process-safe clients.
+## Role
 
-Call authorizeRequest only after resolving a trusted server snapshot, clock and policy.
-Expose narrow operations to interfaces. Never accept a policy or principal from the client.
+Server-side composition modules (`*.server.ts`) that bind request handlers and webhooks to narrow context use cases inside explicit Firestore transactions.
+
+## Rules
+
+- Use `*.server.ts` filenames only; keep `root.server.ts` and `request.server.ts` internal to `composition/server/`.
+- Cache only process-safe provider clients; construct per-request identity, clocks, and transactions fresh on every call.
+- Call `authorizeRequest` only after loading a trusted server-side session snapshot, server clock (`Date.now()`), and owner-supplied policy function.
+- Expose narrow, public-data-returning operations to `interfaces/` handlers.
+
+## Must Not
+
+- Accept a principal, session snapshot, clock, or authorization policy from client input.
+- Import `composition/client/*` or expose raw root services/SDKs outside `composition/server/`.
+
+## Verification
+
+- `pnpm check:architecture`
+- `pnpm firebase:exec 'pnpm test:integration'`

@@ -1,4 +1,5 @@
-import { project } from '../../contexts/projects/application/project.command'
+import { project } from '../../contexts/project/application/project.command'
+import { discussion } from '../../contexts/discussions/application/discussion.command'
 import { issueLookup } from '../../contexts/issues/application/issue-access.query'
 import { issue } from '../../contexts/issues/application/issue.command'
 import { enterprise } from '../../contexts/enterprise/application/enterprise.command'
@@ -43,6 +44,9 @@ type WorkspaceInput = {
   issueOwner?: string
   issueRepo?: string
   issueNumber?: number | string
+  category?: string
+  locked?: boolean
+  commentId?: string | null
 }
 
 export async function workspace(token: string, payload: unknown) {
@@ -62,6 +66,8 @@ export async function workspace(token: string, payload: unknown) {
       issues,
       projects,
       sequence,
+      _bots,
+      discussions,
     ) => {
       const snapshot = await store.read(key)
       const eligible = async (id: string) =>
@@ -414,6 +420,105 @@ export async function workspace(token: string, payload: unknown) {
           }
         }
         return result
+      }
+
+      if (op === 'discussion') {
+        const resolved = await resolveOwner(input.owner)
+        const result = await discussion(
+          discussions,
+          sequence,
+          repoAccess,
+          actor,
+          {
+            action: input.action,
+            kind: resolved.kind,
+            ownerId: resolved.targetId,
+            name: input.repo,
+            number: input.number,
+            category: input.category,
+            title: input.title,
+            body: input.body,
+            locked: input.locked,
+            commentId: input.commentId,
+          },
+          now,
+        )
+        if (input.action === 'view' && 'comments' in result && result.comments) {
+          return {
+            ...result,
+            discussion: {
+              ...result.discussion,
+              authorLabel: await displayUser(result.discussion.author),
+            },
+            comments: await Promise.all(
+              result.comments.map(async (c) => ({
+                ...c,
+                authorLabel: await displayUser(c.author),
+              })),
+            ),
+          }
+        }
+        return result
+      }
+
+      if (op === 'repoProjects') {
+        const resolved = await resolveOwner(input.owner)
+        const detail = await repoAccess(resolved.kind, resolved.targetId, input.repo ?? '')
+        const canAccessOwnerProjects =
+          resolved.kind === 'personal'
+            ? resolved.targetId === actor
+            : Boolean(await access.role(resolved.targetId, actor))
+        if (!canAccessOwnerProjects) {
+          return {
+            ownerKind: resolved.kind,
+            ownerSlug: resolved.slug,
+            canViewOwnerProjects: false,
+            projects: [],
+          }
+        }
+        const list = (await project(
+          projects,
+          sequence,
+          access,
+          lookupIssue,
+          actor,
+          { action: 'list', ownerKind: resolved.kind, ownerId: resolved.targetId },
+          now,
+        )) as {
+          projects: Array<{
+            id: string
+            number: number
+            title: string
+            description: string
+            closed: boolean
+          }>
+        }
+        const enriched = await Promise.all(
+          list.projects.map(async (p) => {
+            const items = await projects.items(p.id)
+            const linkedCount = items.filter(
+              (item) =>
+                item.kind === 'issue' &&
+                item.issueRef &&
+                item.issueRef.ownerKind === resolved.kind &&
+                item.issueRef.ownerId === resolved.targetId &&
+                item.issueRef.repo === detail.name,
+            ).length
+            return {
+              number: p.number,
+              title: p.title,
+              description: p.description,
+              closed: p.closed,
+              linkedCount,
+            }
+          }),
+        )
+        return {
+          ownerKind: resolved.kind,
+          ownerSlug: resolved.slug,
+          canViewOwnerProjects: true,
+          projects: enriched,
+        }
       }
 
       if (op === 'project') {

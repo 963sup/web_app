@@ -1,3 +1,20 @@
-# messaging
+# Infrastructure: Messaging (`src/infrastructure/messaging`)
 
-Own server-side queue transport, delivery acknowledgements and retry mechanics. Let consumers handle business idempotency. Inject delivery functions through composition. Keep provider-specific behavior in its own area.
+## Role
+
+Server-only queue transport, delivery acknowledgements, and retry mechanics (`@upstash/qstash`).
+
+## Rules
+
+- Use `*.server.ts` filenames only (`serverOnly: true`, `uses: ['http']`).
+- Keep business idempotency, replay receipts, and state transitions in the consuming context.
+- Inject delivery functions and configuration through `src/composition/server/`.
+
+## Must Not
+
+- Add `*.client.ts` files or embed domain policies inside queue transport helpers.
+- Import unregistered infrastructure areas.
+
+## Verification
+
+- `pnpm check:architecture` and `pnpm test`
