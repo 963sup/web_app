@@ -46,3 +46,13 @@ export function accessQuery(repo: Registry): OrganizationAccess {
     },
   }
 }
+
+export async function directTeamRole(
+  repo: Registry,
+  org: string,
+  team: string,
+  user: string,
+): Promise<'member' | 'maintainer' | null> {
+  const entry = await repo.teams(login(org)).direct(teamSlug(team), user)
+  return entry?.role ?? null
+}

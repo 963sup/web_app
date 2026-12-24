@@ -16,7 +16,7 @@ Bounded business modules that own authoritative facts (`owns`), policy decisions
   - `tests/<module>-<name>.{unit|integration|contract}.test.ts`
 - Register each decision slug once in `decides`; its `application/<module>-<slug>.commands.ts` and `domain/<module>-<slug>.policies.ts` may each exist at most once.
 - Declare every cross-module dependency in `consumes` using `*.ports` or `*.events` only (never `*.dtos` or any other foreign module file), and translate foreign types at the consumer boundary.
-- Keep `domain/` and `application/*.{dtos,ports}.ts` pure; `application/` orchestrates ports and rechecks mutable authorization/freshness facts inside write transactions; `adapters/*.outbound.ts` owns persistence mapping and snapshot validation; `presentation/` stays client-safe; `infrastructure/*.di.ts` wires single-module dependencies for `composition/server`.
+- Keep `domain/` and `application/*.{dtos,ports}.ts` pure; `application/` orchestrates ports and rechecks mutable authorization/freshness facts inside write transactions; `adapters/*.inbound.ts` owns single-module workspace/command dispatch and view shaping via registered `*.ports.ts`; `adapters/*.outbound.ts` owns persistence mapping and snapshot validation; `presentation/` owns all single-module UI views and stays client-safe; `infrastructure/*.di.ts` wires single-module dependencies for `composition/server`.
 - Every activated module must include `AGENTS.md` with sections: `Registry`, `Data Ownership`, `Vocabulary & Invariants`, `Rejected Transitions`, and `Verification`.
 - Instantiate only layers required by the vertical slice; test each rejected transition and boundary threshold against independent expected outcomes.
 

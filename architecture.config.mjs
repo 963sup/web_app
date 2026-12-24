@@ -36,39 +36,44 @@ export const contexts = {
     purpose: 'Own repository visibility and explicit access',
     owns: ['repository', 'collaborator', 'team-repository-grant'],
     decides: ['repository'],
-    consumes: ['organization/access.ports', 'enterprise/scope.ports'],
+    consumes: ['organization/access.ports', 'enterprise/scope.ports', 'identity/directory.ports'],
   },
   enterprise: {
     purpose: 'Own enterprise affiliation and cross-organization teams',
     owns: ['enterprise', 'affiliation', 'enterprise-team'],
     decides: ['enterprise'],
-    consumes: ['organization/access.ports'],
+    consumes: ['organization/access.ports', 'identity/directory.ports'],
   },
   organization: {
     purpose: 'Govern organizations and invitations',
     owns: ['organization', 'membership', 'invitation', 'team', 'team-membership'],
     decides: ['govern', 'team'],
-    consumes: [],
+    consumes: ['identity/directory.ports'],
   },
   project: {
     purpose:
       'Own cross-repository numbered planning projects, custom fields, iterations and tracked items',
     owns: ['project', 'project-item', 'project-field'],
     decides: ['project', 'project-field'],
-    consumes: ['organization/access.ports', 'issues/issue-access.ports'],
+    consumes: [
+      'organization/access.ports',
+      'issues/issue-access.ports',
+      'collaboration/repository-access.ports',
+      'identity/directory.ports',
+    ],
   },
   discussions: {
     purpose: 'Own repository-scoped numbered discussions, Q&A answers and replies',
     owns: ['discussion', 'discussion-comment'],
     decides: ['discussion'],
-    consumes: ['collaboration/repository-access.ports'],
+    consumes: ['collaboration/repository-access.ports', 'identity/directory.ports'],
   },
   issues: {
     purpose:
       'Own repository-scoped numbered issues, milestones, assignees, sub-issues, dependencies and comments',
     owns: ['issue', 'issue-comment', 'milestone', 'issue-relation'],
     decides: ['issue', 'milestone', 'issue-relation'],
-    consumes: ['collaboration/repository-access.ports'],
+    consumes: ['collaboration/repository-access.ports', 'identity/directory.ports'],
   },
   notifications: {
     purpose: 'Own user notification inbox, thread subscriptions and channel delivery preferences',
@@ -79,6 +84,7 @@ export const contexts = {
       'discussions/discussion-activity.events',
       'collaboration/repository-access.ports',
       'identity/channel-binding.ports',
+      'identity/directory.ports',
     ],
   },
   identity: {

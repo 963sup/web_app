@@ -10,9 +10,9 @@
 | --- | --- | --- | --- |
 | `modules` | `src/modules/<module>/` | 有權拒絕業務狀態轉換的業務模組（含領域、用例、轉接器、專屬前端呈現、單模組 DI/設定與測試） | 停權、組織資格、儲存庫授權、議題編號、資源排程 |
 | `platform` | `src/platform/<capability>/` | 跨入口共用且不依賴供應商的執行機制 | 將已驗證的工作階段轉為本次請求的執行主體、單調遞增序號 |
-| `interfaces` | `src/interfaces/` | 接收輸入、轉換傳輸格式與呈現結果 | TanStack 路由、功能畫面、表單、訊息入口 |
+| `interfaces` | `src/interfaces/` | 薄路由轉接、多模組畫面組合、通用版面與傳輸格式轉換 | TanStack 薄路由、共用 `Shell`、訊息入口 |
 | `infrastructure` | `src/infrastructure/<area>/` | 外部技術、設定驗證與供應商連線 | Firebase Admin、LINE SDK、Telegram Bot、結構化日誌 |
-| `composition` | `src/composition/{server,client}/` | 依執行環境組裝服務、交易與狹窄操作 | 伺服器注入資格判定與儲存實作給授權閘門與用例 |
+| `composition` | `src/composition/{server,client}/` | 依執行環境組裝跨模組交易、授權閘門、跨模組聚合與事件扇出 | 伺服器交易注入、跨模組 `home`/`owner` 聚合、事件扇出 |
 | `shared` | `src/shared/{primitives,kernel}/` | 穩定且有 `>= 2` 個獨立直接使用者的純概念 | `RepositoryId`、正規化 `@handle`、基礎值驗證 |
 
 ## 多入口應用流程
@@ -191,8 +191,8 @@ tooling/oracle-lint/
 | 變更類型 | 起點 | 拆分條件 |
 | --- | --- | --- |
 | 業務規則 | 由可拒絕操作的 Context 擁有 | 使用同一事實的模型與操作成群後依 `owns` 登錄；僅具獨立決策權時才拆新 Context |
-| 新頁面 | `routes/` 組合各模組 `presentation/` | 單模組畫面放 `modules/<module>/presentation/`；跨模組通用呈現元件或 hook 確認共用後放 `interfaces/{components,hooks}/` |
-| 新互動入口 | `app/bootstrap.client.ts` 接入 `composition/client` | 平台差異收在技術介面，入口重用伺服器用例 |
+| 新頁面 | `routes/` 薄轉接組合各模組 `presentation/` | 所有單模組畫面與表單皆放 `modules/<module>/presentation/`；跨模組頁面由 `routes/` 以 slot／callback 組合；跨模組通用版面或 hook 確認共用後放 `interfaces/{components,hooks}/` |
+| 新互動入口 | `app/bootstrap.client.ts` 接入 `composition/client` | 平台差異收在技術介面，單模組工作區入口收斂至 `modules/<module>/adapters/<module>-*.inbound.ts`，透過 `application/*.ports.ts` 解耦跨模組解析 |
 | 新技術服務 | `infrastructure/<area>` 持有連線 | 在使用方的 `adapters/*.outbound.ts` 轉換資料，單模組組合放 `modules/<module>/infrastructure/*.di.ts`，跨模組交易由 `composition/server` 組裝 |
 | 跨模組型別 | 先放在擁有者的 `application/<module>-<name>.ports.ts` 或 `domain/<module>-<name>.events.ts` | 確認 `>= 2` 個獨立直接消費方且具相同語意與變更理由才進 `shared/kernel`；`primitives` 不可反向引用 `kernel` |
 | 新測試 | 依驗證行為選測試套件 | 同一能力多案例時可加一層能力目錄；禁止測試套件互相匯入 |
@@ -240,8 +240,9 @@ tooling/oracle-lint/
 
 | 位置 | 責任 |
 | --- | --- |
-| `src/interfaces/routes` | 路由、輸入轉換與呈現；透過伺服器處理函式呼叫組裝操作 |
+| `src/interfaces/routes` | 薄路由轉接（參數解析、載入資料、掛載 `Shell`、以 slot／callback 組合多模組 `presentation/`） |
 | `src/composition/server/root.server.ts` | 延遲組裝伺服器依賴；在同一交易中注入帳號、Session、序號、Bot 與各 Context 儲存實作 |
+| `src/composition/server/workspace.server.ts` | 驗證工作階段與請求主體、建立 `UserDirectoryPort` 並委派單模組 `adapters/*-workspace.inbound.ts`、組裝跨模組聚合（`home` / `owner`）與提交後通知扇出 |
 | `src/infrastructure` | 設定、日誌與供應商連線；業務集合名稱與領域映射由使用它的 Context 管理 |
 
 ## 領域識別與持久化重建
@@ -255,7 +256,7 @@ tooling/oracle-lint/
 
 ### 1. Identity (`src/modules/identity`)
 
-- **擁有事實與集合**：`accounts`（`Account` 聚合根，UUID v4 `AccountId`）、`identities`（唯一索引）、`handles`（個人 `@handle` 唯一預留）、`proofs`（外部交換收據）、`links`（短效跨裝置綁定碼）。Platform 的 `SessionStore` 於 `sessions` 僅存憑證雜湊指向的快照。
+- **擁有事實與集合**：`accounts`（`Account` 聚合根，UUID v4 `AccountId`）、`identities`（唯一索引）、`handles`（個人 `@handle` 唯一預留）、`proofs`（外部交換收據）、`links`（短效跨裝置綁定碼）。公開查詢契約：`identity/channel-binding.ports`、`identity/directory.ports`。Platform 的 `SessionStore` 於 `sessions` 僅存憑證雜湊指向的快照。
 - **核心規則與交易**：
   - 外部身分以 `(provider, issuer, subject)` 完整比較（`issuer` 為 Firebase 專案、LINE Login Channel 或 Telegram Bot ID）。不同來源即使顯示名稱或信箱相同亦不自動合併；僅本人明確註冊時建立帳號。
   - Server Composition 在同一 Firestore 交易內讀取資格、寫入索引與聚合、消耗證明、輪替 Session。重送同一證明失敗；新的有效證明可登入同一帳號；停權阻止讀取與綁定。
@@ -377,7 +378,7 @@ orders: {
 
 ### 前端、間接相依與動態載入限制
 
-- **前端邊界**：介面層中**僅有 `interfaces/routes/`** 可直接引用 `src/modules/`（同時組合多個模組的 `presentation/` 與 `*.dtos.ts`）；`interfaces/app`、`interfaces/components`、`interfaces/hooks` 禁止直接引用 `src/modules/` 或間接抵達 `modules/*/presentation/`（`interfaces/features/` 已廢除）。`modules/<module>/presentation/` 彼此完全禁止互引，僅允許引用本模組的 `presentation/`、本模組 `application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達其他模組、`domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/`、`composition/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。`components/` 與 `hooks/` 僅接受呈現資料或回呼；`components/ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
+- **前端邊界**：介面層中**僅有 `interfaces/routes/`** 可直接引用 `src/modules/`（僅保留薄路由轉接，透過 slot／callback 組合多個模組的 `presentation/` 與 `*.dtos.ts`）；所有單模組頁面與表單畫面一律收斂至 `modules/<module>/presentation/`；`interfaces/app`、`interfaces/components`、`interfaces/hooks` 禁止直接引用 `src/modules/` 或間接抵達 `modules/*/presentation/`（`interfaces/features/` 已廢除）。`modules/<module>/presentation/` 彼此完全禁止互引，僅允許引用本模組的 `presentation/`、本模組 `application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達其他模組、`domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/`、`composition/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。`components/` 與 `hooks/` 僅接受呈現資料或回呼；`components/ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
 - **Shared 門檻**：`src/shared/` 每個檔案須至少有 2 個獨立直接消費方（同一模組或同一技術層多檔僅計 1 次），且相依路徑不可離開 `shared/`。
 - **瀏覽器隔離**：`composition/client`、`modules/*/presentation/` 與 `interfaces` 中的 client 模組不可直接或經中介抵達任何 `.server.ts`。
 - **跨模組契約**：`modules/A` 僅可引用已登錄 `consumes` 的 `modules/B` `*.ports.ts` 與 `*.events.ts`；消費者在內部轉換外部契約，禁止在自己的 `*.ports.ts`、`*.dtos.ts` 或 `*.events.ts` 轉匯其他模組的契約。
