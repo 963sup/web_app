@@ -2,18 +2,28 @@ import type { Auth } from 'firebase/auth'
 
 type ProofResult =
   | { status: 'proof'; credential: string }
-  | { status: 'error'; code: 'missing_config' | 'popup_closed' | 'auth_failed' }
+  | {
+      status: 'error'
+      code:
+        | 'missing_config'
+        | 'invalid_config'
+        | 'unauthorized_domain'
+        | 'provider_disabled'
+        | 'popup_closed'
+        | 'network_error'
+        | 'iframe_blocked'
+        | 'auth_failed'
+    }
 
 let cachedAuth: Auth | null = null
 
 export async function google(): Promise<ProofResult> {
-  const config = {
-    apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-    projectId: import.meta.env.VITE_FIREBASE_PROJECT,
-  }
-  if (!config.apiKey || !config.authDomain || !config.projectId)
-    return { status: 'error', code: 'missing_config' }
+  const apiKey = import.meta.env.VITE_FIREBASE_API_KEY?.trim()
+  const authDomain = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN?.trim()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/.*$/, '')
+  const projectId = import.meta.env.VITE_FIREBASE_PROJECT?.trim()
+  if (!apiKey || !authDomain || !projectId) return { status: 'error', code: 'missing_config' }
   const { getApps, initializeApp } = await import('firebase/app')
   const {
     getAuth,
@@ -24,7 +34,7 @@ export async function google(): Promise<ProofResult> {
     signInWithPopup,
     signOut,
   } = await import('firebase/auth')
-  const app = getApps()[0] ?? initializeApp(config)
+  const app = getApps()[0] ?? initializeApp({ apiKey, authDomain, projectId })
   let auth = cachedAuth
   if (!auth) {
     try {
@@ -52,6 +62,17 @@ export async function google(): Promise<ProofResult> {
       code === 'auth/popup-blocked'
     )
       return { status: 'error', code: 'popup_closed' }
+    if (code === 'auth/unauthorized-domain') return { status: 'error', code: 'unauthorized_domain' }
+    if (code === 'auth/operation-not-allowed') return { status: 'error', code: 'provider_disabled' }
+    if (
+      code === 'auth/invalid-api-key' ||
+      code === 'auth/configuration-not-found' ||
+      code === 'auth/argument-error'
+    )
+      return { status: 'error', code: 'invalid_config' }
+    if (code === 'auth/network-request-failed') return { status: 'error', code: 'network_error' }
+    if (code === 'auth/internal-error' || code === 'auth/web-storage-unsupported')
+      return { status: 'error', code: 'iframe_blocked' }
     return { status: 'error', code: 'auth_failed' }
   } finally {
     await signOut(auth).catch(() => undefined)

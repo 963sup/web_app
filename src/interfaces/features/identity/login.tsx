@@ -7,9 +7,17 @@ const loginProof = createClientOnlyFn(async (provider: Provider, used?: Readonly
 const labels = { firebase: 'Google', line: 'LINE', telegram: 'Telegram' }
 const clientErrors = {
   missing_config: '此登入入口尚未完成設定，請確認環境變數後重試。',
+  invalid_config:
+    'Firebase 前端設定有誤，請檢查 VITE_FIREBASE_API_KEY、VITE_FIREBASE_AUTH_DOMAIN 與 VITE_FIREBASE_PROJECT。',
+  unauthorized_domain:
+    '目前網域尚未加入 Firebase Authentication 的「授權網域（Authorized domains）」。',
+  provider_disabled: 'Firebase Authentication 尚未啟用 Google 登入方式。',
   not_mini_app: '請從 Telegram 官方 Mini App 開啟此頁面登入。',
   expired_or_used: '登入憑證已使用或超過 5 分鐘時效，請關閉並重新開啟 Mini App 後再試。',
   popup_closed: '登入視窗已關閉或遭瀏覽器封鎖，請允許彈出視窗後重試。',
+  network_error: '無法連線至外部驗證服務，請檢查網路或瀏覽器封鎖設定後重試。',
+  iframe_blocked:
+    '目前在內嵌框架或受限瀏覽器環境中無法完成 Google 登入，請改以獨立分頁開啟後重試。',
   auth_failed: '無法完成外部驗證，請確認入口與網域設定後重試。',
 }
 type Provider = keyof typeof labels
@@ -63,7 +71,11 @@ export function Login({ panel }: { panel: (userId: string) => React.ReactNode })
         return
       }
       if (proof.status === 'error') {
-        setMessage(clientErrors[proof.code])
+        setMessage(
+          proof.code === 'unauthorized_domain'
+            ? clientErrors.unauthorized_domain + '（' + location.hostname + '）'
+            : clientErrors[proof.code],
+        )
         return
       }
       await send(account ? 'bind' : 'login', provider, proof.credential)
