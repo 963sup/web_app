@@ -124,15 +124,15 @@ export const infrastructure = {
 }
 // Each fixed directory declares the filenames it owns. Dynamic segments stay local.
 const sharedAreas = ['kernel', 'primitives']
-const component = name + '[.]tsx?'
 const interfaces = {
   routes: '(?:__root|[a-z0-9_$-]+(?:[.][a-z0-9_$-]+)*)[.]tsx?',
   app: ui,
+  web: name + '[.]client[.]ts',
+  'line/mini-app': name + '[.]client[.]ts',
+  'telegram/mini-app': name + '[.]client[.]ts',
   'app/server': name + '[.]server[.]ts',
-  'app/styles': name + '[.]css',
-  'app/i18n':
-    'generated/(?:[.](?:gitignore|prettierignore)|README[.]md|messages/package[.]json|(?:messages|registry|runtime|server|messages/[a-zA-Z0-9_-]+)(?:[.]d[.]ts|[.]js))',
-  'routes/-ui': '(?:' + component + '|utils[.]ts)',
+  styles: name + '[.]css',
+  i18n: 'generated/(?:[.](?:gitignore|prettierignore)|README[.]md|messages/package[.]json|(?:messages|registry|runtime|server|messages/[a-zA-Z0-9_-]+)(?:[.]d[.]ts|[.]js))',
 }
 const areaPaths = (areas) =>
   '(?:' +
@@ -299,10 +299,10 @@ export const providerPattern =
 export const frameworkFiles = ['src/router.tsx', 'src/routeTree.gen.ts']
 export const layerPath = (id) => {
   if (id === 'wiring')
-    return 'src/interfaces/app/(?:server/[^/]+[.]server[.]ts$|[^/]+[.]client[.]ts$)'
+    return 'src/interfaces/(?:app/server/[^/]+[.]server[.]ts$|(?:app|web|line/mini-app|telegram/mini-app)/[^/]+[.]client[.]ts$)'
   if (id === 'interfaces')
     return (
-      '(?:src/interfaces/(?!app/(?:server/[^/]+[.]server[.]ts$|[^/]+[.]client[.]ts$))|' +
+      '(?:src/interfaces/(?!(?:app/server/[^/]+[.]server[.]ts$|(?:app|web|line/mini-app|telegram/mini-app)/[^/]+[.]client[.]ts$))|' +
       frameworkFiles.map((file) => file.replaceAll('.', '[.]') + '$').join('|') +
       ')'
     )

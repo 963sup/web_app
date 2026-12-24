@@ -2,7 +2,7 @@ import { repositoryAccess } from '../../../modules/collaboration/application/col
 import { scopeQuery } from '../../../modules/enterprise/application/enterprise-scope.queries'
 import {
   exchangeIdentitySession,
-  loadCurrentAccountView,
+  loadAuthorizedAccountView,
   resolveActiveBotAccount,
 } from '../../../modules/identity/application/identity-account.services'
 import type { Action, VerifiedProof } from '../../../modules/identity/ports/identity-exchange.ports'
@@ -18,24 +18,14 @@ export async function exchange(action: Action, input: VerifiedProof, previous: s
   )
 }
 
-export async function current(
-  token: string,
-): Promise<Awaited<ReturnType<typeof loadCurrentAccountView>>> {
+export async function current(token: string) {
   const key = await digest(token)
   return withIdentity(async (accounts, store) => {
     const session = await store.read(key)
     if (!session) return null
-    let view: Awaited<ReturnType<typeof loadCurrentAccountView>> = null
-    const request = await authorizeRequest(
-      crypto.randomUUID(),
-      session,
-      Date.now(),
-      async (principal) => {
-        view = await loadCurrentAccountView(accounts, principal.userId)
-        return view !== null
-      },
+    return loadAuthorizedAccountView(accounts, (decide) =>
+      authorizeRequest(crypto.randomUUID(), session, Date.now(), decide),
     )
-    return request ? view : null
   })
 }
 

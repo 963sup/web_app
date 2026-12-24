@@ -56,3 +56,14 @@ export async function directTeamRole(
   const entry = await repo.teams(login(org)).direct(teamSlug(team), user)
   return entry?.role ?? null
 }
+
+export async function canManageDirectTeam(
+  repo: Registry,
+  access: OrganizationAccess,
+  org: string,
+  team: string,
+  actor: string,
+) {
+  if ((await access.role(org, actor)) === 'owner') return true
+  return (await repo.teams(org).direct(team, actor))?.role === 'maintainer'
+}

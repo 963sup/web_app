@@ -71,13 +71,22 @@ export async function resolveActiveBotAccount(
 ): Promise<AccountId | null> {
   const identity = externalIdentity(provider, issuer, subject)
   const key = await digest(identity.key)
-  const id = await accounts.ownerOf(key)
+  return (await loadActiveBoundAccount(accounts, identity, key))?.id ?? null
+}
+
+export async function loadActiveBoundAccount(
+  accounts: Pick<AccountLifecycleStore, 'load' | 'ownerOf'>,
+  identity: Identity,
+  bindingKey: string,
+) {
+  const id = await accounts.ownerOf(bindingKey)
   if (!id) return null
   const account = await accounts.load(accountId(id))
-  const active = Boolean(
-    currentAccount(account, id) && account?.bindings.some((b) => b.identity.key === identity.key),
-  )
-  return active ? id : null
+  return account &&
+    currentAccount(account, id) &&
+    account.bindings.some((b) => b.identity.key === identity.key)
+    ? { id, handle: account.handle }
+    : null
 }
 
 export async function changeAccountStatus(
@@ -194,4 +203,16 @@ export async function registerBotAccount(
     accounts.save(claimHandle(register(id, identity, now), id, nextHandle))
   }
   return { kind: 'created', handle: nextHandle } as const
+}
+
+export async function loadAuthorizedAccountView(
+  accounts: Pick<AccountLifecycleStore, 'load'>,
+  authorize: (decide: (principal: { userId: string }) => Promise<boolean>) => Promise<unknown>,
+): Promise<Awaited<ReturnType<typeof loadCurrentAccountView>>> {
+  let view: Awaited<ReturnType<typeof loadCurrentAccountView>> = null
+  const request = await authorize(async (principal) => {
+    view = await loadCurrentAccountView(accounts, principal.userId)
+    return view !== null
+  })
+  return request ? view : null
 }

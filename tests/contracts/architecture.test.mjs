@@ -94,8 +94,9 @@ await test('paths and ownership fail closed', () => {
     'src/composition/server/root.server.ts',
     'src/composition/client/identity.client.ts',
     'src/interfaces/app/server/admin.client.ts',
-    'src/interfaces/styles/other.css',
+    'src/interfaces/app/styles/other.css',
     'src/interfaces/routes/-ui/data.server.ts',
+    'src/interfaces/routes/-ui/button.tsx',
     'src/interfaces/components/shell.tsx',
     'src/interfaces/hooks/use-items.ts',
     'src/interfaces/components/ui/button.tsx',
@@ -117,7 +118,7 @@ await test('paths and ownership fail closed', () => {
     'src/modules/orders/domain/foo.ts',
     'src/modules/orders/domain/orders-utils.entities.ts',
     'src/modules/orders/ports/order.port.ts',
-    'src/interfaces/app/i18n/generated/backdoor.ts',
+    'src/interfaces/i18n/generated/backdoor.ts',
     'tests/unit/test.ts',
   ]) {
     assert.equal(allowed(path, registry), false, path)
@@ -173,7 +174,6 @@ await test('paths and ownership fail closed', () => {
     'src/platform/storage/blob.contract.ts',
     'src/platform/storage/blob.port.ts',
     'src/platform/storage/policy.server.ts',
-    'src/interfaces/routes/-ui/button.tsx',
     'src/interfaces/routes/$id.tsx',
   ]) {
     assert.equal(allowed(path, registry), true, path)
@@ -279,7 +279,6 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [adapter, context, null],
     ['interfaces/app/start', context, null],
     ['interfaces/app/guard.server', gate, 'platform-public'],
-    ['interfaces/routes/-ui/header', context, 'presentation-only'],
     ['shared/kernel/id', context, 'shared-boundary'],
     ['interfaces/app/server/access.server', gate, null],
     [gate, context, null],
@@ -309,9 +308,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['interfaces/app/server/start.server', 'interfaces/app/start.client', 'server-wiring'],
     ['shared/primitives/token', 'shared/kernel/id', 'primitive-isolation'],
     ['shared/kernel/id', 'shared/primitives/value', null],
-    ['interfaces/routes/-ui/card', 'interfaces/routes/-list', 'ui-isolation'],
     ['interfaces/app/view', 'interfaces/routes/details', 'route-direction'],
-    ['interfaces/routes/-ui/card', 'interfaces/routes/-ui/button', null],
     ['infrastructure/telegram/bridge.client', 'grammy', 'bot-server-only'],
     ['infrastructure/line/liff.client', '@line/bot-sdk', 'bot-server-only'],
     ['infrastructure/line/bot.server', '@line/liff', 'liff-client-only'],

@@ -1,5 +1,5 @@
 import { Link, Outlet, createFileRoute } from '@tanstack/react-router'
-import { Shell } from './-workspace-shell'
+import { Shell } from './__root'
 
 export const Route = createFileRoute('/$owner/$repo')({ component: RepoLayout })
 

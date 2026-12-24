@@ -24,7 +24,7 @@ Primary operating manual for AI agents working in this repository. Keep all chan
 | `ARCHITECTURE.md` | Five-area model, flowcharts, trust boundaries, all 9 module contracts & transactions, generated dependency matrix | Never hand-edit between `<!-- architecture:begin -->` and `<!-- architecture:end -->`; run `pnpm architecture:sync` |
 | `**/AGENTS.md` | Local rules, invariants, rejected transitions, and test entry points per directory | Always read the target directory's `AGENTS.md` before editing files inside it |
 | `package.json` | Pinned toolchain (`node 26.15.0`, `pnpm 12.29.0`) and canonical verification commands | Install with `pnpm install --frozen-lockfile` |
-| `src/routeTree.gen.ts`, `src/interfaces/app/i18n/generated/*` | Build-generated route tree and Paraglide i18n outputs | Never edit by hand; regenerate via build or `pnpm i18n:compile` |
+| `src/routeTree.gen.ts`, `src/interfaces/i18n/generated/*` | Build-generated route tree and Paraglide i18n outputs | Never edit by hand; regenerate via build or `pnpm i18n:compile` |
 
 ## Commands
 
@@ -48,7 +48,7 @@ Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 | --- | --- | --- | --- |
 | Modules | `src/modules/<module>/` | Business facts (`owns`), policy decisions (`decides`), aggregates, ports, use cases, adapters, presentation, single-module DI/config, tests | `src/modules/AGENTS.md` |
 | Platform | `src/platform/<capability>/` | Provider-neutral cross-entry runtime mechanisms (`request`, `session`, `authorization`, `execution`, `audit`, `storage`, `tenancy`) | `src/platform/AGENTS.md` |
-| Interfaces | `src/interfaces/` | TanStack routes (sole multi-module UI composer), app entry & server/client runtime wiring (`app/server/`, `app/bootstrap.client.ts`), route-local cross-module composition helpers, i18n, global styles | `src/interfaces/AGENTS.md` |
+| Interfaces | `src/interfaces/` | TanStack routes (sole multi-module UI composer), app entry & server/client runtime wiring (`app/server/`, channel-specific `login.client.ts` adapters), route-local cross-module composition helpers, i18n, global styles | `src/interfaces/AGENTS.md` |
 | Infrastructure | `src/infrastructure/<area>/` | External SDKs, config validation, Firebase/LINE/Telegram/HTTP/Redis/Messaging/Observability clients | `src/infrastructure/AGENTS.md` |
 | Shared | `src/shared/{primitives,kernel}/` | Pure values and agreed kernel concepts with `>= 2` independent direct consumers | `src/shared/AGENTS.md` |
 
@@ -75,7 +75,7 @@ Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 5. **No secret or PII logging**: Never commit credentials or emulator data. Never log credentials, tokens, user data, or raw SDK errors.
 6. **Authorized write transactions**: Recheck mutable authorization and eligibility facts inside the write transaction; never trust client roles or UI projections.
 7. **Emulator alignment**: Use `demo-web-app` emulators locally and keep ports aligned with `firebase.json`.
-8. **No generated edits or speculative abstractions**: Never hand-edit `src/routeTree.gen.ts`, `src/interfaces/app/i18n/generated/*`, or the generated block in `ARCHITECTURE.md`. Grow capabilities under their owner without parallel folders or forwarding barrels.
+8. **No generated edits or speculative abstractions**: Never hand-edit `src/routeTree.gen.ts`, `src/interfaces/i18n/generated/*`, or the generated block in `ARCHITECTURE.md`. Grow capabilities under their owner without parallel folders or forwarding barrels.
 
 ## Default Change Workflow
 

@@ -33,6 +33,18 @@ export type ProjectInput = {
   issueNumber?: number | string
 }
 
+export async function canAccessProjectOwner(
+  access: OrganizationAccess,
+  kind: ProjectOwnerKind,
+  ownerId: string,
+  actor: string,
+  admin = false,
+) {
+  if (kind === 'personal') return ownerId === actor
+  const role = await access.role(ownerId, actor)
+  return admin ? role === 'owner' : Boolean(role)
+}
+
 async function authorizeOwner(
   access: OrganizationAccess,
   kind: ProjectOwnerKind,

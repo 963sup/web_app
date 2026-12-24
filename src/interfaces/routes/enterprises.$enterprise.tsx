@@ -2,8 +2,8 @@ import { createFileRoute } from '@tanstack/react-router'
 import { EnterpriseDetail } from '../../modules/enterprise/presentation/enterprise-detail.components'
 import type { EnterpriseDetailView } from '../../modules/enterprise/presentation/enterprise-detail.components'
 import { callWorkspace } from '../app/workspace-api'
-import { Shell } from './-workspace-shell'
-import { useWorkspace } from './-use-workspace'
+import { Shell } from './__root'
+import { useWorkspace } from './__root'
 
 export const Route = createFileRoute('/enterprises/$enterprise')({ component: EnterprisePage })
 

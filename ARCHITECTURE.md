@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | `modules` | `src/modules/<module>/` | 有權拒絕業務狀態轉換的業務模組（含領域、Ports、用例、轉接器、專屬前端呈現、單模組 DI/設定與測試） | 停權、組織資格、儲存庫授權、議題編號、資源排程 |
 | `platform` | `src/platform/<capability>/` | 跨入口共用且不依賴供應商的執行機制 | 將已驗證的工作階段轉為本次請求的執行主體、單調遞增序號 |
-| `interfaces` | `src/interfaces/` | 薄路由轉接、多模組畫面組合、通用版面、應用入口與執行期接線（`app/server/*.server.ts`、`app/bootstrap.client.ts`） | TanStack 薄路由、共用 `Shell`、伺服器交易注入、跨模組聚合與事件扇出 |
+| `interfaces` | `src/interfaces/` | 薄路由轉接、多模組畫面組合、通用版面、應用入口與執行期接線（`app/server/*.server.ts`、channel-specific `login.client.ts` adapters） | TanStack 薄路由、共用 `Shell`、伺服器交易注入、跨模組聚合與事件扇出 |
 | `infrastructure` | `src/infrastructure/<area>/` | 外部技術、設定驗證與供應商連線 | Firebase Admin、LINE SDK、Telegram Bot、結構化日誌 |
 | `shared` | `src/shared/{primitives,kernel}/` | 穩定且有 `>= 2` 個獨立直接使用者的純概念 | `RepositoryId`、正規化 `@handle`、基礎值驗證 |
 
@@ -146,7 +146,6 @@ src/
     tenancy/                       # 預留，僅規範
   interfaces/
     routes/
-      -ui/
     app/
       bootstrap.client.ts
       entry.server.ts
@@ -156,8 +155,8 @@ src/
         root.server.ts
         request.server.ts
         {identity,governance,workspace,notifications,bot,bot-command,provider}.server.ts
-      i18n/generated/              # 自動生成，禁止手改
-      styles/
+    i18n/generated/              # 自動生成，禁止手改
+    styles/
   infrastructure/
     config/
     firebase/
@@ -187,7 +186,7 @@ tooling/oracle-lint/
 | --- | --- | --- |
 | 業務規則 | 由可拒絕操作的 Context 擁有 | 使用同一事實的模型與操作成群後依 `owns` 登錄；僅具獨立決策權時才拆新 Context |
 | 新頁面 | `routes/` 薄轉接組合各模組 `presentation/` | 所有單模組畫面與表單皆放 `modules/<module>/presentation/`；跨模組頁面由 `routes/` 以 slot／callback 組合；跨模組通用版面或 hook 確認共用後放 `interfaces/{components,hooks}/` |
-| 新互動入口 | `app/bootstrap.client.ts` 直接接線瀏覽器 SDK | 平台差異收在技術介面，`interfaces/app/` 不放 React 業務畫面；單模組工作區／治理／推播入口收斂至 `modules/<module>/adapters/<module>-*.inbound.ts`，透過 `ports/*.ports.ts` 解耦 |
+| 新互動入口 | channel-specific `login.client.ts` adapters 直接接線瀏覽器 SDK | 平台差異收在技術介面，`interfaces/app/` 不放 React 業務畫面；單模組工作區／治理／推播入口收斂至 `modules/<module>/adapters/<module>-*.inbound.ts`，透過 `ports/*.ports.ts` 解耦 |
 | 新技術服務 | `infrastructure/<area>` 持有連線 | 在使用方的 `adapters/*.outbound.ts` 轉換資料，單模組組合放 `modules/<module>/infrastructure/*.di.ts`，跨模組交易由 `interfaces/app/server/` 組裝 |
 | 跨模組型別 | 先放在擁有者的 `ports/<module>-<name>.ports.ts` 或 `domain/<module>-<name>.events.ts` | 確認 `>= 2` 個獨立直接消費方且具相同語意與變更理由才進 `shared/kernel`；`primitives` 不可反向引用 `kernel` |
 | 新測試 | 依驗證行為選測試套件 | 同一能力多案例時可加一層能力目錄；禁止測試套件互相匯入 |
@@ -373,7 +372,7 @@ orders: {
 
 ### 前端、間接相依與動態載入限制
 
-- **前端邊界**：UI 介面層中**僅有 `interfaces/routes/`** 可直接引用 `src/modules/`（僅保留薄路由轉接，透過 slot／callback 組合多個模組的 `presentation/` 與 `*.dtos.ts`）；所有單模組頁面與表單畫面一律收斂至 `modules/<module>/presentation/`；`interfaces/app`（不含 `app/server/`）、`interfaces/routes/-*` 禁止直接引用 `src/modules/`，且 `interfaces/routes/` 以外皆禁止直接或間接抵達 `modules/*/presentation/`（`interfaces/components/`、`interfaces/hooks/`、`interfaces/features/` 與 `src/composition/` 已廢除）。`modules/<module>/presentation/` 彼此完全禁止互引，僅允許引用本模組的 `presentation/`、本模組 `application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達其他模組、`domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。路由輔助檔 `routes/-*.tsx` 與 `routes/-*.ts` 僅接受呈現資料或回呼；`routes/-ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
+- **前端邊界**：UI 介面層中**僅有 `interfaces/routes/`** 可直接引用 `src/modules/`（僅保留薄路由轉接，透過 slot／callback 組合多個模組的 `presentation/` 與 `*.dtos.ts`）；所有單模組頁面與表單畫面一律收斂至 `modules/<module>/presentation/`；`interfaces/app`（不含 `app/server/`）、`interfaces/routes/-*` 禁止直接引用 `src/modules/`，且 `interfaces/routes/` 以外皆禁止直接或間接抵達 `modules/*/presentation/`（`interfaces/components/`、`interfaces/hooks/`、`interfaces/features/` 與 `src/composition/` 已廢除）。`modules/<module>/presentation/` 彼此完全禁止互引，僅允許引用本模組的 `presentation/`、本模組 `application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達其他模組、`domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。路由輔助檔 `routes/-*.tsx` 與 `routes/-*.ts` 僅接受呈現資料或回呼。畫面依投影呈現可用操作，不自行推導角色權限。
 - **Shared 門檻**：`src/shared/` 每個檔案須至少有 2 個獨立直接消費方（同一模組或同一技術層多檔僅計 1 次），且相依路徑不可離開 `shared/`。
 - **瀏覽器隔離**：`interfaces/app/*.client.ts`、`modules/*/presentation/` 與 `interfaces` 中的 client 模組不可直接或經中介抵達任何 `.server.ts`。
 - **跨模組契約**：`modules/A` 僅可引用已登錄 `consumes` 的 `modules/B` `*.ports.ts` 與 `*.events.ts`；消費者在內部轉換外部契約，禁止在自己的 `*.ports.ts`、`*.dtos.ts` 或 `*.events.ts` 轉匯其他模組的契約。

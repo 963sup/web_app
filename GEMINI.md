@@ -14,7 +14,7 @@ High-leverage tools verified during architectural refactoring in this repository
 | Vitest + TanStack Oracles | `npm run test` (`oracle-gaps` for mutant auditing) | Runs all unit and oracle invariant suites (68 tests) in ~5s without emulator overhead | Verifies business invariants, authorization boundaries, and bot command behavior immediately after refactors |
 | `knip` | `npx knip --no-progress` | Detects unused exports, orphaned helper functions, and dead types left behind by module extraction | Caught orphaned `formValue` in `workspace-api.ts` and unnecessary `export` on internal types in `ports/` and `presentation/` |
 | `oxfmt` | `npm run format:write` / `npm run format:check` | Formats and verifies 320+ config, source, and test files in <200ms | Eliminates formatting drift across bulk refactors |
-| Paraglide i18n Compiler | `npm run i18n:compile` | Regenerates `src/interfaces/app/i18n/generated/*` cleanly | Prevents stale generated i18n files from tripping `tsc` or `check:dependencies` after Vite builds |
+| Paraglide i18n Compiler | `npm run i18n:compile` | Regenerates `src/interfaces/i18n/generated/*` cleanly | Prevents stale generated i18n files from tripping `tsc` or `check:dependencies` after Vite builds |
 
 ## Practical Workflow Rules
 

@@ -149,3 +149,18 @@ export function repositoryAssigneeEligibility(
     }
   }
 }
+
+export async function hasRepositoryAccess(
+  access: AnyRepositoryAccess,
+  kind: Parameters<AnyRepositoryAccess>[0],
+  ownerId: string,
+  name: string,
+  admin = false,
+) {
+  try {
+    const detail = await access(kind, ownerId, name)
+    return !admin || detail.permission === 'admin'
+  } catch {
+    return false
+  }
+}

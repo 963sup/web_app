@@ -18,7 +18,7 @@ pnpm dev
 ```
 
 - 依終端顯示網址開啟首頁；需要開發工具時執行 `TANSTACK_DEVTOOLS=1 pnpm dev`。
-- 首次建置會產生 `src/routeTree.gen.ts` 與 `src/interfaces/app/i18n/generated/*`；請先建置再單獨執行型別檢查或單元測試，且切勿手動編輯生成檔案。
+- 首次建置會產生 `src/routeTree.gen.ts` 與 `src/interfaces/i18n/generated/*`；請先建置再單獨執行型別檢查或單元測試，且切勿手動編輯生成檔案。
 
 ## 常用驗證指令
 

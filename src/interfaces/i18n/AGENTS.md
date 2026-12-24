@@ -1,4 +1,4 @@
-# Interfaces: i18n (`src/interfaces/app/i18n`)
+# Interfaces: i18n (`src/interfaces/i18n`)
 
 ## Role
 
@@ -12,7 +12,7 @@ Paraglide localization boundary housing compiled message modules under `generate
 
 ## Must Not
 
-- Hand-edit any file under `src/interfaces/app/i18n/generated/`.
+- Hand-edit any file under `src/interfaces/i18n/generated/`.
 
 ## Verification
 

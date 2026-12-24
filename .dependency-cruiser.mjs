@@ -76,16 +76,17 @@ export function boundaries(registry = contexts) {
       path: '^src/platform/.*[.]port[.]ts$',
       dependencyTypesNot: ['type-only'],
     }),
-    rule('client-wiring', '^src/interfaces/app/[^/]+[.]client[.]ts$', {
-      path: '^src/(?:interfaces/app/server/|modules/|platform/|infrastructure/.*[.]server[.])',
-    }),
+    rule(
+      'client-wiring',
+      '^src/interfaces/(?:app|web|line/mini-app|telegram/mini-app)/[^/]+[.]client[.]ts$',
+      {
+        path: '^src/(?:interfaces/app/server/|modules/|platform/|infrastructure/.*[.]server[.])',
+      },
+    ),
     rule('server-wiring', '^src/interfaces/app/server/', {
       path: '^src/(?:interfaces/app/[^/]+[.]client[.]ts$|infrastructure/.*[.]client[.])',
     }),
     rule('primitive-isolation', '^src/shared/primitives/', { path: '^src/shared/kernel/' }),
-    rule('ui-isolation', '^src/interfaces/routes/-ui/', {
-      path: '^src/interfaces/(?!routes/-ui/)',
-    }),
     rule('route-direction', '^src/interfaces/(?!routes/)', {
       path: '^src/(?:interfaces/routes/|router[.]tsx|routeTree[.]gen[.]ts)',
     }),

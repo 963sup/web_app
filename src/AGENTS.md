@@ -14,7 +14,7 @@ Top-level application source organized into five enforced architectural areas (`
 
 ## Must Not
 
-- Edit generated files (`src/routeTree.gen.ts`, `src/interfaces/app/i18n/generated/*`).
+- Edit generated files (`src/routeTree.gen.ts`, `src/interfaces/i18n/generated/*`).
 - Hide application code in `tooling/`, generated output, or generic helper folders (`utils`, `helpers`, `common`, `misc`).
 - Construct dynamic module specifiers from runtime values, call `require`, or use `import.meta.glob`.
 

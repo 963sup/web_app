@@ -117,7 +117,7 @@ export default [
     rules: { 'ownership/decision': 'error', 'no-restricted-syntax': ['error', ...staticModules] },
   },
 
-  { ignores: ['src/routeTree.gen.ts', 'src/interfaces/app/i18n/generated/**'] },
+  { ignores: ['src/routeTree.gen.ts', 'src/interfaces/i18n/generated/**'] },
   { files: ['**/*.ts', '**/*.tsx'], languageOptions: { parser } },
   {
     files: ['src/interfaces/app/server/**/*.ts'],

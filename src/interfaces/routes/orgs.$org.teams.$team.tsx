@@ -2,8 +2,8 @@ import { createFileRoute } from '@tanstack/react-router'
 import { OrganizationTeamDetail } from '../../modules/organization/presentation/organization-team-detail.components'
 import type { TeamView } from '../../modules/organization/presentation/organization-team-detail.components'
 import { callWorkspace } from '../app/workspace-api'
-import { Shell } from './-workspace-shell'
-import { useWorkspace } from './-use-workspace'
+import { Shell } from './__root'
+import { useWorkspace } from './__root'
 
 export const Route = createFileRoute('/orgs/$org/teams/$team')({ component: TeamPage })
 

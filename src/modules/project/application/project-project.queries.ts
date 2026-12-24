@@ -4,7 +4,7 @@ import type { OrganizationAccess } from '../../organization/ports/organization-a
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import type { ProjectOwnerKind } from '../domain/project-project.aggregates'
 import type { ProjectStore } from '../domain/project-project.repositories'
-import { project } from './project-project.commands'
+import { canAccessProjectOwner, project } from './project-project.commands'
 
 export async function listRepositoryProjects(
   projects: ProjectStore,
@@ -20,8 +20,7 @@ export async function listRepositoryProjects(
   now: number,
 ) {
   const detail = await repoAccess(ownerKind, ownerId, repoName)
-  const canAccessOwnerProjects =
-    ownerKind === 'personal' ? ownerId === actor : Boolean(await access.role(ownerId, actor))
+  const canAccessOwnerProjects = await canAccessProjectOwner(access, ownerKind, ownerId, actor)
   if (!canAccessOwnerProjects) {
     return {
       ownerKind,

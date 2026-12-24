@@ -1,4 +1,7 @@
-import { project } from '../../../modules/project/application/project-project.commands'
+import {
+  canAccessProjectOwner,
+  project,
+} from '../../../modules/project/application/project-project.commands'
 import { discussion } from '../../../modules/discussions/application/discussions-discussion.commands'
 import { issueLookup } from '../../../modules/issues/application/issues-issue-access.queries'
 import { issue } from '../../../modules/issues/application/issues-issue.commands'
@@ -6,17 +9,27 @@ import {
   slug as enterpriseSlug,
   teamId as enterpriseTeamId,
 } from '../../../modules/enterprise/domain/enterprise-enterprise.aggregates'
-import { scopeQuery } from '../../../modules/enterprise/application/enterprise-scope.queries'
-import { anyRepositoryAccess } from '../../../modules/collaboration/application/collaboration-repository.queries'
-import { accessQuery } from '../../../modules/organization/application/organization-access.queries'
+import {
+  canReadEnterprise,
+  scopeQuery,
+} from '../../../modules/enterprise/application/enterprise-scope.queries'
+import {
+  anyRepositoryAccess,
+  hasRepositoryAccess,
+} from '../../../modules/collaboration/application/collaboration-repository.queries'
+import {
+  accessQuery,
+  canManageDirectTeam,
+} from '../../../modules/organization/application/organization-access.queries'
 import {
   login,
   teamSlug,
 } from '../../../modules/organization/domain/organization-login.value-objects'
-import { registerBotAccount } from '../../../modules/identity/application/identity-account.services'
+import {
+  loadActiveBoundAccount,
+  registerBotAccount,
+} from '../../../modules/identity/application/identity-account.services'
 import { createUserDirectory } from '../../../modules/identity/application/identity-directory.services'
-import { currentAccount } from '../../../modules/identity/application/identity-current-account.queries'
-import { accountId } from '../../../modules/identity/domain/identity-account-id.value-objects'
 import { externalIdentity } from '../../../modules/identity/domain/identity-external-identity.value-objects'
 import { digest } from '../../../platform/session/session.server'
 import type { BotGroupContext } from '../../../platform/execution/bot.port'
@@ -213,23 +226,13 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
           }
         }
 
-        const resolvedActor = await accounts.ownerOf(bindingKey)
-        if (!resolvedActor) {
+        const account = await loadActiveBoundAccount(accounts, identity, bindingKey)
+        if (!account) {
           return input.chatType === 'group'
             ? '請先於 1:1 聊天室輸入「註冊」或完成帳號綁定。'
             : '尚未註冊帳號，請先輸入「註冊」（或「註冊 你的代號」），或透過網頁登入。'
         }
-        const actor: string = resolvedActor
-        const account = await accounts.load(accountId(actor))
-        const active = Boolean(
-          currentAccount(account, actor) &&
-          account?.bindings.some((b) => b.identity.key === identity.key),
-        )
-        if (!active) {
-          return input.chatType === 'group'
-            ? '請先於 1:1 聊天室輸入「註冊」或完成帳號綁定。'
-            : '尚未註冊帳號，請先輸入「註冊」（或「註冊 你的代號」），或透過網頁登入。'
-        }
+        const actor: string = account.id
 
         if (parsed.kind === 'me') {
           return account?.handle ? '帳號已啟用（@' + account.handle + '）' : '帳號已啟用'
@@ -240,7 +243,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         const repoAccess = anyRepositoryAccess(repositories, access, actor, enterpriseScope)
         const lookupIssue = issueLookup(issues, repoAccess)
 
-        const { resolveOwner } = createUserDirectory(
+        const { resolveOwner, displayUser } = createUserDirectory(
           accounts,
           async (slug) => (await organizations.load(login(slug))) ?? null,
         )
@@ -282,16 +285,6 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
           }
         }
 
-        async function canReadEnterprise(entSlug: string) {
-          const group = await enterprises.get(entSlug)
-          if (!group) return false
-          if (group.owner === actor) return true
-          const mine = await access.organizations(actor)
-          if (!mine.length) return false
-          const links = await enterprises.links(entSlug)
-          return links.some((l) => l.active && mine.includes(l.org))
-        }
-
         async function canUnbindSlot(
           slot: 'enterprise' | 'organization' | 'team' | 'project' | 'repository',
           ctx: BotGroupContext,
@@ -311,28 +304,27 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
               const group = await enterprises.get(ctx.team.enterprise)
               return group?.owner === actor
             }
-            const orgRole = await access.role(ctx.team.org, actor)
-            if (orgRole === 'owner') return true
-            const direct = await organizations.teams(ctx.team.org).direct(ctx.team.team, actor)
-            return direct?.role === 'maintainer'
+            return canManageDirectTeam(organizations, access, ctx.team.org, ctx.team.team, actor)
           }
           if (slot === 'project' && ctx.project) {
             if (ctx.project.boundBy === actor) return true
-            if (ctx.project.ownerKind === 'personal') return ctx.project.ownerId === actor
-            return (await access.role(ctx.project.ownerId, actor)) === 'owner'
+            return canAccessProjectOwner(
+              access,
+              ctx.project.ownerKind,
+              ctx.project.ownerId,
+              actor,
+              true,
+            )
           }
           if (slot === 'repository' && ctx.repository) {
             if (ctx.repository.boundBy === actor) return true
-            try {
-              const detail = await repoAccess(
-                ctx.repository.ownerKind,
-                ctx.repository.ownerId,
-                ctx.repository.repo,
-              )
-              return detail.permission === 'admin'
-            } catch {
-              return false
-            }
+            return hasRepositoryAccess(
+              repoAccess,
+              ctx.repository.ownerKind,
+              ctx.repository.ownerId,
+              ctx.repository.repo,
+              true,
+            )
           }
           return false
         }
@@ -342,7 +334,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
           const lines: Array<string> = []
           let hidden = 0
           if (ctx.enterprise) {
-            if (await canReadEnterprise(ctx.enterprise.slug)) {
+            if (await canReadEnterprise(enterprises, access, actor, ctx.enterprise.slug)) {
               lines.push(
                 '• Enterprise：enterprises/' +
                   ctx.enterprise.slug +
@@ -376,7 +368,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
                     ')',
                 )
               } else hidden++
-            } else if (await canReadEnterprise(ctx.team.enterprise)) {
+            } else if (await canReadEnterprise(enterprises, access, actor, ctx.team.enterprise)) {
               lines.push(
                 '• Team (Enterprise)：enterprises/' +
                   ctx.team.enterprise +
@@ -389,10 +381,12 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
             } else hidden++
           }
           if (ctx.project) {
-            const canSee =
-              ctx.project.ownerKind === 'personal'
-                ? ctx.project.ownerId === actor
-                : Boolean(await access.role(ctx.project.ownerId, actor))
+            const canSee = await canAccessProjectOwner(
+              access,
+              ctx.project.ownerKind,
+              ctx.project.ownerId,
+              actor,
+            )
             if (canSee) {
               const path =
                 (ctx.project.ownerKind === 'organization' ? '/orgs/' : '/users/') +
@@ -411,17 +405,12 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
             } else hidden++
           }
           if (ctx.repository) {
-            let canSee = false
-            try {
-              await repoAccess(
-                ctx.repository.ownerKind,
-                ctx.repository.ownerId,
-                ctx.repository.repo,
-              )
-              canSee = true
-            } catch {
-              canSee = false
-            }
+            const canSee = await hasRepositoryAccess(
+              repoAccess,
+              ctx.repository.ownerKind,
+              ctx.repository.ownerId,
+              ctx.repository.repo,
+            )
             if (canSee) {
               lines.push(
                 '• Repository：' +
@@ -470,10 +459,13 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
           }
           if (parsed.slot === 'project') {
             const resolved = await resolveOwner(parsed.owner)
-            const isAdmin =
-              resolved.kind === 'personal'
-                ? resolved.targetId === actor
-                : (await access.role(resolved.targetId, actor)) === 'owner'
+            const isAdmin = await canAccessProjectOwner(
+              access,
+              resolved.kind,
+              resolved.targetId,
+              actor,
+              true,
+            )
             if (!isAdmin) throw Error('ADMIN_REQUIRED')
             const existing = await projects.byNumber(
               resolved.kind,
@@ -521,9 +513,8 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
             const tSlug = teamSlug(parsed.team)
             const found = await organizations.teams(orgScope).find(tSlug)
             if (!found) throw Error('Not found')
-            const orgRole = await access.role(orgScope, actor)
-            const direct = await organizations.teams(orgScope).direct(tSlug, actor)
-            if (orgRole !== 'owner' && direct?.role !== 'maintainer') throw Error('ADMIN_REQUIRED')
+            if (!(await canManageDirectTeam(organizations, access, orgScope, tSlug, actor)))
+              throw Error('ADMIN_REQUIRED')
             ctx.team = { kind: 'org', org: orgScope, team: tSlug, boundBy: actor, updatedAt: now }
             bots.saveGroupContext(groupKey, ctx)
             return remember('已綁定 Organization Team 槽位：orgs/' + orgScope + '/teams/' + tSlug)
@@ -601,8 +592,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
           if (input.chatType === 'group') {
             return '非公開議題 ' + ref + '，請點連結查看或於 1:1 對話查詢\n' + url
           }
-          const authorAcc = await accounts.load(accountId(res.issue.author))
-          const authorLabel = authorAcc?.handle ? '@' + authorAcc.handle : res.issue.author
+          const authorLabel = await displayUser(res.issue.author)
           const lines = [
             ref + ' [' + (res.issue.state === 'open' ? '開啟' : '已結案') + ']',
             '標題：' + res.issue.title,
@@ -764,8 +754,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
           if (input.chatType === 'group') {
             return '非公開討論 ' + ref + '，請點連結查看或於 1:1 對話查詢\n' + url
           }
-          const authorAcc = await accounts.load(accountId(res.discussion.author))
-          const authorLabel = authorAcc?.handle ? '@' + authorAcc.handle : res.discussion.author
+          const authorLabel = await displayUser(res.discussion.author)
           const lines = [
             ref + ' [' + res.discussion.category + ']' + (res.discussion.locked ? ' [已鎖定]' : ''),
             '標題：' + res.discussion.title,

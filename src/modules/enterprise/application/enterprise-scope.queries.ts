@@ -45,3 +45,24 @@ export function scopeQuery(repo: GroupStore, access: OrganizationAccess): Enterp
     },
   }
 }
+
+export function hasActiveEnterpriseMembership(
+  links: ReadonlyArray<{ active: boolean; org: string }>,
+  organizations: ReadonlyArray<string>,
+) {
+  return links.some((link) => link.active && organizations.includes(link.org))
+}
+
+export async function canReadEnterprise(
+  repo: GroupStore,
+  access: OrganizationAccess,
+  actor: string,
+  key: string,
+) {
+  const group = await repo.get(key)
+  if (!group) return false
+  if (group.owner === actor) return true
+  const mine = await access.organizations(actor)
+  if (!mine.length) return false
+  return hasActiveEnterpriseMembership(await repo.links(key), mine)
+}

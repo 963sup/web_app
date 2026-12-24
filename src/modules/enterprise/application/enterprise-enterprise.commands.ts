@@ -1,5 +1,5 @@
 import { approve, slug, teamId } from '../domain/enterprise-enterprise.aggregates'
-import { affiliations, live } from './enterprise-scope.queries'
+import { affiliations, hasActiveEnterpriseMembership, live } from './enterprise-scope.queries'
 import type { GroupStore } from '../domain/enterprise-enterprise.repositories'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 
@@ -40,7 +40,7 @@ export async function enterprise(
   if (action === 'details') {
     const links = await repo.links(key)
     const mine = admin ? [] : await access.organizations(actor)
-    const member = admin || links.some((l) => l.active && mine.includes(l.org))
+    const member = admin || hasActiveEnterpriseMembership(links, mine)
     const visible = []
     for (const l of links) {
       const owner = admin || (mine.includes(l.org) && (await access.role(l.org, actor)) === 'owner')
