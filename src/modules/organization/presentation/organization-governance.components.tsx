@@ -4,16 +4,6 @@ import { Teams } from './organization-teams.components'
 
 export type GovernancePost = (operation: Record<string, string | number>) => Promise<any>
 
-async function post(operation: Record<string, string | number>) {
-  const res = await fetch('/api/identity', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'manage', operation }),
-  })
-  if (!res.ok) throw Error('Denied')
-  return res.json()
-}
-
 const tabs = {
   mine: '我的組織',
   inbox: '收到的邀請',
@@ -43,8 +33,10 @@ function field(data: FormData, key: string) {
 export function OrganizationGovernancePanel({
   userId,
   renderModules,
+  post,
 }: {
   userId: string
+  post: GovernancePost
   renderModules: (ctx: {
     org: string
     selected: boolean

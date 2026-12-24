@@ -31,26 +31,14 @@ export type LoginProofLoader = (
 
 type Account = { userId: string; providers: Array<LoginProvider> }
 
-async function send(
-  action: string,
-  provider?: LoginProvider,
-  credential?: string,
-): Promise<Account | null> {
-  const response = await fetch('/api/identity', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, provider, credential }),
-  })
-  if (!response.ok) throw Error('Denied')
-  return response.json()
-}
-
 export function Login({
   panel,
   loginProof,
+  send,
 }: {
   panel: (userId: string) => ReactNode
   loginProof: LoginProofLoader
+  send: (action: string, provider?: LoginProvider, credential?: string) => Promise<Account | null>
 }) {
   const [account, setAccount] = useState<Account | null>(null)
   const [busy, setBusy] = useState(true)

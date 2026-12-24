@@ -116,39 +116,36 @@ export function Shell({
 }
 
 export function useWorkspace<T>(key: string, loader: () => Promise<T>) {
-  const [data, setData] = useState<T | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
   const [tick, setTick] = useState(0)
+  const [result, setResult] = useState<{
+    key: string
+    tick: number
+    data: T | null
+    error: string
+  } | null>(null)
   const loaderRef = useRef(loader)
   loaderRef.current = loader
-
-  const reload = useCallback(() => {
-    setTick((n) => n + 1)
-  }, [])
-
+  const reload = useCallback(() => setTick((n) => n + 1), [])
   useEffect(() => {
     let alive = true
-    setLoading(true)
-    setError('')
     loaderRef
       .current()
-      .then((result) => {
-        if (alive) setData(result)
+      .then((data) => {
+        if (alive) setResult({ key, tick, data, error: '' })
       })
       .catch(() => {
-        if (alive) {
-          setData(null)
-          setError('無法載入此頁面，請確認登入狀態、網址與存取權限。')
-        }
-      })
-      .finally(() => {
-        if (alive) setLoading(false)
+        if (alive)
+          setResult({
+            key,
+            tick,
+            data: null,
+            error: '無法載入此頁面，請確認登入狀態、網址與存取權限。',
+          })
       })
     return () => {
       alive = false
     }
   }, [key, tick])
-
-  return { data, loading, error, reload }
+  const current = result?.key === key && result.tick === tick ? result : null
+  return { data: current?.data ?? null, loading: !current, error: current?.error ?? '', reload }
 }

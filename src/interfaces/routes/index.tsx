@@ -7,7 +7,7 @@ import { Login } from '../../modules/identity/presentation/identity-login.compon
 import type { LoginProvider } from '../../modules/identity/presentation/identity-login.components'
 import { OrganizationGovernancePanel } from '../../modules/organization/presentation/organization-governance.components'
 import { title } from '../i18n/generated/messages.js'
-import { callWorkspace } from '../web/workspace-api'
+import { callWorkspace, postIdentity } from '../web/workspace-api'
 import type { ReactNode } from 'react'
 import { useWorkspace } from './__root'
 
@@ -18,6 +18,15 @@ const loginProof = createClientOnlyFn(
     return (await import('../telegram/mini-app/login.client')).loginProof(used)
   },
 )
+
+const sendIdentity = (action: string, provider?: LoginProvider, credential?: string) =>
+  postIdentity<{ userId: string; providers: Array<LoginProvider> } | null>({
+    action,
+    provider,
+    credential,
+  })
+const manageIdentity = (operation: Record<string, string | number>) =>
+  postIdentity({ action: 'manage', operation })
 
 export const Route = createFileRoute('/')({ component: Home })
 
@@ -52,12 +61,14 @@ function Home() {
       <h1>{title({}, { locale: 'zh-TW' })}</h1>
       <Login
         loginProof={loginProof}
+        send={sendIdentity}
         panel={(userId) => (
           <div className="grid gap-4">
             <HomeWorkspaceBar key={'bar:' + userId} userId={userId} />
             <OrganizationGovernancePanel
               key={userId}
               userId={userId}
+              post={manageIdentity}
               renderModules={({ org, selected, owner, post }) => (
                 <>
                   <Enterprises

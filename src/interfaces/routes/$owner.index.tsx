@@ -1,3 +1,4 @@
+import { OperationsWorkforce } from '../../modules/operations/presentation/operations-workforce.components'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { CollaborationOwnerReposSection } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
@@ -90,6 +91,14 @@ function OwnerPage() {
             }
           />
 
+          {data.kind === 'organization' && (
+            <OperationsWorkforce
+              key={data.org}
+              organizationId={data.org}
+              canAdmin={data.canAdmin}
+              post={(action, operation) => callWorkspace(operation, action)}
+            />
+          )}
           {data.kind === 'organization' && (
             <OrganizationOwnerTeamsSection
               org={data.org}
