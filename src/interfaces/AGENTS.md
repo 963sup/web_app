@@ -18,6 +18,7 @@ Transport and UI boundary (`routes/`, `app/`, `features/`, `components/`, `hooks
 - Import server-only modules (`*.server.ts`) or Admin SDKs into browser bundles (directly or transitively).
 - Mirror server data across multiple client stores or derive authoritative role permissions in UI code.
 - Introduce feature dependencies into `app/`, `components/`, or `hooks/`.
+- Import `src/modules/` from anywhere in `src/interfaces/` outside `src/interfaces/routes/` (`routes-only-modules` / `routes-only-presentation-reach`).
 
 ## Verification
 

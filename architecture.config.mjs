@@ -324,7 +324,7 @@ export function grants(id) {
 }
 
 const identifier = new RegExp('^' + slug + '$')
-const interaction = new RegExp('^' + slug + '/' + slug + '[.](?:ports|dtos|events)$')
+const interaction = new RegExp('^' + slug + '/' + slug + '[.](?:ports|events)$')
 export function contractPath(ref) {
   const [provider, operation] = ref.split('/')
   return (

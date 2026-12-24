@@ -7,7 +7,7 @@ Flat TanStack Router file-based route definitions (`__root.tsx`, `index.tsx`, `$
 ## Rules
 
 - Keep route filenames flat and compliant with TanStack Router naming conventions.
-- Parse route params/search inputs, coordinate loaders/handlers, and compose sibling feature views here.
+- Parse route params/search inputs, coordinate loaders/handlers, and compose multiple modules' `presentation/` views and `*.dtos.ts` here (`routes/` is the only directory in `src/interfaces/` permitted to import `src/modules/`).
 - Delegate authorization and writes to server use cases via narrow composed operations.
 
 ## Must Not

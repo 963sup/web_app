@@ -15,7 +15,7 @@ Bounded business modules that own authoritative facts (`owns`), policy decisions
   - `infrastructure/<module>-<name>.{config|di|migrations}.ts`
   - `tests/<module>-<name>.{unit|integration|contract}.test.ts`
 - Register each decision slug once in `decides`; its `application/<module>-<slug>.commands.ts` and `domain/<module>-<slug>.policies.ts` may each exist at most once.
-- Declare every cross-module dependency in `consumes` using `*.ports`, `*.dtos`, or `*.events`, and translate foreign types at the consumer boundary.
+- Declare every cross-module dependency in `consumes` using `*.ports` or `*.events` only (never `*.dtos` or any other foreign module file), and translate foreign types at the consumer boundary.
 - Keep `domain/` and `application/*.{dtos,ports}.ts` pure; `application/` orchestrates ports and rechecks mutable authorization/freshness facts inside write transactions; `adapters/*.outbound.ts` owns persistence mapping and snapshot validation; `presentation/` stays client-safe; `infrastructure/*.di.ts` wires single-module dependencies for `composition/server`.
 - Every activated module must include `AGENTS.md` with sections: `Registry`, `Data Ownership`, `Vocabulary & Invariants`, `Rejected Transitions`, and `Verification`.
 - Instantiate only layers required by the vertical slice; test each rejected transition and boundary threshold against independent expected outcomes.
@@ -23,7 +23,7 @@ Bounded business modules that own authoritative facts (`owns`), policy decisions
 ## Must Not
 
 - Import `platform/` from `domain/` or `application/*.{dtos,ports}.ts` (only `application/` use cases, `adapters/`, `presentation/`, and `infrastructure/` may `import type` from `platform/*/*.contract.ts`).
-- Import `domain/`, `application/` (except `*.dtos.ts`), `adapters/`, `infrastructure/`, `composition/`, or `.server.` files from `presentation/`.
+- Import `domain/`, `application/` (except same-module `*.dtos.ts`), `adapters/`, `infrastructure/`, `composition/`, `.server.` files, or any other module (including sibling `modules/*/presentation/`) from `presentation/`.
 - Import `modules/*/tests/` from any production source file.
 - Read or write another module's Firestore collections directly.
 - Re-export another module's private model or forward external contracts through `*.ports.ts`, `*.dtos.ts`, or `*.events.ts`.

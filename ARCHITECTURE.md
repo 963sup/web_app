@@ -117,8 +117,8 @@ flowchart TD
 
 上圖與表格由 `pnpm architecture:sync` 依政策與手寫來源的相依圖自動更新，禁止手動修改自動生成標記之間的內容。CI 只核對，不改寫。前兩張流程圖描述執行順序，改動用例時須人工審查其流程與目標狀態。
 
-- 平台公開契約與基礎設施所需的平台 Port 只允許型別匯入（`import type`）；`domain`、`contracts`、`ports`、`shared` 不得引用 `platform`。
-- 跨 Context 僅限已登錄的 `consumes` 契約；供應商套件受區域與伺服器／瀏覽器邊界限制。
+- 平台公開契約與基礎設施所需的平台 Port 只允許型別匯入（`import type`）；`domain`、`dtos`、`ports`、`shared` 不得引用 `platform`。
+- 跨模組僅限在 `consumes` 登錄的 `application/*.ports.ts` 與 `domain/*.events.ts`（禁止跨模組匯入 `*.dtos.ts` 或任何其他檔案）；`modules/*/presentation/` 彼此完全隔離；介面層中只有 `interfaces/routes/` 可直接引用 `src/modules/`；供應商套件受區域與伺服器／瀏覽器邊界限制。
 - 介面僅由伺服器處理函式與指定的瀏覽器啟動入口組裝操作；組裝層禁止動態匯入與轉匯。
 - 未解析的 `src/` 匯入、未登錄外部套件、Node 內建模組與根目錄工具預設拒絕。
 - `tests/contracts/matrix.test.mjs` 在隔離暫存目錄逐對驗證直接、型別、延遲及轉匯相依，並以變異測試確認放寬 `domain` 與收緊 `application` 規則皆會被偵測。條件式限制、業務所有權、間接路徑與 AST 另有獨立反例測試於 `tests/contracts/architecture.test.mjs`。
@@ -351,7 +351,7 @@ tooling/oracle-lint/
 
 1. 在 `architecture.config.mjs` 的 `contexts` 以 kebab-case 登錄 `purpose`、`owns`、`decides`、`consumes`，並於同一變更提供首個實際用例與 `src/modules/<module>/AGENTS.md`。
 2. `owns`（權威事實）與 `decides`（可拒絕命令）皆全庫唯一；所有模組的 `domain/`、`application/`、`adapters/`、`presentation/`、`infrastructure/`、`tests/` 維持扁平結構（不可建子目錄）並以 `<module>-` 為檔名前綴。
-3. `consumes` 僅能直接引用提供方的 `application/<provider>-<name>.{ports|dtos}.ts` 或 `domain/<provider>-<name>.events.ts`。契約依賴圖必須無環。
+3. `consumes` 僅能直接引用提供方的 `application/<provider>-<name>.ports.ts` 或 `domain/<provider>-<name>.events.ts`（禁止跨模組引用 `*.dtos.ts`）。契約依賴圖必須無環。
 4. `decides` 登錄的 `<slug>` 對應 `application/<module>-<slug>.commands.ts` 與 `domain/<module>-<slug>.policies.ts`（各自至多一份）。登錄不授予資料庫權限，命令執行時須重新驗證資格。
 
 ```js
@@ -381,9 +381,9 @@ orders: {
 
 ### 前端、間接相依與動態載入限制
 
-- **前端邊界**：路由組合多個功能或模組專屬 `presentation/`；`modules/<module>/presentation/` 可使用 React 與 TanStack UI／Query／Form 套件，僅允許引用本層、`application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達 `domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/`、`composition/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。`interfaces/app` 不可引用功能；功能不得直接或經中介抵達其他功能；`components/` 與 `hooks/` 僅接受呈現資料或回呼；`components/ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
+- **前端邊界**：介面層中**僅有 `interfaces/routes/`** 可直接引用 `src/modules/`（同時組合多個模組的 `presentation/` 與 `*.dtos.ts`）；`interfaces/app`、`interfaces/features`、`interfaces/components`、`interfaces/hooks` 禁止直接引用 `src/modules/` 或間接抵達 `modules/*/presentation/`。`modules/<module>/presentation/` 彼此完全禁止互引，僅允許引用本模組的 `presentation/`、本模組 `application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達其他模組、`domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/`、`composition/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。`interfaces/app` 不可引用功能；功能不得直接或經中介抵達其他功能；`components/` 與 `hooks/` 僅接受呈現資料或回呼；`components/ui/utils.ts` 為 shadcn 專屬輔助檔。畫面依投影呈現可用操作，不自行推導角色權限。
 - **Shared 門檻**：`src/shared/` 每個檔案須至少有 2 個獨立直接消費方（同一模組或同一技術層多檔僅計 1 次），且相依路徑不可離開 `shared/`。
 - **瀏覽器隔離**：`composition/client`、`modules/*/presentation/` 與 `interfaces` 中的 client 模組不可直接或經中介抵達任何 `.server.ts`。
-- **跨模組契約**：消費者在內部轉換外部契約，禁止在自己的 `*.ports.ts`、`*.dtos.ts` 或 `*.events.ts` 轉匯其他模組的契約。
+- **跨模組契約**：`modules/A` 僅可引用已登錄 `consumes` 的 `modules/B` `*.ports.ts` 與 `*.events.ts`；消費者在內部轉換外部契約，禁止在自己的 `*.ports.ts`、`*.dtos.ts` 或 `*.events.ts` 轉匯其他模組的契約。
 - **動態載入與服務綁定**：手寫 TypeScript 禁止計算式模組路徑、`require` 與 `import.meta.glob`；需要延遲載入時以靜態鍵映射字面匯入（例如 `{ details: () => import('./details') }`）。Composition 僅以具名靜態匯入與具名函式宣告提供操作，ESLint 追蹤 `getServices()` 綁定（含別名），禁止轉匯、預設匯出或直接回傳服務／SDK 實例。
 - **治理驗證**：`pnpm check:architecture` 依序執行檔案白名單、dependency-cruiser、`ARCHITECTURE.md` 同步核對、Oracle ESLint 及暫存目錄隔離正反例與變異測試。

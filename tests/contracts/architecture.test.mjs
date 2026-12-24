@@ -177,6 +177,7 @@ await test('paths and ownership fail closed', () => {
     { owns: ['product'] },
     { consumes: ['missing/item.ports'] },
     { consumes: ['orders/item.ports'] },
+    { consumes: ['catalog/item.dtos'] },
     { consumes: ['catalog/*'] },
     { decides: ['publish'] },
     { consumes: ['catalog/item.ports', 'catalog/item.ports'] },
@@ -338,11 +339,15 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['composition/server/root.server', 'interfaces/routes/index', 'composition-boundary'],
     ['interfaces/routes/index', domain, 'interfaces-boundary'],
     ['interfaces/routes/index', uiComp, null],
+    ['interfaces/routes/index', 'modules/catalog/presentation/catalog-card.components', null],
+    ['interfaces/routes/index', 'modules/orders/application/orders-cart.dtos', null],
+    ['interfaces/routes/index', 'modules/orders/domain/orders-placed.events', 'ui-contract'],
     [domain, command, 'domain-boundary'],
     [domain, 'infrastructure/firebase/admin.server', 'domain-boundary'],
     [domain, 'firebase-admin/app', 'domain-boundary'],
     [command, adapter, 'application-boundary'],
     [command, target, 'private-context'],
+    [command, 'modules/catalog/application/catalog-item.dtos', 'private-context'],
     [contract, reverse, 'context-catalog'],
     [command, contract, null],
     [command, 'modules/catalog/application/catalog-other.ports', 'context-orders'],
@@ -350,7 +355,13 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['interfaces/features/cart/view', 'interfaces/features/catalog/view', 'feature-isolation'],
     ['interfaces/components/button', 'interfaces/features/cart/view', 'presentation-only'],
     ['interfaces/features/cart/view', port, 'interfaces-boundary'],
-    ['interfaces/features/cart/view', 'modules/orders/application/orders-cart.dtos', null],
+    [
+      'interfaces/features/cart/view',
+      'modules/orders/application/orders-cart.dtos',
+      'routes-only-modules',
+    ],
+    ['interfaces/features/cart/view', uiComp, 'routes-only-modules'],
+    ['interfaces/app/start', uiComp, 'routes-only-modules'],
     ['interfaces/features/cart/view', 'modules/orders/domain/orders-placed.events', 'ui-contract'],
     ['interfaces/features/cart/view', 'composition/client/root.client', 'thin-client'],
     ['interfaces/app/handler.server', 'composition/server/root.server', 'no-raw-services'],
@@ -371,6 +382,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [uiHook, uiQuery, null],
     [uiQuery, uiSchema, null],
     [uiComp, 'modules/orders/application/orders-cart.dtos', null],
+    [uiComp, 'modules/catalog/presentation/catalog-card.components', 'presentation-isolation'],
     [uiComp, 'modules/orders/domain/orders-placed.events', 'ui-contract'],
     [uiComp, domain, 'presentation-boundary'],
     [uiComp, command, 'presentation-boundary'],
@@ -555,6 +567,13 @@ await test('transitive isolation survives removal of the direct App rule', (t) =
   const failures = run()
   assert.ok(failures.includes('shared-reach'))
   assert.ok(failures.includes('client-reach'))
+  put('modules/orders/presentation/orders-card.schemas', 'export const schema=1')
+  put(
+    'interfaces/app/module-relay',
+    "export {schema} from '../../modules/orders/presentation/orders-card.schemas'",
+  )
+  put('interfaces/features/orders/view', "export {schema} from '../../app/module-relay'")
+  assert.ok(run('routes-only-modules').includes('routes-only-presentation-reach'))
 })
 
 const lint = (input, filename = 'src/composition/server/access.server.ts') =>

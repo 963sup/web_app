@@ -14,7 +14,7 @@ Capability-scoped UI screens grouped one directory deep (`features/<capability>/
 ## Must Not
 
 - Import another sibling feature directly or transitively through any intermediary.
-- Import `src/interfaces/routes/` (`route-direction` rule) or import context contracts from private `features/<capability>/hooks/*` (`feature-private-ui` rule).
+- Import `src/interfaces/routes/` (`route-direction` rule) or import `src/modules/` (`routes-only-modules` / `routes-only-presentation-reach` rules).
 
 ## Verification
 

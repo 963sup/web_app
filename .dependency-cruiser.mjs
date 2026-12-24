@@ -134,8 +134,18 @@ export function boundaries(registry = contexts) {
     rule('ui-contract', '^src/(?:interfaces/|modules/[^/]+/presentation/)', {
       path: '^src/modules/[^/]+/domain/.*[.]events[.]ts$',
     }),
+    rule('routes-only-modules', '^src/interfaces/(?!routes/)', {
+      path: '^src/modules/',
+    }),
+    rule('routes-only-presentation-reach', '^src/interfaces/(?!routes/)', {
+      reachable: true,
+      path: '^src/modules/[^/]+/presentation/',
+    }),
+    rule('presentation-isolation', '^src/modules/([^/]+)/presentation/', {
+      path: '^src/modules/(?!$1/)',
+    }),
     rule('private-context', '^src/modules/([^/]+)/', {
-      path: '^src/modules/(?!$1/)[^/]+/(?!application/[^/]+[.](?:ports|dtos)[.]ts$|domain/[^/]+[.]events[.]ts$)',
+      path: '^src/modules/(?!$1/)[^/]+/(?!application/[^/]+[.]ports[.]ts$|domain/[^/]+[.]events[.]ts$)',
     }),
     rule('domain-value-objects', '^src/modules/[^/]+/domain/.*[.]value-objects[.]ts$', {
       path: '^src/modules/[^/]+/domain/.*[.](?:aggregates|entities|policies|specifications|services|factories|repositories|events)[.]ts$',

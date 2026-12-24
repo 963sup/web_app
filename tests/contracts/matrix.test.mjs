@@ -25,7 +25,7 @@ const sample = {
   infrastructure: 'infrastructure/firebase/NAME.server',
   composition: 'composition/server/NAME.server',
   shared: 'shared/kernel/NAME',
-  interfaces: 'interfaces/app/NAME.server',
+  interfaces: 'interfaces/routes/NAME.server',
 }
 const forms = {
   direct: (id, path) => 'import {value as ' + id + "} from '" + path + "'; void " + id,
