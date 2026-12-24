@@ -21,6 +21,7 @@ export function Teams({ org, owner, post }: Props) {
   const [nodes, setNodes] = useState<Array<Node> | null>(null)
   const [roster, setRoster] = useState({ selected: '', people: [] as Array<Person>, more: false })
   const { selected, people, more } = roster
+  const [candidates, setCandidates] = useState<Array<{ userId: string; label: string }>>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const current = nodes?.find((n) => n.team === selected)
@@ -39,6 +40,15 @@ export function Teams({ org, owner, post }: Props) {
       const page = next
         ? ((await post({ ...base, action: 'roster', team: next, cursor })) as Array<Person>)
         : []
+      const node = tree?.find((entry) => entry.team === next)
+      setCandidates(
+        node && (node.owner || node.role === 'maintainer')
+          ? ((await post({ ...base, action: 'candidates', team: next })) as Array<{
+              userId: string
+              label: string
+            }>)
+          : [],
+      )
       setNodes(tree)
       setRoster({
         selected: next,
@@ -122,8 +132,23 @@ export function Teams({ org, owner, post }: Props) {
                     if (typeof id === 'string') void run('add', selected, id.trim())
                   }}
                 >
-                  <Input required name="account" placeholder="組織成員帳號 ID" />
-                  <Button type="submit">加入團隊</Button>
+                  <NativeSelect
+                    required
+                    name="account"
+                    aria-label="選擇成員"
+                    defaultValue=""
+                    className="w-full"
+                  >
+                    <NativeSelectOption value="">選擇成員</NativeSelectOption>
+                    {candidates.map((member) => (
+                      <NativeSelectOption key={member.userId} value={member.userId}>
+                        {member.label}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                  <Button type="submit" disabled={!candidates.length}>
+                    加入團隊
+                  </Button>
                 </form>
               )}
               {people.map((p) => (

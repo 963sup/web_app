@@ -187,7 +187,7 @@ export async function workspace(token: string, payload: unknown) {
 
       if (op === 'home') {
         const account = await accounts.load(accountId(actor))
-        const orgs = (await govern(organizations, actor, { op: 'mine' }, eligible)) as Array<{
+        const orgs = (await organizations.list('userId', actor, '')) as Array<{
           org: string
           role: string
         }>

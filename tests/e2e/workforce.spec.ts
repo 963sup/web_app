@@ -53,3 +53,47 @@ test('organization workforce uses existing transport and hides owner actions fro
   await expect(page.getByRole('button', { name: '上班打卡' })).toBeVisible()
   await expect(page.getByRole('button', { name: '申請薪資帶', exact: true })).toHaveCount(0)
 })
+
+test('settlement uses selected attendance and never asks for an internal ID', async ({ page }) => {
+  await page.route('**/api/identity', async (route) => {
+    const { action, operation } = route.request().postDataJSON()
+    if (action === 'workspace')
+      return route.fulfill({
+        json: {
+          kind: 'organization',
+          org: 'studio',
+          name: 'Studio',
+          role: 'owner',
+          canAdmin: true,
+          repos: [],
+          teams: [],
+          projects: [],
+        },
+      })
+    if (operation.action === 'view')
+      return route.fulfill({
+        json: {
+          attendance: null,
+          members: [],
+          grades: [],
+          salaryRequests: [],
+          compensationRequests: [],
+          settlementRows: [],
+          completedAttendances: [
+            { id: 'attendance-1', label: '@member', clockInAt: 1000, clockOutAt: 2000 },
+          ],
+        },
+      })
+    expect(operation).toEqual({
+      action: 'proposeSettlement',
+      organizationId: 'studio',
+      attendanceId: 'attendance-1',
+    })
+    return route.fulfill({ json: {} })
+  })
+  await page.goto('/studio')
+  await page.getByRole('button', { name: '建立結算', exact: true }).click()
+  await page.getByLabel('出勤紀錄').selectOption('attendance-1')
+  await page.getByRole('button', { name: '確認建立結算' }).click()
+  await expect(page.getByText('建立結算完成')).toBeVisible()
+})

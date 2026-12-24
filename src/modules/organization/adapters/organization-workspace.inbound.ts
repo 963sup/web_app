@@ -38,6 +38,21 @@ export async function handleOrganizationTeamWorkspace(
     return {
       isOwner,
       canManage,
+      candidates: canManage
+        ? await Promise.all(
+            (
+              (await govern(
+                organizations,
+                actor,
+                { op: 'team', org: input.org, team: input.team, action: 'candidates' },
+                eligible,
+              )) as Array<{ userId: string }>
+            ).map(async (member) => ({
+              ...member,
+              label: await directory.displayUser(member.userId),
+            })),
+          )
+        : [],
       roster: await Promise.all(
         roster.map(async (m) => ({
           ...m,

@@ -8,10 +8,14 @@ import { attendanceOperations } from '../../modules/operations/application/opera
 import { anyRepositoryAccess } from '../../modules/collaboration/application/collaboration-repository.queries'
 import {
   compensations,
+  completedAttendanceChoices,
   listJobGrades,
   pendingCompensations,
 } from '../../modules/operations/adapters/operations-compensation.outbound'
-import { settlements } from '../../modules/operations/adapters/operations-settlement.outbound'
+import {
+  settlementChoices,
+  settlements,
+} from '../../modules/operations/adapters/operations-settlement.outbound'
 import { compensationOperations } from '../../modules/operations/application/operations-compensation.services'
 import { settlementOperations } from '../../modules/operations/application/operations-settlement.services'
 import { salaryBands } from '../../modules/operations/adapters/operations-salary-band.outbound'
@@ -116,7 +120,26 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
     )
 
     if (op === 'enterprise') {
-      return handleEnterpriseGovernance({ enterprises, access, eligible, directory }, actor, input)
+      return handleEnterpriseGovernance(
+        {
+          enterprises,
+          access,
+          eligible,
+          directory,
+          organizationMembers: async (org) => {
+            const members: Array<string> = []
+            let cursor = ''
+            do {
+              const page = await organizations.list('org', org, cursor)
+              members.push(...page.map((member) => member.userId))
+              cursor = page.length === 25 ? org + '_' + page[page.length - 1].userId : ''
+            } while (cursor)
+            return members
+          },
+        },
+        actor,
+        input,
+      )
     }
     if (op === 'repository') {
       return handleCollaborationGovernance(
@@ -270,7 +293,17 @@ export async function workforceOperation(token: string, input: unknown) {
             cursor = org + '_' + page[page.length - 1].userId
           } while (cursor)
         }
+        const settlementRows = owner ? await settlementChoices(db, tx, org, actor) : []
+        const completed = owner ? await completedAttendanceChoices(db, tx, org) : []
+        const memberLabel = (id: string) => members.find((member) => member.id === id)?.label ?? id
         return {
+          settlementRows: settlementRows.map((entry) => ({
+            ...entry,
+            label: memberLabel(entry.accountId),
+          })),
+          completedAttendances: completed
+            .filter((entry) => !settlementRows.some((record) => record.attendanceId === entry.id))
+            .map((entry) => ({ ...entry, label: memberLabel(entry.accountId) })),
           members,
           attendance: active
             ? { organizationId: active.organizationId, clockInAt: active.clockInAt }

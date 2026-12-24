@@ -38,3 +38,24 @@ export function settlements(db: Database, tx: Transaction): SettlementStore {
     },
   }
 }
+
+export async function settlementChoices(db: Database, tx: Transaction, org: string, actor: string) {
+  const rows = await tx.get(
+    db.collection('operationsSettlements').where('organizationId', '==', org),
+  )
+  const store = settlements(db, tx)
+  const values = await Promise.all(rows.docs.map((doc) => store.load(doc.id)))
+  return values.flatMap((value) =>
+    value
+      ? [
+          {
+            attendanceId: value.attendanceId,
+            accountId: value.accountId,
+            amount: value.amount,
+            canDecide: value.approval.status === 'pending' && value.approval.requestedBy !== actor,
+            canPay: value.approval.status === 'approved' && !value.payment,
+          },
+        ]
+      : [],
+  )
+}

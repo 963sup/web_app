@@ -7,6 +7,7 @@ import { useState } from 'react'
 export type TeamView = {
   isOwner: boolean
   canManage: boolean
+  candidates: Array<{ userId: string; label: string }>
   roster: Array<{ team: string; userId: string; label: string; role: 'member' | 'maintainer' }>
 }
 
@@ -64,15 +65,23 @@ export function OrganizationTeamDetail({
             form.reset()
           }}
         >
-          <Input
+          <NativeSelect
             name="target"
+            aria-label="選擇成員"
             required
-            placeholder="加入成員（@handle 或 UUID）"
-            className="min-w-0 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
-          />
+            defaultValue=""
+            className="min-w-0 flex-1"
+          >
+            <NativeSelectOption value="">選擇成員</NativeSelectOption>
+            {data.candidates.map((member) => (
+              <NativeSelectOption key={member.userId} value={member.userId}>
+                {member.label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
           <Button
             type="submit"
-            disabled={busy}
+            disabled={busy || !data.candidates.length}
             className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
           >
             加入團隊

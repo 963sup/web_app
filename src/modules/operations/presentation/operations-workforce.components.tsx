@@ -10,6 +10,14 @@ type Post = (
   operation: Record<string, unknown>,
 ) => Promise<unknown>
 type WorkforceView = {
+  settlementRows: Array<{
+    attendanceId: string
+    label: string
+    amount: number
+    canDecide: boolean
+    canPay: boolean
+  }>
+  completedAttendances: Array<{ id: string; label: string; clockInAt: number; clockOutAt: number }>
   members: Array<{ id: string; label: string }>
   attendance: { organizationId: string; clockInAt: number } | null
   grades: Array<{ id: string; code: string; name: string }>
@@ -74,15 +82,15 @@ const actions: Record<string, { label: string; fields: ReadonlyArray<Field> }> =
       ['reason', '理由'],
     ],
   },
-  proposeSettlement: { label: '建立結算', fields: [['attendanceId', '出勤 ID']] },
+  proposeSettlement: { label: '建立結算', fields: [['attendanceId', '出勤紀錄']] },
   decideSettlement: {
     label: '審核結算',
     fields: [
-      ['attendanceId', '出勤 ID'],
+      ['attendanceId', '出勤紀錄'],
       ['reason', '理由'],
     ],
   },
-  paySettlement: { label: '支付結算', fields: [['attendanceId', '出勤 ID']] },
+  paySettlement: { label: '支付結算', fields: [['attendanceId', '出勤紀錄']] },
   list: { label: '查詢現行薪資帶', fields: [] },
 }
 
@@ -152,6 +160,23 @@ export function OperationsWorkforce({
             ' · ' +
             r.label,
         }))
+  const attendanceChoices =
+    action === 'proposeSettlement'
+      ? (view?.completedAttendances ?? []).map((row) => ({
+          id: row.id,
+          label:
+            row.label +
+            ' · ' +
+            new Date(row.clockInAt).toLocaleString('zh-TW') +
+            ' – ' +
+            new Date(row.clockOutAt).toLocaleString('zh-TW'),
+        }))
+      : (view?.settlementRows ?? [])
+          .filter((row) => (action === 'decideSettlement' ? row.canDecide : row.canPay))
+          .map((row) => ({
+            id: row.attendanceId,
+            label: row.label + ' · ' + row.amount + ' Contribution',
+          }))
   const writable = repositories.filter((repo) => ['write', 'admin'].includes(repo.permission))
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -283,6 +308,21 @@ export function OperationsWorkforce({
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>
+              ) : name === 'attendanceId' ? (
+                <NativeSelect
+                  name={name}
+                  required
+                  disabled={busy || !attendanceChoices.length}
+                  defaultValue=""
+                  className="w-full"
+                >
+                  <NativeSelectOption value="">選擇出勤或結算紀錄</NativeSelectOption>
+                  {attendanceChoices.map((row) => (
+                    <NativeSelectOption key={row.id} value={row.id}>
+                      {row.label}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
               ) : name === 'accountId' ? (
                 <NativeSelect
                   name={name}
@@ -328,6 +368,10 @@ export function OperationsWorkforce({
           {selected[1].fields.some(([name]) => name === 'repositoryName') && !writable.length && (
             <p className="text-sm text-muted-foreground">目前沒有可寫入的工作場域。</p>
           )}
+          {selected[1].fields.some(([name]) => name === 'attendanceId') &&
+            !attendanceChoices.length && (
+              <p className="text-sm text-muted-foreground">目前沒有可處理的出勤或結算紀錄。</p>
+            )}
           {selected[1].fields.some(([name]) => name === 'id') && !requests.length && (
             <p className="text-sm text-muted-foreground">目前沒有可審批的申請。</p>
           )}
@@ -345,6 +389,8 @@ export function OperationsWorkforce({
             className="rounded bg-secondary px-3 py-2"
             disabled={
               busy ||
+              (selected[1].fields.some(([name]) => name === 'attendanceId') &&
+                !attendanceChoices.length) ||
               (selected[1].fields.some(([name]) => name === 'accountId') &&
                 !view?.members.length) ||
               (selected[1].fields.some(([name]) => name === 'id') && !requests.length) ||

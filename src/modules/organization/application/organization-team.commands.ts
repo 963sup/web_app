@@ -50,6 +50,21 @@ export async function manageTeam(
     return { team }
   }
   if (!existing) throw Error('Missing team')
+  if (action === 'candidates') {
+    const manager = role === 'owner' ? undefined : await teams.direct(team, userId)
+    if (!permits(role, manager?.role, 'add')) throw Error('Denied')
+    const candidates: Array<{ userId: string }> = []
+    let after = ''
+    do {
+      const page = await repo.list('org', org, after)
+      for (const member of page) {
+        if (!(await teams.direct(team, member.userId)) && (await eligible(member.userId)))
+          candidates.push({ userId: member.userId })
+      }
+      after = page.length === 25 ? org + '_' + page[page.length - 1].userId : ''
+    } while (after)
+    return candidates
+  }
   if (action === 'roster') {
     if (cursor !== '' && (typeof cursor !== 'string' || !/^[-a-f0-9]{36}$/.test(cursor)))
       throw Error('Invalid cursor')

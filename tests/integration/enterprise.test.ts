@@ -69,6 +69,7 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     await manage(a.token, { op: 'create', org, name: 'A' })
     await manage(b.token, { op: 'create', org: other, name: 'B' })
     await ent(a.token, 'create')
+    await expect(ent(a.token, 'affiliationCandidates')).resolves.toEqual([org])
     await manage(c.token, { op: 'create', org: foreign, name: 'C' })
     await isolated('create')
     const request = (await isolated('request')) as { id: string }
@@ -110,7 +111,13 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     await expect(repo(b.token, 'visibility', 'private')).rejects.toThrow()
     await expect(ent(b.token, 'createTeam')).rejects.toThrow()
     await ent(a.token, 'createTeam')
+    await expect(ent(a.token, 'teamCandidates', other)).resolves.toEqual([
+      { user: b.userId, label: b.userId },
+    ])
+    await expect(ent(b.token, 'teamCandidates', other)).rejects.toThrow('Denied')
+    await expect(ent(a.token, 'teamCandidates', foreign)).rejects.toThrow('Denied')
     await ent(a.token, 'add', other)
+    await expect(ent(a.token, 'teamCandidates', other)).resolves.toEqual([])
     await repo(a.token, 'enterpriseTeam', 'ops', 'write')
     await repo(a.token, 'visibility', 'private')
     expect(await repo(b.token, 'view')).toMatchObject({ permission: 'write' })

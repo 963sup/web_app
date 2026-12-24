@@ -19,6 +19,11 @@ function value(form: HTMLFormElement, key: string) {
   return typeof v === 'string' ? v.trim() : ''
 }
 export function Enterprises({ post, renderRepositories }: Props) {
+  const [affiliationCandidates, setAffiliationCandidates] = useState<Array<string>>([])
+  const [memberOrg, setMemberOrg] = useState('')
+  const [memberCandidates, setMemberCandidates] = useState<Array<{ user: string; label: string }>>(
+    [],
+  )
   const [list, setList] = useState<Array<string> | null>(null)
   const [selection, setSelection] = useState<{
     key: string
@@ -39,12 +44,17 @@ export function Enterprises({ post, renderRepositories }: Props) {
     setBusy(true)
     setError('')
     setScope('')
+    setMemberOrg('')
+    setMemberCandidates([])
     try {
       const base = { op: 'enterprise', enterprise }
       if (action !== 'mine' && action !== 'details' && action !== 'roster')
         await post({ ...base, action, ...args })
       const groups = (await post({ op: 'enterprise', action: 'mine' })) as Array<string>
       setList(groups)
+      setAffiliationCandidates(
+        (await post({ op: 'enterprise', action: 'affiliationCandidates' })) as Array<string>,
+      )
       const active =
         action === 'mine' || (action === 'detach' && !groups.includes(enterprise)) ? '' : enterprise
       const selected = 'team' in args ? args.team : ''
@@ -59,6 +69,27 @@ export function Enterprises({ post, renderRepositories }: Props) {
     } catch {
       setSelection(null)
       setError('無法完成操作，請確認代號、申請狀態和管理資格。')
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function selectMemberOrg(org: string) {
+    setMemberOrg(org)
+    setMemberCandidates([])
+    if (!org) return
+    setBusy(true)
+    try {
+      setMemberCandidates(
+        (await post({
+          op: 'enterprise',
+          action: 'teamCandidates',
+          enterprise: key,
+          team,
+          org,
+        })) as Array<{ user: string; label: string }>,
+      )
+    } catch {
+      setError('無法載入可加入的成員。')
     } finally {
       setBusy(false)
     }
@@ -98,8 +129,23 @@ export function Enterprises({ post, renderRepositories }: Props) {
               }}
             >
               <Input name="group" required placeholder="要加入的企業代號" />
-              <Input name="org" required placeholder="我管理的組織代號" />
-              <Button type="submit">申請歸屬</Button>
+              <NativeSelect
+                name="org"
+                aria-label="我管理的組織"
+                required
+                defaultValue=""
+                className="w-full"
+              >
+                <NativeSelectOption value="">選擇組織</NativeSelectOption>
+                {affiliationCandidates.map((org) => (
+                  <NativeSelectOption key={org} value={org}>
+                    {org}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <Button type="submit" disabled={!affiliationCandidates.length}>
+                申請歸屬
+              </Button>
             </form>
           </details>
         </>
@@ -172,16 +218,35 @@ export function Enterprises({ post, renderRepositories }: Props) {
                   aria-label="成員所屬組織"
                   className="bg-muted p-2"
                   name="org"
+                  value={memberOrg}
+                  onChange={(event) => void selectMemberOrg(event.target.value)}
                   required
                 >
+                  <NativeSelectOption value="">選擇組織</NativeSelectOption>
                   {detail.links
                     .filter((l) => l.active)
                     .map((l) => (
                       <NativeSelectOption key={l.org}>{l.org}</NativeSelectOption>
                     ))}
                 </NativeSelect>
-                <Input name="target" placeholder="成員帳號 ID" required />
-                <Button type="submit">加入 {team}</Button>
+                <NativeSelect
+                  name="target"
+                  aria-label="選擇企業團隊成員"
+                  required
+                  defaultValue=""
+                  className="w-full"
+                  disabled={!memberCandidates.length}
+                >
+                  <NativeSelectOption value="">選擇成員</NativeSelectOption>
+                  {memberCandidates.map((member) => (
+                    <NativeSelectOption key={member.user} value={member.user}>
+                      {member.label}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+                <Button type="submit" disabled={!memberCandidates.length}>
+                  加入 {team}
+                </Button>
               </form>
               {people.map((p) => (
                 <div key={p.user}>

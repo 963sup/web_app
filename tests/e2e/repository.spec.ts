@@ -40,6 +40,8 @@ test('enterprise member reads across organizations without admin controls', asyn
     const { action, operation } = route.request().postDataJSON()
     if (action === 'current')
       return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
+    if (operation.op === 'enterprise' && operation.action === 'affiliationCandidates')
+      return route.fulfill({ json: [] })
     if (operation.op === 'enterprise')
       return route.fulfill({
         json:

@@ -143,3 +143,27 @@ export async function pendingCompensations(
       : [],
   )
 }
+
+export async function completedAttendanceChoices(db: Database, tx: Transaction, org: string) {
+  const rows = await tx.get(
+    db.collection('operationsAttendances').where('organizationId', '==', org),
+  )
+  const store = compensations(db, tx)
+  const values = await Promise.all(
+    rows.docs
+      .filter((doc) => typeof doc.data().clockOutAt === 'number')
+      .map((doc) => store.attendance(doc.id)),
+  )
+  return values.flatMap((value) =>
+    value && value.clockOutAt !== undefined
+      ? [
+          {
+            id: value.id,
+            accountId: value.accountId,
+            clockInAt: value.clockInAt,
+            clockOutAt: value.clockOutAt,
+          },
+        ]
+      : [],
+  )
+}
