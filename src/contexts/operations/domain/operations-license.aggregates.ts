@@ -1,5 +1,5 @@
-import type { licenseId } from './resource.vo'
-import type { Period } from './effective-period.vo'
+import type { licenseId } from './operations-resource.value-objects'
+import type { Period } from './operations-effective-period.value-objects'
 
 export type License = Period & {
   id: ReturnType<typeof licenseId>

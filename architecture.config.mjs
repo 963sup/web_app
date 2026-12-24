@@ -51,7 +51,8 @@ export const contexts = {
     consumes: [],
   },
   project: {
-    purpose: 'Own cross-repository numbered planning projects, custom fields, iterations and tracked items',
+    purpose:
+      'Own cross-repository numbered planning projects, custom fields, iterations and tracked items',
     owns: ['project', 'project-item', 'project-field'],
     decides: ['project', 'project-field'],
     consumes: ['organization/access.query', 'issues/issue-access.query'],
@@ -198,7 +199,10 @@ export const layers = {
   ],
   domain: [
     root + 'domain/',
-    role('aggregate|entity|vo|event|service|policy|specification|factory|repository'),
+    slug +
+      '-' +
+      name +
+      '[.](?:aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions)[.]ts',
     ['domain', 'shared'],
   ],
   application: [
@@ -273,7 +277,7 @@ export function grants(id) {
   const targets = layers[id][2].map(layerPath)
   if (external[id])
     targets.push(
-      '(?:node_modules/|node_modules/[.]pnpm/[^/]+/node_modules/)(?:' +
+      '(?:node_modules/|node_modules/[.](?:pnpm|bun)/[^/]+/node_modules/)(?:' +
         external[id].join('|') +
         ')(?:/|$)',
     )
@@ -348,17 +352,35 @@ export function validateRegistry(registry) {
   for (const id of graph.keys()) visit(id)
 }
 
-const decisionFile =
-  /^src\/contexts\/[^/]+\/(?:domain|application)\/([^/]+)[.](command|policy)[.]ts$/
+const domainRoles =
+  'aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions'
+const domainDecisionFile = /^src\/contexts\/([^/]+)\/domain\/([^/]+)[.]policies[.]ts$/
+const applicationDecisionFile = /^src\/contexts\/([^/]+)\/application\/([^/]+)[.]command[.]ts$/
+
+function parseDecision(path) {
+  const domainMatch = domainDecisionFile.exec(path)
+  if (domainMatch) {
+    const [, id, stem] = domainMatch
+    const prefix = id + '-'
+    if (!stem.startsWith(prefix)) return null
+    return { id, decision: stem.slice(prefix.length), role: 'policies' }
+  }
+  const applicationMatch = applicationDecisionFile.exec(path)
+  if (applicationMatch) {
+    const [, id, decision] = applicationMatch
+    return { id, decision, role: 'command' }
+  }
+  return null
+}
 
 // Count direct consumers by business owner, never by number of files.
 export function validateUsage(modules, registry = contexts) {
   const implementations = new Map()
   const imports = new Map()
   for (const { source, dependencies } of modules) {
-    const decision = decisionFile.exec(source)
-    if (decision) {
-      const key = decision[1] + '.' + decision[2]
+    const parsed = parseDecision(source)
+    if (parsed) {
+      const key = parsed.decision + '.' + parsed.role
       if (implementations.has(key))
         throw Error('Duplicate decision: ' + implementations.get(key) + ' and ' + source)
       implementations.set(key, source)
@@ -402,8 +424,15 @@ export function allowed(path, registry = contexts) {
   if (top === 'src' && area === 'contexts') {
     const parts = path.split('/')
     if (parts.length === 4 && parts[3] === 'AGENTS.md') return true
-    const decision = decisionFile.exec(path)
-    if (decision && !registry[id]?.decides.includes(decision[1])) return false
+    if (parts[3] === 'domain') {
+      if (
+        parts.length !== 5 ||
+        !new RegExp('^' + id + '-' + name + '[.](?:' + domainRoles + ')[.]ts$').test(parts[4])
+      )
+        return false
+    }
+    const parsed = parseDecision(path)
+    if (parsed && !registry[id]?.decides.includes(parsed.decision)) return false
   }
   return Object.values(layers).some(([prefix, pattern]) =>
     new RegExp('^' + prefix + pattern + '$').test(path),

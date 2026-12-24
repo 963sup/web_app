@@ -1,10 +1,16 @@
 import { invariant, timestamp, uuidV4 } from '../../../../shared/primitives/values'
-import { assetCode } from '../../domain/asset.aggregate'
-import { allocationId, assignmentId, engagementId, key, workerId } from '../../domain/resource.vo'
-import { fence, point } from '../../domain/work-location.aggregate'
+import { assetCode } from '../../domain/operations-asset.aggregates'
+import {
+  allocationId,
+  assignmentId,
+  engagementId,
+  key,
+  workerId,
+} from '../../domain/operations-resource.value-objects'
+import { fence, point } from '../../domain/operations-work-location.aggregates'
 import { named, repoRef, revisionNumber, windowOf } from './resources.mapper'
-import type { Booking } from '../../domain/booking.aggregate'
-import type { Duty, State } from '../../domain/attendance.aggregate'
+import type { Booking } from '../../domain/operations-booking.aggregates'
+import type { Duty, State } from '../../domain/operations-attendance.aggregates'
 
 type Row = Record<string, unknown>
 export function restoreWorker(id: string, r: Row) {

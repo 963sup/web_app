@@ -13,7 +13,7 @@ const registry = {
 }
 const context = 'contexts/orders/'
 const sample = {
-  domain: context + 'domain/NAME.entity',
+  domain: context + 'domain/orders-NAME.entities',
   application: context + 'application/NAME.query',
   contracts: context + 'contracts/NAME.contract',
   inbound: context + 'ports/inbound/NAME.port',

@@ -1,5 +1,5 @@
-import { unbind } from '../domain/account.aggregate'
-import type { Account } from '../domain/account.aggregate'
+import { unbind } from '../domain/identity-account.aggregates'
+import type { Account } from '../domain/identity-account.aggregates'
 
 export function lifecycle(account: Account, status: string): Account {
   if (status !== 'active' && status !== 'suspended') throw Error('Invalid status')

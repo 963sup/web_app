@@ -1,10 +1,13 @@
 import { repositoryId } from '../../../../shared/kernel/repository-id'
 import { invariant, uuidV4 } from '../../../../shared/primitives/values'
-import { repositoryName } from '../../domain/repository-name.vo'
-import { repositoryOwner } from '../../domain/owner.vo'
-import { decodeSubject, encodeSubject } from '../../domain/grant-subject.vo'
-import { visibility } from '../../domain/visibility.vo'
-import type { Grant, Repository } from '../../domain/repository.aggregate'
+import { repositoryName } from '../../domain/collaboration-repository-name.value-objects'
+import { repositoryOwner } from '../../domain/collaboration-owner.value-objects'
+import {
+  decodeSubject,
+  encodeSubject,
+} from '../../domain/collaboration-grant-subject.value-objects'
+import { visibility } from '../../domain/collaboration-visibility.value-objects'
+import type { Grant, Repository } from '../../domain/collaboration-repository.aggregates'
 
 function identity(row: Record<string, unknown>) {
   invariant(typeof row.owner === 'string' && typeof row.name === 'string')

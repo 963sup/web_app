@@ -1,6 +1,6 @@
-import { login, teamSlug } from '../domain/login.vo'
-import { ancestry } from '../domain/team.aggregate'
-import type { Registry } from '../domain/organization.repository'
+import { login, teamSlug } from '../domain/organization-login.value-objects'
+import { ancestry } from '../domain/organization-team.aggregates'
+import type { Registry } from '../domain/organization-organization.repositories'
 import type { OrganizationAccess } from '../contracts/access.query.contract'
 
 export function accessQuery(repo: Registry): OrganizationAccess {

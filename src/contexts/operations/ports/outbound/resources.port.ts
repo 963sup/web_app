@@ -1,6 +1,6 @@
-import type { Budget, Funding } from '../../domain/budget.aggregate'
-import type { Document, Revision } from '../../domain/document.aggregate'
-import type { License } from '../../domain/license.aggregate'
+import type { Budget, Funding } from '../../domain/operations-budget.aggregates'
+import type { Document, Revision } from '../../domain/operations-document.aggregates'
+import type { License } from '../../domain/operations-license.aggregates'
 
 export type Resources = {
   budgets: (cursor: string) => Promise<Array<Budget>>

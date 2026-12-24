@@ -1,5 +1,5 @@
-import type { AccountId } from './account-id.vo'
-import type { Account } from './account.aggregate'
+import type { AccountId } from './identity-account-id.value-objects'
+import type { Account } from './identity-account.aggregates'
 
 export type AccountRepository = {
   owner: AccountId | null

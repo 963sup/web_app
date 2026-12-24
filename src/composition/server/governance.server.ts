@@ -17,7 +17,7 @@ import { accessQuery } from '../../contexts/organization/application/access.quer
 import { govern } from '../../contexts/organization/application/govern.command'
 import { lifecycle, unlink } from '../../contexts/identity/application/lifecycle.command'
 import { currentAccount } from '../../contexts/identity/application/current-account.query'
-import { accountId } from '../../contexts/identity/domain/account-id.vo'
+import { accountId } from '../../contexts/identity/domain/identity-account-id.value-objects'
 import { handle } from '../../shared/primitives/handle'
 import { digest, recentActor } from '../../platform/session/session.server'
 import { resolvePrincipal } from '../../platform/session/principal.server'

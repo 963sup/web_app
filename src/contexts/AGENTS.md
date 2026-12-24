@@ -7,8 +7,8 @@ Bounded business domains that own authoritative facts (`owns`), policy decisions
 ## Rules
 
 - Register `purpose`, `owns`, `decides`, and `consumes` in `architecture.config.mjs` before adding a context's first use case.
-- Keep `domain/` and `application/` flat (no subdirectories); name each file by business concept and role suffix (`*.aggregate.ts`, `*.vo.ts`, `*.command.ts`, `*.query.ts`, `*.policy.ts`, etc.).
-- Register each decision slug once in `decides`; its `application/<slug>.command.ts` and `domain/<slug>.policy.ts` may each exist at most once.
+- Keep `domain/` and `application/` flat (no subdirectories). Name `domain/` files as `<context>-<name>.<role>.ts` using roles `aggregates`, `entities`, `value-objects`, `policies`, `specifications`, `services`, `factories`, `repositories`, `events`, or `exceptions`; name `application/` files by concept and role suffix (`*.command.ts`, `*.query.ts`, `*.handler.ts`, `*.workflow.ts`).
+- Register each decision slug once in `decides`; its `application/<slug>.command.ts` and `domain/<context>-<slug>.policies.ts` may each exist at most once.
 - Declare every cross-context dependency in `consumes` using `*.query`, `*.command`, `*.projection`, or `*.integration-event` contracts, and translate foreign types at the consumer boundary.
 - Keep `domain/` pure; `application/` orchestrates ports and rechecks mutable authorization/freshness facts inside write transactions; `adapters/outbound/` owns persistence mapping and snapshot validation.
 - Every activated context must include `AGENTS.md` with sections: `Registry`, `Data Ownership`, `Vocabulary & Invariants`, `Rejected Transitions`, and `Verification`.

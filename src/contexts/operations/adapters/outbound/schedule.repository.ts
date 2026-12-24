@@ -12,8 +12,8 @@ import {
   restoreWorker,
 } from './schedule.mapper'
 import type { Database, Transaction } from '../../../../infrastructure/firebase/admin.server'
-import type { Booking } from '../../domain/booking.aggregate'
-import type { Schedule } from '../../domain/schedule.repository'
+import type { Booking } from '../../domain/operations-booking.aggregates'
+import type { Schedule } from '../../domain/operations-schedule.repositories'
 
 export function scheduleStore(db: Database, tx: Transaction, org: string): Schedule {
   const root = db.collection('operations').doc(org)

@@ -1,9 +1,9 @@
-import type { WorkAssignment } from '../domain/booking.aggregate'
-import { assignable } from '../domain/worker.aggregate'
-import type { Schedule } from '../domain/schedule.repository'
+import type { WorkAssignment } from '../domain/operations-booking.aggregates'
+import { assignable } from '../domain/operations-worker.aggregates'
+import type { Schedule } from '../domain/operations-schedule.repositories'
 import type { ScheduleInput } from '../ports/inbound/schedule.port'
-import { engagementId, label, uuid, workerId } from '../domain/resource.vo'
-import { period } from '../domain/effective-period.vo'
+import { engagementId, label, uuid, workerId } from '../domain/operations-resource.value-objects'
+import { period } from '../domain/operations-effective-period.value-objects'
 
 export async function workforce(
   store: Pick<

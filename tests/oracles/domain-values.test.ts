@@ -1,24 +1,27 @@
 import { repositoryId } from '../../src/shared/kernel/repository-id'
 import { expect, test } from 'vitest'
-import { accountId } from '../../src/contexts/identity/domain/account-id.vo'
-import { restoreAccount } from '../../src/contexts/identity/domain/account.aggregate'
-import { login } from '../../src/contexts/organization/domain/login.vo'
-import { slug } from '../../src/contexts/enterprise/domain/enterprise.aggregate'
+import { accountId } from '../../src/contexts/identity/domain/identity-account-id.value-objects'
+import { restoreAccount } from '../../src/contexts/identity/domain/identity-account.aggregates'
+import { login } from '../../src/contexts/organization/domain/organization-login.value-objects'
+import { slug } from '../../src/contexts/enterprise/domain/enterprise-enterprise.aggregates'
 import {
   decodeSubject,
   encodeSubject,
-} from '../../src/contexts/collaboration/domain/grant-subject.vo'
-import { visibility } from '../../src/contexts/collaboration/domain/visibility.vo'
+} from '../../src/contexts/collaboration/domain/collaboration-grant-subject.value-objects'
+import { visibility } from '../../src/contexts/collaboration/domain/collaboration-visibility.value-objects'
 import {
   allocationId,
   assignmentId,
   workerId,
-} from '../../src/contexts/operations/domain/resource.vo'
-import { elapsed, instant } from '../../src/contexts/operations/domain/effective-period.vo'
-import { balance } from '../../src/contexts/operations/domain/money.vo'
+} from '../../src/contexts/operations/domain/operations-resource.value-objects'
+import {
+  elapsed,
+  instant,
+} from '../../src/contexts/operations/domain/operations-effective-period.value-objects'
+import { balance } from '../../src/contexts/operations/domain/operations-money.value-objects'
 import { resourceCommand } from '../../src/contexts/operations/application/resource-input.handler'
 import type { ResourceCommand } from '../../src/contexts/operations/ports/inbound/resources.port'
-import type { Schedule } from '../../src/contexts/operations/domain/schedule.repository'
+import type { Schedule } from '../../src/contexts/operations/domain/operations-schedule.repositories'
 
 type Accepts<TExpected, TActual> = [TActual] extends [TExpected] ? true : false
 const id = '7e12fa58-6eee-4caa-8d49-576bf09266cb'

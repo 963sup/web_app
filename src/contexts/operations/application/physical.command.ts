@@ -1,9 +1,9 @@
-import type { AssetAllocation } from '../domain/booking.aggregate'
-import { overlaps } from '../domain/effective-period.vo'
-import type { Schedule } from '../domain/schedule.repository'
+import type { AssetAllocation } from '../domain/operations-booking.aggregates'
+import { overlaps } from '../domain/operations-effective-period.value-objects'
+import type { Schedule } from '../domain/operations-schedule.repositories'
 import type { ScheduleInput } from '../ports/inbound/schedule.port'
-import { label } from '../domain/resource.vo'
-import { assetCode, transition } from '../domain/asset.aggregate'
+import { label } from '../domain/operations-resource.value-objects'
+import { assetCode, transition } from '../domain/operations-asset.aggregates'
 
 export async function physical(
   store: Pick<Schedule, 'asset' | 'saveAsset' | 'calendar' | 'saveBooking'>,

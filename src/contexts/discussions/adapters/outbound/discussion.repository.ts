@@ -1,7 +1,10 @@
 import type { Database, Transaction } from '../../../../infrastructure/firebase/admin.server'
 import { readSnapshot, requiredSnapshot } from '../../../../shared/primitives/snapshot'
-import { restoreDiscussion, restoreDiscussionComment } from '../../domain/discussion.aggregate'
-import type { DiscussionStore } from '../../domain/discussion.repository'
+import {
+  restoreDiscussion,
+  restoreDiscussionComment,
+} from '../../domain/discussions-discussion.aggregates'
+import type { DiscussionStore } from '../../domain/discussions-discussion.repositories'
 
 export function discussionStore(db: Database, tx: Transaction): DiscussionStore {
   const discussions = db.collection('discussions')

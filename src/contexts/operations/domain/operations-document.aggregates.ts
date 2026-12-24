@@ -1,4 +1,4 @@
-import type { documentId } from './resource.vo'
+import type { documentId } from './operations-resource.value-objects'
 
 export type Document = {
   id: ReturnType<typeof documentId>

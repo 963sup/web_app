@@ -6,6 +6,7 @@ import { useWorkspace } from './hooks/use-workspace'
 type HomeSummary = {
   userId: string
   handle: string | null
+  unreadNotifications?: number
   organizations: Array<{ org: string; role: string }>
   personalRepos: Array<{ owner: string; name: string; permission: string }>
   sharedRepos: Array<{ owner: string; name: string; permission: string }>
@@ -27,13 +28,21 @@ export function HomeBar({ userId }: { userId: string }) {
     <div className="grid gap-3 rounded-xl border border-slate-700 bg-slate-800/60 p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong>工作區網址</strong>
-        <Link
-          to="/$owner"
-          params={{ owner: selfSlug }}
-          className="rounded bg-slate-700 px-2.5 py-1 text-xs text-white hover:bg-slate-600"
-        >
-          /{selfSlug}
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/notifications"
+            className="rounded border border-slate-600 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700"
+          >
+            通知{(data.unreadNotifications ?? 0) > 0 ? ` (${data.unreadNotifications})` : ''}
+          </Link>
+          <Link
+            to="/$owner"
+            params={{ owner: selfSlug }}
+            className="rounded bg-slate-700 px-2.5 py-1 text-xs text-white hover:bg-slate-600"
+          >
+            /{selfSlug}
+          </Link>
+        </div>
       </div>
       <form
         className="flex gap-2"

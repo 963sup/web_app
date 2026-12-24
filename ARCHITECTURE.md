@@ -354,7 +354,7 @@ tooling/oracle-lint/
 1. 在 `architecture.config.mjs` 的 `contexts` 以 kebab-case 登錄 `purpose`、`owns`、`decides`、`consumes`，並於同一變更提供首個實際用例與 `src/contexts/<context>/AGENTS.md`。
 2. `owns`（權威事實）與 `decides`（可拒絕命令）皆全庫唯一；所有 Context 的 `domain/` 與 `application/` 維持扁平結構（不可建子目錄）。
 3. `consumes` 僅能直接引用提供方 `contracts/` 下的 `*.query.contract.ts`、`*.command.contract.ts`、`*.projection.contract.ts` 或 `*.integration-event.ts`。契約依賴圖必須無環。
-4. `decides` 登錄的 `<slug>` 對應 `application/<slug>.command.ts` 與 `domain/<slug>.policy.ts`（各自至多一份）。登錄不授予資料庫權限，命令執行時須重新驗證資格。
+4. `decides` 登錄的 `<slug>` 對應 `application/<slug>.command.ts` 與 `domain/<context>-<slug>.policies.ts`（各自至多一份）。登錄不授予資料庫權限，命令執行時須重新驗證資格。
 
 ```js
 // architecture.config.mjs 登錄範例（未啟用）

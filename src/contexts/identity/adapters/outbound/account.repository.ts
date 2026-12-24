@@ -1,9 +1,9 @@
-import { restoreAccount } from '../../domain/account.aggregate'
-import { accountId } from '../../domain/account-id.vo'
+import { restoreAccount } from '../../domain/identity-account.aggregates'
+import { accountId } from '../../domain/identity-account-id.value-objects'
 import { readSnapshot } from '../../../../shared/primitives/snapshot'
 import type { Database, Transaction } from '../../../../infrastructure/firebase/admin.server'
-import type { Account } from '../../domain/account.aggregate'
-import type { AccountRepository } from '../../domain/account.repository'
+import type { Account } from '../../domain/identity-account.aggregates'
+import type { AccountRepository } from '../../domain/identity-account.repositories'
 
 export type HandleEntry = { kind: 'user' | 'organization'; targetId: string }
 

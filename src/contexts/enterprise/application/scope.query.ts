@@ -1,6 +1,6 @@
-import { teamId, validSeat } from '../domain/enterprise.aggregate'
-import type { EnterpriseTeamMembership } from '../domain/enterprise.aggregate'
-import type { GroupStore } from '../domain/enterprise.repository'
+import { teamId, validSeat } from '../domain/enterprise-enterprise.aggregates'
+import type { EnterpriseTeamMembership } from '../domain/enterprise-enterprise.aggregates'
+import type { GroupStore } from '../domain/enterprise-enterprise.repositories'
 import type { EnterpriseScope } from '../contracts/scope.query.contract'
 import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
 

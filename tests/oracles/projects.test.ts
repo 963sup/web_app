@@ -1,9 +1,14 @@
 import { describe, expect, test } from 'vitest'
-import { project } from '../../src/contexts/project/application/project.command'
-import type { Project, ProjectItem } from '../../src/contexts/project/domain/project.aggregate'
-import type { ProjectStore } from '../../src/contexts/project/domain/project.repository'
 import type { IssueLookup } from '../../src/contexts/issues/contracts/issue-access.query.contract'
 import type { OrganizationAccess } from '../../src/contexts/organization/contracts/access.query.contract'
+import { project } from '../../src/contexts/project/application/project.command'
+import { projectField } from '../../src/contexts/project/application/project-field.command'
+import type {
+  Project,
+  ProjectItem,
+} from '../../src/contexts/project/domain/project-project.aggregates'
+import type { ProjectStore } from '../../src/contexts/project/domain/project-project.repositories'
+import type { ProjectField } from '../../src/contexts/project/domain/project-project-field.aggregates'
 import type { SequenceStore } from '../../src/platform/execution/sequence.contract'
 import { repositoryId } from '../../src/shared/kernel/repository-id'
 
@@ -21,6 +26,7 @@ function memorySequence(): SequenceStore {
 function memoryProjects(): ProjectStore {
   const projects = new Map<string, Project>()
   const items = new Map<string, ProjectItem>()
+  const fields = new Map<string, ProjectField>()
   return {
     list(ownerKind, ownerId) {
       return Promise.resolve(
@@ -48,6 +54,18 @@ function memoryProjects(): ProjectStore {
     },
     deleteItem(id) {
       items.delete(id)
+    },
+    fields(projectId) {
+      return Promise.resolve([...fields.values()].filter((f) => f.projectId === projectId))
+    },
+    field(id) {
+      return Promise.resolve(fields.get(id))
+    },
+    saveField(field) {
+      fields.set(field.id, field)
+    },
+    deleteField(id) {
+      fields.delete(id)
     },
   }
 }
@@ -285,5 +303,242 @@ describe('owner-scoped projects & dual-authorization oracle', () => {
       issueRef: null,
     })
     expect(bobView.items[1].title).not.toContain('Confidential')
+  })
+
+  test('phase 2: custom fields, non-overlapping iterations, typed values, and redacted fieldValues', async () => {
+    const store = memoryProjects()
+    const seq = memorySequence()
+    const aliceLookup: IssueLookup = (_kind, _owner, repo, num) =>
+      Promise.resolve(
+        repo === 'secret' && num === 1
+          ? {
+              id: 'i-1',
+              repositoryId: secretRepo,
+              number: 1,
+              title: 'Secret ERP rollout',
+              state: 'open',
+            }
+          : null,
+      )
+    const bobLookup: IssueLookup = () => Promise.resolve(null)
+
+    await project(
+      store,
+      seq,
+      orgAccess,
+      aliceLookup,
+      alice,
+      { action: 'create', ownerKind: 'organization', ownerId: 'acme', title: 'ERP 治理' },
+      100,
+    )
+    const linked = (await project(
+      store,
+      seq,
+      orgAccess,
+      aliceLookup,
+      alice,
+      {
+        action: 'addIssue',
+        ownerKind: 'organization',
+        ownerId: 'acme',
+        number: 1,
+        issueOwnerKind: 'organization',
+        issueOwnerId: 'acme',
+        issueOwnerHandle: 'acme',
+        issueRepo: 'secret',
+        issueNumber: 1,
+      },
+      110,
+    )) as { id: string }
+
+    // Create single_select field & reject duplicate name (case-insensitive)
+    const priority = (await projectField(
+      store,
+      orgAccess,
+      alice,
+      {
+        action: 'create',
+        ownerKind: 'organization',
+        ownerId: 'acme',
+        number: 1,
+        name: 'Priority',
+        kind: 'single_select',
+        options: ['High', 'Low'],
+      },
+      120,
+    )) as { field: ProjectField }
+
+    await expect(
+      projectField(
+        store,
+        orgAccess,
+        alice,
+        {
+          action: 'create',
+          ownerKind: 'organization',
+          ownerId: 'acme',
+          number: 1,
+          name: 'priority',
+          kind: 'text',
+        },
+        130,
+      ),
+    ).rejects.toThrow('Duplicate field')
+
+    // Create iteration field & verify [start, start + duration) non-overlapping invariant
+    const cycle = (await projectField(
+      store,
+      orgAccess,
+      alice,
+      {
+        action: 'create',
+        ownerKind: 'organization',
+        ownerId: 'acme',
+        number: 1,
+        name: 'Cycle',
+        kind: 'iteration',
+      },
+      140,
+    )) as { field: ProjectField }
+
+    const withIter1 = (await projectField(
+      store,
+      orgAccess,
+      alice,
+      {
+        action: 'addIteration',
+        ownerKind: 'organization',
+        ownerId: 'acme',
+        number: 1,
+        fieldId: cycle.field.id,
+        iterationTitle: 'Sprint 1',
+        startDate: '2026-01-01',
+        durationDays: 14,
+      },
+      150,
+    )) as { field: ProjectField }
+
+    // Overlapping date rejected
+    await expect(
+      projectField(
+        store,
+        orgAccess,
+        alice,
+        {
+          action: 'addIteration',
+          ownerKind: 'organization',
+          ownerId: 'acme',
+          number: 1,
+          fieldId: cycle.field.id,
+          iterationTitle: 'Overlap',
+          startDate: '2026-01-10',
+          durationDays: 7,
+        },
+        160,
+      ),
+    ).rejects.toThrow('Iteration overlaps')
+
+    // Boundary-adjacent iteration [Jan 15, Jan 29) allowed
+    const withIter2 = (await projectField(
+      store,
+      orgAccess,
+      alice,
+      {
+        action: 'addIteration',
+        ownerKind: 'organization',
+        ownerId: 'acme',
+        number: 1,
+        fieldId: cycle.field.id,
+        iterationTitle: 'Sprint 2',
+        startDate: '2026-01-15',
+        durationDays: 14,
+      },
+      170,
+    )) as { field: ProjectField }
+    expect(withIter2.field.iterations).toHaveLength(2)
+
+    // Typed item field value validation
+    const highOptionId = priority.field.options[0].id
+    await project(
+      store,
+      seq,
+      orgAccess,
+      aliceLookup,
+      alice,
+      {
+        action: 'setItemField',
+        ownerKind: 'organization',
+        ownerId: 'acme',
+        number: 1,
+        itemId: linked.id,
+        fieldId: priority.field.id,
+        value: highOptionId,
+      },
+      180,
+    )
+    await project(
+      store,
+      seq,
+      orgAccess,
+      aliceLookup,
+      alice,
+      {
+        action: 'setItemField',
+        ownerKind: 'organization',
+        ownerId: 'acme',
+        number: 1,
+        itemId: linked.id,
+        fieldId: cycle.field.id,
+        value: withIter1.field.iterations[0].id,
+      },
+      185,
+    )
+    await expect(
+      project(
+        store,
+        seq,
+        orgAccess,
+        aliceLookup,
+        alice,
+        {
+          action: 'setItemField',
+          ownerKind: 'organization',
+          ownerId: 'acme',
+          number: 1,
+          itemId: linked.id,
+          fieldId: priority.field.id,
+          value: 'non-existent-option',
+        },
+        190,
+      ),
+    ).rejects.toThrow('Unknown select option')
+
+    // Alice sees populated fieldValues; Bob sees redacted item with empty fieldValues
+    const aliceView = (await project(
+      store,
+      seq,
+      orgAccess,
+      aliceLookup,
+      alice,
+      { action: 'view', ownerKind: 'organization', ownerId: 'acme', number: 1 },
+      200,
+    )) as {
+      fields: Array<ProjectField>
+      items: Array<{ redacted: boolean; fieldValues: Record<string, unknown> }>
+    }
+    const bobView = (await project(
+      store,
+      seq,
+      orgAccess,
+      bobLookup,
+      bob,
+      { action: 'view', ownerKind: 'organization', ownerId: 'acme', number: 1 },
+      200,
+    )) as { items: Array<{ redacted: boolean; fieldValues: Record<string, unknown> }> }
+
+    expect(aliceView.fields).toHaveLength(2)
+    expect(aliceView.items[0].fieldValues[priority.field.id]).toBe(highOptionId)
+    expect(bobView.items[0].redacted).toBe(true)
+    expect(bobView.items[0].fieldValues).toEqual({})
   })
 })

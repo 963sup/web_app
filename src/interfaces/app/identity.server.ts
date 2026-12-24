@@ -1,4 +1,5 @@
 import { manage } from '../../composition/server/governance.server'
+import { flushNotificationOutbox } from '../../composition/server/notifications.server'
 import { workspace } from '../../composition/server/workspace.server'
 import { current, exchange, logout } from '../../composition/server/identity.server'
 import { botStatus, verifyLogin } from '../../composition/server/provider.server'
@@ -22,6 +23,11 @@ export async function identityRequest(request: Request) {
   const url = new URL(request.url)
   try {
     if (request.method !== 'POST') return json(null, 405)
+    if (url.pathname === '/api/internal/notifications/flush') {
+      const secret = process.env.WEB_APP_OUTBOX_SECRET
+      if (!secret || request.headers.get('x-outbox-secret') !== secret) return json(null, 403)
+      return json(await flushNotificationOutbox())
+    }
     if (url.pathname !== '/api/identity') {
       return json(
         await botStatus(url.pathname.split('/').pop() ?? '', await request.text(), request.headers),

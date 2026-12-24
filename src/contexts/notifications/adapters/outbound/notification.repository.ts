@@ -1,9 +1,12 @@
 import type { Database, Transaction } from '../../../../infrastructure/firebase/admin.server'
 import { readSnapshot, requiredSnapshot } from '../../../../shared/primitives/snapshot'
-import { notificationDocKey, restoreNotification } from '../../domain/notification.aggregate'
-import { restoreNotificationPreference } from '../../domain/notification-preference.aggregate'
-import type { NotificationStore } from '../../domain/notification.repository'
-import { restoreSubscription } from '../../domain/subscription.aggregate'
+import {
+  notificationDocKey,
+  restoreNotification,
+} from '../../domain/notifications-notification.aggregates'
+import { restoreNotificationPreference } from '../../domain/notifications-notification-preference.aggregates'
+import type { NotificationStore } from '../../domain/notifications-notification.repositories'
+import { restoreSubscription } from '../../domain/notifications-subscription.aggregates'
 
 export function notificationStore(db: Database, tx: Transaction): NotificationStore {
   const notifications = db.collection('notifications')

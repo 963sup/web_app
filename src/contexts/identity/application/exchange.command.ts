@@ -1,7 +1,7 @@
-import { accountId } from '../domain/account-id.vo'
-import { access, bind, register } from '../domain/account.aggregate'
-import type { AccountRepository } from '../domain/account.repository'
-import type { Identity } from '../domain/external-identity.vo'
+import { accountId } from '../domain/identity-account-id.value-objects'
+import { access, bind, register } from '../domain/identity-account.aggregates'
+import type { AccountRepository } from '../domain/identity-account.repositories'
+import type { Identity } from '../domain/identity-external-identity.value-objects'
 import type { Action } from '../ports/inbound/exchange.port'
 
 export async function exchangeAccount(

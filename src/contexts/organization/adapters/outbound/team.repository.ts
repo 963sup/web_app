@@ -1,7 +1,7 @@
 import { readSnapshot, requiredSnapshot } from '../../../../shared/primitives/snapshot'
 import { assignment, team as restoreTeam } from './registry.mapper'
 import type { Database, Transaction } from '../../../../infrastructure/firebase/admin.server'
-import type { Teams } from '../../domain/team.repository'
+import type { Teams } from '../../domain/organization-team.repositories'
 
 export function teams(db: Database, tx: Transaction, org: string): Teams {
   const root = db.collection('organizations').doc(org)

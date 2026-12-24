@@ -1,5 +1,5 @@
 import type { Database, Transaction } from '../../../../infrastructure/firebase/admin.server'
-import type { Catalog } from '../../domain/repository.repository'
+import type { Catalog } from '../../domain/collaboration-repository.repositories'
 import { restoreGrant, restoreRepository } from './catalog.mapper'
 import { readSnapshot, requiredSnapshot } from '../../../../shared/primitives/snapshot'
 

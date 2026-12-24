@@ -8,9 +8,11 @@ import {
   moveProjectItem,
   projectNumber,
   setProjectClosed,
-} from '../domain/project.aggregate'
-import type { ProjectOwnerKind } from '../domain/project.aggregate'
-import type { ProjectStore } from '../domain/project.repository'
+  setProjectItemField,
+} from '../domain/project-project.aggregates'
+import type { ProjectOwnerKind } from '../domain/project-project.aggregates'
+import { validateFieldValue } from '../domain/project-project-field.aggregates'
+import type { ProjectStore } from '../domain/project-project.repositories'
 
 export type ProjectInput = {
   action?: string
@@ -22,6 +24,8 @@ export type ProjectInput = {
   state?: string
   itemId?: string
   status?: string
+  fieldId?: string
+  value?: string | number | null
   issueOwnerKind?: string
   issueOwnerId?: string
   issueOwnerHandle?: string
@@ -90,8 +94,12 @@ export async function project(
   const current = await store.byNumber(kind, ownerId, num)
   if (!current) throw Error('Not found')
   if (action === 'view') {
-    const rawItems = await store.items(current.id)
+    const [rawItems, rawFields] = await Promise.all([
+      store.items(current.id),
+      store.fields(current.id),
+    ])
     rawItems.sort((a, b) => a.createdAt - b.createdAt)
+    rawFields.sort((a, b) => a.createdAt - b.createdAt)
     const items = await Promise.all(
       rawItems.map(async (item) => {
         if (item.kind !== 'issue' || !item.issueRef)
@@ -100,6 +108,7 @@ export async function project(
             kind: item.kind,
             title: item.title,
             status: item.status,
+            fieldValues: item.fieldValues,
             redacted: false,
             issueRef: null,
             issueState: null,
@@ -116,6 +125,7 @@ export async function project(
             kind: 'issue' as const,
             title: '無權限檢視此儲存庫議題',
             status: item.status,
+            fieldValues: {},
             redacted: true,
             issueRef: null,
             issueState: null,
@@ -125,13 +135,14 @@ export async function project(
           kind: 'issue' as const,
           title: live.title,
           status: item.status,
+          fieldValues: item.fieldValues,
           redacted: false,
           issueRef: item.issueRef,
           issueState: live.state,
         }
       }),
     )
-    return { project: current, items, canWrite: rights.canWrite }
+    return { project: current, fields: rawFields, items, canWrite: rights.canWrite }
   }
   if (action === 'state') {
     if (input.state !== 'open' && input.state !== 'closed') throw Error('Invalid state')
@@ -187,6 +198,17 @@ export async function project(
     if (!item || item.projectId !== current.id) throw Error('Not found')
     store.saveItem(moveProjectItem(item, input.status, now))
     return { id: item.id }
+  }
+  if (action === 'setItemField') {
+    const [item, targetField] = await Promise.all([
+      input.itemId ? store.item(input.itemId) : Promise.resolve(undefined),
+      input.fieldId ? store.field(input.fieldId) : Promise.resolve(undefined),
+    ])
+    if (!item || item.projectId !== current.id) throw Error('Not found')
+    if (!targetField || targetField.projectId !== current.id) throw Error('Field not found')
+    const validated = validateFieldValue(targetField, input.value)
+    store.saveItem(setProjectItemField(item, targetField.id, validated, now))
+    return { id: item.id, fieldId: targetField.id, value: validated }
   }
   if (action === 'removeItem') {
     const item = input.itemId ? await store.item(input.itemId) : undefined

@@ -1,5 +1,5 @@
 import type { ResourceCommand, ResourceInput } from '../ports/inbound/resources.port'
-import { uuid } from '../domain/resource.vo'
+import { uuid } from '../domain/operations-resource.value-objects'
 
 export function resourceCommand(raw: ResourceInput): ResourceCommand {
   const {

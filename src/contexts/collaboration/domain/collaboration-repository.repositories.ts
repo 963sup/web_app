@@ -1,5 +1,5 @@
-import type { SubjectKey } from './grant-subject.vo'
-import type { Grant, Repository } from './repository.aggregate'
+import type { SubjectKey } from './collaboration-grant-subject.value-objects'
+import type { Grant, Repository } from './collaboration-repository.aggregates'
 
 export type Catalog = {
   load: (owner: string, name: string) => Promise<Repository | undefined>

@@ -1,6 +1,6 @@
 import type { AccountChannelLookup } from '../contracts/channel-binding.query.contract'
-import { accountId } from '../domain/account-id.vo'
-import type { AccountRepository } from '../domain/account.repository'
+import { accountId } from '../domain/identity-account-id.value-objects'
+import type { AccountRepository } from '../domain/identity-account.repositories'
 
 export function channelBindingQuery(
   accounts: Pick<AccountRepository, 'load'>,
@@ -11,7 +11,9 @@ export function channelBindingQuery(
       if (!account) return null
       const channels = account.bindings
         .filter(
-          (entry): entry is typeof entry & {
+          (
+            entry,
+          ): entry is typeof entry & {
             identity: { provider: 'line' | 'telegram'; issuer: string; subject: string }
           } => entry.identity.provider === 'line' || entry.identity.provider === 'telegram',
         )

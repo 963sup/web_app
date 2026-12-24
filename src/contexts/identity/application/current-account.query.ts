@@ -1,5 +1,5 @@
-import { access } from '../domain/account.aggregate'
-import type { Account } from '../domain/account.aggregate'
+import { access } from '../domain/identity-account.aggregates'
+import type { Account } from '../domain/identity-account.aggregates'
 
 export function currentAccount(account: Account | null, actor: string) {
   if (!account || !access(account, actor)) return null

@@ -1,13 +1,13 @@
 import type { Database, Transaction } from '../../../../infrastructure/firebase/admin.server'
 import { readSnapshot, requiredSnapshot } from '../../../../shared/primitives/snapshot'
-import { restoreComment, restoreIssue } from '../../domain/issue.aggregate'
+import { restoreComment, restoreIssue } from '../../domain/issues-issue.aggregates'
 import {
   dependencyKey,
   restoreDependency,
   restoreSublink,
-} from '../../domain/issue-relation.entity'
-import { restoreMilestone } from '../../domain/milestone.aggregate'
-import type { IssueStore } from '../../domain/issue.repository'
+} from '../../domain/issues-issue-relation.entities'
+import { restoreMilestone } from '../../domain/issues-milestone.aggregates'
+import type { IssueStore } from '../../domain/issues-issue.repositories'
 
 export function issueStore(db: Database, tx: Transaction): IssueStore {
   const issues = db.collection('issues')

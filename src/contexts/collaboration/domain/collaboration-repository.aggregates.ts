@@ -1,8 +1,8 @@
 import { repositoryId } from '../../../shared/kernel/repository-id'
 import type { RepositoryId } from '../../../shared/kernel/repository-id'
-import type { SubjectKey } from './grant-subject.vo'
-import type { Visibility } from './visibility.vo'
-import { repositoryName } from './repository-name.vo'
+import type { SubjectKey } from './collaboration-grant-subject.value-objects'
+import type { Visibility } from './collaboration-visibility.value-objects'
+import { repositoryName } from './collaboration-repository-name.value-objects'
 
 export type Level = 'read' | 'write'
 export type Repository = {

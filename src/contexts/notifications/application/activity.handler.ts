@@ -5,21 +5,28 @@ import type { IssueActivityEvent } from '../../issues/contracts/issue-activity.i
 import type { OutboxEvent, OutboxWriter } from '../../../platform/execution/outbox.contract'
 import type { RepositoryId } from '../../../shared/kernel/repository-id'
 import { timestamp, uuidV4 } from '../../../shared/primitives/values'
-import { upsertNotificationFromActivity } from '../domain/notification.aggregate'
+import { upsertNotificationFromActivity } from '../domain/notifications-notification.aggregates'
 import type {
+  Notification,
   NotificationOwnerKind,
   NotificationReason,
   NotificationThreadKind,
-} from '../domain/notification.aggregate'
-import { defaultNotificationPreference } from '../domain/notification-preference.aggregate'
-import { buildChannelDeliveryTasks, resolveNotificationReason } from '../domain/notification.policy'
+} from '../domain/notifications-notification.aggregates'
+import { defaultNotificationPreference } from '../domain/notifications-notification-preference.aggregates'
+import {
+  buildChannelDeliveryTasks,
+  resolveNotificationReason,
+} from '../domain/notifications-notification.policies'
 import type {
   ChannelBindingRef,
   ChannelDeliveryTask,
   RecipientRoutingInput,
-} from '../domain/notification.policy'
-import type { NotificationStore } from '../domain/notification.repository'
-import { repositorySubscriptionKey, threadSubscriptionKey } from '../domain/subscription.aggregate'
+} from '../domain/notifications-notification.policies'
+import type { NotificationStore } from '../domain/notifications-notification.repositories'
+import {
+  repositorySubscriptionKey,
+  threadSubscriptionKey,
+} from '../domain/notifications-subscription.aggregates'
 
 export type ActivityHandlerDeps = Readonly<{
   canReadRepository: RepositoryAssigneeEligibility
@@ -123,12 +130,15 @@ async function processNormalizedActivity(
     ...threadSubMap.keys(),
   ])
 
+  const pendingNotifications: Array<Notification> = []
+  const pendingTasks: Array<ChannelDeliveryTask> = []
   const notified: Array<
     Readonly<{ recipientId: string; notificationId: string; reason: NotificationReason }>
   > = []
   const dispatched: Array<ChannelDeliveryTask> = []
   let skipped = 0
 
+  // Phase 1: execute all reads before any transaction writes (Firestore invariant)
   for (const recipientId of candidates) {
     if (!isValidUuid(recipientId)) {
       skipped += 1
@@ -215,7 +225,7 @@ async function processNormalizedActivity(
     }
 
     if (preference.webEnabled) {
-      store.saveNotification(next)
+      pendingNotifications.push(next)
       notified.push({ recipientId, notificationId: next.id, reason: next.reason })
     }
 
@@ -229,10 +239,20 @@ async function processNormalizedActivity(
         }))
         const tasks = buildChannelDeliveryTasks(next, preference, translatedChannels, at)
         for (const task of tasks) {
+          pendingTasks.push(task)
           dispatched.push(task)
-          if (deps.outbox) enqueueDeliveryTask(deps.outbox, task, at)
         }
       }
+    }
+  }
+
+  // Phase 2: commit all writes atomically
+  for (const next of pendingNotifications) {
+    store.saveNotification(next)
+  }
+  if (deps.outbox) {
+    for (const task of pendingTasks) {
+      enqueueDeliveryTask(deps.outbox, task, at)
     }
   }
 

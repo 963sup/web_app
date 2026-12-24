@@ -2,7 +2,7 @@ import type {
   Enterprise,
   EnterpriseTeamMembership,
   OrganizationAffiliation,
-} from './enterprise.aggregate'
+} from './enterprise-enterprise.aggregates'
 
 export type GroupStore = {
   get: (slug: string) => Promise<Enterprise | undefined>

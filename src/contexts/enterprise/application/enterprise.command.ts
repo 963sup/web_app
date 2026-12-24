@@ -1,6 +1,6 @@
-import { approve, slug, teamId } from '../domain/enterprise.aggregate'
+import { approve, slug, teamId } from '../domain/enterprise-enterprise.aggregates'
 import { affiliations, live } from './scope.query'
-import type { GroupStore } from '../domain/enterprise.repository'
+import type { GroupStore } from '../domain/enterprise-enterprise.repositories'
 import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
 
 export type EnterpriseInput = {

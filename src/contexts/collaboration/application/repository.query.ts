@@ -1,14 +1,14 @@
-import { decodeSubject, encodeSubject } from '../domain/grant-subject.vo'
+import { decodeSubject, encodeSubject } from '../domain/collaboration-grant-subject.value-objects'
 import type { EnterpriseScope } from '../../enterprise/contracts/scope.query.contract'
 import type {
   AnyRepositoryAccess,
   RepositoryAccess,
   RepositoryAssigneeEligibility,
 } from '../contracts/repository-access.query.contract'
-import { repositoryName } from '../domain/repository-name.vo'
-import { repositoryOwner } from '../domain/owner.vo'
-import { internalRead, permission } from '../domain/repository.aggregate'
-import type { Catalog } from '../domain/repository.repository'
+import { repositoryName } from '../domain/collaboration-repository-name.value-objects'
+import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
+import { internalRead, permission } from '../domain/collaboration-repository.aggregates'
+import type { Catalog } from '../domain/collaboration-repository.repositories'
 import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
 
 export async function authority(
@@ -140,10 +140,7 @@ export function repositoryAssigneeEligibility(
   return async (kind, ownerId, name, targetAccountId) => {
     try {
       if (!(await eligibleAccount(targetAccountId))) return false
-      const owner = repositoryOwner(
-        kind,
-        kind === 'organization' ? access.scope(ownerId) : ownerId,
-      )
+      const owner = repositoryOwner(kind, kind === 'organization' ? access.scope(ownerId) : ownerId)
       const rights = await authority(access, targetAccountId, enterprise, owner)
       await view(repo, owner.key, repositoryName(name), rights)
       return true

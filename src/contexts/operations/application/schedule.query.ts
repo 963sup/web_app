@@ -1,6 +1,6 @@
-import { displayStatus } from '../domain/booking.aggregate'
-import type { Booking } from '../domain/booking.aggregate'
-import type { Schedule } from '../domain/schedule.repository'
+import { displayStatus } from '../domain/operations-booking.aggregates'
+import type { Booking } from '../domain/operations-booking.aggregates'
+import type { Schedule } from '../domain/operations-schedule.repositories'
 import type { RepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
 
 function page<T extends { id: string }>(rows: Array<T>) {

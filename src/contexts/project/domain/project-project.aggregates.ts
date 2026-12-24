@@ -1,4 +1,5 @@
 import { invariant, timestamp, uuidV4 } from '../../../shared/primitives/values'
+import type { FieldValue } from './project-project-field.aggregates'
 
 export type ProjectOwnerKind = 'personal' | 'organization'
 export type ItemStatus = 'todo' | 'in_progress' | 'done'
@@ -29,6 +30,7 @@ export type ProjectItem = Readonly<{
   title: string
   status: ItemStatus
   issueRef: IssueRef | null
+  fieldValues: Readonly<Record<string, string | number>>
   createdAt: number
   updatedAt: number
 }>
@@ -91,6 +93,7 @@ export function createDraftItem(
     title: cleanTitle(title),
     status: 'todo',
     issueRef: null,
+    fieldValues: {},
     createdAt: timestamp(now),
     updatedAt: timestamp(now),
   }
@@ -116,6 +119,7 @@ export function createIssueItem(
       repo: ref.repo,
       number: projectNumber(ref.number),
     },
+    fieldValues: {},
     createdAt: timestamp(now),
     updatedAt: timestamp(now),
   }
@@ -127,6 +131,22 @@ export function setProjectClosed(project: Project, closed: boolean): Project {
 
 export function moveProjectItem(item: ProjectItem, status: string | undefined, now: number) {
   return { ...item, status: itemStatus(status), updatedAt: timestamp(now) }
+}
+
+export function setProjectItemField(
+  item: ProjectItem,
+  fieldId: string,
+  value: FieldValue,
+  now: number,
+): ProjectItem {
+  const key = uuidV4(fieldId)
+  const next: Record<string, string | number> = { ...item.fieldValues }
+  if (value === null) {
+    delete next[key]
+  } else {
+    next[key] = value
+  }
+  return { ...item, fieldValues: next, updatedAt: timestamp(now) }
 }
 
 export function restoreProject(key: string, row: Record<string, unknown>): Project {
@@ -156,8 +176,20 @@ export function restoreProject(key: string, row: Record<string, unknown>): Proje
   }
 }
 
+function restoreFieldValues(raw: unknown): Record<string, string | number> {
+  if (raw === undefined || raw === null) return {}
+  invariant(typeof raw === 'object' && !Array.isArray(raw))
+  const result: Record<string, string | number> = {}
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const fieldId = uuidV4(k)
+    invariant(typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v)))
+    result[fieldId] = v
+  }
+  return result
+}
+
 export function restoreProjectItem(id: string, row: Record<string, unknown>): ProjectItem {
-  const { projectId, kind, title, status, issueRef, createdAt, updatedAt } = row
+  const { projectId, kind, title, status, issueRef, fieldValues, createdAt, updatedAt } = row
   invariant(
     row.id === id &&
       typeof projectId === 'string' &&
@@ -193,6 +225,7 @@ export function restoreProjectItem(id: string, row: Record<string, unknown>): Pr
     title: cleanTitle(title),
     status: itemStatus(status),
     issueRef: restoredRef,
+    fieldValues: restoreFieldValues(fieldValues),
     createdAt: timestamp(createdAt),
     updatedAt: timestamp(updatedAt),
   }

@@ -76,7 +76,7 @@ export function decisionOwnership(registry) {
         const { id, decision } = owner
         if (
           path.includes('/src/contexts/' + id + '/domain/') &&
-          path.endsWith('/' + decision + '.policy.ts')
+          path.endsWith('/' + id + '-' + decision + '.policies.ts')
         )
           return
         context.report({
@@ -86,8 +86,10 @@ export function decisionOwnership(registry) {
             ' belongs to ' +
             id +
             '/' +
+            id +
+            '-' +
             decision +
-            '.policy.ts. Use the owner projection.',
+            '.policies.ts. Use the owner projection.',
         })
       }
       return {

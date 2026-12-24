@@ -1,10 +1,16 @@
 import { repositoryId } from '../../../../shared/kernel/repository-id'
 import { invariant, timestamp, uuidV4 } from '../../../../shared/primitives/values'
-import { budgetId, documentId, label, licenseId, uuid } from '../../domain/resource.vo'
-import { balance, money } from '../../domain/money.vo'
-import { period } from '../../domain/effective-period.vo'
-import { seatCount } from '../../domain/license.aggregate'
-import { content } from '../../domain/document.aggregate'
+import {
+  budgetId,
+  documentId,
+  label,
+  licenseId,
+  uuid,
+} from '../../domain/operations-resource.value-objects'
+import { balance, money } from '../../domain/operations-money.value-objects'
+import { period } from '../../domain/operations-effective-period.value-objects'
+import { seatCount } from '../../domain/operations-license.aggregates'
+import { content } from '../../domain/operations-document.aggregates'
 
 type Row = Record<string, unknown>
 export function named(id: string, r: Row) {

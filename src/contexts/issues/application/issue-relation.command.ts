@@ -1,19 +1,16 @@
 import type { AnyRepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
 import type { IssueActivityEvent } from '../contracts/issue-activity.integration-event'
-import { issueNumber } from '../domain/issue.aggregate'
-import {
-  createDependency,
-  createSublink,
-  type IssueEndpointRef,
-} from '../domain/issue-relation.entity'
+import { issueNumber } from '../domain/issues-issue.aggregates'
+import { createDependency, createSublink } from '../domain/issues-issue-relation.entities'
+import type { IssueEndpointRef } from '../domain/issues-issue-relation.entities'
 import {
   assertDependencyValid,
   assertSubissueValid,
   canIssueRelation,
   maxDependencyTraversalDepth,
   maxSubissueDepth,
-} from '../domain/issue-relation.policy'
-import type { IssueStore } from '../domain/issue.repository'
+} from '../domain/issues-issue-relation.policies'
+import type { IssueStore } from '../domain/issues-issue.repositories'
 
 export type IssueRelationInput = {
   action?: string

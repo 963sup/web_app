@@ -1,13 +1,13 @@
-import { elapsed, instant } from '../domain/effective-period.vo'
+import { elapsed, instant } from '../domain/operations-effective-period.value-objects'
 import type { AttendanceInput } from '../ports/inbound/attendance.port'
 import { workLocation } from './work-location.command'
-import { assignmentId, key } from '../domain/resource.vo'
-import { assess } from '../domain/work-location.aggregate'
+import { assignmentId, key } from '../domain/operations-resource.value-objects'
+import { assess } from '../domain/operations-work-location.aggregates'
 import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
 import type { RepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
-import type { Schedule } from '../domain/schedule.repository'
-import type { Visit } from '../domain/attendance.aggregate'
-import { step } from '../domain/attendance.aggregate'
+import type { Schedule } from '../domain/operations-schedule.repositories'
+import type { Visit } from '../domain/operations-attendance.aggregates'
+import { step } from '../domain/operations-attendance.aggregates'
 
 export async function attendance(
   store: Schedule,

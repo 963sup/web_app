@@ -126,6 +126,18 @@ export function boundaries(registry = contexts) {
     rule('private-context', '^src/contexts/([^/]+)/', {
       path: '^src/contexts/(?!$1/)[^/]+/(?!contracts/)',
     }),
+    rule('domain-value-objects', '^src/contexts/[^/]+/domain/.*[.]value-objects[.]ts$', {
+      path: '^src/contexts/[^/]+/domain/.*[.](?:aggregates|entities|policies|specifications|services|factories|repositories|events)[.]ts$',
+    }),
+    rule('domain-exceptions', '^src/contexts/[^/]+/domain/.*[.]exceptions[.]ts$', {
+      path: '^src/contexts/[^/]+/domain/.*[.](?!exceptions[.]ts$)[^/]+[.]ts$',
+    }),
+    rule('domain-repositories-type-only', '^src/contexts/[^/]+/domain/.*[.]repositories[.]ts$', {
+      dependencyTypesNot: ['type-only'],
+    }),
+    rule('domain-events', '^src/contexts/[^/]+/domain/.*[.]events[.]ts$', {
+      path: '^src/contexts/[^/]+/domain/.*[.](?:policies|specifications|services|factories|repositories)[.]ts$',
+    }),
     ...Object.entries(infrastructure).flatMap(([area, { uses, sdk }]) => {
       const prefix = 'src/infrastructure/' + area + '/'
       const rules = [

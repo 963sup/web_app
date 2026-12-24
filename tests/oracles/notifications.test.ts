@@ -18,14 +18,14 @@ import { subscription } from '../../src/contexts/notifications/application/subsc
 import {
   notificationDocKey,
   restoreNotification,
-} from '../../src/contexts/notifications/domain/notification.aggregate'
-import type { Notification } from '../../src/contexts/notifications/domain/notification.aggregate'
-import { restoreNotificationPreference } from '../../src/contexts/notifications/domain/notification-preference.aggregate'
-import type { NotificationPreference } from '../../src/contexts/notifications/domain/notification-preference.aggregate'
-import { isInQuietHours } from '../../src/contexts/notifications/domain/notification.policy'
-import type { NotificationStore } from '../../src/contexts/notifications/domain/notification.repository'
-import { restoreSubscription } from '../../src/contexts/notifications/domain/subscription.aggregate'
-import type { ThreadSubscription } from '../../src/contexts/notifications/domain/subscription.aggregate'
+} from '../../src/contexts/notifications/domain/notifications-notification.aggregates'
+import type { Notification } from '../../src/contexts/notifications/domain/notifications-notification.aggregates'
+import { restoreNotificationPreference } from '../../src/contexts/notifications/domain/notifications-notification-preference.aggregates'
+import type { NotificationPreference } from '../../src/contexts/notifications/domain/notifications-notification-preference.aggregates'
+import { isInQuietHours } from '../../src/contexts/notifications/domain/notifications-notification.policies'
+import type { NotificationStore } from '../../src/contexts/notifications/domain/notifications-notification.repositories'
+import { restoreSubscription } from '../../src/contexts/notifications/domain/notifications-subscription.aggregates'
+import type { ThreadSubscription } from '../../src/contexts/notifications/domain/notifications-subscription.aggregates'
 import type { OutboxEvent, OutboxWriter } from '../../src/platform/execution/outbox.contract'
 import { repositoryId } from '../../src/shared/kernel/repository-id'
 

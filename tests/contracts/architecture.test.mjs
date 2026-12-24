@@ -45,12 +45,12 @@ await test('a decision has one policy owner and one implementation per role', ()
     sales: { purpose: 'Sell', owns: ['order'], decides: ['place'], consumes: [] },
     billing: { purpose: 'Bill', owns: ['invoice'], decides: ['refund'], consumes: [] },
   }
-  assert.equal(allowed('src/contexts/sales/domain/refund.policy.ts', map), false)
-  assert.equal(allowed('src/contexts/billing/domain/refund.policy.ts', map), true)
+  assert.equal(allowed('src/contexts/sales/domain/sales-refund.policies.ts', map), false)
+  assert.equal(allowed('src/contexts/billing/domain/billing-refund.policies.ts', map), true)
   const files = [
-    'billing/domain/refund.policy',
+    'billing/domain/billing-refund.policies',
     'billing/application/refund.command',
-    'sales/domain/refund.policy',
+    'sales/domain/sales-refund.policies',
   ].map((path) => ({ source: 'src/contexts/' + path + '.ts', dependencies: [] }))
   assert.doesNotThrow(() => validateUsage(files.slice(0, 2), map))
   assert.throws(() => validateUsage(files, map), /Duplicate decision/)
@@ -59,10 +59,14 @@ await test('paths and ownership fail closed', () => {
   validateRegistry(registry)
   for (const path of [
     'src/contexts/orders/application/order/place.command.ts',
-    'src/contexts/orders/domain/order/order-id.vo.ts',
+    'src/contexts/orders/domain/order/orders-order-id.value-objects.ts',
     'src/contexts/orders/application/product/place.command.ts',
     'src/contexts/orders/application/publish.command.ts',
-    'src/contexts/orders/domain/order/nested/id.vo.ts',
+    'src/contexts/orders/domain/order/nested/orders-id.value-objects.ts',
+    'src/contexts/orders/domain/order.aggregates.ts',
+    'src/contexts/orders/domain/catalog-order.aggregates.ts',
+    'src/contexts/orders/domain/orders-order.aggregate.ts',
+    'src/contexts/orders/domain/orders-order-id.vo.ts',
     'src/infrastructure/firebase.server.ts',
     'src/infrastructure/other/client.server.ts',
     'src/infrastructure/redis/cache.client.ts',
@@ -87,9 +91,9 @@ await test('paths and ownership fail closed', () => {
     'src/platform/unknown/value.contract.ts',
     'src/utils/helper.ts',
     'src/services/user.ts',
-    'src/contexts/unknown/domain/user.entity.ts',
+    'src/contexts/unknown/domain/unknown-user.entities.ts',
     'src/contexts/orders/domain/foo.ts',
-    'src/contexts/orders/domain/utils.entity.ts',
+    'src/contexts/orders/domain/orders-utils.entities.ts',
     'src/contexts/orders/ports/order.port.ts',
     'src/interfaces/app/i18n/generated/backdoor.ts',
     'tests/unit/test.ts',
@@ -97,9 +101,17 @@ await test('paths and ownership fail closed', () => {
     assert.equal(allowed(path, registry), false, path)
   }
   for (const path of [
-    'src/contexts/orders/domain/order.aggregate.ts',
+    'src/contexts/orders/domain/orders-order.aggregates.ts',
+    'src/contexts/orders/domain/orders-line.entities.ts',
+    'src/contexts/orders/domain/orders-order-id.value-objects.ts',
+    'src/contexts/orders/domain/orders-place.policies.ts',
+    'src/contexts/orders/domain/orders-eligible.specifications.ts',
+    'src/contexts/orders/domain/orders-pricing.services.ts',
+    'src/contexts/orders/domain/orders-order.factories.ts',
+    'src/contexts/orders/domain/orders-order.repositories.ts',
+    'src/contexts/orders/domain/orders-placed.events.ts',
+    'src/contexts/orders/domain/orders-order.exceptions.ts',
     'src/contexts/orders/application/place.command.ts',
-    'src/contexts/orders/domain/order-id.vo.ts',
     'src/infrastructure/line/liff.client.ts',
     'src/infrastructure/telegram/bot.server.ts',
     'src/composition/server/orders.server.ts',
@@ -152,7 +164,7 @@ await test('context cycles and unused permissions fail even when files are acycl
   )
   assert.throws(() => validateUsage([], registry), /Unused/)
   const edge = (source) => ({ source, dependencies: [{ resolved: 'src/shared/kernel/key.ts' }] })
-  const first = edge('src/contexts/orders/domain/order.entity.ts')
+  const first = edge('src/contexts/orders/domain/orders-order.entities.ts')
   assert.throws(
     () =>
       validateUsage(
@@ -170,7 +182,7 @@ await test('context cycles and unused permissions fail even when files are acycl
       [
         { source: 'src/shared/kernel/key.ts', dependencies: [] },
         first,
-        edge('src/contexts/catalog/domain/item.entity.ts'),
+        edge('src/contexts/catalog/domain/catalog-item.entities.ts'),
       ],
       {},
     ),
@@ -185,12 +197,18 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     join(cwd, 'rules.mjs'),
     'export default ' + JSON.stringify({ ...config, forbidden: boundaries(registry) }),
   )
-  const domain = 'contexts/orders/domain/order.aggregate'
+  const domain = 'contexts/orders/domain/orders-order.aggregates'
+  const domainVo = 'contexts/orders/domain/orders-order-id.value-objects'
+  const domainErr = 'contexts/orders/domain/orders-order.exceptions'
+  const domainErrBad = 'contexts/orders/domain/orders-invalid.exceptions'
+  const domainRepo = 'contexts/orders/domain/orders-order.repositories'
+  const domainEvent = 'contexts/orders/domain/orders-placed.events'
+  const domainPolicy = 'contexts/orders/domain/orders-place.policies'
   const command = 'contexts/orders/application/place.command'
   const adapter = 'contexts/orders/adapters/outbound/store.adapter'
   const contract = 'contexts/catalog/contracts/item.query.contract'
   const reverse = 'contexts/orders/contracts/order.contract'
-  const target = 'contexts/catalog/domain/item.entity'
+  const target = 'contexts/catalog/domain/catalog-item.entities'
   const context = 'platform/request/context.contract'
   const gate = 'platform/authorization/gate.server'
   const store = 'platform/session/store.port'
@@ -304,6 +322,12 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['shared/kernel/two', 'shared/kernel/one', 'no-cycles'],
     [reverse, domain, 'contracts-boundary'],
     [adapter, 'infrastructure/firebase/admin.server', null],
+    [domainVo, domain, 'domain-value-objects'],
+    [domainVo, domainErr, null],
+    [domainErrBad, domainVo, 'domain-exceptions'],
+    [domainRepo, domain, 'domain-repositories-type-only'],
+    [domainEvent, domainPolicy, 'domain-events'],
+    [domainEvent, domainVo, null],
   ]
   const files = new Map()
   for (const [from, to] of edges) {
@@ -631,9 +655,9 @@ await test('renaming a foreign policy cannot relocate its decision predicate', a
   const visit = (filename) =>
     rule.create({ filename, report: (issue) => findings.push(issue.message) })
   const predicate = { id: { name: 'canRefund' } }
-  visit('/src/contexts/billing/domain/refund.policy.ts').FunctionDeclaration(predicate)
+  visit('/src/contexts/billing/domain/billing-refund.policies.ts').FunctionDeclaration(predicate)
   assert.equal(findings.length, 0)
-  visit('/src/contexts/sales/domain/place.policy.ts').FunctionDeclaration(predicate)
+  visit('/src/contexts/sales/domain/sales-place.policies.ts').FunctionDeclaration(predicate)
   visit('/src/interfaces/features/orders/view.tsx').FunctionDeclaration(predicate)
   assert.equal(findings.length, 2)
 })
@@ -649,12 +673,18 @@ await test('Collaboration consumes public Organization and Enterprise queries', 
     boundaries().find((r) => r.name === 'context-enterprise').to.pathNot,
   )
   assert.match('src/contexts/organization/contracts/access.query.contract.ts', enterprise)
-  assert.doesNotMatch('src/contexts/organization/domain/team.aggregate.ts', enterprise)
-  assert.doesNotMatch('src/contexts/collaboration/domain/repository.aggregate.ts', enterprise)
+  assert.doesNotMatch(
+    'src/contexts/organization/domain/organization-team.aggregates.ts',
+    enterprise,
+  )
+  assert.doesNotMatch(
+    'src/contexts/collaboration/domain/collaboration-repository.aggregates.ts',
+    enterprise,
+  )
   for (const path of [
-    'organization/domain/team.aggregate.ts',
+    'organization/domain/organization-team.aggregates.ts',
     'organization/application/access.query.ts',
-    'identity/domain/account.aggregate.ts',
+    'identity/domain/identity-account.aggregates.ts',
     'organization/contracts/unregistered.query.contract.ts',
   ]) {
     assert.doesNotMatch('src/contexts/' + path, allowedTarget)
@@ -676,9 +706,9 @@ await test('Operations reads only registered access contracts', () => {
 
 await test('domain and application stay flat even for registered facts', () => {
   for (const [layer, file] of [
-    ['domain', 'budget.aggregate.ts'],
-    ['domain', 'money.vo.ts'],
-    ['domain', 'budget.policy.ts'],
+    ['domain', 'operations-budget.aggregates.ts'],
+    ['domain', 'operations-money.value-objects.ts'],
+    ['domain', 'operations-budget.policies.ts'],
     ['application', 'budget.command.ts'],
     ['application', 'resources.query.ts'],
     ['application', 'resources.handler.ts'],

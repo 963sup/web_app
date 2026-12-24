@@ -1,17 +1,36 @@
+import {
+  handleDiscussionActivity,
+  handleIssueActivity,
+} from '../../contexts/notifications/application/activity.handler'
+import { notification } from '../../contexts/notifications/application/notification.command'
+import { subscription } from '../../contexts/notifications/application/subscription.command'
+import type { NotificationPreferencePatch } from '../../contexts/notifications/domain/notifications-notification-preference.aggregates'
+import { projectField } from '../../contexts/project/application/project-field.command'
 import { project } from '../../contexts/project/application/project.command'
 import { discussion } from '../../contexts/discussions/application/discussion.command'
+import type { DiscussionActivityEvent } from '../../contexts/discussions/contracts/discussion-activity.integration-event'
 import { issueLookup } from '../../contexts/issues/application/issue-access.query'
+import { issueRelation } from '../../contexts/issues/application/issue-relation.command'
 import { issue } from '../../contexts/issues/application/issue.command'
+import { milestone } from '../../contexts/issues/application/milestone.command'
+import type { IssueActivityEvent } from '../../contexts/issues/contracts/issue-activity.integration-event'
 import { enterprise } from '../../contexts/enterprise/application/enterprise.command'
 import { scopeQuery } from '../../contexts/enterprise/application/scope.query'
 import { repository } from '../../contexts/collaboration/application/repository.command'
-import { anyRepositoryAccess } from '../../contexts/collaboration/application/repository.query'
+import {
+  anyRepositoryAccess,
+  repositoryAssigneeEligibility,
+} from '../../contexts/collaboration/application/repository.query'
 import { accessQuery } from '../../contexts/organization/application/access.query'
 import { govern } from '../../contexts/organization/application/govern.command'
-import { login, teamSlug } from '../../contexts/organization/domain/login.vo'
+import {
+  login,
+  teamSlug,
+} from '../../contexts/organization/domain/organization-login.value-objects'
+import { channelBindingQuery } from '../../contexts/identity/application/channel-binding.query'
 import { currentAccount } from '../../contexts/identity/application/current-account.query'
-import { claimHandle } from '../../contexts/identity/domain/account.aggregate'
-import { accountId } from '../../contexts/identity/domain/account-id.vo'
+import { claimHandle } from '../../contexts/identity/domain/identity-account.aggregates'
+import { accountId } from '../../contexts/identity/domain/identity-account-id.value-objects'
 import { handle } from '../../shared/primitives/handle'
 import { uuidV4 } from '../../shared/primitives/values'
 import { digest } from '../../platform/session/session.server'
@@ -47,6 +66,39 @@ type WorkspaceInput = {
   category?: string
   locked?: boolean
   commentId?: string | null
+  assignee?: string
+  assignees?: ReadonlyArray<string>
+  milestoneNumber?: number | string | null
+  dueOn?: number | string | null
+  targetOwner?: string
+  targetRepo?: string
+  targetNumber?: number | string
+  fieldId?: string
+  fieldKind?: string
+  value?: string | number | null
+  options?: ReadonlyArray<string>
+  optionName?: string
+  iterationTitle?: string
+  startDate?: number | string
+  durationDays?: number | string
+  repositoryId?: string
+  unreadOnly?: boolean
+  includeDone?: boolean
+  limit?: number
+  preferences?: NotificationPreferencePatch
+  threadKind?: string
+  threadNumber?: number | string
+}
+
+function extractMentionHandles(text?: string): Array<string> {
+  if (!text) return []
+  const matches = new Set<string>()
+  const regex = /(?:^|[\s(])@([a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?)/gi
+  for (const match of text.matchAll(regex)) {
+    const raw = match[1]
+    if (raw) matches.add(raw.toLowerCase())
+  }
+  return [...matches]
 }
 
 export async function workspace(token: string, payload: unknown) {
@@ -55,7 +107,10 @@ export async function workspace(token: string, payload: unknown) {
   if (typeof input.op !== 'string') throw Error('Invalid operation')
   const key = await digest(token)
   const now = Date.now()
-  return withIdentity(
+  const pendingIssueEvents: Array<IssueActivityEvent> = []
+  const pendingDiscussionEvents: Array<DiscussionActivityEvent> = []
+
+  const result = await withIdentity(
     async (
       accounts,
       store,
@@ -68,6 +123,7 @@ export async function workspace(token: string, payload: unknown) {
       sequence,
       _bots,
       discussions,
+      notifications,
     ) => {
       const snapshot = await store.read(key)
       const eligible = async (id: string) =>
@@ -80,6 +136,12 @@ export async function workspace(token: string, payload: unknown) {
       const access = accessQuery(organizations)
       const enterpriseScope = scopeQuery(enterprises, access)
       const repoAccess = anyRepositoryAccess(repositories, access, actor, enterpriseScope)
+      const assigneeEligible = repositoryAssigneeEligibility(
+        repositories,
+        access,
+        enterpriseScope,
+        eligible,
+      )
       const lookupIssue = issueLookup(issues, repoAccess)
       const labelCache = new Map<string, string>()
 
@@ -142,6 +204,27 @@ export async function workspace(token: string, payload: unknown) {
         }
       }
 
+      async function resolveMentions(text?: string) {
+        const slugs = extractMentionHandles(text)
+        const ids: Array<string> = []
+        for (const slug of slugs) {
+          try {
+            const entry = await accounts.resolveHandle(handle(slug))
+            if (entry?.kind === 'user') ids.push(entry.targetId)
+          } catch {
+            // ignore reserved or invalid handle tokens in prose
+          }
+        }
+        return ids
+      }
+
+      const emitIssue = (event: IssueActivityEvent) => {
+        pendingIssueEvents.push(event)
+      }
+      const emitDiscussion = (event: DiscussionActivityEvent) => {
+        pendingDiscussionEvents.push(event)
+      }
+
       const op = input.op
 
       if (op === 'claimHandle') {
@@ -197,9 +280,17 @@ export async function workspace(token: string, payload: unknown) {
           { action: 'mine' },
           eligible,
         )) as Array<string>
+        const unread = (await notification(
+          notifications,
+          repoAccess,
+          actor,
+          { action: 'unreadCount' },
+          now,
+        )) as { unreadCount: number }
         return {
           userId: actor,
           handle: account?.handle ?? null,
+          unreadNotifications: unread.unreadCount,
           organizations: orgs,
           personalRepos: personalRepos.map((r) => ({
             owner: account?.handle ?? actor,
@@ -382,7 +473,17 @@ export async function workspace(token: string, payload: unknown) {
 
       if (op === 'issue') {
         const resolved = await resolveOwner(input.owner)
-        const result = await issue(
+        const resolvedAssignee = input.assignee
+          ? await resolveUserTarget(input.assignee)
+          : undefined
+        const resolvedAssignees = input.assignees
+          ? await Promise.all(input.assignees.map((entry) => resolveUserTarget(entry)))
+          : undefined
+        const mentionedAccountIds =
+          input.action === 'create' || input.action === 'comment'
+            ? await resolveMentions(input.body)
+            : []
+        const issueResult = await issue(
           issues,
           sequence,
           repoAccess,
@@ -391,6 +492,7 @@ export async function workspace(token: string, payload: unknown) {
             action: input.action,
             kind: resolved.kind,
             ownerId: resolved.targetId,
+            ownerHandle: resolved.slug,
             name: input.repo,
             number: input.number,
             title: input.title,
@@ -398,19 +500,32 @@ export async function workspace(token: string, payload: unknown) {
             labels: input.labels,
             state: input.state,
             reason: input.reason,
+            assignee: resolvedAssignee,
+            assignees: resolvedAssignees,
+            milestoneNumber: input.milestoneNumber,
+            mentionedAccountIds,
           },
           now,
+          { assigneeEligible, emitActivity: emitIssue },
         )
-        if (input.action === 'view' && 'comments' in result) {
-          const view = result as {
-            issue: { author: string } & Record<string, unknown>
+        if (input.action === 'view' && 'comments' in issueResult) {
+          const view = issueResult as {
+            issue: { author: string; assignees: ReadonlyArray<string> } & Record<string, unknown>
+            milestone: unknown
             comments: Array<{ id: string; author: string; body: string; createdAt: number }>
             canWrite: boolean
             canComment: boolean
           }
+          const assigneeEntries = await Promise.all(
+            view.issue.assignees.map(async (uid) => ({ id: uid, label: await displayUser(uid) })),
+          )
           return {
             ...view,
-            issue: { ...view.issue, authorLabel: await displayUser(view.issue.author) },
+            issue: {
+              ...view.issue,
+              authorLabel: await displayUser(view.issue.author),
+              assigneeEntries,
+            },
             comments: await Promise.all(
               view.comments.map(async (c) => ({
                 ...c,
@@ -419,12 +534,62 @@ export async function workspace(token: string, payload: unknown) {
             ),
           }
         }
-        return result
+        return issueResult
+      }
+
+      if (op === 'milestone') {
+        const resolved = await resolveOwner(input.owner)
+        return milestone(
+          issues,
+          sequence,
+          repoAccess,
+          {
+            action: input.action,
+            kind: resolved.kind,
+            ownerId: resolved.targetId,
+            name: input.repo,
+            number: input.number,
+            title: input.title,
+            description: input.description,
+            dueOn: input.dueOn,
+            state: input.state,
+          },
+          now,
+        )
+      }
+
+      if (op === 'issueRelation') {
+        const resolved = await resolveOwner(input.owner)
+        const targetResolved = input.targetOwner ? await resolveOwner(input.targetOwner) : resolved
+        return issueRelation(
+          issues,
+          repoAccess,
+          actor,
+          {
+            action: input.action,
+            kind: resolved.kind,
+            ownerId: resolved.targetId,
+            ownerHandle: resolved.slug,
+            name: input.repo,
+            number: input.number,
+            targetKind: targetResolved.kind,
+            targetOwnerId: targetResolved.targetId,
+            targetOwnerHandle: targetResolved.slug,
+            targetRepo: input.targetRepo ?? input.repo,
+            targetNumber: input.targetNumber,
+          },
+          now,
+          emitIssue,
+        )
       }
 
       if (op === 'discussion') {
         const resolved = await resolveOwner(input.owner)
-        const result = await discussion(
+        const mentionedAccountIds =
+          input.action === 'create' || input.action === 'comment'
+            ? await resolveMentions(input.body)
+            : []
+        const discussionResult = await discussion(
           discussions,
           sequence,
           repoAccess,
@@ -433,6 +598,7 @@ export async function workspace(token: string, payload: unknown) {
             action: input.action,
             kind: resolved.kind,
             ownerId: resolved.targetId,
+            ownerHandle: resolved.slug,
             name: input.repo,
             number: input.number,
             category: input.category,
@@ -440,25 +606,31 @@ export async function workspace(token: string, payload: unknown) {
             body: input.body,
             locked: input.locked,
             commentId: input.commentId,
+            mentionedAccountIds,
           },
           now,
+          { emitActivity: emitDiscussion },
         )
-        if (input.action === 'view' && 'comments' in result && result.comments) {
+        if (
+          input.action === 'view' &&
+          'comments' in discussionResult &&
+          discussionResult.comments
+        ) {
           return {
-            ...result,
+            ...discussionResult,
             discussion: {
-              ...result.discussion,
-              authorLabel: await displayUser(result.discussion.author),
+              ...discussionResult.discussion,
+              authorLabel: await displayUser(discussionResult.discussion.author),
             },
             comments: await Promise.all(
-              result.comments.map(async (c) => ({
+              discussionResult.comments.map(async (c) => ({
                 ...c,
                 authorLabel: await displayUser(c.author),
               })),
             ),
           }
         }
-        return result
+        return discussionResult
       }
 
       if (op === 'repoProjects') {
@@ -548,11 +720,77 @@ export async function workspace(token: string, payload: unknown) {
             state: input.state,
             itemId: input.itemId,
             status: input.status,
+            fieldId: input.fieldId,
+            value: input.value,
             issueOwnerKind,
             issueOwnerId,
             issueOwnerHandle,
             issueRepo: input.issueRepo,
             issueNumber: input.issueNumber,
+          },
+          now,
+        )
+      }
+
+      if (op === 'projectField') {
+        const resolved = await resolveOwner(input.owner)
+        return projectField(
+          projects,
+          access,
+          actor,
+          {
+            action: input.action,
+            ownerKind: resolved.kind,
+            ownerId: resolved.targetId,
+            number: input.number,
+            fieldId: input.fieldId,
+            name: input.name,
+            kind: input.fieldKind,
+            options: input.options,
+            optionName: input.optionName,
+            iterationTitle: input.iterationTitle,
+            startDate: input.startDate,
+            durationDays: input.durationDays,
+          },
+          now,
+        )
+      }
+
+      if (op === 'notification') {
+        return notification(
+          notifications,
+          repoAccess,
+          actor,
+          {
+            action: input.action,
+            id: input.id,
+            repositoryId: input.repositoryId,
+            unreadOnly: input.unreadOnly,
+            includeDone: input.includeDone,
+            limit: input.limit,
+            preferences: input.preferences,
+          },
+          now,
+        )
+      }
+
+      if (op === 'subscription') {
+        if (input.action === 'list') {
+          return subscription(notifications, repoAccess, actor, { action: 'list' }, now)
+        }
+        const resolved = await resolveOwner(input.owner)
+        return subscription(
+          notifications,
+          repoAccess,
+          actor,
+          {
+            action: input.action,
+            kind: resolved.kind,
+            ownerId: resolved.targetId,
+            name: input.repo,
+            threadKind: input.threadKind,
+            threadNumber: input.threadNumber,
+            state: input.state,
           },
           now,
         )
@@ -630,4 +868,51 @@ export async function workspace(token: string, payload: unknown) {
       throw Error('Unknown workspace operation')
     },
   )
+
+  // Post-commit transactional fan-out: reads subscriptions/preferences/access before writing
+  // notifications + outboxEvents atomically (zero Firestore read-after-write violation).
+  if (pendingIssueEvents.length || pendingDiscussionEvents.length) {
+    try {
+      await withIdentity(
+        async (
+          accounts,
+          _store,
+          organizations,
+          repositories,
+          enterprises,
+          _schedules,
+          _issues,
+          _projects,
+          _sequence,
+          _bots,
+          _discussions,
+          notifications,
+          outbox,
+        ) => {
+          const eligible = async (id: string) =>
+            Boolean(currentAccount(await accounts.load(accountId(id)), id))
+          const access = accessQuery(organizations)
+          const enterpriseScope = scopeQuery(enterprises, access)
+          const canReadRepository = repositoryAssigneeEligibility(
+            repositories,
+            access,
+            enterpriseScope,
+            eligible,
+          )
+          const lookupChannel = channelBindingQuery(accounts)
+          const deps = { canReadRepository, lookupChannel, outbox }
+          for (const ev of pendingIssueEvents) {
+            await handleIssueActivity(notifications, deps, ev, now)
+          }
+          for (const ev of pendingDiscussionEvents) {
+            await handleDiscussionActivity(notifications, deps, ev, now)
+          }
+        },
+      )
+    } catch {
+      // Primary governance transaction already committed; notification fan-out failure never rolls it back.
+    }
+  }
+
+  return result
 }

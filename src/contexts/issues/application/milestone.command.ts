@@ -5,9 +5,9 @@ import {
   editMilestone,
   milestoneNumber,
   setMilestoneState,
-} from '../domain/milestone.aggregate'
-import { assertMilestoneDeletable, canMilestone } from '../domain/milestone.policy'
-import type { IssueStore } from '../domain/issue.repository'
+} from '../domain/issues-milestone.aggregates'
+import { assertMilestoneDeletable, canMilestone } from '../domain/issues-milestone.policies'
+import type { IssueStore } from '../domain/issues-issue.repositories'
 
 export type MilestoneInput = {
   action?: string

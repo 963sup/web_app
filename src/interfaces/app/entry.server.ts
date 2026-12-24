@@ -9,7 +9,14 @@ const render = createStartHandler(defaultStreamHandler)
 export default createServerEntry({
   fetch(request, options) {
     const path = new URL(request.url).pathname
-    if (['/api/identity', '/api/hooks/line', '/api/hooks/telegram'].includes(path))
+    if (
+      [
+        '/api/identity',
+        '/api/hooks/line',
+        '/api/hooks/telegram',
+        '/api/internal/notifications/flush',
+      ].includes(path)
+    )
       return identityRequest(request)
     return render(request, options)
   },

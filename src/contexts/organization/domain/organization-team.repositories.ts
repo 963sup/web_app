@@ -1,4 +1,4 @@
-import type { Assignment, Team } from './team.aggregate'
+import type { Assignment, Team } from './organization-team.aggregates'
 
 export type Teams = {
   all: () => Promise<Array<Team>>

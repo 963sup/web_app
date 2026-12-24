@@ -15,7 +15,8 @@ export function assertSubissueValid(
 ) {
   if (parentIssueId === childIssueId) throw Error('Sub-issue cycle detected')
   if (parentAncestorIds.includes(childIssueId)) throw Error('Sub-issue cycle detected')
-  if (parentAncestorIds.length + 1 >= maxSubissueDepth) throw Error('Sub-issue depth limit exceeded')
+  if (parentAncestorIds.length + 1 >= maxSubissueDepth)
+    throw Error('Sub-issue depth limit exceeded')
   if (existingChildCount >= maxSubissuesPerParent) throw Error('Sub-issue limit exceeded')
 }
 

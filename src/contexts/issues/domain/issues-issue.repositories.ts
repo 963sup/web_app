@@ -1,7 +1,7 @@
 import type { RepositoryId } from '../../../shared/kernel/repository-id'
-import type { Issue, IssueComment } from './issue.aggregate'
-import type { IssueDependency, IssueSublink } from './issue-relation.entity'
-import type { Milestone } from './milestone.aggregate'
+import type { Issue, IssueComment } from './issues-issue.aggregates'
+import type { IssueDependency, IssueSublink } from './issues-issue-relation.entities'
+import type { Milestone } from './issues-milestone.aggregates'
 
 export type IssueStore = {
   list: (repositoryId: RepositoryId) => Promise<Array<Issue>>

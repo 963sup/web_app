@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
-import { login } from '../../src/contexts/organization/domain/login.vo'
-import { transition } from '../../src/contexts/organization/domain/membership.aggregate'
-import { respond } from '../../src/contexts/organization/domain/invitation.aggregate'
+import { login } from '../../src/contexts/organization/domain/organization-login.value-objects'
+import { transition } from '../../src/contexts/organization/domain/organization-membership.aggregates'
+import { respond } from '../../src/contexts/organization/domain/organization-invitation.aggregates'
 
 test('canonical namespace and owner conservation', () => {
   expect(login('Team-1')).toBe('team-1')

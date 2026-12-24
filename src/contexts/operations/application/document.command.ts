@@ -1,5 +1,5 @@
-import { content, nextVersion } from '../domain/document.aggregate'
-import { documentId, label } from '../domain/resource.vo'
+import { content, nextVersion } from '../domain/operations-document.aggregates'
+import { documentId, label } from '../domain/operations-resource.value-objects'
 import type { Resources } from '../ports/outbound/resources.port'
 import type { ResourceCommand } from '../ports/inbound/resources.port'
 

@@ -1,7 +1,7 @@
-import { teamSlug } from '../domain/login.vo'
-import { ancestry, effective, permits } from '../domain/team.aggregate'
-import type { Membership } from '../domain/membership.aggregate'
-import type { Registry } from '../domain/organization.repository'
+import { teamSlug } from '../domain/organization-login.value-objects'
+import { ancestry, effective, permits } from '../domain/organization-team.aggregates'
+import type { Membership } from '../domain/organization-membership.aggregates'
+import type { Registry } from '../domain/organization-organization.repositories'
 
 export type TeamInput = {
   team?: string

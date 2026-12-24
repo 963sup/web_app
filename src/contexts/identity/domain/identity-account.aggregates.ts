@@ -1,10 +1,10 @@
-import { restoreIdentity } from './external-identity.vo'
+import { restoreIdentity } from './identity-external-identity.value-objects'
 import { handle } from '../../../shared/primitives/handle'
 import { invariant, timestamp } from '../../../shared/primitives/values'
-import { binding } from './identity-binding.entity'
-import { accountId } from './account-id.vo'
+import { binding } from './identity-binding.entities'
+import { accountId } from './identity-account-id.value-objects'
 import type { Handle } from '../../../shared/primitives/handle'
-import type { Identity } from './external-identity.vo'
+import type { Identity } from './identity-external-identity.value-objects'
 
 type Id = ReturnType<typeof accountId>
 export type Account = Readonly<{

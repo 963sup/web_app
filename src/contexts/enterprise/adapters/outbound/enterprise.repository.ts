@@ -1,7 +1,7 @@
 import { readSnapshot, requiredSnapshot } from '../../../../shared/primitives/snapshot'
 import { affiliation, enterpriseRecord, teamMembership, teamRecord } from './enterprise.mapper'
 import type { Database, Transaction } from '../../../../infrastructure/firebase/admin.server'
-import type { GroupStore } from '../../domain/enterprise.repository'
+import type { GroupStore } from '../../domain/enterprise-enterprise.repositories'
 
 export function groups(db: Database, tx: Transaction): GroupStore {
   const records = db.collection('enterprises')

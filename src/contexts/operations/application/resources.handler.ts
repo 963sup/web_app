@@ -7,7 +7,7 @@ import type { RepositoryAccess } from '../../collaboration/contracts/repository-
 import { budget } from './budget.command'
 import { document } from './document.command'
 import { license } from './license.command'
-import { uuid } from '../domain/resource.vo'
+import { uuid } from '../domain/operations-resource.value-objects'
 
 export async function resources(
   store: Resources,

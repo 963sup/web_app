@@ -13,8 +13,8 @@ import {
   setIssueAssignees,
   setIssueMilestone,
   setIssueState,
-} from '../domain/issue.aggregate'
-import type { IssueStore } from '../domain/issue.repository'
+} from '../domain/issues-issue.aggregates'
+import type { IssueStore } from '../domain/issues-issue.repositories'
 
 export type IssueInput = {
   action?: string

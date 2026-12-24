@@ -5,21 +5,21 @@ import {
   markNotificationDone,
   markNotificationRead,
   markNotificationUnread,
-} from '../domain/notification.aggregate'
-import type { Notification } from '../domain/notification.aggregate'
+} from '../domain/notifications-notification.aggregates'
+import type { Notification } from '../domain/notifications-notification.aggregates'
 import {
   defaultNotificationPreference,
   updateNotificationPreference,
-} from '../domain/notification-preference.aggregate'
-import type { NotificationPreferencePatch } from '../domain/notification-preference.aggregate'
+} from '../domain/notifications-notification-preference.aggregates'
+import type { NotificationPreferencePatch } from '../domain/notifications-notification-preference.aggregates'
 import {
   canNotification,
   defaultInboxPageLimit,
   maxInboxPageLimit,
   notificationDeepLinkPath,
-} from '../domain/notification.policy'
-import type { NotificationStore } from '../domain/notification.repository'
-import { canManagePreference } from '../domain/subscription.policy'
+} from '../domain/notifications-notification.policies'
+import type { NotificationStore } from '../domain/notifications-notification.repositories'
+import { canManagePreference } from '../domain/notifications-subscription.policies'
 
 export type NotificationInput = {
   action?: string

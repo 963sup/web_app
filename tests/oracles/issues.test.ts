@@ -1,12 +1,26 @@
 import { describe, expect, test } from 'vitest'
-import { claimHandle, register } from '../../src/contexts/identity/domain/account.aggregate'
-import { accountId } from '../../src/contexts/identity/domain/account-id.vo'
-import { externalIdentity } from '../../src/contexts/identity/domain/external-identity.vo'
+import type {
+  AnyRepositoryAccess,
+  RepositoryAssigneeEligibility,
+} from '../../src/contexts/collaboration/contracts/repository-access.query.contract'
+import {
+  claimHandle,
+  register,
+} from '../../src/contexts/identity/domain/identity-account.aggregates'
+import { accountId } from '../../src/contexts/identity/domain/identity-account-id.value-objects'
+import { externalIdentity } from '../../src/contexts/identity/domain/identity-external-identity.value-objects'
 import { issue } from '../../src/contexts/issues/application/issue.command'
 import { issueLookup } from '../../src/contexts/issues/application/issue-access.query'
-import type { Issue, IssueComment } from '../../src/contexts/issues/domain/issue.aggregate'
-import type { IssueStore } from '../../src/contexts/issues/domain/issue.repository'
-import type { AnyRepositoryAccess } from '../../src/contexts/collaboration/contracts/repository-access.query.contract'
+import { issueRelation } from '../../src/contexts/issues/application/issue-relation.command'
+import { milestone } from '../../src/contexts/issues/application/milestone.command'
+import type { IssueActivityEvent } from '../../src/contexts/issues/contracts/issue-activity.integration-event'
+import type { Issue, IssueComment } from '../../src/contexts/issues/domain/issues-issue.aggregates'
+import type { IssueStore } from '../../src/contexts/issues/domain/issues-issue.repositories'
+import type {
+  IssueDependency,
+  IssueSublink,
+} from '../../src/contexts/issues/domain/issues-issue-relation.entities'
+import type { Milestone } from '../../src/contexts/issues/domain/issues-milestone.aggregates'
 import type { SequenceStore } from '../../src/platform/execution/sequence.contract'
 import { repositoryId } from '../../src/shared/kernel/repository-id'
 import { handle, isReservedHandle } from '../../src/shared/primitives/handle'
@@ -25,6 +39,9 @@ function memorySequence(): SequenceStore {
 function memoryIssues(): IssueStore {
   const issues = new Map<string, Issue>()
   const comments: Array<IssueComment> = []
+  const milestones = new Map<string, Milestone>()
+  const sublinks = new Map<string, IssueSublink>()
+  const dependencies = new Map<string, IssueDependency>()
   return {
     list(repoId) {
       return Promise.resolve([...issues.values()].filter((i) => i.repositoryId === repoId))
@@ -43,6 +60,51 @@ function memoryIssues(): IssueStore {
     addComment(comment) {
       comments.push(comment)
     },
+    listMilestones(repoId) {
+      return Promise.resolve([...milestones.values()].filter((m) => m.repositoryId === repoId))
+    },
+    milestoneByNumber(repoId, num) {
+      return Promise.resolve(milestones.get(repoId + ':' + num))
+    },
+    saveMilestone(record) {
+      milestones.set(record.repositoryId + ':' + record.number, record)
+    },
+    deleteMilestone(repoId, num) {
+      milestones.delete(repoId + ':' + num)
+    },
+    sublinkByChild(childIssueId) {
+      return Promise.resolve(sublinks.get(childIssueId))
+    },
+    sublinksByParent(parentIssueId) {
+      return Promise.resolve(
+        [...sublinks.values()].filter((link) => link.parentIssueId === parentIssueId),
+      )
+    },
+    saveSublink(link) {
+      sublinks.set(link.childIssueId, link)
+    },
+    deleteSublink(childIssueId) {
+      sublinks.delete(childIssueId)
+    },
+    dependenciesOfBlocked(blockedIssueId) {
+      return Promise.resolve(
+        [...dependencies.values()].filter((dep) => dep.blockedIssueId === blockedIssueId),
+      )
+    },
+    dependenciesOfBlocking(blockingIssueId) {
+      return Promise.resolve(
+        [...dependencies.values()].filter((dep) => dep.blockingIssueId === blockingIssueId),
+      )
+    },
+    dependencyByPair(blockedIssueId, blockingIssueId) {
+      return Promise.resolve(dependencies.get(blockedIssueId + ':' + blockingIssueId))
+    },
+    saveDependency(dep) {
+      dependencies.set(dep.blockedIssueId + ':' + dep.blockingIssueId, dep)
+    },
+    deleteDependency(blockedIssueId, blockingIssueId) {
+      dependencies.delete(blockedIssueId + ':' + blockingIssueId)
+    },
   }
 }
 
@@ -50,6 +112,7 @@ const repoA = repositoryId('11111111-1111-4111-8111-111111111111')
 const repoB = repositoryId('22222222-2222-4222-8222-222222222222')
 const alice = '33333333-3333-4333-8333-333333333333'
 const bob = '44444444-4444-4444-8444-444444444444'
+const charlie = '55555555-5555-4555-8555-555555555555'
 
 describe('unified handle & repository-scoped issues oracle', () => {
   test('handle normalizes @-prefixed slugs and rejects reserved route words', () => {
@@ -258,5 +321,353 @@ describe('unified handle & repository-scoped issues oracle', () => {
       state: 'closed',
     })
     expect(await readerLookup('organization', 'acme', 'beta', 1)).toBeNull()
+  })
+
+  test('phase 1: assignees eligibility, milestones lifecycle, and activity events', async () => {
+    const store = memoryIssues()
+    const seq = memorySequence()
+    const events: Array<IssueActivityEvent> = []
+    const writeAccess: AnyRepositoryAccess = (_kind, owner, name) =>
+      Promise.resolve({ repositoryId: repoA, owner, name, permission: 'write' })
+    const readAccess: AnyRepositoryAccess = (_kind, owner, name) =>
+      Promise.resolve({ repositoryId: repoA, owner, name, permission: 'read' })
+    const eligibility: RepositoryAssigneeEligibility = (_kind, _owner, _repo, target) =>
+      Promise.resolve(target === alice || target === bob)
+
+    // Reader cannot create milestones
+    await expect(
+      milestone(
+        store,
+        seq,
+        readAccess,
+        { action: 'create', kind: 'organization', ownerId: 'acme', name: 'alpha', title: 'Q1' },
+        100,
+      ),
+    ).rejects.toThrow('Denied')
+
+    const ms = (await milestone(
+      store,
+      seq,
+      writeAccess,
+      {
+        action: 'create',
+        kind: 'organization',
+        ownerId: 'acme',
+        name: 'alpha',
+        title: 'Q1 Audit',
+        dueOn: '2026-06-30',
+      },
+      100,
+    )) as { number: number }
+    expect(ms.number).toBe(1)
+
+    // Creating an issue with ineligible assignee or missing milestone fails
+    await expect(
+      issue(
+        store,
+        seq,
+        writeAccess,
+        alice,
+        {
+          action: 'create',
+          kind: 'organization',
+          ownerId: 'acme',
+          name: 'alpha',
+          title: 'Bad assignee',
+          assignees: [charlie],
+        },
+        110,
+        { assigneeEligible: eligibility },
+      ),
+    ).rejects.toThrow('Ineligible assignee')
+
+    await expect(
+      issue(
+        store,
+        seq,
+        writeAccess,
+        alice,
+        {
+          action: 'create',
+          kind: 'organization',
+          ownerId: 'acme',
+          name: 'alpha',
+          title: 'Bad milestone',
+          milestoneNumber: 99,
+        },
+        120,
+        { assigneeEligible: eligibility },
+      ),
+    ).rejects.toThrow('Milestone not found')
+
+    await issue(
+      store,
+      seq,
+      writeAccess,
+      alice,
+      {
+        action: 'create',
+        kind: 'organization',
+        ownerId: 'acme',
+        name: 'alpha',
+        title: 'Compliance task',
+        milestoneNumber: 1,
+      },
+      130,
+      { assigneeEligible: eligibility, emitActivity: (e) => events.push(e) },
+    )
+
+    // Cannot delete milestone while linked to an issue
+    await expect(
+      milestone(
+        store,
+        seq,
+        writeAccess,
+        { action: 'delete', kind: 'organization', ownerId: 'acme', name: 'alpha', number: 1 },
+        140,
+      ),
+    ).rejects.toThrow()
+
+    await issue(
+      store,
+      seq,
+      writeAccess,
+      alice,
+      {
+        action: 'assign',
+        kind: 'organization',
+        ownerId: 'acme',
+        name: 'alpha',
+        number: 1,
+        assignee: bob,
+      },
+      150,
+      { assigneeEligible: eligibility, emitActivity: (e) => events.push(e) },
+    )
+
+    await issue(
+      store,
+      seq,
+      writeAccess,
+      alice,
+      {
+        action: 'setMilestone',
+        kind: 'organization',
+        ownerId: 'acme',
+        name: 'alpha',
+        number: 1,
+        milestoneNumber: null,
+      },
+      160,
+    )
+
+    // Deleting milestone now succeeds once unlinked
+    await expect(
+      milestone(
+        store,
+        seq,
+        writeAccess,
+        { action: 'delete', kind: 'organization', ownerId: 'acme', name: 'alpha', number: 1 },
+        170,
+      ),
+    ).resolves.toMatchObject({ deleted: true })
+
+    expect(events.map((e) => e.type)).toEqual(['issues.created', 'issues.assigned'])
+    expect(events[1].assignees).toEqual([bob])
+  })
+
+  test('phase 3: sub-issue tree invariants, DAG cycle rejection, and cross-repo redaction', async () => {
+    const store = memoryIssues()
+    const seq = memorySequence()
+    const fullAccess: AnyRepositoryAccess = (_kind, owner, name) =>
+      Promise.resolve({
+        repositoryId: name === 'alpha' ? repoA : repoB,
+        owner,
+        name,
+        permission: 'write',
+      })
+    const alphaOnlyAccess: AnyRepositoryAccess = (_kind, owner, name) =>
+      name === 'alpha'
+        ? Promise.resolve({ repositoryId: repoA, owner, name, permission: 'read' })
+        : Promise.reject(Error('Denied'))
+
+    for (const title of ['Task A', 'Task B', 'Task C']) {
+      await issue(
+        store,
+        seq,
+        fullAccess,
+        alice,
+        { action: 'create', kind: 'organization', ownerId: 'acme', name: 'alpha', title },
+        100,
+      )
+    }
+    await issue(
+      store,
+      seq,
+      fullAccess,
+      alice,
+      {
+        action: 'create',
+        kind: 'organization',
+        ownerId: 'acme',
+        name: 'secret',
+        title: 'Confidential blocker',
+      },
+      100,
+    )
+
+    // Sub-issues: #1 -> #2, reject second parent for #2, reject cycle #2 -> #1
+    await issueRelation(
+      store,
+      fullAccess,
+      alice,
+      {
+        action: 'addSubIssue',
+        kind: 'organization',
+        ownerId: 'acme',
+        ownerHandle: 'acme',
+        name: 'alpha',
+        number: 1,
+        targetKind: 'organization',
+        targetOwnerId: 'acme',
+        targetOwnerHandle: 'acme',
+        targetRepo: 'alpha',
+        targetNumber: 2,
+      },
+      200,
+    )
+
+    await expect(
+      issueRelation(
+        store,
+        fullAccess,
+        alice,
+        {
+          action: 'addSubIssue',
+          kind: 'organization',
+          ownerId: 'acme',
+          name: 'alpha',
+          number: 3,
+          targetKind: 'organization',
+          targetOwnerId: 'acme',
+          targetRepo: 'alpha',
+          targetNumber: 2,
+        },
+        210,
+      ),
+    ).rejects.toThrow('already has a parent')
+
+    await expect(
+      issueRelation(
+        store,
+        fullAccess,
+        alice,
+        {
+          action: 'addSubIssue',
+          kind: 'organization',
+          ownerId: 'acme',
+          name: 'alpha',
+          number: 2,
+          targetKind: 'organization',
+          targetOwnerId: 'acme',
+          targetRepo: 'alpha',
+          targetNumber: 1,
+        },
+        220,
+      ),
+    ).rejects.toThrow()
+
+    // DAG: #1 blocked by #2, #2 blocked by #3 => #3 blocked by #1 MUST fail
+    await issueRelation(
+      store,
+      fullAccess,
+      alice,
+      {
+        action: 'addBlockedBy',
+        kind: 'organization',
+        ownerId: 'acme',
+        ownerHandle: 'acme',
+        name: 'alpha',
+        number: 1,
+        targetKind: 'organization',
+        targetOwnerId: 'acme',
+        targetOwnerHandle: 'acme',
+        targetRepo: 'alpha',
+        targetNumber: 2,
+      },
+      300,
+    )
+    await issueRelation(
+      store,
+      fullAccess,
+      alice,
+      {
+        action: 'addBlockedBy',
+        kind: 'organization',
+        ownerId: 'acme',
+        ownerHandle: 'acme',
+        name: 'alpha',
+        number: 2,
+        targetKind: 'organization',
+        targetOwnerId: 'acme',
+        targetOwnerHandle: 'acme',
+        targetRepo: 'alpha',
+        targetNumber: 3,
+      },
+      310,
+    )
+    await expect(
+      issueRelation(
+        store,
+        fullAccess,
+        alice,
+        {
+          action: 'addBlockedBy',
+          kind: 'organization',
+          ownerId: 'acme',
+          name: 'alpha',
+          number: 3,
+          targetKind: 'organization',
+          targetOwnerId: 'acme',
+          targetRepo: 'alpha',
+          targetNumber: 1,
+        },
+        320,
+      ),
+    ).rejects.toThrow()
+
+    // Cross-repo blocker: #1 blocked by secret#1 -> redacted for reader without secret repo access
+    await issueRelation(
+      store,
+      fullAccess,
+      alice,
+      {
+        action: 'addBlockedBy',
+        kind: 'organization',
+        ownerId: 'acme',
+        ownerHandle: 'acme',
+        name: 'alpha',
+        number: 1,
+        targetKind: 'organization',
+        targetOwnerId: 'acme',
+        targetOwnerHandle: 'acme',
+        targetRepo: 'secret',
+        targetNumber: 1,
+      },
+      330,
+    )
+
+    const bobRel = (await issueRelation(
+      store,
+      alphaOnlyAccess,
+      bob,
+      { action: 'view', kind: 'organization', ownerId: 'acme', name: 'alpha', number: 1 },
+      340,
+    )) as { blockedBy: Array<{ redacted: boolean; title: string; ref: unknown }> }
+
+    const redacted = bobRel.blockedBy.find((item) => item.redacted)
+    expect(redacted).toBeDefined()
+    expect(redacted?.ref).toBeNull()
+    expect(redacted?.title).not.toContain('Confidential')
   })
 })

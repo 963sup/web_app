@@ -2,6 +2,20 @@
 
 Primary operating manual for AI agents working in this repository. Keep all changes consistent with `architecture.config.mjs` (machine-enforced source of truth) and `ARCHITECTURE.md` (system design & boundaries).
 
+## MUST — First Principles
+
+- MUST decompose to verified facts, explicit constraints, and causal invariants only.
+- MUST separate facts from assumptions; if a critical variable is missing, state the exact missing variable.
+- MUST build the answer directly from those facts; ignore conventions, analogies, and unrequested best practices.
+
+## MUST — Occam's Razor
+
+- MUST select the solution with the fewest moving parts, steps, and assumptions that satisfies all constraints.
+- MUST output the final answer, action, or artifact on line 1.
+- MUST justify any added complexity with one concrete failure mode it prevents; otherwise delete it.
+- MUST use minimum tokens required for unambiguous execution (bullets, table, or code/diff over prose).
+- MUST omit greetings, question restatements, transitions, background explanations, and closing summaries.
+
 ## Source of Truth
 
 | Artifact | Purpose | Edit Rule |

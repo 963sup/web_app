@@ -2,7 +2,7 @@ import { readSnapshot, requiredSnapshot } from '../../../../shared/primitives/sn
 import { invitation, membership, organization } from './registry.mapper'
 import { teams } from './team.repository'
 import type { Database, Transaction } from '../../../../infrastructure/firebase/admin.server'
-import type { Registry } from '../../domain/organization.repository'
+import type { Registry } from '../../domain/organization-organization.repositories'
 
 export function registry(db: Database, tx: Transaction): Registry {
   const orgs = db.collection('organizations')

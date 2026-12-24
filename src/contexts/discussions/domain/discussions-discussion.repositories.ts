@@ -1,4 +1,4 @@
-import type { Discussion, DiscussionComment } from './discussion.aggregate'
+import type { Discussion, DiscussionComment } from './discussions-discussion.aggregates'
 
 export type DiscussionStore = {
   list: (repositoryId: string) => Promise<Array<Discussion>>

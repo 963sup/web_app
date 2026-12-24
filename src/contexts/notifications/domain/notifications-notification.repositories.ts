@@ -1,7 +1,7 @@
 import type { RepositoryId } from '../../../shared/kernel/repository-id'
-import type { Notification, NotificationThreadKind } from './notification.aggregate'
-import type { NotificationPreference } from './notification-preference.aggregate'
-import type { ThreadSubscription } from './subscription.aggregate'
+import type { Notification, NotificationThreadKind } from './notifications-notification.aggregates'
+import type { NotificationPreference } from './notifications-notification-preference.aggregates'
+import type { ThreadSubscription } from './notifications-subscription.aggregates'
 
 export type NotificationStore = {
   listForRecipient: (recipientId: string) => Promise<Array<Notification>>

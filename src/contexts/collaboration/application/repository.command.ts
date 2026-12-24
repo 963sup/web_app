@@ -1,11 +1,11 @@
-import { decodeSubject, encodeSubject } from '../domain/grant-subject.vo'
+import { decodeSubject, encodeSubject } from '../domain/collaboration-grant-subject.value-objects'
 import type { EnterpriseScope } from '../../enterprise/contracts/scope.query.contract'
-import { visibility } from '../domain/visibility.vo'
-import { repositoryOwner } from '../domain/owner.vo'
-import { createRepository, edit } from '../domain/repository.aggregate'
-import { repositoryName } from '../domain/repository-name.vo'
+import { visibility } from '../domain/collaboration-visibility.value-objects'
+import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
+import { createRepository, edit } from '../domain/collaboration-repository.aggregates'
+import { repositoryName } from '../domain/collaboration-repository-name.value-objects'
 import { authority, directory, view } from './repository.query'
-import type { Catalog } from '../domain/repository.repository'
+import type { Catalog } from '../domain/collaboration-repository.repositories'
 import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
 
 export type RepositoryInput = {

@@ -1,13 +1,19 @@
 import type { ScheduleInput } from '../ports/inbound/schedule.port'
 import { assignWorker, workforce } from './workforce.command'
 import { allocateAsset, physical } from './physical.command'
-import { allocationId, assignmentId, bookingId, engagementId, uuid } from '../domain/resource.vo'
+import {
+  allocationId,
+  assignmentId,
+  bookingId,
+  engagementId,
+  uuid,
+} from '../domain/operations-resource.value-objects'
 import type { OrganizationAccess } from '../../organization/contracts/access.query.contract'
 import type { RepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
-import { closeBooking } from '../domain/booking.aggregate'
-import type { Schedule } from '../domain/schedule.repository'
-import { assetCode } from '../domain/asset.aggregate'
-import { period } from '../domain/effective-period.vo'
+import { closeBooking } from '../domain/operations-booking.aggregates'
+import type { Schedule } from '../domain/operations-schedule.repositories'
+import { assetCode } from '../domain/operations-asset.aggregates'
+import { period } from '../domain/operations-effective-period.value-objects'
 import { browse } from './schedule.query'
 
 export async function schedule(

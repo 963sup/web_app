@@ -1,5 +1,5 @@
-import { login } from '../domain/login.vo'
-import type { Registry } from '../domain/organization.repository'
+import { login } from '../domain/organization-login.value-objects'
+import type { Registry } from '../domain/organization-organization.repositories'
 
 export async function directory(
   repo: Registry,

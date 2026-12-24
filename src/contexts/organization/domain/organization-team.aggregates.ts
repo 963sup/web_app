@@ -1,4 +1,4 @@
-import type { Role } from './membership.aggregate'
+import type { Role } from './organization-membership.aggregates'
 
 export type Team = { team: string; parent: string }
 export type Assignment = { team: string; userId: string; role: 'member' | 'maintainer' }

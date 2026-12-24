@@ -1,8 +1,11 @@
 import { repositoryId } from '../../../shared/kernel/repository-id'
 import { invariant, timestamp, uuidV4 } from '../../../shared/primitives/values'
 import type { RepositoryId } from '../../../shared/kernel/repository-id'
-import { notificationThreadKind, notificationThreadNumber } from './notification.aggregate'
-import type { NotificationThreadKind } from './notification.aggregate'
+import {
+  notificationThreadKind,
+  notificationThreadNumber,
+} from './notifications-notification.aggregates'
+import type { NotificationThreadKind } from './notifications-notification.aggregates'
 
 export type SubscriptionScope = 'repository' | 'thread'
 export type SubscriptionState = 'watching' | 'participating' | 'ignored'

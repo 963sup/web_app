@@ -1,9 +1,9 @@
 import { invariant, timestamp, uuidV4 } from '../../../../shared/primitives/values'
-import { login, teamSlug } from '../../domain/login.vo'
-import { create } from '../../domain/organization.aggregate'
-import type { Membership } from '../../domain/membership.aggregate'
-import type { Invitation } from '../../domain/invitation.aggregate'
-import type { Assignment } from '../../domain/team.aggregate'
+import { login, teamSlug } from '../../domain/organization-login.value-objects'
+import { create } from '../../domain/organization-organization.aggregates'
+import type { Membership } from '../../domain/organization-membership.aggregates'
+import type { Invitation } from '../../domain/organization-invitation.aggregates'
+import type { Assignment } from '../../domain/organization-team.aggregates'
 
 type Row = Record<string, unknown>
 export function organization(id: string, r: Row) {

@@ -1,7 +1,7 @@
-import type { budgetId } from './resource.vo'
-import type { Money } from './money.vo'
-import type { Period } from './effective-period.vo'
-import { money } from './money.vo'
+import type { budgetId } from './operations-resource.value-objects'
+import type { Money } from './operations-money.value-objects'
+import type { Period } from './operations-effective-period.value-objects'
+import { money } from './operations-money.value-objects'
 
 export type Budget = Period &
   Money & {

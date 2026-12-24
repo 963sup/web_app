@@ -1,5 +1,5 @@
-import { budgetId } from '../../src/contexts/operations/domain/resource.vo'
-import { accountId } from '../../src/contexts/identity/domain/account-id.vo'
+import { budgetId } from '../../src/contexts/operations/domain/operations-resource.value-objects'
+import { accountId } from '../../src/contexts/identity/domain/identity-account-id.value-objects'
 import { expect, test } from 'vitest'
 import { getServices, withIdentity } from '../../src/composition/server/root.server'
 

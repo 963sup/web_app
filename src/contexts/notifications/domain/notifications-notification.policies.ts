@@ -1,6 +1,6 @@
-import type { Notification, NotificationReason } from './notification.aggregate'
-import type { NotificationPreference } from './notification-preference.aggregate'
-import type { SubscriptionState } from './subscription.aggregate'
+import type { Notification, NotificationReason } from './notifications-notification.aggregates'
+import type { NotificationPreference } from './notifications-notification-preference.aggregates'
+import type { SubscriptionState } from './notifications-subscription.aggregates'
 
 export type DeliveryChannelProvider = 'line' | 'telegram'
 

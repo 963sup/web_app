@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { repositoryName } from '../../src/contexts/collaboration/domain/repository-name.vo'
-import { permission } from '../../src/contexts/collaboration/domain/repository.aggregate'
+import { repositoryName } from '../../src/contexts/collaboration/domain/collaboration-repository-name.value-objects'
+import { permission } from '../../src/contexts/collaboration/domain/collaboration-repository.aggregates'
 
 test('owner namespace normalizes names and rejects path ambiguity', () => {
   expect(repositoryName('Plan_1.X')).toBe('plan_1.x')

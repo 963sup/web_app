@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest'
+import type { AnyRepositoryAccess } from '../../src/contexts/collaboration/contracts/repository-access.query.contract'
 import { discussion } from '../../src/contexts/discussions/application/discussion.command'
+import type { DiscussionActivityEvent } from '../../src/contexts/discussions/contracts/discussion-activity.integration-event'
 import type {
   Discussion,
   DiscussionComment,
-} from '../../src/contexts/discussions/domain/discussion.aggregate'
-import type { DiscussionStore } from '../../src/contexts/discussions/domain/discussion.repository'
-import type { AnyRepositoryAccess } from '../../src/contexts/collaboration/contracts/repository-access.query.contract'
+} from '../../src/contexts/discussions/domain/discussions-discussion.aggregates'
+import type { DiscussionStore } from '../../src/contexts/discussions/domain/discussions-discussion.repositories'
 import type { SequenceStore } from '../../src/platform/execution/sequence.contract'
 import { repositoryId } from '../../src/shared/kernel/repository-id'
 
@@ -46,6 +47,7 @@ describe('Discussions oracle', () => {
   test('enforces monotonic numbering, category moderation, lock state, and Q&A answers', async () => {
     const store = memoryDiscussions()
     const seq = memorySequence()
+    const events: Array<DiscussionActivityEvent> = []
     const repoId = repositoryId(crypto.randomUUID())
     const reader = crypto.randomUUID()
     const maintainer = crypto.randomUUID()
@@ -98,6 +100,7 @@ describe('Discussions oracle', () => {
         body: '請問指令格式',
       },
       1000,
+      { emitActivity: (event) => events.push(event) },
     )
     expect(d1).toMatchObject({ number: 1 })
 
@@ -133,6 +136,7 @@ describe('Discussions oracle', () => {
         body: '使用 @Bot 綁定 acme/app 即可',
       },
       1002,
+      { emitActivity: (event) => events.push(event) },
     )) as { id: string }
 
     await discussion(
@@ -149,7 +153,14 @@ describe('Discussions oracle', () => {
         commentId: reply.id,
       },
       1003,
+      { emitActivity: (event) => events.push(event) },
     )
+
+    expect(events.map((event) => event.type)).toEqual([
+      'discussions.created',
+      'discussions.commented',
+      'discussions.answered',
+    ])
 
     // Reader cannot lock; maintainer locks #1 and blocks further reader comments
     await expect(

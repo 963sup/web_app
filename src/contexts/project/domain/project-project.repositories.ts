@@ -1,4 +1,5 @@
-import type { Project, ProjectItem, ProjectOwnerKind } from './project.aggregate'
+import type { Project, ProjectItem, ProjectOwnerKind } from './project-project.aggregates'
+import type { ProjectField } from './project-project-field.aggregates'
 
 export type ProjectStore = {
   list: (ownerKind: ProjectOwnerKind, ownerId: string) => Promise<Array<Project>>
@@ -12,4 +13,8 @@ export type ProjectStore = {
   item: (id: string) => Promise<ProjectItem | undefined>
   saveItem: (item: ProjectItem) => void
   deleteItem: (id: string) => void
+  fields: (projectId: string) => Promise<Array<ProjectField>>
+  field: (id: string) => Promise<ProjectField | undefined>
+  saveField: (field: ProjectField) => void
+  deleteField: (id: string) => void
 }

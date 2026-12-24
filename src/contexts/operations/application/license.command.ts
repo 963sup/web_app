@@ -1,6 +1,6 @@
-import { capacity, seatCount } from '../domain/license.aggregate'
-import { period } from '../domain/effective-period.vo'
-import { label, licenseId, uuid } from '../domain/resource.vo'
+import { capacity, seatCount } from '../domain/operations-license.aggregates'
+import { period } from '../domain/operations-effective-period.value-objects'
+import { label, licenseId, uuid } from '../domain/operations-resource.value-objects'
 import type { Resources } from '../ports/outbound/resources.port'
 import type { ResourceCommand } from '../ports/inbound/resources.port'
 

@@ -1,5 +1,6 @@
 import type { AnyRepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
+import type { DiscussionActivityEvent } from '../contracts/discussion-activity.integration-event'
 import {
   createDiscussionComment,
   discussionNumber,
@@ -7,13 +8,14 @@ import {
   setDiscussionAnswer,
   setDiscussionLocked,
   startDiscussion,
-} from '../domain/discussion.aggregate'
-import type { DiscussionStore } from '../domain/discussion.repository'
+} from '../domain/discussions-discussion.aggregates'
+import type { DiscussionStore } from '../domain/discussions-discussion.repositories'
 
 export type DiscussionInput = {
   action?: string
   kind?: string
   ownerId?: string
+  ownerHandle?: string
   name?: string
   number?: number | string
   category?: string
@@ -21,7 +23,12 @@ export type DiscussionInput = {
   body?: string
   locked?: boolean
   commentId?: string | null
+  mentionedAccountIds?: ReadonlyArray<string>
 }
+
+export type DiscussionCommandHooks = Readonly<{
+  emitActivity?: (event: DiscussionActivityEvent) => void
+}>
 
 export async function discussion(
   store: DiscussionStore,
@@ -30,9 +37,12 @@ export async function discussion(
   actor: string,
   input: DiscussionInput,
   now: number,
+  hooks?: DiscussionCommandHooks,
 ) {
   const kind = input.kind === 'organization' ? 'organization' : 'personal'
-  const repo = await repoAccess(kind, input.ownerId ?? '', input.name ?? '')
+  const ownerId = input.ownerId ?? ''
+  const ownerHandle = input.ownerHandle ?? ownerId
+  const repo = await repoAccess(kind, ownerId, input.name ?? '')
   const canModerate = repo.permission === 'write' || repo.permission === 'admin'
   const { action } = input
 
@@ -70,6 +80,22 @@ export async function discussion(
       now,
     )
     store.save(created)
+    hooks?.emitActivity?.({
+      eventId: crypto.randomUUID(),
+      type: 'discussions.created',
+      repositoryId: repo.repositoryId,
+      ownerKind: kind,
+      ownerId,
+      ownerHandle,
+      repoName: repo.name,
+      discussionNumber: created.number,
+      title: created.title,
+      actor,
+      mentionedAccountIds: input.mentionedAccountIds ?? [],
+      participantIds: [actor],
+      summary: '發起了討論 #' + created.number,
+      occurredAt: now,
+    })
     return { number: created.number, id: created.id }
   }
 
@@ -91,6 +117,7 @@ export async function discussion(
 
   if (action === 'comment') {
     if (existing.locked && !canModerate) throw Error('Locked')
+    const existingComments = await store.comments(existing.id)
     const created = createDiscussionComment(
       crypto.randomUUID(),
       existing.id,
@@ -99,6 +126,25 @@ export async function discussion(
       now,
     )
     store.addComment(created)
+    const participants = [
+      ...new Set([existing.author, ...existingComments.map((c) => c.author), actor]),
+    ]
+    hooks?.emitActivity?.({
+      eventId: crypto.randomUUID(),
+      type: 'discussions.commented',
+      repositoryId: repo.repositoryId,
+      ownerKind: kind,
+      ownerId,
+      ownerHandle,
+      repoName: repo.name,
+      discussionNumber: existing.number,
+      title: existing.title,
+      actor,
+      mentionedAccountIds: input.mentionedAccountIds ?? [],
+      participantIds: participants,
+      summary: '在討論 #' + existing.number + ' 新增了回覆',
+      occurredAt: now,
+    })
     return { id: created.id }
   }
 
@@ -121,12 +167,33 @@ export async function discussion(
   if (action === 'answer') {
     if (!canModerate && existing.author !== actor) throw Error('Denied')
     const targetId = input.commentId ?? null
-    if (targetId !== null) {
-      const comments = await store.comments(existing.id)
-      if (!comments.some((c) => c.id === targetId)) throw Error('Not found')
+    const existingComments = await store.comments(existing.id)
+    if (targetId !== null && !existingComments.some((c) => c.id === targetId)) {
+      throw Error('Not found')
     }
     const updated = setDiscussionAnswer(existing, targetId, now)
     store.save(updated)
+    if (targetId !== null) {
+      const participants = [
+        ...new Set([existing.author, ...existingComments.map((c) => c.author), actor]),
+      ]
+      hooks?.emitActivity?.({
+        eventId: crypto.randomUUID(),
+        type: 'discussions.answered',
+        repositoryId: repo.repositoryId,
+        ownerKind: kind,
+        ownerId,
+        ownerHandle,
+        repoName: repo.name,
+        discussionNumber: updated.number,
+        title: updated.title,
+        actor,
+        mentionedAccountIds: [],
+        participantIds: participants,
+        summary: '已標記討論 #' + updated.number + ' 最佳解答',
+        occurredAt: now,
+      })
+    }
     return { number: updated.number, answerCommentId: updated.answerCommentId }
   }
 

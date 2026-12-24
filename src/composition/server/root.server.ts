@@ -1,3 +1,4 @@
+import { notificationStore } from '../../contexts/notifications/adapters/outbound/notification.repository'
 import { projectStore } from '../../contexts/project/adapters/outbound/project.repository'
 import { discussionStore } from '../../contexts/discussions/adapters/outbound/discussion.repository'
 import { issueStore } from '../../contexts/issues/adapters/outbound/issue.repository'
@@ -49,6 +50,8 @@ export async function withIdentity<T>(
     sequence: ReturnType<typeof sequences>,
     bots: ReturnType<typeof botStore>,
     discussions: ReturnType<typeof discussionStore>,
+    notifications: ReturnType<typeof notificationStore>,
+    outbox: ReturnType<typeof outboxWriter>,
   ) => Promise<T>,
 ) {
   const db = getServices().firestore
@@ -65,6 +68,8 @@ export async function withIdentity<T>(
       sequences(db, tx),
       botStore(db, tx),
       discussionStore(db, tx),
+      notificationStore(db, tx),
+      outboxWriter(db, tx),
     ),
   )
 }

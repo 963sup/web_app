@@ -1,5 +1,5 @@
 import { canonicalSlug, invariant, uuidV4 } from '../../../../shared/primitives/values'
-import { slug, teamId } from '../../domain/enterprise.aggregate'
+import { slug, teamId } from '../../domain/enterprise-enterprise.aggregates'
 
 type Row = Record<string, unknown>
 export function enterpriseRecord(id: string, r: Row) {

@@ -1,9 +1,9 @@
-import type { OrganizationId } from './login.vo'
-import type { Teams } from './team.repository'
-import type { Membership } from './membership.aggregate'
-import type { Invitation } from './invitation.aggregate'
+import type { OrganizationId } from './organization-login.value-objects'
+import type { Teams } from './organization-team.repositories'
+import type { Membership } from './organization-membership.aggregates'
+import type { Invitation } from './organization-invitation.aggregates'
 
-import type { Organization } from './organization.aggregate'
+import type { Organization } from './organization-organization.aggregates'
 
 export type Registry = {
   teams: (org: string) => Teams

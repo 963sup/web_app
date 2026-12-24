@@ -1,7 +1,7 @@
-import { money } from '../domain/money.vo'
-import { release, reserve } from '../domain/budget.aggregate'
-import { period } from '../domain/effective-period.vo'
-import { budgetId, label, uuid } from '../domain/resource.vo'
+import { money } from '../domain/operations-money.value-objects'
+import { release, reserve } from '../domain/operations-budget.aggregates'
+import { period } from '../domain/operations-effective-period.value-objects'
+import { budgetId, label, uuid } from '../domain/operations-resource.value-objects'
 import type { Resources } from '../ports/outbound/resources.port'
 import type { ResourceCommand } from '../ports/inbound/resources.port'
 

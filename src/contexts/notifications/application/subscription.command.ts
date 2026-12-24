@@ -1,14 +1,17 @@
 import type { AnyRepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
 import { uuidV4 } from '../../../shared/primitives/values'
-import { notificationThreadKind, notificationThreadNumber } from '../domain/notification.aggregate'
-import type { NotificationStore } from '../domain/notification.repository'
+import {
+  notificationThreadKind,
+  notificationThreadNumber,
+} from '../domain/notifications-notification.aggregates'
+import type { NotificationStore } from '../domain/notifications-notification.repositories'
 import {
   repositorySubscriptionKey,
   setRepositorySubscription,
   setThreadSubscription,
   threadSubscriptionKey,
-} from '../domain/subscription.aggregate'
-import { assertSubscriptionAuthorized } from '../domain/subscription.policy'
+} from '../domain/notifications-subscription.aggregates'
+import { canSubscription } from '../domain/notifications-subscription.policies'
 
 export type SubscriptionInput = {
   action?: string
@@ -48,7 +51,7 @@ export async function subscription(
 
   const kind = input.kind === 'organization' ? 'organization' : 'personal'
   const repo = await repoAccess(kind, input.ownerId ?? '', input.name ?? '')
-  assertSubscriptionAuthorized(repo.permission)
+  if (!canSubscription(repo.permission)) throw Error('Denied')
 
   if (action === 'get') {
     const repoSub = await store.getSubscription(

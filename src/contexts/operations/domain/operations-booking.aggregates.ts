@@ -1,6 +1,11 @@
 import type { RepositoryId } from '../../../shared/kernel/repository-id'
-import type { allocationId, assignmentId, engagementId, workerId } from './resource.vo'
-import type { Period } from './effective-period.vo'
+import type {
+  allocationId,
+  assignmentId,
+  engagementId,
+  workerId,
+} from './operations-resource.value-objects'
+import type { Period } from './operations-effective-period.value-objects'
 
 type Reservation = Period & {
   repositoryId: RepositoryId

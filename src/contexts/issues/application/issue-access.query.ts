@@ -1,7 +1,7 @@
 import type { AnyRepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
 import type { IssueLookup } from '../contracts/issue-access.query.contract'
-import { issueNumber } from '../domain/issue.aggregate'
-import type { IssueStore } from '../domain/issue.repository'
+import { issueNumber } from '../domain/issues-issue.aggregates'
+import type { IssueStore } from '../domain/issues-issue.repositories'
 
 export function issueLookup(store: IssueStore, repoAccess: AnyRepositoryAccess): IssueLookup {
   return async (kind, ownerId, repoName, num) => {

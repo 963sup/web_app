@@ -2,11 +2,11 @@ import { uuidV4 } from '../../../shared/primitives/values'
 import { manageTeam } from './team.command'
 import type { TeamInput } from './team.command'
 import { directory } from './directory.query'
-import { create } from '../domain/organization.aggregate'
-import { login } from '../domain/login.vo'
-import { transition } from '../domain/membership.aggregate'
-import { respond } from '../domain/invitation.aggregate'
-import type { Registry } from '../domain/organization.repository'
+import { create } from '../domain/organization-organization.aggregates'
+import { login } from '../domain/organization-login.value-objects'
+import { transition } from '../domain/organization-membership.aggregates'
+import { respond } from '../domain/organization-invitation.aggregates'
+import type { Registry } from '../domain/organization-organization.repositories'
 
 export type Input = TeamInput & {
   op: string

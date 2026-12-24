@@ -1,4 +1,4 @@
-import type { OrganizationId } from './login.vo'
+import type { OrganizationId } from './organization-login.value-objects'
 
 export type Organization = { org: OrganizationId; name: string; owners: number }
 export function create(org: OrganizationId, value: string | undefined): Organization {
