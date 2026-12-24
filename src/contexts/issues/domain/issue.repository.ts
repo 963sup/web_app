@@ -1,5 +1,7 @@
 import type { RepositoryId } from '../../../shared/kernel/repository-id'
 import type { Issue, IssueComment } from './issue.aggregate'
+import type { IssueDependency, IssueSublink } from './issue-relation.entity'
+import type { Milestone } from './milestone.aggregate'
 
 export type IssueStore = {
   list: (repositoryId: RepositoryId) => Promise<Array<Issue>>
@@ -7,4 +9,20 @@ export type IssueStore = {
   save: (issue: Issue) => void
   comments: (issueId: string) => Promise<Array<IssueComment>>
   addComment: (comment: IssueComment) => void
+  listMilestones: (repositoryId: RepositoryId) => Promise<Array<Milestone>>
+  milestoneByNumber: (repositoryId: RepositoryId, number: number) => Promise<Milestone | undefined>
+  saveMilestone: (milestone: Milestone) => void
+  deleteMilestone: (repositoryId: RepositoryId, number: number) => void
+  sublinkByChild: (childIssueId: string) => Promise<IssueSublink | undefined>
+  sublinksByParent: (parentIssueId: string) => Promise<Array<IssueSublink>>
+  saveSublink: (link: IssueSublink) => void
+  deleteSublink: (childIssueId: string) => void
+  dependenciesOfBlocked: (blockedIssueId: string) => Promise<Array<IssueDependency>>
+  dependenciesOfBlocking: (blockingIssueId: string) => Promise<Array<IssueDependency>>
+  dependencyByPair: (
+    blockedIssueId: string,
+    blockingIssueId: string,
+  ) => Promise<IssueDependency | undefined>
+  saveDependency: (dep: IssueDependency) => void
+  deleteDependency: (blockedIssueId: string, blockingIssueId: string) => void
 }

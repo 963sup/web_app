@@ -15,3 +15,10 @@ export type AnyRepositoryAccess = (
   name: string
   permission: 'read' | 'write' | 'admin'
 }>
+
+export type RepositoryAssigneeEligibility = (
+  kind: 'personal' | 'organization',
+  ownerId: string,
+  name: string,
+  targetAccountId: string,
+) => Promise<boolean>

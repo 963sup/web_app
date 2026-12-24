@@ -1,0 +1,485 @@
+import { describe, expect, test } from 'vitest'
+import type {
+  AnyRepositoryAccess,
+  RepositoryAssigneeEligibility,
+} from '../../src/contexts/collaboration/contracts/repository-access.query.contract'
+import type { DiscussionActivityEvent } from '../../src/contexts/discussions/contracts/discussion-activity.integration-event'
+import type {
+  AccountChannelInfo,
+  AccountChannelLookup,
+} from '../../src/contexts/identity/contracts/channel-binding.query.contract'
+import type { IssueActivityEvent } from '../../src/contexts/issues/contracts/issue-activity.integration-event'
+import {
+  handleDiscussionActivity,
+  handleIssueActivity,
+} from '../../src/contexts/notifications/application/activity.handler'
+import { notification } from '../../src/contexts/notifications/application/notification.command'
+import { subscription } from '../../src/contexts/notifications/application/subscription.command'
+import {
+  notificationDocKey,
+  restoreNotification,
+} from '../../src/contexts/notifications/domain/notification.aggregate'
+import type { Notification } from '../../src/contexts/notifications/domain/notification.aggregate'
+import { restoreNotificationPreference } from '../../src/contexts/notifications/domain/notification-preference.aggregate'
+import type { NotificationPreference } from '../../src/contexts/notifications/domain/notification-preference.aggregate'
+import { isInQuietHours } from '../../src/contexts/notifications/domain/notification.policy'
+import type { NotificationStore } from '../../src/contexts/notifications/domain/notification.repository'
+import { restoreSubscription } from '../../src/contexts/notifications/domain/subscription.aggregate'
+import type { ThreadSubscription } from '../../src/contexts/notifications/domain/subscription.aggregate'
+import type { OutboxEvent, OutboxWriter } from '../../src/platform/execution/outbox.contract'
+import { repositoryId } from '../../src/shared/kernel/repository-id'
+
+function memoryNotifications(): NotificationStore {
+  const notifications = new Map<string, Notification>()
+  const subscriptions = new Map<string, ThreadSubscription>()
+  const preferences = new Map<string, NotificationPreference>()
+
+  return {
+    listForRecipient(recipientId) {
+      return Promise.resolve(
+        [...notifications.values()].filter((n) => n.recipientId === recipientId),
+      )
+    },
+    byId(recipientId, id) {
+      return Promise.resolve(
+        [...notifications.values()].find((n) => n.recipientId === recipientId && n.id === id),
+      )
+    },
+    byThread(recipientId, threadKind, repoId, threadNumber) {
+      return Promise.resolve(
+        notifications.get(notificationDocKey(recipientId, threadKind, repoId, threadNumber)),
+      )
+    },
+    saveNotification(value) {
+      notifications.set(
+        notificationDocKey(
+          value.recipientId,
+          value.threadKind,
+          value.repositoryId,
+          value.threadNumber,
+        ),
+        value,
+      )
+    },
+
+    getSubscription(key) {
+      return Promise.resolve(subscriptions.get(key))
+    },
+    listSubscriptionsByAccount(accountId) {
+      return Promise.resolve([...subscriptions.values()].filter((s) => s.accountId === accountId))
+    },
+    listSubscriptionsForRepository(repoId) {
+      return Promise.resolve(
+        [...subscriptions.values()].filter(
+          (s) => s.scope === 'repository' && s.repositoryId === repoId,
+        ),
+      )
+    },
+    listSubscriptionsForThread(threadKind, repoId, threadNumber) {
+      return Promise.resolve(
+        [...subscriptions.values()].filter(
+          (s) =>
+            s.scope === 'thread' &&
+            s.repositoryId === repoId &&
+            s.threadKind === threadKind &&
+            s.threadNumber === threadNumber,
+        ),
+      )
+    },
+    saveSubscription(value) {
+      subscriptions.set(value.key, value)
+    },
+    deleteSubscription(key) {
+      subscriptions.delete(key)
+    },
+
+    getPreference(accountId) {
+      return Promise.resolve(preferences.get(accountId))
+    },
+    savePreference(value) {
+      preferences.set(value.accountId, value)
+    },
+  }
+}
+
+describe('Notifications oracle', () => {
+  test('fans out issue/discussion activities with precedence, idempotency, access checks, and channel outbox', async () => {
+    const store = memoryNotifications()
+    const repoId = repositoryId(crypto.randomUUID())
+    const actor = crypto.randomUUID()
+    const assignee = crypto.randomUUID()
+    const watcher = crypto.randomUUID()
+    const ignoredUser = crypto.randomUUID()
+    const revokedUser = crypto.randomUUID()
+    const outboxEvents: Array<OutboxEvent> = []
+    const outbox: OutboxWriter = {
+      enqueue(event) {
+        outboxEvents.push(event)
+      },
+    }
+
+    const authorizedSet = new Set<string>([actor, assignee, watcher, ignoredUser])
+    const accessFor =
+      (uid: string): AnyRepositoryAccess =>
+      (kind, ownerId, name) => {
+        if (!authorizedSet.has(uid)) return Promise.reject(Error('Denied'))
+        return Promise.resolve({
+          repositoryId: repoId,
+          owner: kind + ':' + ownerId,
+          name,
+          permission: 'read',
+        })
+      }
+
+    const canReadRepository: RepositoryAssigneeEligibility = (_kind, _ownerId, _name, targetId) =>
+      Promise.resolve(authorizedSet.has(targetId))
+
+    const channels = new Map<string, AccountChannelInfo>([
+      [
+        assignee,
+        {
+          accountId: assignee,
+          active: true,
+          handle: 'alice',
+          channels: [
+            { provider: 'line', issuer: 'line-channel-1', subject: 'U-alice' },
+            { provider: 'telegram', issuer: 'tg-bot-1', subject: '10001' },
+          ],
+        },
+      ],
+      [
+        watcher,
+        {
+          accountId: watcher,
+          active: true,
+          handle: 'bob',
+          channels: [{ provider: 'telegram', issuer: 'tg-bot-1', subject: '10002' }],
+        },
+      ],
+    ])
+    const lookupChannel: AccountChannelLookup = (uid) => Promise.resolve(channels.get(uid) ?? null)
+
+    // Outsider cannot subscribe
+    await expect(
+      subscription(
+        store,
+        accessFor(revokedUser),
+        revokedUser,
+        {
+          action: 'setRepository',
+          kind: 'organization',
+          ownerId: 'acme',
+          name: 'ops',
+          state: 'watching',
+        },
+        1000,
+      ),
+    ).rejects.toThrow('Denied')
+
+    // Watcher subscribes to repository; ignoredUser ignores issue #1 explicitly
+    await subscription(
+      store,
+      accessFor(watcher),
+      watcher,
+      {
+        action: 'setRepository',
+        kind: 'organization',
+        ownerId: 'acme',
+        name: 'ops',
+        state: 'watching',
+      },
+      1000,
+    )
+    await subscription(
+      store,
+      accessFor(ignoredUser),
+      ignoredUser,
+      {
+        action: 'setThread',
+        kind: 'organization',
+        ownerId: 'acme',
+        name: 'ops',
+        threadKind: 'issue',
+        threadNumber: 1,
+        state: 'ignored',
+      },
+      1001,
+    )
+
+    // Assignee disables Telegram push, keeping LINE push enabled
+    await notification(
+      store,
+      accessFor(assignee),
+      assignee,
+      {
+        action: 'updatePreferences',
+        preferences: { telegramEnabled: false, lineEnabled: true },
+      },
+      1002,
+    )
+
+    const issueEvent: IssueActivityEvent = {
+      eventId: crypto.randomUUID(),
+      type: 'issues.assigned',
+      repositoryId: repoId,
+      ownerKind: 'organization',
+      ownerId: 'acme',
+      ownerHandle: 'acme',
+      repoName: 'ops',
+      issueNumber: 1,
+      title: '季度合規稽核',
+      actor,
+      assignees: [assignee],
+      mentionedAccountIds: [ignoredUser, revokedUser],
+      participantIds: [actor],
+      summary: '將議題 #1 指派給您',
+      occurredAt: Date.UTC(2026, 0, 15, 10, 0, 0),
+    }
+
+    const first = await handleIssueActivity(
+      store,
+      { canReadRepository, lookupChannel, outbox },
+      issueEvent,
+      Date.UTC(2026, 0, 15, 10, 0, 0),
+    )
+
+    // Self-actor muted, ignoredUser suppressed despite mention, revokedUser rejected by access check
+    expect(first.notified).toHaveLength(2)
+    expect(first.notified).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ recipientId: assignee, reason: 'assign' }),
+        expect.objectContaining({ recipientId: watcher, reason: 'watching' }),
+      ]),
+    )
+    // Assignee receives LINE only (Telegram disabled); watcher receives Telegram
+    expect(first.dispatched).toHaveLength(2)
+    expect(outboxEvents).toHaveLength(2)
+    expect(outboxEvents.map((e) => e.type).sort()).toEqual([
+      'notifications.deliver.line',
+      'notifications.deliver.telegram',
+    ])
+
+    // Replaying the exact same eventId is an idempotent no-op
+    const replay = await handleIssueActivity(
+      store,
+      { canReadRepository, lookupChannel, outbox },
+      issueEvent,
+      Date.UTC(2026, 0, 15, 10, 0, 5),
+    )
+    expect(replay.notified).toHaveLength(0)
+    expect(replay.dispatched).toHaveLength(0)
+    expect(outboxEvents).toHaveLength(2)
+
+    // Discussion activity routes to watcher & mentioned recipient
+    const discussionEvent: DiscussionActivityEvent = {
+      eventId: crypto.randomUUID(),
+      type: 'discussions.answered',
+      repositoryId: repoId,
+      ownerKind: 'organization',
+      ownerId: 'acme',
+      ownerHandle: 'acme',
+      repoName: 'ops',
+      discussionNumber: 7,
+      title: '採購審核流程說明',
+      actor,
+      mentionedAccountIds: [assignee],
+      participantIds: [actor],
+      summary: '已標記最佳解答',
+      occurredAt: Date.UTC(2026, 0, 15, 11, 0, 0),
+    }
+    const discResult = await handleDiscussionActivity(
+      store,
+      { canReadRepository, lookupChannel, outbox },
+      discussionEvent,
+      Date.UTC(2026, 0, 15, 11, 0, 0),
+    )
+    expect(discResult.notified).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ recipientId: assignee, reason: 'mention' }),
+        expect.objectContaining({ recipientId: watcher, reason: 'watching' }),
+      ]),
+    )
+
+    // Revoking watcher's repository access hides private repository notifications on inbox read
+    authorizedSet.delete(watcher)
+    const watcherInbox = (await notification(
+      store,
+      accessFor(watcher),
+      watcher,
+      { action: 'list' },
+      Date.UTC(2026, 0, 15, 12, 0, 0),
+    )) as { unreadCount: number; items: Array<unknown> }
+    expect(watcherInbox.unreadCount).toBe(0)
+    expect(watcherInbox.items).toHaveLength(0)
+  })
+
+  test('enforces inbox state transitions, thread coalescing, quiet hours boundaries, and ownership isolation', async () => {
+    const store = memoryNotifications()
+    const repoId = repositoryId(crypto.randomUUID())
+    const actor = crypto.randomUUID()
+    const recipient = crypto.randomUUID()
+    const otherUser = crypto.randomUUID()
+
+    const access: AnyRepositoryAccess = (kind, ownerId, name) =>
+      Promise.resolve({
+        repositoryId: repoId,
+        owner: kind + ':' + ownerId,
+        name,
+        permission: 'read',
+      })
+
+    // Invalid quiet hours are rejected
+    await expect(
+      notification(
+        store,
+        access,
+        recipient,
+        { action: 'updatePreferences', preferences: { quietHoursStart: 22, quietHoursEnd: null } },
+        1000,
+      ),
+    ).rejects.toThrow('Quiet hours require both start and end')
+
+    await expect(
+      notification(
+        store,
+        access,
+        recipient,
+        { action: 'updatePreferences', preferences: { quietHoursStart: 9, quietHoursEnd: 9 } },
+        1000,
+      ),
+    ).rejects.toThrow('Quiet hours start and end must differ')
+
+    // Cross-account preference access denied
+    await expect(
+      notification(
+        store,
+        access,
+        otherUser,
+        { action: 'getPreferences', recipientId: recipient },
+        1000,
+      ),
+    ).rejects.toThrow('Denied')
+
+    // Set overnight quiet hours [22, 7) UTC
+    const pref = (await notification(
+      store,
+      access,
+      recipient,
+      { action: 'updatePreferences', preferences: { quietHoursStart: 22, quietHoursEnd: 7 } },
+      1000,
+    )) as NotificationPreference
+
+    // Exact boundary thresholds for overnight quiet hours
+    expect(isInQuietHours(pref, Date.UTC(2026, 0, 15, 21, 59, 59))).toBe(false)
+    expect(isInQuietHours(pref, Date.UTC(2026, 0, 15, 22, 0, 0))).toBe(true)
+    expect(isInQuietHours(pref, Date.UTC(2026, 0, 16, 6, 59, 59))).toBe(true)
+    expect(isInQuietHours(pref, Date.UTC(2026, 0, 16, 7, 0, 0))).toBe(false)
+
+    // Activity during quiet hours saves web inbox notification but suppresses external push
+    const quietResult = await handleIssueActivity(
+      store,
+      {
+        canReadRepository: () => Promise.resolve(true),
+        lookupChannel: () =>
+          Promise.resolve({
+            accountId: recipient,
+            active: true,
+            handle: 'rec',
+            channels: [{ provider: 'line', issuer: 'ch', subject: 'U-rec' }],
+          }),
+      },
+      {
+        eventId: crypto.randomUUID(),
+        type: 'issues.commented',
+        repositoryId: repoId,
+        ownerKind: 'organization',
+        ownerId: 'acme',
+        ownerHandle: 'acme',
+        repoName: 'ops',
+        issueNumber: 3,
+        title: '夜班異常回報',
+        actor,
+        assignees: [],
+        mentionedAccountIds: [recipient],
+        participantIds: [actor],
+        summary: '新增留言',
+        occurredAt: Date.UTC(2026, 0, 15, 23, 30, 0),
+      },
+      Date.UTC(2026, 0, 15, 23, 30, 0),
+    )
+    expect(quietResult.notified).toHaveLength(1)
+    expect(quietResult.dispatched).toHaveLength(0)
+
+    const notifId = quietResult.notified[0].notificationId
+
+    // Other user cannot mark recipient's notification read
+    await expect(
+      notification(store, access, otherUser, { action: 'markRead', id: notifId }, 2000),
+    ).rejects.toThrow('Not found')
+
+    // Mark read -> unread -> done -> unread (rejected!)
+    await notification(store, access, recipient, { action: 'markRead', id: notifId }, 2001)
+    await notification(store, access, recipient, { action: 'markUnread', id: notifId }, 2002)
+    await notification(store, access, recipient, { action: 'markDone', id: notifId }, 2003)
+
+    await expect(
+      notification(store, access, recipient, { action: 'markUnread', id: notifId }, 2004),
+    ).rejects.toThrow('Cannot mark done notification as unread')
+
+    // New activity on the same thread coalesces & reopens the done notification with same ID
+    const reopened = await handleIssueActivity(
+      store,
+      {
+        canReadRepository: () => Promise.resolve(true),
+        lookupChannel: () => Promise.resolve(null),
+      },
+      {
+        eventId: crypto.randomUUID(),
+        type: 'issues.state-changed',
+        repositoryId: repoId,
+        ownerKind: 'organization',
+        ownerId: 'acme',
+        ownerHandle: 'acme',
+        repoName: 'ops',
+        issueNumber: 3,
+        title: '夜班異常回報',
+        actor,
+        assignees: [],
+        mentionedAccountIds: [],
+        participantIds: [actor, recipient],
+        summary: '關閉了議題 #3',
+        occurredAt: Date.UTC(2026, 0, 16, 9, 0, 0),
+      },
+      Date.UTC(2026, 0, 16, 9, 0, 0),
+    )
+    expect(reopened.notified[0].notificationId).toBe(notifId)
+    expect(reopened.notified[0].reason).toBe('state_change')
+
+    const count = (await notification(
+      store,
+      access,
+      recipient,
+      { action: 'unreadCount' },
+      Date.UTC(2026, 0, 16, 9, 5, 0),
+    )) as { unreadCount: number }
+    expect(count.unreadCount).toBe(1)
+  })
+
+  test('rejects corrupted persisted snapshots instead of treating them as missing', () => {
+    expect(() => restoreNotification('bad-key', { id: 'not-a-uuid' })).toThrow()
+    expect(() => restoreSubscription('bad-key', { scope: 'repository' })).toThrow()
+    expect(() =>
+      restoreNotificationPreference(crypto.randomUUID(), {
+        accountId: crypto.randomUUID(),
+        webEnabled: true,
+        lineEnabled: true,
+        telegramEnabled: true,
+        participatingOnly: false,
+        muteSelf: true,
+        quietHoursStart: null,
+        quietHoursEnd: null,
+        updatedAt: 1000,
+      }),
+    ).toThrow()
+  })
+})

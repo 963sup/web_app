@@ -15,6 +15,8 @@ export function issueLookup(store: IssueStore, repoAccess: AnyRepositoryAccess):
         number: found.number,
         title: found.title,
         state: found.state,
+        assignees: found.assignees,
+        milestoneNumber: found.milestoneNumber,
       }
     } catch {
       return null

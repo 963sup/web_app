@@ -3,6 +3,7 @@ import type { EnterpriseScope } from '../../enterprise/contracts/scope.query.con
 import type {
   AnyRepositoryAccess,
   RepositoryAccess,
+  RepositoryAssigneeEligibility,
 } from '../contracts/repository-access.query.contract'
 import { repositoryName } from '../domain/repository-name.vo'
 import { repositoryOwner } from '../domain/owner.vo'
@@ -126,6 +127,28 @@ export function anyRepositoryAccess(
       owner: result.owner,
       name: result.name,
       permission: result.permission,
+    }
+  }
+}
+
+export function repositoryAssigneeEligibility(
+  repo: Catalog,
+  access: OrganizationAccess,
+  enterprise: EnterpriseScope,
+  eligibleAccount: (accountId: string) => Promise<boolean>,
+): RepositoryAssigneeEligibility {
+  return async (kind, ownerId, name, targetAccountId) => {
+    try {
+      if (!(await eligibleAccount(targetAccountId))) return false
+      const owner = repositoryOwner(
+        kind,
+        kind === 'organization' ? access.scope(ownerId) : ownerId,
+      )
+      const rights = await authority(access, targetAccountId, enterprise, owner)
+      await view(repo, owner.key, repositoryName(name), rights)
+      return true
+    } catch {
+      return false
     }
   }
 }

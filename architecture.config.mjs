@@ -51,9 +51,9 @@ export const contexts = {
     consumes: [],
   },
   project: {
-    purpose: 'Own cross-repository numbered planning projects and tracked items',
-    owns: ['project', 'project-item'],
-    decides: ['project'],
+    purpose: 'Own cross-repository numbered planning projects, custom fields, iterations and tracked items',
+    owns: ['project', 'project-item', 'project-field'],
+    decides: ['project', 'project-field'],
     consumes: ['organization/access.query', 'issues/issue-access.query'],
   },
   discussions: {
@@ -63,10 +63,22 @@ export const contexts = {
     consumes: ['collaboration/repository-access.query'],
   },
   issues: {
-    purpose: 'Own repository-scoped numbered issues and discussion comments',
-    owns: ['issue', 'issue-comment'],
-    decides: ['issue'],
+    purpose:
+      'Own repository-scoped numbered issues, milestones, assignees, sub-issues, dependencies and comments',
+    owns: ['issue', 'issue-comment', 'milestone', 'issue-relation'],
+    decides: ['issue', 'milestone', 'issue-relation'],
     consumes: ['collaboration/repository-access.query'],
+  },
+  notifications: {
+    purpose: 'Own user notification inbox, thread subscriptions and channel delivery preferences',
+    owns: ['notification', 'subscription', 'notification-preference'],
+    decides: ['notification', 'subscription'],
+    consumes: [
+      'issues/issue-activity.integration-event',
+      'discussions/discussion-activity.integration-event',
+      'collaboration/repository-access.query',
+      'identity/channel-binding.query',
+    ],
   },
   identity: {
     purpose: 'Own account eligibility and login methods',

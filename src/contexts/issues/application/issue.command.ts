@@ -1,10 +1,17 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts/repository-access.query.contract'
+import type {
+  AnyRepositoryAccess,
+  RepositoryAssigneeEligibility,
+} from '../../collaboration/contracts/repository-access.query.contract'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
+import type { IssueActivityEvent } from '../contracts/issue-activity.integration-event'
 import {
+  cleanAssignees,
   createComment,
   editIssue,
   issueNumber,
   openIssue,
+  setIssueAssignees,
+  setIssueMilestone,
   setIssueState,
 } from '../domain/issue.aggregate'
 import type { IssueStore } from '../domain/issue.repository'
@@ -13,6 +20,7 @@ export type IssueInput = {
   action?: string
   kind?: string
   ownerId?: string
+  ownerHandle?: string
   name?: string
   number?: number | string
   title?: string
@@ -20,7 +28,16 @@ export type IssueInput = {
   labels?: string
   state?: string
   reason?: string
+  assignees?: ReadonlyArray<string>
+  assignee?: string
+  milestoneNumber?: number | string | null
+  mentionedAccountIds?: ReadonlyArray<string>
 }
+
+export type IssueCommandHooks = Readonly<{
+  assigneeEligible?: RepositoryAssigneeEligibility
+  emitActivity?: (event: IssueActivityEvent) => void
+}>
 
 function parseLabels(raw?: string) {
   if (raw === undefined) return undefined
@@ -30,6 +47,29 @@ function parseLabels(raw?: string) {
     .filter(Boolean)
 }
 
+function parseMilestoneInput(raw?: number | string | null): number | null | undefined {
+  if (raw === undefined) return undefined
+  if (raw === null || raw === '') return null
+  return issueNumber(raw)
+}
+
+async function verifyAssignees(
+  assigneeEligible: RepositoryAssigneeEligibility | undefined,
+  kind: 'personal' | 'organization',
+  ownerId: string,
+  repoName: string,
+  assignees: ReadonlyArray<string>,
+) {
+  const cleaned = cleanAssignees(assignees)
+  if (!cleaned.length) return cleaned
+  if (!assigneeEligible) throw Error('Assignee verification unavailable')
+  for (const target of cleaned) {
+    const allowed = await assigneeEligible(kind, ownerId, repoName, target)
+    if (!allowed) throw Error('Ineligible assignee')
+  }
+  return cleaned
+}
+
 export async function issue(
   store: IssueStore,
   sequence: SequenceStore,
@@ -37,32 +77,56 @@ export async function issue(
   actor: string,
   input: IssueInput,
   now: number,
+  hooks?: IssueCommandHooks,
 ) {
   const kind = input.kind === 'organization' ? 'organization' : 'personal'
-  const repo = await repoAccess(kind, input.ownerId ?? '', input.name ?? '')
+  const ownerId = input.ownerId ?? ''
+  const ownerHandle = input.ownerHandle ?? ownerId
+  const repoName = input.name ?? ''
+  const repo = await repoAccess(kind, ownerId, repoName)
   const canWrite = repo.permission === 'write' || repo.permission === 'admin'
   const { action } = input
+
   if (action === 'list') {
-    const items = await store.list(repo.repositoryId)
+    const [items, milestones] = await Promise.all([
+      store.list(repo.repositoryId),
+      store.listMilestones(repo.repositoryId),
+    ])
+    const milestoneMap = new Map(milestones.map((m) => [m.number, m]))
     items.sort((a, b) => b.number - a.number)
     return {
       repositoryId: repo.repositoryId,
       canWrite,
-      items: items.map((item) => ({
-        id: item.id,
-        number: item.number,
-        title: item.title,
-        state: item.state,
-        stateReason: item.stateReason,
-        author: item.author,
-        labels: item.labels,
-        createdAt: item.createdAt,
-        updatedAt: item.updatedAt,
-      })),
+      items: items.map((item) => {
+        const ms = item.milestoneNumber !== null ? milestoneMap.get(item.milestoneNumber) : null
+        return {
+          id: item.id,
+          number: item.number,
+          title: item.title,
+          state: item.state,
+          stateReason: item.stateReason,
+          author: item.author,
+          labels: item.labels,
+          assignees: item.assignees,
+          milestoneNumber: item.milestoneNumber,
+          milestoneTitle: ms?.title ?? null,
+          createdAt: item.createdAt,
+          updatedAt: item.updatedAt,
+        }
+      }),
     }
   }
+
   if (action === 'create') {
     if (!canWrite) throw Error('Denied')
+    const verifiedAssignees = input.assignees?.length
+      ? await verifyAssignees(hooks?.assigneeEligible, kind, ownerId, repoName, input.assignees)
+      : []
+    const msNum = parseMilestoneInput(input.milestoneNumber) ?? null
+    if (msNum !== null) {
+      const ms = await store.milestoneByNumber(repo.repositoryId, msNum)
+      if (!ms) throw Error('Milestone not found')
+    }
     const num = await sequence.next('repo:' + repo.repositoryId + ':issue')
     const created = openIssue(
       crypto.randomUUID(),
@@ -73,38 +137,201 @@ export async function issue(
       input.body,
       parseLabels(input.labels),
       now,
+      verifiedAssignees,
+      msNum,
     )
     store.save(created)
+    hooks?.emitActivity?.({
+      eventId: crypto.randomUUID(),
+      type: 'issues.created',
+      repositoryId: repo.repositoryId,
+      ownerKind: kind,
+      ownerId,
+      ownerHandle,
+      repoName: repo.name,
+      issueNumber: created.number,
+      title: created.title,
+      actor,
+      assignees: created.assignees,
+      mentionedAccountIds: input.mentionedAccountIds ?? [],
+      participantIds: [actor],
+      summary: '建立了議題 #' + created.number,
+      occurredAt: now,
+    })
     return { number: created.number, id: created.id }
   }
+
   const num = issueNumber(input.number)
   const existing = await store.byNumber(repo.repositoryId, num)
   if (!existing) throw Error('Not found')
+
   if (action === 'view') {
-    const comments = await store.comments(existing.id)
+    const [comments, milestone] = await Promise.all([
+      store.comments(existing.id),
+      existing.milestoneNumber !== null
+        ? store.milestoneByNumber(repo.repositoryId, existing.milestoneNumber)
+        : Promise.resolve(undefined),
+    ])
     comments.sort((a, b) => a.createdAt - b.createdAt)
     return {
       issue: existing,
+      milestone: milestone ?? null,
       comments,
       canWrite,
       canComment: true,
     }
   }
+
   if (action === 'comment') {
+    const existingComments = await store.comments(existing.id)
     const created = createComment(crypto.randomUUID(), existing.id, actor, input.body, now)
     store.addComment(created)
+    const participants = [
+      ...new Set([existing.author, ...existingComments.map((c) => c.author), actor]),
+    ]
+    hooks?.emitActivity?.({
+      eventId: crypto.randomUUID(),
+      type: 'issues.commented',
+      repositoryId: repo.repositoryId,
+      ownerKind: kind,
+      ownerId,
+      ownerHandle,
+      repoName: repo.name,
+      issueNumber: existing.number,
+      title: existing.title,
+      actor,
+      assignees: existing.assignees,
+      mentionedAccountIds: input.mentionedAccountIds ?? [],
+      participantIds: participants,
+      summary: '在議題 #' + existing.number + ' 新增了留言',
+      occurredAt: now,
+    })
     return { id: created.id }
   }
+
   if (!canWrite) throw Error('Denied')
+
   if (action === 'edit') {
     const updated = editIssue(existing, input.title, input.body, parseLabels(input.labels), now)
     store.save(updated)
     return { number: updated.number }
   }
+
   if (action === 'state') {
     const updated = setIssueState(existing, input.state, input.reason, now)
     store.save(updated)
+    const existingComments = await store.comments(existing.id)
+    const participants = [...new Set([existing.author, ...existingComments.map((c) => c.author)])]
+    hooks?.emitActivity?.({
+      eventId: crypto.randomUUID(),
+      type: 'issues.state-changed',
+      repositoryId: repo.repositoryId,
+      ownerKind: kind,
+      ownerId,
+      ownerHandle,
+      repoName: repo.name,
+      issueNumber: updated.number,
+      title: updated.title,
+      actor,
+      assignees: updated.assignees,
+      mentionedAccountIds: [],
+      participantIds: participants,
+      summary:
+        updated.state === 'closed'
+          ? '關閉了議題 #' + updated.number
+          : '重新開啟了議題 #' + updated.number,
+      occurredAt: now,
+    })
     return { number: updated.number, state: updated.state }
   }
+
+  if (action === 'assign') {
+    const targetList = input.assignees ?? (input.assignee ? [input.assignee] : [])
+    const verified = await verifyAssignees(
+      hooks?.assigneeEligible,
+      kind,
+      ownerId,
+      repoName,
+      targetList,
+    )
+    const merged = cleanAssignees([...existing.assignees, ...verified])
+    const added = merged.filter((id) => !existing.assignees.includes(id))
+    const updated = setIssueAssignees(existing, merged, now)
+    store.save(updated)
+    if (added.length) {
+      hooks?.emitActivity?.({
+        eventId: crypto.randomUUID(),
+        type: 'issues.assigned',
+        repositoryId: repo.repositoryId,
+        ownerKind: kind,
+        ownerId,
+        ownerHandle,
+        repoName: repo.name,
+        issueNumber: updated.number,
+        title: updated.title,
+        actor,
+        assignees: added,
+        mentionedAccountIds: [],
+        participantIds: [existing.author],
+        summary: '將議題 #' + updated.number + ' 指派給您',
+        occurredAt: now,
+      })
+    }
+    return { number: updated.number, assignees: updated.assignees }
+  }
+
+  if (action === 'unassign') {
+    if (!input.assignee) throw Error('Invalid assignee')
+    const next = existing.assignees.filter((id) => id !== input.assignee)
+    const updated = setIssueAssignees(existing, next, now)
+    store.save(updated)
+    return { number: updated.number, assignees: updated.assignees }
+  }
+
+  if (action === 'setAssignees') {
+    const verified = await verifyAssignees(
+      hooks?.assigneeEligible,
+      kind,
+      ownerId,
+      repoName,
+      input.assignees ?? [],
+    )
+    const added = verified.filter((id) => !existing.assignees.includes(id))
+    const updated = setIssueAssignees(existing, verified, now)
+    store.save(updated)
+    if (added.length) {
+      hooks?.emitActivity?.({
+        eventId: crypto.randomUUID(),
+        type: 'issues.assigned',
+        repositoryId: repo.repositoryId,
+        ownerKind: kind,
+        ownerId,
+        ownerHandle,
+        repoName: repo.name,
+        issueNumber: updated.number,
+        title: updated.title,
+        actor,
+        assignees: added,
+        mentionedAccountIds: [],
+        participantIds: [existing.author],
+        summary: '將議題 #' + updated.number + ' 指派給您',
+        occurredAt: now,
+      })
+    }
+    return { number: updated.number, assignees: updated.assignees }
+  }
+
+  if (action === 'setMilestone') {
+    const msNum = parseMilestoneInput(input.milestoneNumber)
+    if (msNum === undefined) throw Error('Invalid milestone number')
+    if (msNum !== null) {
+      const ms = await store.milestoneByNumber(repo.repositoryId, msNum)
+      if (!ms) throw Error('Milestone not found')
+    }
+    const updated = setIssueMilestone(existing, msNum, now)
+    store.save(updated)
+    return { number: updated.number, milestoneNumber: updated.milestoneNumber }
+  }
+
   throw Error('Unknown operation')
 }

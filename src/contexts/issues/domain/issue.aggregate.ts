@@ -15,6 +15,8 @@ export type Issue = Readonly<{
   stateReason: StateReason
   author: string
   labels: ReadonlyArray<string>
+  assignees: ReadonlyArray<string>
+  milestoneNumber: number | null
   createdAt: number
   updatedAt: number
 }>
@@ -51,6 +53,23 @@ function cleanLabels(raw?: ReadonlyArray<string>): ReadonlyArray<string> {
   return [...unique]
 }
 
+export function cleanAssignees(raw?: ReadonlyArray<string>): ReadonlyArray<string> {
+  if (!raw?.length) return []
+  const unique = new Set<string>()
+  for (const item of raw) {
+    const trimmed = item.trim()
+    if (!trimmed) continue
+    unique.add(uuidV4(trimmed))
+    if (unique.size > 10) throw Error('Too many assignees')
+  }
+  return [...unique]
+}
+
+function cleanMilestoneNumber(raw?: number | null): number | null {
+  if (raw === undefined || raw === null) return null
+  return issueNumber(raw)
+}
+
 export function issueNumber(value: unknown) {
   const parsed = typeof value === 'number' ? value : Number(value)
   if (!Number.isSafeInteger(parsed) || parsed <= 0) throw Error('Invalid issue number')
@@ -66,6 +85,8 @@ export function openIssue(
   body: string | undefined,
   labels: ReadonlyArray<string> | undefined,
   now: number,
+  assignees?: ReadonlyArray<string>,
+  milestoneNumber?: number | null,
 ): Issue {
   return {
     id: uuidV4(id),
@@ -77,6 +98,8 @@ export function openIssue(
     stateReason: null,
     author: uuidV4(author),
     labels: cleanLabels(labels),
+    assignees: cleanAssignees(assignees),
+    milestoneNumber: cleanMilestoneNumber(milestoneNumber),
     createdAt: timestamp(now),
     updatedAt: timestamp(now),
   }
@@ -94,6 +117,30 @@ export function editIssue(
     title: title !== undefined ? cleanTitle(title) : issue.title,
     body: body !== undefined ? cleanBody(body) : issue.body,
     labels: labels !== undefined ? cleanLabels(labels) : issue.labels,
+    updatedAt: timestamp(now),
+  }
+}
+
+export function setIssueAssignees(
+  issue: Issue,
+  assignees: ReadonlyArray<string>,
+  now: number,
+): Issue {
+  return {
+    ...issue,
+    assignees: cleanAssignees(assignees),
+    updatedAt: timestamp(now),
+  }
+}
+
+export function setIssueMilestone(
+  issue: Issue,
+  milestoneNumber: number | null,
+  now: number,
+): Issue {
+  return {
+    ...issue,
+    milestoneNumber: cleanMilestoneNumber(milestoneNumber),
     updatedAt: timestamp(now),
   }
 }
@@ -139,6 +186,8 @@ export function restoreIssue(key: string, row: Record<string, unknown>): Issue {
     stateReason,
     author,
     labels,
+    assignees,
+    milestoneNumber,
     createdAt,
     updatedAt,
   } = row
@@ -152,6 +201,10 @@ export function restoreIssue(key: string, row: Record<string, unknown>): Issue {
       (stateReason === null || stateReason === 'completed' || stateReason === 'not_planned') &&
       typeof author === 'string' &&
       Array.isArray(labels) &&
+      (assignees === undefined || Array.isArray(assignees)) &&
+      (milestoneNumber === undefined ||
+        milestoneNumber === null ||
+        typeof milestoneNumber === 'number') &&
       typeof createdAt === 'number' &&
       typeof updatedAt === 'number',
   )
@@ -168,6 +221,17 @@ export function restoreIssue(key: string, row: Record<string, unknown>): Issue {
     stateReason,
     author: uuidV4(author),
     labels: cleanLabels(labels.map((item) => (typeof item === 'string' ? item : ''))),
+    assignees: cleanAssignees(
+      Array.isArray(assignees)
+        ? assignees.map((item) => {
+            invariant(typeof item === 'string')
+            return item
+          })
+        : [],
+    ),
+    milestoneNumber: cleanMilestoneNumber(
+      typeof milestoneNumber === 'number' ? milestoneNumber : null,
+    ),
     createdAt: timestamp(createdAt),
     updatedAt: timestamp(updatedAt),
   }

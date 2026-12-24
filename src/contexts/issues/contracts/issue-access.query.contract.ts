@@ -6,6 +6,8 @@ type IssueSummary = {
   number: number
   title: string
   state: 'open' | 'closed'
+  assignees?: ReadonlyArray<string>
+  milestoneNumber?: number | null
 }
 
 export type IssueLookup = (
