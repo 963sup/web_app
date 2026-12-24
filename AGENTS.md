@@ -67,12 +67,32 @@ Use the live `contexts` registry in `architecture.config.mjs` and the owning mod
 7. **Emulator alignment**: Use JDK 25 LTS for Firebase emulators in local, Box and CI environments; allow Java 25 patch updates only. If Java is missing in Box, install JDK 25 under `.data/dev/java25/` (git-ignored) and verify the version before running emulator tests. Use `demo-web-app` emulators locally and keep ports aligned with `firebase.json`.
 8. **No generated edits or speculative abstractions**: Never hand-edit `src/routeTree.gen.ts`, `src/interfaces/i18n/generated/*`, or the generated block in `ARCHITECTURE.md`. Grow capabilities under their owner without parallel folders or forwarding barrels.
 
+## MUST — Evidence-driven Tool Selection
+
+For repository analysis and changes, proactively select the smallest relevant tool set before drawing conclusions or editing. Do not wait for the user to name tools. Read-only inspection is not a reason to skip semantic analysis.
+
+| Task trigger | Preferred evidence |
+| --- | --- |
+| Architecture, ownership, dependency boundaries | Live architecture registry, dependency-cruiser, relevant local guidance |
+| AST, symbols, types, call signatures | Installed Native TypeScript API (`typescript/sync` or `typescript/async`, `typescript/ast`, Checker) |
+| Definitions, references, cross-file impact | Native Language Service or LSP (`pnpm exec tsc --lsp --stdio`) |
+| Cross-file rename/refactoring | Native LSP WorkspaceEdit; inspect edits before applying, then verify |
+| Type correctness | `pnpm exec tsc --noEmit --incremental false` (or canonical `pnpm typecheck` when generation is needed) |
+| Business decisions, invariants, rejected transitions | Owning context rules and relevant Oracle tests; targeted `oracle-gaps` when assessing test sensitivity |
+| TanStack framework integration or unfamiliar framework APIs | `pnpm exec intent list` and `pnpm exec intent load <use>` as relevant |
+
+- MUST inspect installed API declarations or CLI help when a capability is uncertain. Prefer native semantic evidence over text matching for semantic claims; grep/find remain useful for discovery.
+- MUST execute applicable tools, not merely list commands or claim capability. Reuse relevant current evidence when the analyzed revision and inputs have not changed. Do not run unrelated tools or install dependencies just to satisfy this table.
+- MUST distinguish executed checks, results, and unverified claims. If a preferred tool is unavailable or fails, record the concrete blocker, use a suitable fallback if possible, and state the remaining uncertainty.
+- MUST perform a completion self-check for applicable triggers before reporting results. If relevant evidence was omitted, execute the missing check and revise affected conclusions before finishing. If blocked, report the omission explicitly; do not mark it passed.
+- For substantive repository analysis or changes, include a compact evidence record in the final response: revision/scope, tool or check, observed result, and any skipped applicable check with reason. This is an agent operating contract, not proof that CI can observe agent tool usage.
+
 ## Default Change Workflow
 
 1. **Identify ownership first**: Determine the user action, the business facts it changes, and who can reject it. Inspect that owner's `AGENTS.md`, existing use case, callers, and tests before creating files. For display-only changes, prefer a projection.
 2. **Reuse across entry points**: Share operations across Web, LINE, and Telegram. Add a port only for a real external capability. Prefer existing providers and dependencies. Split a context only for independent decision authority.
 3. **Trace impact and prove invariants**:
-   - Trace affected imports and consumers via TypeScript references (use Graphify or Repomix for unclear cross-module impact).
+   - Trace affected imports and consumers using the evidence-driven tool selection contract above (use Graphify or Repomix when additional cross-module context is needed).
    - For authorization, concurrency, or replay risks: record the invariant and independent expected outcome first, then exercise a counterexample in `tests/oracles/` or `tests/integration/`.
    - When changing flows or cross-area imports: review the diagrams in `ARCHITECTURE.md`, check `architecture.config.mjs` and `.dependency-cruiser.mjs`, and never add a dependency solely to match a diagram.
    - When changing policy/boundaries: update both accepted and rejected cases in `tests/contracts/architecture.test.mjs`, run `pnpm architecture:sync` if cross-area edges changed, and run `pnpm check:architecture` before `pnpm check`.
