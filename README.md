@@ -65,7 +65,8 @@ FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:19099、FIRESTORE_EMULATOR_HOST=127.0.0.1:
 
 | 入口 | 設定 |
 | --- | --- |
-| 共用 | WEB_APP_ORIGIN 設為完整 HTTPS origin，不含尾斜線。配置 WEB_APP_ENV、WEB_APP_FIREBASE_PROJECT 和 Admin 預設憑證 |
+| 共用 | WEB_APP_ORIGIN 設為完整 HTTPS origin，不含尾斜線。配置 WEB_APP_ENV、WEB_APP_FIREBASE_PROJECT，非 WIF 環境使用 Admin 預設憑證 |
+| Vercel 正式環境 | WEB_APP_WIF_PROJECT_NUMBER 設為 Google Cloud 專案編號。Firebase Auth 與 Firestore 共用 WIF，服務帳號除 Firestore 權限外須有 firebaseauth.users.get，以檢查撤銷與帳號停用 |
 | Google | 啟用 Firebase Google 登入並授權網域。VITE_FIREBASE_API_KEY、VITE_FIREBASE_AUTH_DOMAIN、VITE_FIREBASE_PROJECT 必須對應同一專案 |
 | LINE | VITE_LIFF_ID、WEB_APP_LINE_CHANNEL_ID，啟用 openid。Bot 與登入 Channel 必須在同一 LINE Provider |
 | Telegram | WEB_APP_TELEGRAM_BOT_TOKEN，從官方 Mini App 啟動並保留 tgWebAppData |

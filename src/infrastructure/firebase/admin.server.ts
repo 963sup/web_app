@@ -6,7 +6,7 @@ import { IdentityPoolClient } from 'google-auth-library'
 
 function workloadIdentity(projectId: string, number: string) {
   const email = 'vercel-web-app@' + projectId + '.iam.gserviceaccount.com'
-  return new IdentityPoolClient({
+  const client = new IdentityPoolClient({
     audience:
       '//iam.googleapis.com/projects/' +
       number +
@@ -18,20 +18,36 @@ function workloadIdentity(projectId: string, number: string) {
       email +
       ':generateAccessToken',
     subject_token_supplier: { getSubjectToken: () => getVercelOidcToken() },
-    scopes: ['https://www.googleapis.com/auth/datastore'],
+    scopes: [
+      'https://www.googleapis.com/auth/datastore',
+      'https://www.googleapis.com/auth/identitytoolkit',
+    ],
   })
+  const credential = {
+    async getAccessToken() {
+      const { token } = await client.getAccessToken()
+      const remaining = Math.floor(((client.credentials.expiry_date ?? 0) - Date.now()) / 1000)
+      if (!token || !Number.isSafeInteger(remaining) || remaining <= 0)
+        throw Error('No valid workload identity access token')
+      return { access_token: token, expires_in: remaining }
+    },
+  }
+  return { client, options: { serviceAccountId: email, credential } }
 }
 
 export function connectFirebase(projectId: string, projectNumber?: string) {
-  const client = projectNumber ? workloadIdentity(projectId, projectNumber) : undefined
-  const name = 'web-app'
+  const federation = projectNumber ? workloadIdentity(projectId, projectNumber) : undefined
+  const name = federation ? 'web-app-wif-' + projectNumber : 'web-app'
   const app =
-    getApps().find((candidate) => candidate.name === name) ?? initializeApp({ projectId }, name)
+    getApps().find((candidate) => candidate.name === name) ??
+    initializeApp({ projectId, ...federation?.options }, name)
   if (app.options.projectId !== projectId)
     throw new Error('Firebase project changed during runtime')
   return {
     auth: getAuth(app),
-    firestore: client ? new Firestore({ projectId, authClient: client }) : getFirestore(app),
+    firestore: federation
+      ? new Firestore({ projectId, authClient: federation.client })
+      : getFirestore(app),
   }
 }
 
