@@ -3,7 +3,7 @@ import {
   createStartHandler,
   defaultStreamHandler,
 } from '@tanstack/react-start/server'
-import { identityRequest } from './identity.server'
+import { identityRequest } from './http.server'
 
 const render = createStartHandler(defaultStreamHandler)
 export default createServerEntry({

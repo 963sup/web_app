@@ -1,0 +1,40 @@
+import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
+import type { OrganizationAccess } from '../ports/organization-access.ports'
+import { govern } from '../application/organization-govern.commands'
+import type { Input as OrganizationGovernanceInput } from '../application/organization-govern.commands'
+
+async function resolveOptionalHandle(directory: UserDirectoryPort, raw?: string) {
+  if (typeof raw !== 'string') return raw
+  return raw.trim().startsWith('@') ? directory.resolveUserTarget(raw) : raw
+}
+
+export async function handleOrganizationGovernance(
+  deps: {
+    organizations: Parameters<typeof govern>[0]
+    access: OrganizationAccess
+    eligible: Parameters<typeof govern>[3]
+    directory: UserDirectoryPort
+    prepareCleanup?: (org: string, kind: 'user' | 'team', target: string) => Promise<() => void>
+  },
+  actor: string,
+  input: OrganizationGovernanceInput,
+) {
+  const target = await resolveOptionalHandle(deps.directory, input.target)
+  const resolvedInput = target === input.target ? input : { ...input, target }
+  if (
+    deps.prepareCleanup &&
+    (resolvedInput.op === 'remove' ||
+      (resolvedInput.op === 'team' && resolvedInput.action === 'delete'))
+  ) {
+    const org = deps.access.scope(resolvedInput.org ?? '')
+    if ((await deps.access.role(org, actor)) !== 'owner') throw Error('Denied')
+    const cleanup =
+      resolvedInput.op === 'remove'
+        ? await deps.prepareCleanup(org, 'user', resolvedInput.target ?? '')
+        : await deps.prepareCleanup(org, 'team', deps.access.scope(resolvedInput.team ?? ''))
+    const result = await govern(deps.organizations, actor, resolvedInput, deps.eligible)
+    cleanup()
+    return result
+  }
+  return govern(deps.organizations, actor, resolvedInput, deps.eligible)
+}

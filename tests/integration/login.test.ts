@@ -1,7 +1,7 @@
 import { verifyLogin } from '../../src/interfaces/app/server/provider.server'
 import { expect, test, vi } from 'vitest'
 import { createHmac } from 'node:crypto'
-import { identityRequest } from '../../src/interfaces/app/identity.server'
+import { identityRequest } from '../../src/interfaces/app/http.server'
 import { getServices } from '../../src/interfaces/app/server/root.server'
 
 test('Telegram login through HTTP, trusted cookie, replay, private bot and logout', async () => {

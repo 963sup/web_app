@@ -1,31 +1,28 @@
-import {
-  prepareDeparture,
-  repository,
-} from '../../../modules/collaboration/application/collaboration-repository.commands'
+import { handleCollaborationGovernance } from '../../../modules/collaboration/adapters/collaboration-governance.inbound'
+import { prepareDeparture } from '../../../modules/collaboration/application/collaboration-repository.commands'
 import type { RepositoryInput } from '../../../modules/collaboration/application/collaboration-repository.commands'
 import { repositoryAccess } from '../../../modules/collaboration/application/collaboration-repository.queries'
-import { enterprise } from '../../../modules/enterprise/application/enterprise-enterprise.commands'
+import { handleEnterpriseGovernance } from '../../../modules/enterprise/adapters/enterprise-governance.inbound'
 import type { EnterpriseInput } from '../../../modules/enterprise/application/enterprise-enterprise.commands'
 import { scopeQuery } from '../../../modules/enterprise/application/enterprise-scope.queries'
 import {
   changeAccountStatus,
   handleAccountMethods,
   handleAccountSessions,
+  isEligibleAccount,
 } from '../../../modules/identity/application/identity-account.services'
-import { currentAccount } from '../../../modules/identity/application/identity-current-account.queries'
 import { createUserDirectory } from '../../../modules/identity/application/identity-directory.services'
-import { accountId } from '../../../modules/identity/domain/identity-account-id.value-objects'
 import type { IdentitySessionPort } from '../../../modules/identity/ports/identity-session.ports'
 import { handleOperationsGovernance } from '../../../modules/operations/adapters/operations-governance.inbound'
 import type { AttendanceInput } from '../../../modules/operations/ports/operations-attendance.ports'
 import type { ResourceInput } from '../../../modules/operations/ports/operations-resources-input.ports'
 import type { ScheduleInput } from '../../../modules/operations/ports/operations-schedule.ports'
+import { handleOrganizationGovernance } from '../../../modules/organization/adapters/organization-governance.inbound'
 import { accessQuery } from '../../../modules/organization/application/organization-access.queries'
-import { govern } from '../../../modules/organization/application/organization-govern.commands'
 import type { Input } from '../../../modules/organization/application/organization-govern.commands'
 import { login } from '../../../modules/organization/domain/organization-login.value-objects'
 import { resolvePrincipal } from '../../../platform/session/principal.server'
-import { digest, recentActor } from '../../../platform/session/session.server'
+import { digest, issue, recentActor } from '../../../platform/session/session.server'
 import type { SessionStore } from '../../../platform/session/store.port'
 import { authorizeRequest } from './request.server'
 import { withIdentity } from './root.server'
@@ -41,6 +38,7 @@ function sessionPort(store: SessionStore): IdentitySessionPort {
         active: Boolean(resolvePrincipal(e.value, nowMs)),
       }))
     },
+    issue: (userId, nowMs) => issue(store, userId, nowMs),
     revoke: (key) => store.revoke(key),
     recentActor: (key, nowMs) => recentActor(store, key, nowMs),
     digest,
@@ -68,8 +66,7 @@ export async function manage(
     async (accounts, store, organizations, repositories, enterprises, schedules) => {
       const now = Date.now()
       const snapshot = await store.read(key)
-      const eligible = async (id: string) =>
-        Boolean(currentAccount(await accounts.load(accountId(id)), id))
+      const eligible = (id: string) => isEligibleAccount(accounts, id)
       const request = await authorizeRequest(crypto.randomUUID(), snapshot, now, (p) =>
         eligible(p.userId),
       )
@@ -102,46 +99,32 @@ export async function manage(
         accounts,
         async (slug) => (await organizations.load(login(slug))) ?? null,
       )
-      const resolveTarget = async (raw?: string) => {
-        if (typeof raw !== 'string') return raw
-        return raw.trim().startsWith('@') ? directory.resolveUserTarget(raw) : raw
-      }
 
       if (op === 'enterprise') {
-        const target =
-          input.action === 'add' || input.action === 'drop'
-            ? await resolveTarget(input.target)
-            : input.target
-        return enterprise(enterprises, access, actor, { ...input, target }, eligible)
-      }
-      if (op === 'repository') {
-        const target =
-          input.action === 'grant' || input.action === 'revoke'
-            ? await resolveTarget(input.target)
-            : input.target
-        return repository(
-          repositories,
-          access,
+        return handleEnterpriseGovernance(
+          { enterprises, access, eligible, directory },
           actor,
-          { ...input, target },
-          eligible,
-          enterpriseScope,
+          input,
         )
       }
-      const target = await resolveTarget(input.target)
-      const resolvedInput = target === input.target ? input : { ...input, target }
-      if (op === 'remove' || (op === 'team' && input.action === 'delete')) {
-        const org = access.scope(input.org ?? '')
-        if ((await access.role(org, actor)) !== 'owner') throw Error('Denied')
-        const cleanup =
-          op === 'remove'
-            ? await prepareDeparture(repositories, org, 'user', resolvedInput.target ?? '')
-            : await prepareDeparture(repositories, org, 'team', access.scope(input.team ?? ''))
-        const result = await govern(organizations, actor, resolvedInput, eligible)
-        cleanup()
-        return result
+      if (op === 'repository') {
+        return handleCollaborationGovernance(
+          { repositories, access, enterpriseScope, eligible, directory },
+          actor,
+          input,
+        )
       }
-      return govern(organizations, actor, resolvedInput, eligible)
+      return handleOrganizationGovernance(
+        {
+          organizations,
+          access,
+          eligible,
+          directory,
+          prepareCleanup: (org, kind, target) => prepareDeparture(repositories, org, kind, target),
+        },
+        actor,
+        input,
+      )
     },
   )
 }

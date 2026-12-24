@@ -9,8 +9,8 @@ import type { DiscussionActivityEvent } from '../../../modules/discussions/domai
 import { handleEnterpriseWorkspace } from '../../../modules/enterprise/adapters/enterprise-workspace.inbound'
 import { enterprise } from '../../../modules/enterprise/application/enterprise-enterprise.commands'
 import { scopeQuery } from '../../../modules/enterprise/application/enterprise-scope.queries'
+import { isEligibleAccount } from '../../../modules/identity/application/identity-account.services'
 import { channelBindingQuery } from '../../../modules/identity/application/identity-channel-binding.queries'
-import { currentAccount } from '../../../modules/identity/application/identity-current-account.queries'
 import {
   claimUserHandle,
   createUserDirectory,
@@ -19,11 +19,8 @@ import { accountId } from '../../../modules/identity/domain/identity-account-id.
 import { handleIssuesWorkspace } from '../../../modules/issues/adapters/issues-workspace.inbound'
 import { issueLookup } from '../../../modules/issues/application/issues-issue-access.queries'
 import type { IssueActivityEvent } from '../../../modules/issues/domain/issues-issue-activity.events'
+import { fanoutWorkspaceActivity } from '../../../modules/notifications/adapters/notifications-fanout.inbound'
 import { handleNotificationsWorkspace } from '../../../modules/notifications/adapters/notifications-workspace.inbound'
-import {
-  handleDiscussionActivity,
-  handleIssueActivity,
-} from '../../../modules/notifications/application/notifications-activity.event-handlers'
 import { notification } from '../../../modules/notifications/application/notifications-notification.commands'
 import type { NotificationPreferencePatch } from '../../../modules/notifications/domain/notifications-notification-preference.aggregates'
 import { handleOrganizationTeamWorkspace } from '../../../modules/organization/adapters/organization-workspace.inbound'
@@ -114,8 +111,7 @@ export async function workspace(token: string, payload: unknown) {
       notifications,
     ) => {
       const snapshot = await store.read(key)
-      const eligible = async (id: string) =>
-        Boolean(currentAccount(await accounts.load(accountId(id)), id))
+      const eligible = (id: string) => isEligibleAccount(accounts, id)
       const request = await authorizeRequest(crypto.randomUUID(), snapshot, now, (p) =>
         eligible(p.userId),
       )
@@ -387,8 +383,7 @@ export async function workspace(token: string, payload: unknown) {
           notifications,
           outbox,
         ) => {
-          const eligible = async (id: string) =>
-            Boolean(currentAccount(await accounts.load(accountId(id)), id))
+          const eligible = (id: string) => isEligibleAccount(accounts, id)
           const access = accessQuery(organizations)
           const enterpriseScope = scopeQuery(enterprises, access)
           const canReadRepository = repositoryAssigneeEligibility(
@@ -398,13 +393,14 @@ export async function workspace(token: string, payload: unknown) {
             eligible,
           )
           const lookupChannel = channelBindingQuery(accounts)
-          const deps = { canReadRepository, lookupChannel, outbox }
-          for (const ev of pendingIssueEvents) {
-            await handleIssueActivity(notifications, deps, ev, now)
-          }
-          for (const ev of pendingDiscussionEvents) {
-            await handleDiscussionActivity(notifications, deps, ev, now)
-          }
+          await fanoutWorkspaceActivity(
+            { notifications, canReadRepository, lookupChannel, outbox },
+            {
+              issueEvents: pendingIssueEvents,
+              discussionEvents: pendingDiscussionEvents,
+              now,
+            },
+          )
         },
       )
     } catch {

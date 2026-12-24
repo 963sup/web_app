@@ -1,7 +1,11 @@
 import type { Account } from '../domain/identity-account.aggregates'
 import { accountId } from '../domain/identity-account-id.value-objects'
 import type { AccountId } from '../domain/identity-account-id.value-objects'
+import { externalIdentity } from '../domain/identity-external-identity.value-objects'
+import type { Action, VerifiedProof } from '../ports/identity-exchange.ports'
 import type { IdentitySessionPort } from '../ports/identity-session.ports'
+import { currentAccount } from './identity-current-account.queries'
+import { exchangeAccount } from './identity-exchange.commands'
 import { lifecycle, unlink } from './identity-lifecycle.commands'
 
 export type AccountLifecycleStore = {
@@ -9,6 +13,66 @@ export type AccountLifecycleStore = {
   save: (account: Account) => void
   ownerOf: (key: string) => Promise<AccountId | null>
   release: (key: string) => void
+}
+
+export type AccountExchangeStore = AccountLifecycleStore & {
+  reserve: (proof: string) => Promise<void>
+  claim: (key: string) => Promise<Parameters<typeof exchangeAccount>[0]>
+  consume: (proof: string, userId: AccountId) => void
+}
+
+export async function loadCurrentAccountView(
+  accounts: Pick<AccountLifecycleStore, 'load'>,
+  userId: string,
+) {
+  return currentAccount(await accounts.load(accountId(userId)), userId)
+}
+
+export async function isEligibleAccount(
+  accounts: Pick<AccountLifecycleStore, 'load'>,
+  userId: string,
+) {
+  return Boolean(await loadCurrentAccountView(accounts, userId))
+}
+
+export async function exchangeIdentitySession(
+  accounts: AccountExchangeStore,
+  sessions: IdentitySessionPort,
+  action: Action,
+  input: VerifiedProof,
+  previous: string | null,
+  nowMs: number,
+) {
+  const identity = externalIdentity(input.provider, input.issuer, input.subject)
+  const key = await sessions.digest(identity.key)
+  const proof = await sessions.digest(JSON.stringify([identity.key, input.proof]))
+  const old = previous ? await sessions.digest(previous) : null
+  const actor = action === 'bind' && old ? await sessions.recentActor(old, nowMs) : null
+  await accounts.reserve(proof)
+  const repo = await accounts.claim(key)
+  const userId = await exchangeAccount(repo, action, identity, actor, nowMs)
+  accounts.consume(proof, userId)
+  if (old) sessions.revoke(old)
+  const token = await sessions.issue(userId, nowMs)
+  return { userId, token }
+}
+
+export async function resolveActiveBotAccount(
+  accounts: Pick<AccountLifecycleStore, 'load' | 'ownerOf'>,
+  digest: (value: string) => Promise<string>,
+  provider: 'line' | 'telegram',
+  issuer: string,
+  subject: string,
+): Promise<AccountId | null> {
+  const identity = externalIdentity(provider, issuer, subject)
+  const key = await digest(identity.key)
+  const id = await accounts.ownerOf(key)
+  if (!id) return null
+  const account = await accounts.load(accountId(id))
+  const active = Boolean(
+    currentAccount(account, id) && account?.bindings.some((b) => b.identity.key === identity.key),
+  )
+  return active ? id : null
 }
 
 export async function changeAccountStatus(

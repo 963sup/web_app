@@ -149,7 +149,7 @@ src/
     app/
       bootstrap.client.ts
       entry.server.ts
-      identity.server.ts
+      http.server.ts
       workspace-api.ts
       server/
         root.server.ts
