@@ -327,6 +327,7 @@ export async function workforceOperation(token: string, input: unknown) {
             ? { organizationId: active.organizationId, clockInAt: active.clockInAt }
             : null,
           grades: owner ? await listJobGrades(db, tx, org) : [],
+          bands: owner ? await salaryBands(db, tx).list(org) : [],
           salaryRequests: owner ? await pendingSalaryBands(db, tx, org, actor) : [],
           compensationRequests: owner
             ? (

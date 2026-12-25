@@ -1,3 +1,5 @@
+import { Button } from '@/interfaces/shadcn/button'
+import { Separator } from '@/interfaces/shadcn/separator'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { Repositories } from '../../modules/collaboration/presentation/collaboration-repositories.components'
 import { Enterprises } from '../../modules/enterprise/presentation/enterprise-enterprises.components'
@@ -27,8 +29,8 @@ function Home() {
         loginProof={loginProof}
         send={sendIdentity}
         panel={(userId) => (
-          <div className="grid min-w-0 gap-4">
-            <h1 className="text-2xl font-semibold">工作區</h1>
+          <div className="grid min-w-0 gap-5">
+            <h1 className="text-2xl font-semibold tracking-tight">工作區</h1>
             <HomeWorkspaceBar key={'bar:' + userId} userId={userId} />
             <OrganizationGovernancePanel
               key={userId}
@@ -78,74 +80,89 @@ type HomeSummary = {
 
 function HomeSummaryBar({ data }: { data: HomeSummary }) {
   const selfSlug = data.handle ?? data.userId
+  const allRepos = [...data.personalRepos, ...data.sharedRepos]
+  const hasSecondary =
+    allRepos.length > 0 || data.personalProjects.length > 0 || data.enterprises.length > 0
 
   return (
-    <div className="grid gap-3 rounded-xl border border-border bg-muted/60 p-4 text-sm">
+    <section
+      aria-label="我的工作區"
+      className="grid gap-4 rounded-xl border border-border bg-card p-4"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong>我的工作區</strong>
-        <div className="flex items-center gap-2">
-          <Link
-            to="/$owner"
-            params={{ owner: selfSlug }}
-            className="rounded bg-secondary px-2.5 py-1 text-xs text-foreground hover:bg-accent"
-          >
-            /{selfSlug}
-          </Link>
-        </div>
+        <h2 className="text-base font-semibold">我的工作區</h2>
+        <Button
+          variant="outline"
+          size="sm"
+          nativeButton={false}
+          role="link"
+          className="whitespace-nowrap shrink-0"
+          render={<Link to="/$owner" params={{ owner: selfSlug }} />}
+        >
+          個人空間 /{selfSlug}
+        </Button>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 text-xs">
-        {data.organizations.map((o) => (
-          <Link
-            key={o.org}
-            to="/$owner"
-            params={{ owner: o.org }}
-            className="rounded border border-input px-2 py-1 hover:bg-secondary"
-          >
-            /{o.org}
-          </Link>
-        ))}
-        {data.personalRepos.map((r) => (
-          <Link
-            key={r.owner + '/' + r.name}
-            to="/$owner/$repo"
-            params={{ owner: r.owner, repo: r.name }}
-            className="rounded border border-input px-2 py-1 hover:bg-secondary"
-          >
-            {r.owner}/{r.name}
-          </Link>
-        ))}
-        {data.sharedRepos.map((r) => (
-          <Link
-            key={'s:' + r.owner + '/' + r.name}
-            to="/$owner/$repo"
-            params={{ owner: r.owner, repo: r.name }}
-            className="rounded border border-input px-2 py-1 hover:bg-secondary"
-          >
-            {r.owner}/{r.name}
-          </Link>
-        ))}
-        {data.personalProjects.map((p) => (
-          <Link
-            key={'p:' + p.number}
-            to="/users/$owner/projects/$number"
-            params={{ owner: selfSlug, number: String(p.number) }}
-            className="rounded border border-input px-2 py-1 hover:bg-secondary"
-          >
-            #{p.number} {p.title}
-          </Link>
-        ))}
-        {data.enterprises.map((ent) => (
-          <Link
-            key={ent}
-            to="/enterprises/$enterprise"
-            params={{ enterprise: ent }}
-            className="rounded border border-input px-2 py-1 hover:bg-secondary"
-          >
-            /enterprises/{ent}
-          </Link>
-        ))}
-      </div>
-    </div>
+      {data.organizations.length > 0 && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {data.organizations.map((o) => (
+            <Link
+              key={o.org}
+              to="/$owner"
+              params={{ owner: o.org }}
+              className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-border px-3.5 py-2.5 text-sm transition-colors hover:bg-muted/60"
+            >
+              <span className="min-w-0 truncate font-medium">
+                /{o.org}
+                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                  {o.role === 'owner' ? '擁有者' : '成員'}
+                </span>
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground whitespace-nowrap">
+                出勤・薪資帶 →
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {hasSecondary && (
+        <>
+          <Separator />
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
+            {allRepos.map((r) => (
+              <Link
+                key={r.owner + '/' + r.name}
+                to="/$owner/$repo"
+                params={{ owner: r.owner, repo: r.name }}
+                className="text-foreground underline-offset-4 hover:underline"
+              >
+                {r.owner}/{r.name}
+              </Link>
+            ))}
+            {data.enterprises.map((ent) => (
+              <Link
+                key={ent}
+                to="/enterprises/$enterprise"
+                params={{ enterprise: ent }}
+                className="text-foreground underline-offset-4 hover:underline"
+              >
+                /enterprises/{ent}
+              </Link>
+            ))}
+            {data.personalProjects.map((p) => (
+              <Link
+                key={'p:' + p.number}
+                to="/users/$owner/projects/$number"
+                params={{ owner: selfSlug, number: String(p.number) }}
+                className="text-foreground underline-offset-4 hover:underline"
+              >
+                #{p.number} {p.title}
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
   )
 }

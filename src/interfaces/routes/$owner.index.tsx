@@ -1,3 +1,4 @@
+import { Button } from '@/interfaces/shadcn/button'
 import { OperationsWorkforce } from '../../modules/operations/presentation/operations-workforce.components'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -30,6 +31,14 @@ type OwnerView =
       projects: Array<OwnerProjectItem>
     }
 
+type OrgSection = 'workforce' | 'collaboration' | 'teams'
+
+const orgSections: ReadonlyArray<readonly [OrgSection, string]> = [
+  ['workforce', '出勤與薪資帶'],
+  ['collaboration', '儲存庫與專案'],
+  ['teams', '團隊'],
+]
+
 export const Route = createFileRoute('/$owner/')({ component: OwnerPage })
 
 function OwnerPage() {
@@ -37,6 +46,7 @@ function OwnerPage() {
   const { data, loading, error, reload } = useWorkspace<OwnerView>('owner:' + owner, () =>
     callWorkspace<OwnerView>({ op: 'owner', owner }),
   )
+  const [section, setSection] = useState<OrgSection>('workforce')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
 
@@ -61,47 +71,76 @@ function OwnerPage() {
     <PageLayout crumbs={[{ label: slug }]} loading={loading} error={error}>
       {data && (
         <>
-          <header className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h1 className="text-2xl font-bold">
+          <header className="grid gap-3 border-b border-border pb-4">
+            <div className="grid gap-1">
+              <h1 className="text-2xl font-semibold tracking-tight">
                 {data.kind === 'organization' ? data.name : '@' + data.handle}
               </h1>
-              <p className="text-xs text-muted-foreground">
-                {data.kind === 'organization' ? `組織 /${data.org} · ${data.role}` : '個人空間'}
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {data.kind === 'organization'
+                  ? `組織 /${data.org} · ${data.role === 'owner' ? '擁有者' : '成員'}`
+                  : '個人空間'}
               </p>
             </div>
+            {data.kind === 'organization' && (
+              <nav
+                aria-label="組織區塊切換"
+                className="flex items-center gap-1 overflow-x-auto rounded-lg bg-muted/60 p-1"
+              >
+                {orgSections.map(([key, label]) => (
+                  <Button
+                    key={key}
+                    type="button"
+                    size="sm"
+                    variant={section === key ? 'default' : 'ghost'}
+                    aria-pressed={section === key}
+                    className="h-9 shrink-0 whitespace-nowrap px-3"
+                    onClick={() => setSection(key)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </nav>
+            )}
           </header>
-          {note && <p className="text-sm text-amber-300">{note}</p>}
+          {note && <p className="text-sm text-destructive">{note}</p>}
 
-          <CollaborationOwnerReposSection
-            ownerSlug={slug}
-            repos={data.repos}
-            canCreate={canCreate}
-            busy={busy}
-            onCreate={(repo) => void run({ op: 'repoAction', owner: slug, action: 'create', repo })}
-          />
-
-          <ProjectOwnerSection
-            ownerKind={data.kind}
-            ownerSlug={data.kind === 'organization' ? data.org : slug}
-            projects={data.projects}
-            canCreate={canCreateProject}
-            busy={busy}
-            onCreate={({ title, description }) =>
-              void run({ op: 'project', owner: slug, action: 'create', title, description })
-            }
-          />
-
-          {data.kind === 'organization' && (
+          {data.kind === 'organization' && section === 'workforce' && (
             <OperationsWorkforce
               key={data.org}
               organizationId={data.org}
               canAdmin={data.canAdmin}
               repositories={data.repos}
-              post={(action, operation) => callWorkspace(operation, action)}
+              post={(operation) => callWorkspace(operation, 'workforce')}
             />
           )}
-          {data.kind === 'organization' && (
+
+          {(data.kind === 'user' || section === 'collaboration') && (
+            <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+              <CollaborationOwnerReposSection
+                ownerSlug={slug}
+                repos={data.repos}
+                canCreate={canCreate}
+                busy={busy}
+                onCreate={(repo) =>
+                  void run({ op: 'repoAction', owner: slug, action: 'create', repo })
+                }
+              />
+
+              <ProjectOwnerSection
+                ownerKind={data.kind}
+                ownerSlug={data.kind === 'organization' ? data.org : slug}
+                projects={data.projects}
+                canCreate={canCreateProject}
+                busy={busy}
+                onCreate={({ title, description }) =>
+                  void run({ op: 'project', owner: slug, action: 'create', title, description })
+                }
+              />
+            </div>
+          )}
+
+          {data.kind === 'organization' && section === 'teams' && (
             <OrganizationOwnerTeamsSection
               org={data.org}
               teams={data.teams}
