@@ -2,6 +2,7 @@ import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { Label } from '@/interfaces/shadcn/label'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import { Separator } from '@/interfaces/shadcn/separator'
 import { useState } from 'react'
 
 type Node = {
@@ -62,15 +63,19 @@ export function Teams({ org, owner, post }: Props) {
     }
   }
   return (
-    <fieldset disabled={busy} className="grid min-w-0 gap-2 border-y border-input py-3">
-      <Button type="button" onClick={() => run('list')}>
-        {nodes ? '重新整理團隊' : '組織團隊'}
-      </Button>
+    <fieldset disabled={busy} className="grid min-w-0 gap-3">
+      <Separator />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-medium">團隊結構</span>
+        <Button type="button" size="sm" variant="outline" onClick={() => run('list')}>
+          {nodes ? '重新整理團隊' : '組織團隊'}
+        </Button>
+      </div>
       {nodes && (
-        <>
+        <div className="grid gap-3">
           {admin && (
             <form
-              className="grid gap-2"
+              className="grid gap-2 sm:grid-cols-[1fr_auto]"
               onSubmit={(e) => {
                 e.preventDefault()
                 const slug = new FormData(e.currentTarget).get('slug')
@@ -79,53 +84,64 @@ export function Teams({ org, owner, post }: Props) {
               }}
             >
               <Input name="slug" placeholder="團隊代號" required maxLength={39} />
-              <Button type="submit">
+              <Button type="submit" size="sm">
                 {selected ? '在 ' + selected + ' 建立子團隊' : '建立頂層團隊'}
               </Button>
             </form>
           )}
-          {nodes.map((n) => (
-            <Button
-              type="button"
-              key={n.team}
-              aria-pressed={n.team === selected}
-              className="text-left aria-pressed:ring-2"
-              onClick={() => run('roster', n.team)}
-            >
-              {n.parent && n.parent + ' → '}
-              {n.team}
-              {n.role && ' · ' + labels[n.role]}
-            </Button>
-          ))}
+          <div className="flex flex-wrap gap-2">
+            {nodes.map((n) => (
+              <Button
+                type="button"
+                size="sm"
+                variant={n.team === selected ? 'default' : 'outline'}
+                key={n.team}
+                aria-pressed={n.team === selected}
+                onClick={() => run('roster', n.team)}
+              >
+                {n.parent && n.parent + ' → '}
+                {n.team}
+                {n.role && ' · ' + labels[n.role]}
+              </Button>
+            ))}
+          </div>
           {current && (
-            <>
-              <strong>{selected} · 直接成員</strong>
-              {admin && (
-                <>
-                  <Label>
-                    父團隊
-                    <NativeSelect
-                      className="w-full bg-muted p-2"
-                      value={current.parent}
-                      onChange={(e) => run('move', selected, '', e.target.value)}
-                    >
-                      <NativeSelectOption value="">無（頂層）</NativeSelectOption>
-                      {nodes
-                        .filter((n) => n.team !== selected)
-                        .map((n) => (
-                          <NativeSelectOption key={n.team} value={n.team}>
-                            {n.team}
-                          </NativeSelectOption>
-                        ))}
-                    </NativeSelect>
-                  </Label>
-                  <Button type="button" onClick={() => run('delete', selected)}>
+            <div className="grid gap-3 rounded-lg border border-border bg-background/60 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="text-sm">{selected} · 直接成員</strong>
+                {admin && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => run('delete', selected)}
+                  >
                     刪除空團隊
                   </Button>
-                </>
+                )}
+              </div>
+              {admin && (
+                <Label className="grid gap-1 text-xs text-muted-foreground">
+                  父團隊
+                  <NativeSelect
+                    className="w-full"
+                    value={current.parent}
+                    onChange={(e) => run('move', selected, '', e.target.value)}
+                  >
+                    <NativeSelectOption value="">無（頂層）</NativeSelectOption>
+                    {nodes
+                      .filter((n) => n.team !== selected)
+                      .map((n) => (
+                        <NativeSelectOption key={n.team} value={n.team}>
+                          {n.team}
+                        </NativeSelectOption>
+                      ))}
+                  </NativeSelect>
+                </Label>
               )}
               {editor && (
                 <form
+                  className="grid gap-2 sm:grid-cols-[1fr_auto]"
                   onSubmit={(e) => {
                     e.preventDefault()
                     const id = new FormData(e.currentTarget).get('account')
@@ -146,44 +162,65 @@ export function Teams({ org, owner, post }: Props) {
                       </NativeSelectOption>
                     ))}
                   </NativeSelect>
-                  <Button type="submit" disabled={!candidates.length}>
+                  <Button type="submit" size="sm" disabled={!candidates.length}>
                     加入團隊
                   </Button>
                 </form>
               )}
               {people.map((p) => (
-                <div key={p.userId} className="grid gap-1">
-                  {p.userId} · {labels[p.role]}
-                  {admin && (
-                    <Button
-                      type="button"
-                      onClick={() =>
-                        run(p.role === 'member' ? 'promote' : 'demote', selected, p.userId)
-                      }
-                    >
-                      {p.role === 'member' ? '任命維護者' : '解除維護者'}
-                    </Button>
-                  )}
-                  {(admin || (editor && p.role === 'member')) && (
-                    <Button type="button" onClick={() => run('drop', selected, p.userId)}>
-                      移出團隊
-                    </Button>
-                  )}
+                <div
+                  key={p.userId}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/70 px-3 py-2 text-xs"
+                >
+                  <span className="font-mono break-all">
+                    {p.userId} · {labels[p.role]}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {admin && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          run(p.role === 'member' ? 'promote' : 'demote', selected, p.userId)
+                        }
+                      >
+                        {p.role === 'member' ? '任命維護者' : '解除維護者'}
+                      </Button>
+                    )}
+                    {(admin || (editor && p.role === 'member')) && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => run('drop', selected, p.userId)}
+                      >
+                        移出團隊
+                      </Button>
+                    )}
+                  </div>
                 </div>
               ))}
               {more && (
                 <Button
                   type="button"
+                  size="sm"
+                  variant="outline"
                   onClick={() => run('roster', selected, '', '', people.at(-1)?.userId)}
                 >
                   更多成員
                 </Button>
               )}
-            </>
+            </div>
           )}
-        </>
+        </div>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+      <Separator />
     </fieldset>
   )
 }

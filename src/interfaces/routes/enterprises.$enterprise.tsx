@@ -15,11 +15,7 @@ function EnterprisePage() {
   )
 
   return (
-    <PageLayout
-      crumbs={[{ label: 'enterprises' }, { label: enterprise }]}
-      loading={loading}
-      error={error}
-    >
+    <PageLayout crumbs={[{ label: '企業' }, { label: enterprise }]} loading={loading} error={error}>
       {data && <EnterpriseDetail data={data} />}
     </PageLayout>
   )

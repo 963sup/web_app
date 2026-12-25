@@ -31,8 +31,8 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
           }
           className={
             mobile
-              ? 'h-14 w-full flex-col gap-1 text-xs data-[status=active]:bg-accent data-[status=active]:text-accent-foreground'
-              : 'h-11 w-full justify-start data-[status=active]:bg-accent data-[status=active]:text-accent-foreground'
+              ? 'h-12 w-full flex-col gap-0.5 text-xs data-[status=active]:bg-accent data-[status=active]:text-accent-foreground'
+              : 'h-10 w-full justify-start data-[status=active]:bg-accent data-[status=active]:text-accent-foreground'
           }
         >
           {label}
@@ -71,22 +71,27 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
     >
       {authenticated && (
-        <aside className="sticky top-0 hidden h-dvh border-r bg-sidebar p-4 text-sidebar-foreground md:block">
-          <p className="mb-6 px-3 text-lg font-semibold">web_app</p>
+        <aside className="sticky top-0 hidden h-dvh border-r border-border bg-sidebar p-4 text-sidebar-foreground md:block">
+          <Link
+            to="/"
+            className="mb-6 block px-3 text-base font-semibold tracking-tight whitespace-nowrap"
+          >
+            工作區
+          </Link>
           <Navigation />
         </aside>
       )}
       <div
         className={
           authenticated
-            ? 'min-w-0 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] md:pb-0'
+            ? 'min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0'
             : 'min-w-0'
         }
       >
         {children}
       </div>
       {authenticated && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] md:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom,0px))] backdrop-blur md:hidden">
           <Navigation mobile />
         </div>
       )}
@@ -111,19 +116,24 @@ export function PageLayout({
 
   return (
     <section className="min-w-0 bg-background text-foreground">
-      <header className="border-b border-border bg-card/80 px-4 py-3">
+      <header className="sticky top-0 z-30 border-b border-border bg-background/95 px-4 py-3 backdrop-blur sm:px-6">
         <nav
           aria-label="頁面路徑"
-          className="mx-auto flex max-w-4xl flex-wrap items-center gap-2 text-sm"
+          className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 text-sm"
         >
-          <Link to="/" className="font-semibold text-foreground hover:underline">
+          <Link
+            to="/"
+            className="font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
             首頁
           </Link>
           {crumbs.map((c, i) => {
             const safeHref = c.to && c.to.startsWith('/') && !c.to.startsWith('//') ? c.to : null
             return (
               <span key={c.label + i} className="flex items-center gap-2">
-                <span className="text-muted-foreground">/</span>
+                <span aria-hidden="true" className="text-muted-foreground/60">
+                  /
+                </span>
                 {safeHref ? (
                   <a
                     href={safeHref}
@@ -132,7 +142,7 @@ export function PageLayout({
                       e.preventDefault()
                       void router.navigate({ href: safeHref })
                     }}
-                    className="text-foreground hover:underline"
+                    className="text-muted-foreground transition-colors hover:text-foreground hover:underline"
                   >
                     {c.label}
                   </a>

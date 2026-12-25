@@ -12,18 +12,25 @@ function RepoLayout() {
         { label: repo, to: '/' + owner + '/' + repo },
       ]}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-        <h1 className="text-xl font-bold">
+      <header className="grid gap-3 border-b border-border pb-4">
+        <h1 className="text-2xl font-semibold tracking-tight">
           {owner}/{repo}
         </h1>
-        <nav className="flex gap-2 text-sm">
+        <nav
+          aria-label="儲存庫導覽"
+          className="flex items-center gap-1 overflow-x-auto rounded-lg bg-muted/60 p-1 text-sm"
+        >
           <Link
             to="/$owner/$repo"
             params={{ owner, repo }}
             activeOptions={{ exact: true }}
-            activeProps={{ className: 'rounded bg-muted px-3 py-1.5 font-medium text-foreground' }}
+            activeProps={{
+              className:
+                'shrink-0 whitespace-nowrap rounded-md bg-background px-3 py-1.5 font-medium text-foreground shadow-xs',
+            }}
             inactiveProps={{
-              className: 'rounded px-3 py-1.5 text-muted-foreground hover:text-foreground',
+              className:
+                'shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-muted-foreground transition-colors hover:text-foreground',
             }}
           >
             總覽
@@ -31,35 +38,47 @@ function RepoLayout() {
           <Link
             to="/$owner/$repo/issues"
             params={{ owner, repo }}
-            activeProps={{ className: 'rounded bg-muted px-3 py-1.5 font-medium text-foreground' }}
+            activeProps={{
+              className:
+                'shrink-0 whitespace-nowrap rounded-md bg-background px-3 py-1.5 font-medium text-foreground shadow-xs',
+            }}
             inactiveProps={{
-              className: 'rounded px-3 py-1.5 text-muted-foreground hover:text-foreground',
+              className:
+                'shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-muted-foreground transition-colors hover:text-foreground',
             }}
           >
-            Issues
+            議題
           </Link>
           <Link
             to="/$owner/$repo/discussions"
             params={{ owner, repo }}
-            activeProps={{ className: 'rounded bg-muted px-3 py-1.5 font-medium text-foreground' }}
+            activeProps={{
+              className:
+                'shrink-0 whitespace-nowrap rounded-md bg-background px-3 py-1.5 font-medium text-foreground shadow-xs',
+            }}
             inactiveProps={{
-              className: 'rounded px-3 py-1.5 text-muted-foreground hover:text-foreground',
+              className:
+                'shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-muted-foreground transition-colors hover:text-foreground',
             }}
           >
-            Discussions
+            討論
           </Link>
           <Link
             to="/$owner/$repo/projects"
             params={{ owner, repo }}
-            activeProps={{ className: 'rounded bg-muted px-3 py-1.5 font-medium text-foreground' }}
+            activeProps={{
+              className:
+                'shrink-0 whitespace-nowrap rounded-md bg-background px-3 py-1.5 font-medium text-foreground shadow-xs',
+            }}
             inactiveProps={{
-              className: 'rounded px-3 py-1.5 text-muted-foreground hover:text-foreground',
+              className:
+                'shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-muted-foreground transition-colors hover:text-foreground',
             }}
           >
-            Projects
+            專案
           </Link>
         </nav>
-      </div>
+      </header>
       <Outlet />
     </PageLayout>
   )

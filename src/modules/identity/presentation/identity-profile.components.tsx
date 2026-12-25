@@ -1,5 +1,4 @@
 import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
-import { Badge } from '@/interfaces/shadcn/badge'
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/interfaces/shadcn/item'
 import { Separator } from '@/interfaces/shadcn/separator'
 import { Link } from '@tanstack/react-router'
@@ -16,7 +15,7 @@ export function IdentityProfile({
 }) {
   return (
     <div className="grid gap-5">
-      <h1 className="text-xl font-semibold">我的</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">我的</h1>
       <Item variant="muted" className="min-h-20">
         <Avatar className="size-12">
           <AvatarFallback>{handle?.slice(0, 2).toUpperCase() ?? '我'}</AvatarFallback>
@@ -24,13 +23,16 @@ export function IdentityProfile({
         <ItemContent>
           <ItemTitle>{handle ? '@' + handle : '我的帳號'}</ItemTitle>
           <ItemDescription>個人工作區</ItemDescription>
-          <div className="flex flex-wrap gap-1">
-            {providers.map((provider) => (
-              <Badge key={provider} variant="secondary">
-                {provider === 'firebase' ? 'Google' : provider.toUpperCase()} 已綁定
-              </Badge>
-            ))}
-          </div>
+          {providers.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+              {providers.map((provider, i) => (
+                <span key={provider} className="inline-flex items-center gap-2">
+                  {i > 0 && <span aria-hidden="true">·</span>}
+                  <span>{provider === 'firebase' ? 'Google' : provider.toUpperCase()} 已綁定</span>
+                </span>
+              ))}
+            </div>
+          )}
         </ItemContent>
       </Item>
       <ItemGroup className="gap-1">

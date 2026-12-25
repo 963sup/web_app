@@ -83,55 +83,80 @@ export function Repositories({ org, user, owner, post }: Props) {
     }
   }
   return (
-    <fieldset disabled={busy} className="grid min-w-0 gap-2 border-b border-input pb-3">
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={() => run('list')}>
-          {org ? org + ' 的儲存庫' : '個人儲存庫'}
-        </Button>
-        <Button type="button" onClick={() => run('shared')}>
-          直接分享給我
-        </Button>
+    <fieldset disabled={busy} className="grid min-w-0 gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">儲存庫與分享</h2>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant={mode === 'list' ? 'default' : 'outline'}
+            onClick={() => run('list')}
+          >
+            {org ? org + ' 的儲存庫' : '個人儲存庫'}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={mode === 'shared' ? 'default' : 'outline'}
+            onClick={() => run('shared')}
+          >
+            直接分享給我
+          </Button>
+        </div>
       </div>
+
       {mode === 'list' && (!org || owner) && (
         <form
-          className="grid gap-2"
+          className="grid gap-2 sm:grid-cols-[1fr_auto]"
           onSubmit={(e) => {
             e.preventDefault()
             void run('create', scope, field(e.currentTarget, 'name'))
           }}
         >
           <Input required maxLength={100} name="name" placeholder="儲存庫名稱" />
-          <Button type="submit">建立私人儲存庫</Button>
+          <Button type="submit" size="sm">
+            建立私人儲存庫
+          </Button>
         </form>
       )}
+
       {(mode === 'list' || mode === 'shared') &&
         (entries.length ? (
-          entries.map((r) => (
-            <Button
-              type="button"
-              key={r.owner + '/' + r.name}
-              onClick={() => run('view', r.owner, r.name)}
-            >
-              {r.owner.split(':')[1]} / {r.name} · {levels[r.permission]}
-            </Button>
-          ))
+          <div className="flex flex-wrap gap-2">
+            {entries.map((r) => (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                key={r.owner + '/' + r.name}
+                onClick={() => run('view', r.owner, r.name)}
+              >
+                {r.owner.split(':')[1]} / {r.name} · {levels[r.permission]}
+              </Button>
+            ))}
+          </div>
         ) : (
-          <small>尚無儲存庫</small>
+          <p className="text-sm text-muted-foreground">尚無儲存庫</p>
         ))}
+
       {detail && (
-        <>
-          <strong>
-            {detail.owner.split(':')[1]} / {detail.name}
-          </strong>
-          <span>
-            {detail.visibility === 'internal' ? 'Internal · ' : ''}
-            {relationships[detail.relationship]} · {levels[detail.permission]}
-          </span>
+        <div className="grid gap-3 rounded-lg border border-border bg-background/60 p-3 text-sm">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <strong>
+              {detail.owner.split(':')[1]} / {detail.name}
+            </strong>
+            <span className="text-xs text-muted-foreground">
+              {detail.visibility === 'internal' ? 'Internal · ' : ''}
+              {relationships[detail.relationship]} · {levels[detail.permission]}
+            </span>
+          </div>
           {detail.permission === 'read' ? (
-            <p>{detail.description || '尚無說明'}</p>
+            <p className="text-sm text-muted-foreground">{detail.description || '尚無說明'}</p>
           ) : (
             <form
               key={detail.name + detail.description}
+              className="grid gap-2 sm:grid-cols-[1fr_auto]"
               onSubmit={(e) => {
                 e.preventDefault()
                 void run('edit', detail.owner, detail.name, {
@@ -145,28 +170,34 @@ export function Repositories({ org, user, owner, post }: Props) {
                 aria-label="儲存庫說明"
                 defaultValue={detail.description}
               />
-              <Button type="submit">儲存說明</Button>
+              <Button type="submit" size="sm">
+                儲存說明
+              </Button>
             </form>
           )}
           {detail.permission === 'admin' && (
             <>
               {detail.affiliated && (
-                <Button
-                  type="button"
-                  onClick={() => {
-                    const target = detail.visibility === 'internal' ? 'private' : 'internal'
-                    if (
-                      target === 'private' ||
-                      window.confirm('企業內所有關聯組織的成員都能讀取，確定開放？')
-                    )
-                      void run('visibility', detail.owner, detail.name, { target })
-                  }}
-                >
-                  {detail.visibility === 'internal' ? '改為私人' : '開放企業內部讀取'}
-                </Button>
+                <div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const target = detail.visibility === 'internal' ? 'private' : 'internal'
+                      if (
+                        target === 'private' ||
+                        window.confirm('企業內所有關聯組織的成員都能讀取，確定開放？')
+                      )
+                        void run('visibility', detail.owner, detail.name, { target })
+                    }}
+                  >
+                    {detail.visibility === 'internal' ? '改為私人' : '開放企業內部讀取'}
+                  </Button>
+                </div>
               )}
               <form
-                className="grid gap-2"
+                className="grid gap-2 sm:grid-cols-2"
                 onSubmit={(e) => {
                   e.preventDefault()
                   const form = e.currentTarget
@@ -181,7 +212,7 @@ export function Repositories({ org, user, owner, post }: Props) {
                   value={grantType}
                   onChange={(event) => setGrantType(event.target.value)}
                   aria-label="授權對象"
-                  className="bg-muted p-2"
+                  className="w-full"
                 >
                   {detail.affiliated && (
                     <NativeSelectOption value="enterpriseTeam">企業團隊</NativeSelectOption>
@@ -212,42 +243,59 @@ export function Repositories({ org, user, owner, post }: Props) {
                     )}
                   </NativeSelect>
                 )}
-                <NativeSelect name="level" aria-label="權限" className="bg-muted p-2">
+                <NativeSelect name="level" aria-label="權限" className="w-full">
                   <NativeSelectOption value="read">讀取</NativeSelectOption>
                   <NativeSelectOption value="write">寫入</NativeSelectOption>
                 </NativeSelect>
-                <Button type="submit">新增或更新授權</Button>
+                <Button type="submit" size="sm">
+                  新增或更新授權
+                </Button>
               </form>
-              {grants.map((g) => (
-                <div key={g.type + g.target}>
-                  {g.type === 'user' ? '協作者' : relationships[g.type]} · {g.target} ·{' '}
-                  {levels[g.level]}{' '}
-                  <Button
-                    type="button"
-                    onClick={() =>
-                      run(
-                        g.type === 'enterprise'
-                          ? 'unenterprise'
-                          : g.type === 'team'
-                            ? 'unteam'
-                            : 'revoke',
-                        detail.owner,
-                        detail.name,
-                        {
-                          target: g.target,
-                        },
-                      )
-                    }
-                  >
-                    撤銷授權
-                  </Button>
+              {grants.length > 0 && (
+                <div className="grid gap-1.5">
+                  {grants.map((g) => (
+                    <div
+                      key={g.type + g.target}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/70 px-3 py-2 text-xs"
+                    >
+                      <span>
+                        {g.type === 'user' ? '協作者' : relationships[g.type]} · {g.target} ·{' '}
+                        {levels[g.level]}
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        onClick={() =>
+                          run(
+                            g.type === 'enterprise'
+                              ? 'unenterprise'
+                              : g.type === 'team'
+                                ? 'unteam'
+                                : 'revoke',
+                            detail.owner,
+                            detail.name,
+                            {
+                              target: g.target,
+                            },
+                          )
+                        }
+                      >
+                        撤銷授權
+                      </Button>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
             </>
           )}
-        </>
+        </div>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
     </fieldset>
   )
 }

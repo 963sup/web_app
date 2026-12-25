@@ -21,7 +21,7 @@ function UserProjectPage() {
   )
   return (
     <PageLayout
-      crumbs={[{ label: owner, to: '/' + owner }, { label: 'Project #' + number }]}
+      crumbs={[{ label: owner, to: '/' + owner }, { label: '專案 #' + number }]}
       loading={loading}
       error={error}
     >

@@ -72,26 +72,21 @@ export function NotificationsInbox({
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex items-center gap-1 rounded-lg bg-muted/60 p-1">
           <Button
             type="button"
+            size="sm"
+            variant={unreadOnly ? 'default' : 'ghost'}
+            className="tabular-nums"
             onClick={() => onFilterChange(true)}
-            className={
-              unreadOnly
-                ? 'rounded bg-secondary px-3 py-1 text-foreground'
-                : 'rounded border border-border px-3 py-1 text-muted-foreground'
-            }
           >
             未讀 ({inbox.unreadCount})
           </Button>
           <Button
             type="button"
+            size="sm"
+            variant={!unreadOnly ? 'default' : 'ghost'}
             onClick={() => onFilterChange(false)}
-            className={
-              !unreadOnly
-                ? 'rounded bg-secondary px-3 py-1 text-foreground'
-                : 'rounded border border-border px-3 py-1 text-muted-foreground'
-            }
           >
             全部
           </Button>
@@ -99,9 +94,10 @@ export function NotificationsInbox({
         {inbox.unreadCount > 0 && (
           <Button
             type="button"
+            size="sm"
+            variant="outline"
             disabled={busy}
             onClick={() => void act({ action: 'markAllRead' })}
-            className="rounded border border-border bg-card px-3 py-1 text-xs hover:bg-muted"
           >
             全部標為已讀
           </Button>
@@ -109,7 +105,7 @@ export function NotificationsInbox({
       </div>
 
       {prefs && (
-        <details className="rounded-xl border border-border bg-card/60 p-3 text-xs">
+        <details className="rounded-xl border border-border bg-card p-3 text-xs">
           <summary className="cursor-pointer font-medium text-foreground">通知與通道偏好</summary>
           <div className="mt-3 flex flex-wrap gap-3">
             {(
@@ -139,7 +135,7 @@ export function NotificationsInbox({
         </details>
       )}
 
-      {note && <p className="text-xs text-amber-300">{note}</p>}
+      {note && <p className="text-xs text-destructive">{note}</p>}
 
       <div className="grid gap-2">
         {inbox.items.map((item) => (
@@ -168,25 +164,27 @@ export function NotificationsInbox({
                 {item.ownerHandle}/{item.repoName}#{item.threadNumber} · {item.title}
               </Link>
               <span className="text-xs text-muted-foreground">
-                [{item.reason}] {item.summary}
+                {item.reason} · {item.summary}
               </span>
             </div>
-            <div className="flex gap-1.5 text-xs">
+            <div className="flex gap-1.5">
               <Button
                 type="button"
+                size="sm"
+                variant="outline"
                 disabled={busy}
                 onClick={() =>
                   void act({ action: item.unread ? 'markRead' : 'markUnread', id: item.id })
                 }
-                className="rounded border border-border px-2 py-1 text-foreground hover:bg-muted"
               >
                 {item.unread ? '已讀' : '標為未讀'}
               </Button>
               <Button
                 type="button"
+                size="sm"
+                variant="ghost"
                 disabled={busy}
                 onClick={() => void act({ action: 'markDone', id: item.id })}
-                className="rounded border border-border px-2 py-1 text-foreground hover:bg-muted"
               >
                 完成
               </Button>
@@ -211,6 +209,8 @@ export function NotificationSubscriptionButton({
   return (
     <Button
       type="button"
+      size="sm"
+      variant="outline"
       disabled={busy}
       onClick={async () => {
         setBusy(true)
@@ -220,7 +220,6 @@ export function NotificationSubscriptionButton({
           setBusy(false)
         }
       }}
-      className="rounded border border-border bg-card px-3 py-1.5 text-xs hover:bg-muted"
     >
       {state === 'watching' ? '通知：訂閱中' : state === 'ignored' ? '通知：已靜音' : '訂閱通知'}
     </Button>

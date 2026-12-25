@@ -9,7 +9,7 @@ import { useWorkspace } from './-workspace'
 export const Route = createFileRoute('/profile/')({ component: Profile })
 function Profile() {
   return (
-    <main className="mx-auto grid w-full max-w-xl gap-4 p-4">
+    <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-6 sm:px-6">
       <Login loginProof={loginProof} send={sendIdentity} panel={() => <ProfileBody />} />
     </main>
   )

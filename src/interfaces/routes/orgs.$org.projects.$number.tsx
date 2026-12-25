@@ -19,7 +19,7 @@ function OrgProjectPage() {
   )
   return (
     <PageLayout
-      crumbs={[{ label: org, to: '/' + org }, { label: 'Project #' + number }]}
+      crumbs={[{ label: org, to: '/' + org }, { label: '專案 #' + number }]}
       loading={loading}
       error={error}
     >

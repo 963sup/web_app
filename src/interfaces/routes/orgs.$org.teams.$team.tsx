@@ -15,7 +15,7 @@ function TeamPage() {
 
   return (
     <PageLayout
-      crumbs={[{ label: org, to: '/' + org }, { label: 'teams' }, { label: team }]}
+      crumbs={[{ label: org, to: '/' + org }, { label: '團隊' }, { label: team }]}
       loading={loading}
       error={error}
     >
