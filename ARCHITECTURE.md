@@ -8,23 +8,15 @@
 
 | 區域 | 路徑 | 責任 | 放置範例 |
 | --- | --- | --- | --- |
-| `modules` | `src/modules/<module>/` | 有權拒絕業務狀態轉換的業務模組（含領域、Ports、用例、轉接器、專屬前端呈現、單模組 DI/設定與測試） | 停權、組織資格、儲存庫授權、議題編號、資產交易 |
+| `modules` | `src/modules/<module>/` | 有權拒絕業務狀態轉換的業務模組（含領域、Ports、用例、轉接器、專屬前端呈現、單模組 DI/設定與測試） | 停權、組織資格、儲存庫授權、議題編號、資源排程 |
 | `platform` | `src/platform/<capability>/` | 跨入口共用且不依賴供應商的執行機制 | 將已驗證的工作階段轉為本次請求的執行主體、單調遞增序號 |
-| `interfaces` | `src/interfaces/` | 薄路由轉接、多模組畫面組合、通用版面、應用入口與執行期接線（Web、Messaging、Webhook 與各通道 client adapter） | TanStack 薄路由、共用 `AppShell`、伺服器交易注入、跨模組聚合與事件扇出 |
+| `interfaces` | `src/interfaces/` | 薄路由轉接、多模組畫面組合、共用 `shadcn/` 基礎元件與各通道入口接線（`web/`、`messaging/`、`line/`、`telegram/`、`i18n/`、`styles/`） | TanStack 薄路由、`-shell.tsx`、伺服器交易注入、跨模組聚合與事件扇出 |
 | `infrastructure` | `src/infrastructure/<area>/` | 外部技術、設定驗證與供應商連線 | Firebase Admin、LINE SDK、Telegram Bot、結構化日誌 |
 | `shared` | `src/shared/{primitives,kernel}/` | 穩定且有 `>= 2` 個獨立直接使用者的純概念 | `RepositoryId`、正規化 `@handle`、基礎值驗證 |
 
-## 可信伺服器組裝
-
-- 單模組業務用例由 application / inbound adapter 擁有，DI 由 module infrastructure 負責。
-- Web HTTP 與 LINE、Telegram Webhook 負責傳輸；Messaging 共用指令解析與執行協調。
-- 跨模組用例在登錄的可信入口組裝，私有交易函式維持既有原子性；禁止全域服務容器。
-- `architecture.config.mjs` 的 `trustedServerPattern` 與 `serverScopes` 定義入口及精確依賴；新增依賴須同步契約正反例。
-- Firebase runtime 延遲初始化；Platform 負責 Session、RequestContext 與授權機制，瀏覽器不得抵達伺服器實作。
-
 ## 多入口應用流程
 
-Web、LINE MINI App、Telegram Mini App 共用首頁、治理面板、工作區與登入操作。Messaging Bot（LINE / Telegram）支援 1:1 私訊（註冊、`/me`、議題、討論、專案）與群組 `@Bot` 指令（槽位綁定與議題/討論/專案操作；註冊、個人狀態與非公開詳情限 1:1 私訊）。
+Web、LINE MINI App、Telegram Mini App 共用首頁、治理面板、工作區與登入操作。Messaging Bot（LINE / Telegram）支援 1:1 私訊（註冊、`/me`、議題、討論、專案）與群組 `@Bot` 指令（槽位綁定與議題／討論／專案操作；註冊、個人狀態與非公開詳情限 1:1 私訊）。
 
 下圖描述一般受保護操作的目標流程。註冊與登入先驗證外部身分，尚未登入時不需要現有 Session。
 
@@ -49,7 +41,7 @@ flowchart TD
 ```
 
 - 寫入可直接回傳操作結果；僅在查詢需要不同模型時才建立獨立投影。
-- 用例透過 outbound port 或型別契約使用外部與平台能力，由可信伺服器組裝邊界注入實作。
+- 用例透過 outbound port 或型別契約使用外部與平台能力，由 `interfaces/{web,messaging,line,telegram}/` 已登錄的伺服器入口注入實作。
 
 ## 身分與授權流程
 
@@ -65,7 +57,7 @@ flowchart TD
     W["Bot 訊息 (私訊 / 群組)"] --> T["驗證 Webhook 與發言者外部身分"]
     T --> Q["依發言者個人帳號驗證權限並執行指令"]
     C --> P["Platform · resolvePrincipal"]
-    P --> F["Platform Authorization 凍結 RequestContext"]
+    P --> F["App Server Wiring 凍結 RequestContext"]
     F --> G{"Platform · isAuthorized 有主體嗎？"}
     G -->|無| N["回傳 null"]
     G -->|有| D{"注入的 decide 回傳 true？"}
@@ -137,7 +129,7 @@ src/
   router.tsx
   routeTree.gen.ts                 # 自動生成，禁止手改
   modules/
-    <module>/                      # 依 contexts 登錄
+    <module>/                      # identity | organization | enterprise | collaboration | operations | issues | discussions | project | notifications
       AGENTS.md
       domain/                      # 扁平結構，<module>-<name>.{aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions}.ts
       ports/                       # 扁平結構，六邊形進出埠契約 <module>-<name>.ports.ts
@@ -155,17 +147,18 @@ src/
     storage/{blob.contract.ts,blob.port.ts,policy.server.ts}
     tenancy/                       # 預留，僅規範
   interfaces/
-    shadcn/                       # 唯一共用 UI primitives
-    routes/
-    web/                          # HTTP、登入、治理、工作區、通知執行
-      {entry,http,identity,session,provider,governance,workspace,notifications}.server.ts
-      login.client.ts
-      workspace-api.ts
-    messaging/{bot,bot-account,bot-command}.server.ts
-    line/{mini-app,webhook}/
-    telegram/{mini-app,webhook}/
-    i18n/generated/              # 自動生成，禁止手改
-    styles/
+    routes/                        # 薄路由與路由局部 -*.tsx / -*.ts 協調輔助
+    web/                           # entry.server.ts, http.server.ts, {identity,session,governance,workspace,activity,notifications,provider}.server.ts, login.client.ts, workspace-api.ts, identity-login.ts
+    messaging/                     # bot.server.ts, bot-command.server.ts, bot-account.server.ts
+    line/
+      mini-app/                    # login.client.ts
+      webhook/                     # receive.server.ts
+    telegram/
+      mini-app/                    # login.client.ts
+      webhook/                     # receive.server.ts
+    shadcn/                        # 唯一共用 UI 基礎元件目錄（shadcn/ui）
+    i18n/generated/                # 自動生成，禁止手改
+    styles/                        # globals.css
   infrastructure/
     config/
     firebase/
@@ -194,9 +187,9 @@ tooling/oracle-lint/
 | 變更類型 | 起點 | 拆分條件 |
 | --- | --- | --- |
 | 業務規則 | 由可拒絕操作的 Context 擁有 | 使用同一事實的模型與操作成群後依 `owns` 登錄；僅具獨立決策權時才拆新 Context |
-| 新頁面 | `routes/` 薄轉接組合各模組 `presentation/` | 所有單模組畫面與表單皆放 `modules/<module>/presentation/`；跨模組頁面由 `routes/` 以 slot／callback 組合；跨模組通用版面或 hook 放在 route-local 輔助檔 |
-| 新互動入口 | channel-specific `login.client.ts` adapters 直接接線瀏覽器 SDK | 平台差異收在技術介面，通道入口不放 React 業務畫面；單模組工作區／治理／推播入口收斂至 `modules/<module>/adapters/<module>-*.inbound.ts`，透過 `ports/*.ports.ts` 解耦 |
-| 新技術服務 | `infrastructure/<area>` 持有連線 | 在使用方的 `adapters/*.outbound.ts` 轉換資料，單模組組合放 `modules/<module>/infrastructure/*.di.ts`，跨模組交易由明確的可信組裝邊界維持原子性 |
+| 新頁面 | `routes/` 薄轉接組合各模組 `presentation/` | 所有單模組畫面與表單皆放 `modules/<module>/presentation/`；跨模組頁面由 `routes/` 透過 slot／callback 與路由局部 `-*.tsx`／`-*.ts` 組合；共用基礎 UI 元件統一置於 `interfaces/shadcn/`（不另建 `interfaces/components/` 或 `interfaces/hooks/`） |
+| 新互動入口 | 各通道 `login.client.ts` 與 `receive.server.ts` | 平台差異收在 `interfaces/{web,line,telegram,messaging}/`，不放 React 業務畫面；單模組工作區／治理／推播入口收斂至 `modules/<module>/adapters/<module>-*.inbound.ts`，透過 `ports/*.ports.ts` 解耦 |
+| 新技術服務 | `infrastructure/<area>` 持有連線 | 在使用方的 `adapters/*.outbound.ts` 轉換資料，單模組組合放 `modules/<module>/infrastructure/*.di.ts`，跨模組交易由 `interfaces/{web,messaging}/` 已登錄的 `*.server.ts` 組裝 |
 | 跨模組型別 | 先放在擁有者的 `ports/<module>-<name>.ports.ts` 或 `domain/<module>-<name>.events.ts` | 確認 `>= 2` 個獨立直接消費方且具相同語意與變更理由才進 `shared/kernel`；`primitives` 不可反向引用 `kernel` |
 | 新測試 | 依驗證行為選測試套件 | 同一能力多案例時可加一層能力目錄；禁止測試套件互相匯入 |
 
@@ -218,19 +211,19 @@ tooling/oracle-lint/
 2. `request`：僅攜帶請求 ID 與最少內部身分，逐次建立並凍結（`Object.freeze`），避免共用可變狀態。
 3. `authorization`：僅在業務判定明確回傳 `true` 時放行；拒絕時回傳 `null`，例外向上傳遞。
 4. **寫入重查**：所有寫入用例須於交易內重新檢查可能變動的資格；請求當下的許可不得取代寫入交易內的判定。
-5. `execution`：提供跨 Context 共用的交易序號（`sequence.*` → `counters`）、Bot 執行狀態 Port（`bot.port.ts` → `botReceipts`、`botGroups`）、冪等防重送（`idempotency.*` → `idempotencyReceipts`）、交易內事件箱（`outbox.*` → `outboxEvents`）與精確整數滑動視窗限流（`rate-limit.*` → `rateLimits`）。
-6. `audit`：只寫、不可竄改的交易內稽核匯入介面（`sink.contract.ts` / `sink.port.ts` / `record.server.ts` → `auditLogs`，以 `tx.create` 確保只增不改，強制阻擋憑證／個資／座標鍵名）；查詢與權限仍由業務 Context 擁有。
-7. `storage`：受控檔案／附件契約、Port 與安全政策（`blob.contract.ts` / `blob.port.ts` / `policy.server.ts` → Firebase Storage），強制防路徑穿越鍵名、安全 MIME 白名單、SHA-256 完整性、已驗證主體與短效簽名授權（`<= 15 分鐘`）。
-8. `tenancy`：預留區，等待產品定義隔離單位，目前僅保留責任規範。
+5. `execution`：提供跨 Context 共用的交易序號（`sequence.*` → `counters`，已接線）、Bot 執行狀態 Port（`bot.port.ts` → `botReceipts`、`botGroups`，已接線）、交易內事件箱（`outbox.*` → `outboxEvents`，已接線至通知扇出）、冪等防重送（`idempotency.*` → `idempotencyReceipts`，已實作與測試，尚未接線至線上路由）與精確整數滑動視窗限流（`rate-limit.*` → `rateLimits`，已實作與測試，尚未接線至線上路由）。
+6. `audit`：只寫、不可竄改的交易內稽核匯入介面（`sink.contract.ts` / `sink.port.ts` / `record.server.ts` → `auditLogs`，以 `tx.create` 確保只增不改，強制阻擋憑證／個資／座標鍵名）；已實作與測試，尚未接線至線上路由；查詢與權限仍由業務 Context 擁有。
+7. `storage`：受控檔案／附件契約、Port 與安全政策（`blob.contract.ts` / `blob.port.ts` / `policy.server.ts` → Firebase Storage），強制防路徑穿越鍵名、安全 MIME 白名單、SHA-256 完整性、已驗證主體與短效簽名授權（`<= 15 分鐘`）；已實作與測試，尚未接線至線上路由。
+8. `tenancy`：預留區，等待產品定義隔離單位，目前僅保留規範（無程式碼實作）。
 
 ### Platform 相依規則
 
 | 來源 | 可使用的 Platform 能力 |
 | --- | --- |
 | Module `domain`、`ports`、`application/*.dtos.ts`、`shared` | 不可引用 |
-| Module `application`、`adapters`、`presentation`、`infrastructure`、一般介面、瀏覽器組裝 | 僅以 `import type` 匯入公開 `*.contract.ts`；純呈現元件及共用 `hooks` 不可引用 |
+| Module `application`、`adapters`、`presentation`、`infrastructure`、一般介面、瀏覽器組裝 | 僅以 `import type` 匯入公開 `*.contract.ts`；純呈現元件不可引用 |
 | `infrastructure` | 僅以 `import type` 匯入 `*.port.ts` |
-| 登錄的可信 Server 入口 | 依用例白名單組裝 Platform 實作與模組；一般介面不可取得技術 runtime |
+| `interfaces/{web,messaging,line,telegram}/*.server.ts` | 於 `architecture.config.mjs` 的 `serverScopes` 登錄各自允許組裝的 `*.server.ts` 實作與用例；無全域服務定位器 |
 | `platform` 各能力 | 本區、`shared`、及 `architecture.config.mjs` 登錄允許的其他能力契約；不得依賴外部套件、業務模組或技術實作 |
 
 - 契約不引用 Port 或實作；Port 不引用實作。
@@ -239,27 +232,117 @@ tooling/oracle-lint/
 
 ## 現有執行路徑
 
-匿名首頁渲染不依賴 Firebase。伺服器操作首次呼叫 Firebase Infrastructure runtime 才讀取設定並建立具名 Admin App。同一程序重用 Auth 與 Firestore；更換環境或專案須重啟程序。初始化日誌僅記錄時間、層級與事件，初始化成功不代表已取得雲端存取權限。
+匿名首頁渲染不依賴 Firebase。伺服器操作首次呼叫 `getServices()`（透過 `src/infrastructure/firebase/runtime.server.ts`）才讀取設定並建立具名 Admin App。同一程序重用 Auth 與 Firestore；更換環境或專案須重啟程序。初始化日誌僅記錄時間、層級與事件，初始化成功不代表已取得雲端存取權限。
 
 | 位置 | 責任 |
 | --- | --- |
-| `src/interfaces/routes` | 薄路由轉接（參數解析、載入資料、掛載 `PageLayout`、以 slot／callback 組合多模組 `presentation/`） |
-| `src/infrastructure/firebase/runtime.server.ts` | 延遲初始化與交易執行；僅可信組裝方可引用 |
-| `src/interfaces/web/{identity,session,provider,governance,notifications}.server.ts` | 登入、Session 注入、治理與通知執行 |
-| `src/interfaces/messaging/{bot,bot-account,bot-command}.server.ts` | 共用 Bot 指令解析、帳號與交易協調 |
-| `src/interfaces/web/workspace.server.ts` | 驗證工作階段與請求主體、建立 `UserDirectoryPort` 並委派單模組 `adapters/*-workspace.inbound.ts`、組裝跨模組聚合（`home` / `owner`）與提交後通知扇出 |
+| `src/interfaces/routes` | 薄路由轉接（參數解析、載入資料、掛載 `-shell.tsx`、以 slot／callback 組合多模組 `presentation/`） |
+| `src/infrastructure/firebase/runtime.server.ts` | 延遲初始化 Firebase Admin 與 `firebaseTransaction`，供已登錄伺服器入口以單一交易組裝依賴 |
+| `src/interfaces/web/{governance,workspace,activity,notifications,identity}.server.ts` | 驗證工作階段與請求主體，委派各模組用例／`adapters/*-inbound.ts`，並組裝跨模組聚合與通知扇出 |
 | `src/infrastructure` | 設定、日誌與供應商連線；業務集合名稱與領域映射由使用它的 Context 管理 |
 
 ## 領域識別與持久化重建
 
 - `Identity` 擁有帳號識別（UUID v4）；`Organization` 與 `Enterprise` 各自擁有不可改名的正規化自然鍵（小寫代號）。`Identity` 的 `@handle` 與 `Organization` 的登入代號共用 `handles` 唯一命名空間，防止路由與提及衝突（保留字定義於 `src/shared/primitives/handle.ts`）。相同字串不代表相同領域型別。
-- `Collaboration` 簽發 `RepositoryId`（定義於 `src/shared/kernel/repository-id.ts`），`Issues`、`Discussions` 以此識別目標儲存庫，授權仍統一由 `Collaboration` 判定。舊紀錄缺少識別時以 `legacy:` 加既有唯一鍵補值；未來若開放改名，須先固定原識別。
-- 讀取端由 `adapters/*.outbound.ts` 透過 `shared/primitives/snapshot.ts` 驗證文件鍵、欄位與值物件，再交由聚合及政策判斷；**損壞的紀錄不得視為不存在**。
+- `Collaboration` 簽發 `RepositoryId`（定義於 `src/shared/kernel/repository-id.ts`），`Operations`、`Issues`、`Discussions` 以此識別目標儲存庫，授權仍統一由 `Collaboration` 判定。舊紀錄缺少識別時以 `legacy:` 加既有唯一鍵補值；未來若開放改名，須先固定原識別。
+- 讀取端由 `adapters/outbound` 透過 `shared/primitives/snapshot.ts` 驗證文件鍵、欄位與值物件，再交由聚合及政策判斷；**損壞的紀錄不得視為不存在**。
 - 授權對象與可見性在領域中使用可區辨聯集（discriminated union），僅由 adapter 轉換儲存格式；讀取投影不充當寫入授權。
 
-## Context 邊界與交易
+## 九大 Context 邊界與交易
 
-模組登錄以 `architecture.config.mjs` 的 `contexts` 為唯一來源。各模組的資料所有權、業務不變量、交易與驗證由 `src/modules/<module>/AGENTS.md` 維護；需要持續演進的領域規格按需建立 `SPEC.md`。跨模組交易只在可信組裝邊界協調。
+### 1. Identity (`src/modules/identity`)
+
+- **擁有事實與集合**：`accounts`（`Account` 聚合根，UUID v4 `AccountId`）、`identities`（唯一索引）、`handles`（個人 `@handle` 唯一預留）、`proofs`（外部交換收據）、`links`（短效跨裝置綁定碼）。公開查詢契約：`identity/channel-binding.ports`、`identity/directory.ports`。Platform 的 `SessionStore` 於 `sessions` 僅存憑證雜湊指向的快照。
+- **核心規則與交易**：
+  - 外部身分以 `(provider, issuer, subject)` 完整比較（`issuer` 為 Firebase 專案、LINE Login Channel 或 Telegram Bot ID）。不同來源即使顯示名稱或信箱相同亦不自動合併；僅本人明確註冊時建立帳號。
+  - Server Composition 在同一 Firestore 交易內讀取資格、寫入索引與聚合、消耗證明、輪替 Session。重送同一證明失敗；新的有效證明可登入同一帳號；停權阻止讀取與綁定。
+  - 綁定碼僅由未綁定來源取得；領取者須具 5 分鐘內簽發的有效 Session；2 分鐘內成功使用一次即刪除。登出僅刪除當前 Session。
+  - 解除綁定要求 5 分鐘內簽發的本人 Session，禁止移除最後一種登入方式，並同步刪除唯一索引與本人所有 Session。
+  - 停權與恢復僅供可信伺服器操作（`changeStatus`），切換狀態時清除所有 Session。
+  - Bot 僅驗證發言者外部身分執行單次請求，不建立瀏覽器 Session。
+- **驗證**：`tests/oracles/identity.test.ts`、`tests/integration/identity.test.ts`、`tests/integration/login.test.ts`、`tests/e2e/identity.spec.ts`。
+
+### 2. Organization (`src/modules/organization`)
+
+- **擁有事實與集合**：`organizations`、`handles`（組織代號唯一預留）、`memberships`、`invitations`，以及組織文件下的 `teams` 與 `teamMemberships`。消費：`identity/directory.ports`；公開查詢契約：`organization/access.ports`。
+- **成員與邀請**：
+  - 不可變小寫代號識別組織。Composition 於同一交易解析 Session、查核 Identity 有效帳號並注入受邀者資格查詢。
+  - 建立組織時原子寫入第一名 Owner；僅 Owner 可邀請、改角色與移除成員。
+  - 角色變更僅在 Owner 數量變動時更新組織，拒絕最後一名 Owner 降級或退出；帳號停權不自動移轉所有權。
+  - 成員與邀請皆以 `(org, accountId)` 為鍵，每組保留最新邀請（重送有效邀請沿用識別，重新邀請另發識別）。僅受邀者於 7 天內可接受或拒絕；重複接受不改寫角色；移出成員後重送舊邀請不恢復資格。每次加入簽發新成員資格版本（`membershipRevision`），變更角色保留原版本。清單每頁 25 筆。
+- **組織內的團隊**：
+  - `teams` 以正規化團隊代號為鍵，僅保存單一父代號（空字串為頂層）。Owner 建立或移動團隊時沿目的父鏈讀取，拒絕不存在父節點、自指與間接循環。刪除須確認無直屬子團隊且無直接成員。
+  - `teamMemberships` 以 `(teamSlug, accountId)` 為鍵，僅存直接 `member` 或 `maintainer`。一般成員資格向祖先推導（直接角色優先），維護權不繼承且僅 Owner 可任免。移出組織時於同筆交易清除該帳號於此組織的所有直接團隊資格，重新加入不復原。直接名冊每頁 25 人。
+- **驗證**：`tests/oracles/organization.test.ts`、`tests/oracles/team.test.ts`、`tests/integration/governance.test.ts`、`tests/integration/team.test.ts`、`tests/e2e/identity.spec.ts`。
+
+### 3. Enterprise (`src/modules/enterprise`)
+
+- **擁有事實與集合**：`enterprises`、`affiliations`、以及企業文件下的 `teams`、`seats`。消費：`organization/access.ports`、`identity/directory.ports`；公開查詢契約：`enterprise/scope.ports`。
+- **核心規則與交易**：
+  - 以組織代號為歸屬文件鍵，每個組織至多一筆申請中或有效歸屬關係。組織 Owner 提出申請，企業 Owner 核准指定版本時重查申請者帳號與組織角色；任一方 Owner 可撤回或解除關係。
+  - 企業 Owner 管理企業團隊，不自動成為組織 Owner 或取得任何儲存庫權限。
+  - 企業團隊成員綁定來源組織的歸屬版本與成員資格版本，任一失效即停止授權（採邏輯失效，無背景清除）。既有無版本成員沿用原始標記，重新加入取得新版本。
+- **驗證**：`tests/oracles/enterprise.test.ts`、`tests/integration/enterprise.test.ts`、`tests/e2e/repository.spec.ts`。
+
+### 4. Collaboration (`src/modules/collaboration`)
+
+- **擁有事實與集合**：`repositories`、`repositoryGrants`。消費：`organization/access.ports`、`enterprise/scope.ports`、`identity/directory.ports`；公開查詢契約：`collaboration/repository-access.ports`。
+- **核心規則與交易**：
+  - 禁止使用客戶端提供的角色。`(ownerKind, ownerId, normalizedName)` 組成唯一鍵；建立時簽發 UUID `RepositoryId`。
+  - 新儲存庫預設 `private`；個人儲存庫僅能為 `private`。個人本人及當前組織 Owner 管理其所屬儲存庫。外部協作者由組織儲存庫直接授權且當下非組織成員即時推導，不另建重複身分記錄。
+  - 每個對象每庫一筆授權；直接帳號、同組織有效團隊（含父團隊繼承，維護者無額外管理權）、與綁定目的組織歸屬版本的企業團隊授權合併取最高等級。`internal` 僅在儲存庫記錄的歸屬版本與現行版本一致時，賦予同企業組織成員讀取權。
+  - 移除組織成員或刪除團隊前先讀取該組織相關授權，治理命令成功後於同筆交易撤銷；重新加入或重建同名團隊不恢復舊授權。跨組織與個人儲存庫授權保留。
+- **驗證**：`tests/oracles/repository.test.ts`、`tests/integration/repository.test.ts`、`tests/e2e/repository.spec.ts`。
+
+### 5. Operations (`src/modules/operations`)
+
+- **擁有事實與集合**：`operationsWallets`、`operationsTransactions`、`operationsJobGrades`、`operationsSalaryBands`、`operationsSalaryBandVersions`、`operationsCompensations`、`operationsAttendances`、`operationsActiveAttendances`、`operationsAttendanceLocationPolicies`、`operationsAttendanceLocationEvidence`、`operationsSettlements`、`operationsDocuments`、`operationsDocumentRevisions`。消費：`organization/access.ports`。詳見 `src/modules/operations/SPEC.md`。
+- **貢獻值資產與錢包／預算（Finance）**：
+  - `Contribution` 為單一非負整數最小單位資產。錢包依所有權區分 `platform`、`enterprise`、`organization`、`account`。
+  - 發行（`issue`）僅限伺服器受信任入口 `issueContribution`，以 `canIssueContribution` 比對 `WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID` 與帳號資格。
+  - 企業錢包可配置預算至 `enterprise-team`，組織錢包可配置預算至 `team` 或 `repository`；轉帳與預算扣款皆重驗可用餘額或未關閉預算剩餘額度，所有交易紀錄不可變且以 `transactionId` 防重送。
+- **職等、薪資帶、薪酬與結算（Workforce）**：
+  - **職等與薪資帶**：組織 Owner 建立 `JobGrade`（同組織 `code` 唯一）與 `SalaryBand`（`0 <= minimum <= midpoint <= maximum`）。透過 `SalaryBandVersion` 提案並由另一名獨立組織 Owner 核准或駁回（`approver !== proposer`，須填寫理由），核准時同筆交易更新現行 `operationsSalaryBands`；亦提供 `salaryBandOperation`（`manageSalaryBand`）供組織 Owner 直接讀寫。
+  - **薪酬（Compensation）**：以 `(organizationId, accountId, membershipRevision, jobGradeId)` 提案成員時薪，強制落於現行薪資帶 `[minimum, maximum]` 區間內，並由另一名獨立組織 Owner 核准後生效（交易內重驗目標成員資格版本與帳號狀態）。
+  - **出勤與定位政策（Attendance）**：每個帳號同時至多一筆作用中出勤（`operationsActiveAttendances`），紀錄連續儲存庫工時段（`clockIn` → `transferAttendance` 至不同儲存庫 → `clockOut`，綁定 `membershipRevision`）。儲存庫支援三種定位政策：`unrestricted`、`location_required`、`geofence_required`（驗證 `accuracy <= maxAccuracy`、取樣時間誤差 `[-60s, +10s]`，地理圍欄額外驗證 `distance + accuracy <= radius`），每次操作寫入 `operationsAttendanceLocationEvidence`。
+  - **結算與給付（Settlement）**：對已完成出勤依對應時點生效的核准薪酬計算應付金額，經提案 → 獨立組織 Owner 核准 → 給付（`pay`），於同一交易由組織錢包轉帳至成員個人錢包。
+- **文件（Information）**：
+  - 支援 `organization` 與 `repository` 兩種範圍，以不可變 `operationsDocumentRevisions` 追蹤單調遞增版本；修訂須比對 `expected` 版號且封存後禁止修訂。
+- **驗證**：`tests/unit/{wallet,salary-band,compensation,settlement-flow,attendance-location,operations}.test.ts`、`tests/oracles/{budget,workforce}.test.ts`、`tests/integration/{wallet,attendance,document}.test.ts`、`tests/e2e/workforce.spec.ts`。
+
+### 6. Issues (`src/modules/issues`)
+
+- **擁有事實與集合**：`issues`（鍵 `repositoryId + '_' + number`）、`issueComments`、`milestones`、`issueSublinks`、`issueDependencies`。消費：`collaboration/repository-access.ports`、`identity/directory.ports`；公開查詢契約：`issues/issue-access.ports`；公開事件：`issues/issue-activity.events`。
+- **核心規則與交易**：
+  - 擁有儲存庫範圍的單調遞增編號議題（`#1, #2, #3`）、留言、里程碑、指派人、子議題與依賴關係；編號經 `platform/execution/sequence.contract` 交易分配（scope `repo:<repositoryId>:issue`），永不重用。
+  - 所有讀寫皆於同一交易透過 `collaboration/repository-access.ports` 授權：具讀取權即可列表、檢視與留言；建立、編輯、管理里程碑／關聯與變更狀態（`open` / `closed`，原因 `completed` / `not_planned`）需寫入或管理權。
+  - 標題 1–200 字元、正文上限 8,000 字元、正規化標籤至多 10 個。
+- **驗證**：`tests/oracles/issues.test.ts`。
+
+### 7. Discussions (`src/modules/discussions`)
+
+- **擁有事實與集合**：`discussions`（鍵 `repositoryId + '_' + number`）、`discussionComments`。消費：`collaboration/repository-access.ports`、`identity/directory.ports`；公開事件：`discussions/discussion-activity.events`。
+- **核心規則與交易**：
+  - 擁有儲存庫範圍的單調遞增編號討論（`#1, #2, #3`）、分類（`general` / `qna` / `ideas` / `announcements`）、鎖定狀態、Q&A 最佳解答（`answerCommentId`）與回覆；編號經 `platform/execution/sequence.contract` 交易分配（scope `repo:<repositoryId>:discussion`），永不重用。
+  - 所有讀寫皆於同一交易透過 `collaboration/repository-access.ports` 授權：`announcements` 分類建立／編輯、鎖定／解鎖與版主管理需寫入或管理權；鎖定後僅具管理／寫入權者可回覆；編輯討論限作者或具寫入／管理權者；Q&A 最佳解答僅適用於 `qna` 分類且須指向本討論的既有回覆。
+- **驗證**：`tests/oracles/discussions.test.ts`。
+
+### 8. Project (`src/modules/project`)
+
+- **擁有事實與集合**：`projects`（鍵 `ownerKind + ':' + ownerId + ':' + number`）、`projectItems`、`projectFields`。消費：`organization/access.ports`、`issues/issue-access.ports`、`collaboration/repository-access.ports`、`identity/directory.ports`。
+- **核心規則與交易**：
+  - 擁有擁有者範圍（個人或組織）的單調遞增編號規劃專案（`#1, #2, #3`）、自訂欄位（`text` / `number` / `date` / `single_select` / `iteration`）與追蹤項目（`draft` 草稿或 `issue` 關聯議題，狀態 `todo` / `in_progress` / `done`）；編號經 `platform/execution/sequence.contract` 交易分配（scope `owner:<kind>:<ownerId>:project`），永不重用。
+  - 個人專案限本人存取；組織專案透過 `organization/access.ports` 驗證有效組織成員資格。
+  - **雙重授權防洩漏**：關聯儲存庫議題於加入及檢視時，均透過 `issues/issue-access.ports` 以當前行為人即時重驗該儲存庫讀權；若檢視者無權讀取該儲存庫，項目內容強制遮罩（`redacted: true`）且不洩漏標題或參照。
+- **驗證**：`tests/oracles/projects.test.ts`。
+
+### 9. Notifications (`src/modules/notifications`)
+
+- **擁有事實與集合**：`notifications`（鍵 `${recipientId}_${threadKind}_${repositoryId}_${threadNumber}`）、`notificationSubscriptions`、`notificationPreferences`。消費：`issues/issue-activity.events`、`discussions/discussion-activity.events`、`collaboration/repository-access.ports`、`identity/channel-binding.ports`、`identity/directory.ports`。
+- **核心規則與交易**：
+  - 每個 `(recipientId, threadKind, repositoryId, threadNumber)` 合併為單一收件匣通知；相同 `sourceEventId` 重送為冪等無操作。
+  - 收件匣讀取、未讀數與活動扇出皆透過 `collaboration/repository-access.ports` 即時重驗儲存庫讀權，避免撤權私人庫資訊外洩；外部通道（LINE / Telegram）透過 `identity/channel-binding.ports` 查核綁定並經 `platform/execution/outbox.contract` 寫入 `outboxEvents`。
+- **驗證**：`tests/oracles/notifications.test.ts`。
 
 ## 新增業務與目錄治理
 
@@ -282,28 +365,24 @@ orders: {
 
 ### Infrastructure 登錄
 
-基礎設施的目錄、執行環境（`.server.ts` / `.client.ts`）與相依關係由 `architecture.config.mjs` 的 `infrastructure` 登錄控制。技術區僅可引用本區與 `uses` 列出的區域；跨供應商協作由可信組裝邊界注入，避免服務彼此初始化。
+基礎設施的目錄、執行環境（`.server.ts` / `.client.ts`）與相依關係由 `architecture.config.mjs` 的 `infrastructure` 登錄控制。技術區僅可引用本區與 `uses` 列出的區域；跨供應商協作由已登錄的 `interfaces/{web,messaging,line,telegram}/*.server.ts` 注入，避免服務彼此初始化。
 
 | 目錄 | 責任 | 執行環境 |
 | --- | --- | --- |
-| `config` | 環境設定與驗證（入口 `env.server.ts`、`identity.server.ts`） | server-only |
-| `firebase` | Firebase Admin / Web 連線、Session、序號與 Bot 儲存 | server / client（禁止 `admin.client.ts`） |
-| `observability` | 結構化日誌與追蹤（入口 `logging.server.ts`） | server / client |
-| `redis` | 快取與限流連線 | server-only |
-| `line` | LINE Bot 與 LIFF | server / client（uses `http`） |
-| `telegram` | Telegram Bot 與 Mini App 橋接 | server / client（uses `http`） |
-| `http` | 通用傳輸、逾時與取消 | server / client |
-| `messaging` | 佇列傳遞與重試機制 | server-only（uses `http`） |
+| `config` | 環境設定與驗證（入口 `env.server.ts`、`identity.server.ts`） | server-only（已實作） |
+| `firebase` | Firebase Admin / Web 連線、`runtime.server.ts`、`identity.server.ts`、Session、序號、Bot、Audit / Idempotency / Outbox / RateLimit / Storage 儲存 | server / client（已實作；uses `config`、`observability`；禁止 `admin.client.ts`） |
+| `observability` | 結構化日誌（入口 `logging.server.ts`，目前僅記錄啟動事件） | server / client（已實作） |
+| `redis` | 快取與限流連線 | server-only（預留，僅 `AGENTS.md`，尚無 `.ts` 實作） |
+| `line` | LINE Bot、推播與 LIFF | server / client（已實作；uses `http`） |
+| `telegram` | Telegram Bot、推播與 Mini App 橋接 | server / client（已實作；uses `http`） |
+| `http` | 通用傳輸、逾時與取消 | server / client（預留，僅 `AGENTS.md`，尚無 `.ts` 實作） |
+| `messaging` | 佇列傳遞與重試機制 | server-only（預留，僅 `AGENTS.md`，尚無 `.ts` 實作；uses `http`） |
 
 ### 前端、間接相依與動態載入限制
 
-- **前端邊界**：UI 介面層中**僅有 `interfaces/routes/`** 可直接引用 `src/modules/`（僅保留薄路由轉接，透過 slot／callback 組合多個模組的 `presentation/` 與 `*.dtos.ts`）；所有單模組頁面與表單畫面一律收斂至 `modules/<module>/presentation/`；一般通道介面（不含登錄的可信 Server 入口）、`interfaces/routes/-*` 禁止直接引用 `src/modules/`，且 `interfaces/routes/` 以外皆禁止直接或間接抵達 `modules/*/presentation/`（`interfaces/components/`、`interfaces/hooks/`、`interfaces/features/` 與 `src/composition/` 已廢除）。`modules/<module>/presentation/` 彼此完全禁止互引，僅允許引用本模組的 `presentation/`、`interfaces/shadcn/` 共用 UI primitives、本模組 `application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達其他模組、`domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。路由輔助檔 `routes/-*.tsx` 與 `routes/-*.ts` 僅接受呈現資料或回呼。畫面依投影呈現可用操作，不自行推導角色權限。
+- **前端邊界**：UI 介面層中**僅有 `interfaces/routes/`** 可直接引用 `src/modules/`（僅保留薄路由轉接，透過 slot／callback 與路由局部 `-*.tsx`／`-*.ts` 組合多個模組的 `presentation/` 與 `*.dtos.ts`）；所有單模組頁面與表單畫面一律收斂至 `modules/<module>/presentation/`；共用 UI 基礎元件統一由 `interfaces/shadcn/` 提供（`shadcn/utils.ts` 為專屬輔助檔，不另建 `interfaces/components/` 或 `interfaces/hooks/`），`interfaces/routes/` 以外皆禁止直接或間接抵達 `modules/*/presentation/`。`modules/<module>/presentation/` 彼此完全禁止互引，僅允許引用本模組的 `presentation/`、本模組 `application/*.dtos.ts`（禁止 `domain/*.events.ts`）、`interfaces/shadcn/`、`platform` 型別契約與 `shared/`，嚴禁直接或間接抵達其他模組、`domain/`、`application/`（`dtos` 除外）、`adapters/`、`infrastructure/` 或任何 `.server.` 檔案，且層內維持單向依賴（`schemas` ← `query-options` ← `hooks` ← `components`）。畫面依投影呈現可用操作，不自行推導角色權限。
 - **Shared 門檻**：`src/shared/` 每個檔案須至少有 2 個獨立直接消費方（同一模組或同一技術層多檔僅計 1 次），且相依路徑不可離開 `shared/`。
-- **瀏覽器隔離**：各通道 `*.client.ts`、`modules/*/presentation/` 與 `interfaces` 中的 client 模組不可直接或經中介抵達任何 `.server.ts`。
+- **瀏覽器隔離**：`interfaces/{web,line/mini-app,telegram/mini-app}/*.client.ts`、`modules/*/presentation/`、`interfaces/shadcn/` 與 `interfaces` 中的 client 模組不可直接或經中介抵達任何 `.server.ts`。
 - **跨模組契約**：`modules/A` 僅可引用已登錄 `consumes` 的 `modules/B` `*.ports.ts` 與 `*.events.ts`；消費者在內部轉換外部契約，禁止在自己的 `*.ports.ts`、`*.dtos.ts` 或 `*.events.ts` 轉匯其他模組的契約。
-- **動態載入與服務綁定**：手寫 TypeScript 禁止計算式模組路徑、`require` 與 `import.meta.glob`；需要延遲載入時以靜態鍵映射字面匯入（例如 `{ details: () => import('./details') }`）。登錄的可信 Server 入口僅以具名靜態匯入與具名函式宣告提供操作，ESLint 追蹤 `getServices()` 綁定（含別名），禁止轉匯、預設匯出或直接回傳服務／SDK 實例。
+- **動態載入與服務綁定**：手寫 TypeScript 禁止計算式模組路徑、`require` 與 `import.meta.glob`；需要延遲載入時以靜態鍵映射字面匯入（例如 `{ details: () => import('./details') }`）。`interfaces/{web,messaging,line,telegram}/*.server.ts` 依 `architecture.config.mjs` 的 `serverScopes` 採具名靜態匯入與具名函式宣告提供操作，ESLint 追蹤 `getServices()` 綁定（含別名），禁止轉匯、預設匯出或直接回傳服務／SDK 實例。
 - **治理驗證**：`pnpm check:architecture` 依序執行檔案白名單、dependency-cruiser、`ARCHITECTURE.md` 同步核對、Oracle ESLint 及暫存目錄隔離正反例與變異測試。
-
-- **UI 元件強制規則**：共用 UI primitives 唯一來源為 `src/interfaces/shadcn/`。路由及模組呈現層禁止直接使用原生 button、input、select、textarea、dialog；語意化 HTML 版面仍允許。由架構檢查的 AST 規則強制執行。
-
-- **Responsive App Shell**：根路由只掛載一次 `AppShell`（`interfaces/routes/-shell.tsx`），行動端底部導航與桌面側欄共用路由目的地；`PageLayout` 僅負責頁面路徑、載入與錯誤狀態。LINE、Telegram 與 Web 共用佈局，不重複初始化通道 SDK。

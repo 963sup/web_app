@@ -5,8 +5,8 @@
 - **Purpose**: Own repository-scoped numbered discussions, Q&A answers and replies
 - **Owns**: `discussion`, `discussion-comment`
 - **Decides**: `discussion`
-- **Consumes**: `collaboration/repository-access.ports`
-- **Publishes**: none
+- **Consumes**: `collaboration/repository-access.ports`, `identity/directory.ports`
+- **Publishes**: `discussions/discussion-activity.events` (`domain/discussions-discussion-activity.events.ts`)
 
 ## Data Ownership
 

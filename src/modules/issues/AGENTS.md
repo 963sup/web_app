@@ -2,16 +2,19 @@
 
 ## Registry
 
-- **Purpose**: Own repository-scoped numbered issues and discussion comments
-- **Owns**: `issue`, `issue-comment`
-- **Decides**: `issue`
-- **Consumes**: `collaboration/repository-access.ports`
-- **Publishes**: `issues/issue-access.ports` (`application/issues-issue-access.ports.ts`)
+- **Purpose**: Own repository-scoped numbered issues, milestones, assignees, sub-issues, dependencies and comments
+- **Owns**: `issue`, `issue-comment`, `milestone`, `issue-relation`
+- **Decides**: `issue`, `milestone`, `issue-relation`
+- **Consumes**: `collaboration/repository-access.ports`, `identity/directory.ports`
+- **Publishes**: `issues/issue-access.ports` (`ports/issues-issue-access.ports.ts`), `issues/issue-activity.events` (`domain/issues-issue-activity.events.ts`)
 
 ## Data Ownership
 
 - `issues` — issue aggregates keyed by `${repositoryId}_${number}`
 - `issueComments` — immutable comment records keyed by UUID v4 `id`
+- `milestones` — repository milestone aggregates
+- `issueSublinks` — parent/child sub-issue links
+- `issueDependencies` — blocking/blocked-by issue dependency edges
 
 ## Vocabulary & Invariants
 

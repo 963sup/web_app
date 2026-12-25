@@ -2,13 +2,13 @@
 
 基於 TanStack Start 的模組化單體開發基座，整合 LINE、Telegram、Firebase、shadcn/ui、TanStack、Vitest、Playwright 與 ast-grep。預裝 SDK 預設不連接正式服務。
 
-> **AI Agent 與開發者導覽**：操作規範見 [`AGENTS.md`](AGENTS.md)，系統架構與業務邊界見 [`ARCHITECTURE.md`](ARCHITECTURE.md)，機器執行的路徑與相依白名單見 [`architecture.config.mjs`](architecture.config.mjs)。
+> **AI Agent 與開發者導覽**：操作規範見 [`AGENTS.md`](AGENTS.md)，系統架構與九大業務邊界見 [`ARCHITECTURE.md`](ARCHITECTURE.md)，機器執行的路徑與相依白名單見 [`architecture.config.mjs`](architecture.config.mjs)。
 
 ## 環境需求與初次使用
 
 - **Node.js**：`26.15.0`（見 `.node-version` 與 `package.json`）
 - **pnpm**：`12.29.0`
-- **JDK**：`25` LTS（Firebase Emulator 的統一版本；本機、Box 與 CI 均使用 Java 25，允許同主版本安全更新）。若 Box 未安裝，將符合 CPU 架構的 JDK 25 安裝至 `.data/dev/java25/`，既有腳本會自動使用；先以 `java -version` 或 `.data/dev/java25/bin/java -version` 確認主版本為 25。此目錄不提交 Git。
+- **JDK**：`25`（僅執行 Firebase 本機模擬器時需要）
 
 ```sh
 npm install -g pnpm@12.29.0
@@ -53,7 +53,7 @@ pnpm firebase:exec 'pnpm dev'
 ## 架構與相依治理
 
 - 新增或修改任何模組前，先讀 [`ARCHITECTURE.md`](ARCHITECTURE.md) 與目標目錄的 `AGENTS.md`。
-- [`architecture.config.mjs`](architecture.config.mjs) 統一管理合法路徑、已啟用 Context 的所有權與跨區相依。
+- [`architecture.config.mjs`](architecture.config.mjs) 統一管理合法路徑、9 個已啟用 Context 的所有權與跨區相依。
 - 套件已安裝不代表所有區域可匯入；新服務須明確宣告技術區與執行環境，新增業務時 `domain/` 與 `application/` 維持扁平。
 
 ## 登入與入口設定
@@ -109,3 +109,13 @@ Bot 權限一律依發言者已綁定的個人帳號即時驗證。於 LINE 或 
 - **群組聊天室（需 `@Bot`）**：
   - 槽位綁定：`綁定 owner/repo | owner#P | orgs/組織 | orgs/組織/teams/團隊 | enterprises/企業 | enterprises/企業/teams/團隊`、`綁定`（查看）、`解除綁定 [repo|project|team|org|enterprise|全部]`
   - 綁定儲存庫／專案後，可省略前綴直接操作議題、討論與專案；註冊、個人狀態與非公開詳情一律限制於 1:1 私訊。
+
+### 營運、薪資帶、出勤與結算（Operations）
+
+詳見 [`src/modules/operations/SPEC.md`](src/modules/operations/SPEC.md)：
+
+- **職等與薪資帶（Job Grades & Salary Bands）**：組織 Owner 於組織頁管理職等（`code`、`name`、`rank`）與薪資帶（`minimum <= midpoint <= maximum`）；薪資帶版本提案須由另一名獨立組織 Owner 核准或駁回並填寫理由，核准後即時生效。
+- **薪酬（Compensation）**：組織 Owner 為有效組織成員提案對應職等與時薪（必須落於現行薪資帶區間內）及生效時間，並由另一名獨立組織 Owner 核准生效。
+- **出勤與定位政策（Attendance）**：有效成員於具寫入或管理權的組織儲存庫打卡（`clockIn`）、跨儲存庫切換工時段（`transferAttendance`）與簽退（`clockOut`）。組織 Owner 可依儲存庫設定定位政策（`unrestricted`、`location_required`、`geofence_required`），每次出勤紀錄對應定位驗證證據。
+- **結算與貢獻值錢包（Settlement & Wallets）**：對已完成出勤依生效薪酬提案結算，經另一名獨立組織 Owner 核准後由組織錢包給付至成員個人錢包。支援平台／企業／組織／帳號錢包、預算配置與關閉（企業對企業團隊、組織對團隊或儲存庫）；貢獻值發行限受信任伺服器入口並依 `WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID` 驗證。
+- **文件（Documents）**：支援組織與儲存庫範圍的版本化文件，修訂採樂觀版號比對並保留不可變歷史修訂，封存後禁止修改。

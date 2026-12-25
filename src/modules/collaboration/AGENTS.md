@@ -5,8 +5,8 @@
 - **Purpose**: Own repository visibility and explicit access
 - **Owns**: `repository`, `collaborator`, `team-repository-grant`
 - **Decides**: `repository`
-- **Consumes**: `organization/access.ports`, `enterprise/scope.ports`
-- **Publishes**: `collaboration/repository-access.ports` (`application/collaboration-repository-access.ports.ts`)
+- **Consumes**: `organization/access.ports`, `enterprise/scope.ports`, `identity/directory.ports`
+- **Publishes**: `collaboration/repository-access.ports` (`ports/collaboration-repository-access.ports.ts`)
 
 ## Data Ownership
 

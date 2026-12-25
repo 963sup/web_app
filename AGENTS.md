@@ -21,7 +21,7 @@ Primary operating manual for AI agents working in this repository. Keep all chan
 | Artifact | Purpose | Edit Rule |
 | --- | --- | --- |
 | `architecture.config.mjs` | Legal file paths, layer grants, context ownership (`owns`/`decides`/`consumes`), platform/infrastructure registries | Edit only when adding/changing registered boundaries; update tests together |
-| `ARCHITECTURE.md` | Five-area model, flowcharts, trust boundaries, cross-module relationships, generated dependency matrix | Never hand-edit between `<!-- architecture:begin -->` and `<!-- architecture:end -->`; run `pnpm architecture:sync` |
+| `ARCHITECTURE.md` | Five-area model, flowcharts, trust boundaries, all 9 module contracts & transactions, generated dependency matrix | Never hand-edit between `<!-- architecture:begin -->` and `<!-- architecture:end -->`; run `pnpm architecture:sync` |
 | `**/AGENTS.md` | Local rules, invariants, rejected transitions, and test entry points per directory | Always read the target directory's `AGENTS.md` before editing files inside it |
 | `package.json` | Pinned toolchain (`node 26.15.0`, `pnpm 12.29.0`) and canonical verification commands | Install with `pnpm install --frozen-lockfile` |
 | `src/routeTree.gen.ts`, `src/interfaces/i18n/generated/*` | Build-generated route tree and Paraglide i18n outputs | Never edit by hand; regenerate via build or `pnpm i18n:compile` |
@@ -48,53 +48,41 @@ Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 | --- | --- | --- | --- |
 | Modules | `src/modules/<module>/` | Business facts (`owns`), policy decisions (`decides`), aggregates, ports, use cases, adapters, presentation, single-module DI/config, tests | `src/modules/AGENTS.md` |
 | Platform | `src/platform/<capability>/` | Provider-neutral cross-entry runtime mechanisms (`request`, `session`, `authorization`, `execution`, `audit`, `storage`, `tenancy`) | `src/platform/AGENTS.md` |
-| Interfaces | `src/interfaces/` | TanStack routes (sole multi-module UI composer), channel-specific server/client wiring, route-local cross-module composition helpers, i18n, global styles | `src/interfaces/AGENTS.md` |
+| Interfaces | `src/interfaces/` | TanStack routes (sole multi-module UI composer), channel entry points & server/client runtime wiring (`web/`, `messaging/`, `line/`, `telegram/`), `shadcn/` UI primitives, `i18n/`, `styles/` | `src/interfaces/AGENTS.md` |
 | Infrastructure | `src/infrastructure/<area>/` | External SDKs, config validation, Firebase/LINE/Telegram/HTTP/Redis/Messaging/Observability clients | `src/infrastructure/AGENTS.md` |
 | Shared | `src/shared/{primitives,kernel}/` | Pure values and agreed kernel concepts with `>= 2` independent direct consumers | `src/shared/AGENTS.md` |
 
-## Business ownership
+### Registered Business Modules
 
-Use the live `contexts` registry in `architecture.config.mjs` and the owning module’s `AGENTS.md`. Do not maintain a parallel module list. Read local SPEC.md when present.
+| Module | Purpose | Consumes | Local Guide |
+| --- | --- | --- | --- |
+| `identity` | Account eligibility, external login bindings, handle ownership | — | `src/modules/identity/AGENTS.md` |
+| `organization` | Organizations, memberships, invitations, hierarchical teams | `identity/directory.ports` | `src/modules/organization/AGENTS.md` |
+| `enterprise` | Enterprises, organization affiliations, cross-org enterprise teams | `organization/access.ports`, `identity/directory.ports` | `src/modules/enterprise/AGENTS.md` |
+| `collaboration` | Repository visibility (`private`/`internal`) and explicit access grants | `organization/access.ports`, `enterprise/scope.ports`, `identity/directory.ports` | `src/modules/collaboration/AGENTS.md` |
+| `operations` | Contribution wallets & budgets, job grades, salary bands & version approvals, compensation, attendance & location policies, settlements, operational documents | `organization/access.ports` | `src/modules/operations/AGENTS.md` |
+| `issues` | Repository-scoped numbered issues (`#N`), milestones, assignees, sub-issues, dependencies, comments | `collaboration/repository-access.ports`, `identity/directory.ports` | `src/modules/issues/AGENTS.md` |
+| `discussions` | Repository-scoped numbered discussions (`#N`), categories, locks, Q&A answers, replies | `collaboration/repository-access.ports`, `identity/directory.ports` | `src/modules/discussions/AGENTS.md` |
+| `project` | Owner-scoped numbered planning projects (`#N`), custom fields, iterations, draft & linked issue items | `organization/access.ports`, `issues/issue-access.ports`, `collaboration/repository-access.ports`, `identity/directory.ports` | `src/modules/project/AGENTS.md` |
+| `notifications` | User notification inbox, thread subscriptions, and channel delivery preferences | `issues/issue-activity.events`, `discussions/discussion-activity.events`, `collaboration/repository-access.ports`, `identity/channel-binding.ports`, `identity/directory.ports` | `src/modules/notifications/AGENTS.md` |
 
 ## Non-Negotiable Rules
-
-**UI:** MUST use shadcn primitives from `src/interfaces/shadcn/` for controls; no alternative UI primitive libraries or raw controls outside that directory. Semantic HTML layout remains allowed.
 
 1. **Flat context layers**: Keep `domain/`, `ports/`, `application/`, `adapters/`, `presentation/`, and `infrastructure/` files directly under their layer directory without subdirectories.
 2. **Pure domain & ports**: Keep `domain/`, `ports/*.ports.ts`, and `application/*.dtos.ts` independent of UI, infrastructure, and `platform/`.
 3. **Explicit cross-context contracts**: Cross-context reads/writes go only through registered `consumes` contracts in `architecture.config.mjs`. Never read or write another context's Firestore collections.
-4. **Server/client isolation**: Keep provider clients in `src/infrastructure/` and wire them lazily at trusted server entry boundaries. Never import Admin SDKs from routes or expose server services to browser code.
+4. **Server/client isolation**: Keep provider clients in `src/infrastructure/` and wire transactions lazily via `src/infrastructure/firebase/runtime.server.ts` and registered server entry points (`src/interfaces/{web,messaging,line,telegram}/*.server.ts`). Never import Admin SDKs from routes or expose server services to browser code.
 5. **No secret or PII logging**: Never commit credentials or emulator data. Never log credentials, tokens, user data, or raw SDK errors.
 6. **Authorized write transactions**: Recheck mutable authorization and eligibility facts inside the write transaction; never trust client roles or UI projections.
-7. **Emulator alignment**: Use JDK 25 LTS for Firebase emulators in local, Box and CI environments; allow Java 25 patch updates only. If Java is missing in Box, install JDK 25 under `.data/dev/java25/` (git-ignored) and verify the version before running emulator tests. Use `demo-web-app` emulators locally and keep ports aligned with `firebase.json`.
+7. **Emulator alignment**: Use `demo-web-app` emulators locally and keep ports aligned with `firebase.json`.
 8. **No generated edits or speculative abstractions**: Never hand-edit `src/routeTree.gen.ts`, `src/interfaces/i18n/generated/*`, or the generated block in `ARCHITECTURE.md`. Grow capabilities under their owner without parallel folders or forwarding barrels.
-
-## MUST — Evidence-driven Tool Selection
-
-For repository analysis and changes, proactively select the smallest relevant tool set before drawing conclusions or editing. Do not wait for the user to name tools. Read-only inspection is not a reason to skip semantic analysis.
-
-| Task trigger | Preferred evidence |
-| --- | --- |
-| Architecture, ownership, dependency boundaries | Live architecture registry, dependency-cruiser, relevant local guidance |
-| AST, symbols, types, call signatures | Installed Native TypeScript API (`typescript/sync` or `typescript/async`, `typescript/ast`, Checker) |
-| Definitions, references, cross-file impact | Native Language Service or LSP (`pnpm exec tsc --lsp --stdio`) |
-| Cross-file rename/refactoring | Native LSP WorkspaceEdit; inspect edits before applying, then verify |
-| Type correctness | `pnpm exec tsc --noEmit --incremental false` (or canonical `pnpm typecheck` when generation is needed) |
-| Business decisions, invariants, rejected transitions | Owning context rules and relevant Oracle tests; targeted `oracle-gaps` when assessing test sensitivity |
-| TanStack framework integration or unfamiliar framework APIs | `pnpm exec intent list` and `pnpm exec intent load <use>` as relevant |
-
-- MUST inspect installed API declarations or CLI help when a capability is uncertain. Prefer native semantic evidence over text matching for semantic claims; grep/find remain useful for discovery.
-- MUST execute applicable tools, not merely list commands or claim capability. Reuse relevant current evidence when the analyzed revision and inputs have not changed. Do not run unrelated tools or install dependencies just to satisfy this table.
-- MUST distinguish executed checks, results, and unverified claims. If a preferred tool is unavailable or fails, record the concrete blocker, use a suitable fallback if possible, and state the remaining uncertainty.
-- MUST perform a completion self-check for applicable triggers before reporting results. If relevant evidence was omitted, execute the missing check and revise affected conclusions before finishing. If blocked, report the omission explicitly; do not mark it passed.
-- For substantive repository analysis or changes, include a compact evidence record in the final response: revision/scope, tool or check, observed result, and any skipped applicable check with reason. This is an agent operating contract, not proof that CI can observe agent tool usage.
 
 ## Default Change Workflow
 
 1. **Identify ownership first**: Determine the user action, the business facts it changes, and who can reject it. Inspect that owner's `AGENTS.md`, existing use case, callers, and tests before creating files. For display-only changes, prefer a projection.
 2. **Reuse across entry points**: Share operations across Web, LINE, and Telegram. Add a port only for a real external capability. Prefer existing providers and dependencies. Split a context only for independent decision authority.
 3. **Trace impact and prove invariants**:
-   - Trace affected imports and consumers using the evidence-driven tool selection contract above (use Graphify or Repomix when additional cross-module context is needed).
+   - Trace affected imports and consumers via TypeScript references (use Graphify or Repomix for unclear cross-module impact).
    - For authorization, concurrency, or replay risks: record the invariant and independent expected outcome first, then exercise a counterexample in `tests/oracles/` or `tests/integration/`.
    - When changing flows or cross-area imports: review the diagrams in `ARCHITECTURE.md`, check `architecture.config.mjs` and `.dependency-cruiser.mjs`, and never add a dependency solely to match a diagram.
    - When changing policy/boundaries: update both accepted and rejected cases in `tests/contracts/architecture.test.mjs`, run `pnpm architecture:sync` if cross-area edges changed, and run `pnpm check:architecture` before `pnpm check`.
@@ -106,8 +94,5 @@ For repository analysis and changes, proactively select the smallest relevant to
 - **Boundary, path, or import change**: `pnpm check:architecture` (and `pnpm architecture:sync` if cross-area edges changed)
 - **Config, Firebase, transaction, or composition change**: `pnpm firebase:exec 'pnpm test:integration'`
 - **Platform request/session/authorization change**: Review `src/platform/AGENTS.md`; verify denial, exact expiry boundaries, and concurrent request isolation
+- **Operations finance/workforce/document change**: Run Operations unit & oracle tests (`tests/unit/{wallet,salary-band,compensation,settlement-flow,attendance-location,operations}.test.ts`, `tests/oracles/{budget,workforce}.test.ts`) and emulator tests (`tests/integration/{wallet,attendance,document}.test.ts`); verify independent Owner approval, salary-band bounds, and wallet settlement consistency
 - **Browser / UI behavior change**: `pnpm test:e2e`
-
-## Server wiring
-
-Use registered Web, Messaging and webhook entry points; keep module-owned orchestration and DI with the owner. Preserve transaction atomicity, explicit ports and private use-case composition. Do not create a global service locator. See `ARCHITECTURE.md` and `architecture.config.mjs` for enforceable boundaries.

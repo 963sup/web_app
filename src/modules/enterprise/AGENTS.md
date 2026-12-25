@@ -5,8 +5,8 @@
 - **Purpose**: Own enterprise affiliation and cross-organization teams
 - **Owns**: `enterprise`, `affiliation`, `enterprise-team`
 - **Decides**: `enterprise`
-- **Consumes**: `organization/access.ports`
-- **Publishes**: `enterprise/scope.ports` (`application/enterprise-scope.ports.ts`)
+- **Consumes**: `organization/access.ports`, `identity/directory.ports`
+- **Publishes**: `enterprise/scope.ports` (`ports/enterprise-scope.ports.ts`)
 
 ## Data Ownership
 

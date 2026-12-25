@@ -5,8 +5,8 @@
 - **Purpose**: Govern organizations and invitations
 - **Owns**: `organization`, `membership`, `invitation`, `team`, `team-membership`
 - **Decides**: `govern`, `team`
-- **Consumes**: none
-- **Publishes**: `organization/access.ports` (`application/organization-access.ports.ts`)
+- **Consumes**: `identity/directory.ports`
+- **Publishes**: `organization/access.ports` (`ports/organization-access.ports.ts`)
 
 ## Data Ownership
 

@@ -5,7 +5,7 @@
 - **Purpose**: Own user notification inbox, thread subscriptions and channel delivery preferences
 - **Owns**: `notification`, `subscription`, `notification-preference`
 - **Decides**: `notification`, `subscription`
-- **Consumes**: `issues/issue-activity.events`, `discussions/discussion-activity.events`, `collaboration/repository-access.ports`, `identity/channel-binding.ports`
+- **Consumes**: `issues/issue-activity.events`, `discussions/discussion-activity.events`, `collaboration/repository-access.ports`, `identity/channel-binding.ports`, `identity/directory.ports`
 - **Publishes**: none
 
 ## Data Ownership

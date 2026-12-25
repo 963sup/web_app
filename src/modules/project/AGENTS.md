@@ -5,7 +5,7 @@
 - **Purpose**: Own cross-repository numbered planning projects, custom fields, iterations and tracked items
 - **Owns**: `project`, `project-item`, `project-field`
 - **Decides**: `project`, `project-field`
-- **Consumes**: `organization/access.ports`, `issues/issue-access.ports`
+- **Consumes**: `organization/access.ports`, `issues/issue-access.ports`, `collaboration/repository-access.ports`, `identity/directory.ports`
 - **Publishes**: none
 
 ## Data Ownership

@@ -16,7 +16,7 @@ Shared provider-neutral execution mechanisms across contexts: monotonic sequence
 ## Must Not
 
 - Build generic workflow engines or hide business authorization rules inside execution helpers.
-- Import `*.port.ts` or `*.server.ts` from `src/modules/` (contexts import `*.contract.ts` only via `import type`).
+- Import `*.port.ts` or `*.server.ts` from `src/modules/` (modules import `*.contract.ts` only via `import type`).
 - Import external SDKs or `infrastructure/`.
 
 ## Verification
