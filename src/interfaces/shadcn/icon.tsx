@@ -6,14 +6,15 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  CircleDot,
   FolderKanban,
   Globe,
   Home,
   Layers,
+  MessageSquare,
   Plus,
   Settings,
   User,
-  Users,
 } from 'lucide-react'
 import { cn } from './utils'
 
@@ -25,14 +26,15 @@ const icons = {
   check: Check,
   'chevron-down': ChevronDown,
   'chevron-right': ChevronRight,
+  'circle-dot': CircleDot,
   folder: FolderKanban,
   globe: Globe,
   home: Home,
   layers: Layers,
+  'message-square': MessageSquare,
   plus: Plus,
   settings: Settings,
   user: User,
-  users: Users,
 } as const
 
 export type IconName = keyof typeof icons
@@ -41,6 +43,7 @@ const tones = {
   amber: 'bg-amber-500/90 text-white dark:bg-amber-500',
   blue: 'bg-blue-500/90 text-white dark:bg-blue-500',
   emerald: 'bg-emerald-500/90 text-white dark:bg-emerald-500',
+  slate: 'bg-zinc-500 text-white dark:bg-zinc-500',
   violet: 'bg-violet-500/90 text-white dark:bg-violet-500',
   zinc: 'bg-zinc-700 text-white dark:bg-zinc-600',
 } as const

@@ -19,7 +19,6 @@ import { Repositories } from '../../modules/collaboration/presentation/collabora
 import { Enterprises } from '../../modules/enterprise/presentation/enterprise-enterprises.components'
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import { OrganizationGovernancePanel } from '../../modules/organization/presentation/organization-governance.components'
-import { Teams } from '../../modules/organization/presentation/organization-teams.components'
 import { loginProof, sendIdentity } from '../web/identity-login'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
@@ -42,13 +41,21 @@ type HomeSummary = {
   enterprises: Array<string>
 }
 
-type DomainKey = 'organization' | 'team' | 'enterprise' | 'repository'
+type DomainKey =
+  | 'issues'
+  | 'discussions'
+  | 'projects'
+  | 'repository'
+  | 'organization'
+  | 'enterprise'
 
 const domainLabels: Record<DomainKey, string> = {
-  organization: '組織',
-  team: '團隊',
-  enterprise: '企業',
+  issues: '議題',
+  discussions: '討論',
+  projects: '專案',
   repository: '儲存庫',
+  organization: '組織',
+  enterprise: '企業',
 }
 
 function OrgLinks({
@@ -71,7 +78,7 @@ function OrgLinks({
           <ItemContent>
             <ItemTitle>/{o.org}</ItemTitle>
             <ItemDescription>
-              {o.role === 'owner' ? '擁有者' : '成員'} · 出勤與薪資帶
+              {o.role === 'owner' ? '擁有者' : '成員'} · 出勤・薪資帶・團隊
             </ItemDescription>
           </ItemContent>
           <Icon name="chevron-right" className="text-muted-foreground" />
@@ -81,7 +88,20 @@ function OrgLinks({
   )
 }
 
-function RepoLinks({ repos, columns = false }: { repos: Array<RepoEntry>; columns?: boolean }) {
+function RepoLinks({
+  repos,
+  target = 'overview',
+  columns = false,
+}: {
+  repos: Array<RepoEntry>
+  target?: 'overview' | 'issues' | 'discussions'
+  columns?: boolean
+}) {
+  const icon: IconName =
+    target === 'issues' ? 'circle-dot' : target === 'discussions' ? 'message-square' : 'book'
+  const tone: IconTone =
+    target === 'issues' ? 'emerald' : target === 'discussions' ? 'violet' : 'zinc'
+
   return (
     <ItemGroup className={columns ? 'grid gap-2 sm:grid-cols-2' : 'gap-1.5'}>
       {repos.map((r) => (
@@ -89,9 +109,17 @@ function RepoLinks({ repos, columns = false }: { repos: Array<RepoEntry>; column
           key={r.owner + '/' + r.name}
           variant="outline"
           size="sm"
-          render={<Link to="/$owner/$repo" params={{ owner: r.owner, repo: r.name }} />}
+          render={
+            target === 'issues' ? (
+              <Link to="/$owner/$repo/issues" params={{ owner: r.owner, repo: r.name }} />
+            ) : target === 'discussions' ? (
+              <Link to="/$owner/$repo/discussions" params={{ owner: r.owner, repo: r.name }} />
+            ) : (
+              <Link to="/$owner/$repo" params={{ owner: r.owner, repo: r.name }} />
+            )
+          }
         >
-          <IconTile name="book" tone="zinc" />
+          <IconTile name={icon} tone={tone} />
           <ItemContent>
             <ItemTitle>
               {r.owner}/{r.name}
@@ -131,12 +159,7 @@ function WorkspaceHub({ userId }: { userId: string }) {
   const avatarText = (data?.handle ?? userId).slice(0, 2).toUpperCase()
 
   const [section, setSection] = useState<DomainKey | null>(null)
-  const [teamOrg, setTeamOrg] = useState('')
   const [repoScope, setRepoScope] = useState('')
-
-  const activeTeamOrg =
-    organizations.find((o) => o.org === teamOrg)?.org ?? organizations.at(0)?.org ?? ''
-  const activeTeamOwner = organizations.find((o) => o.org === activeTeamOrg)?.role === 'owner'
   const activeRepoOrg = organizations.find((o) => o.org === repoScope)
 
   const workItems: ReadonlyArray<{
@@ -146,6 +169,16 @@ function WorkspaceHub({ userId }: { userId: string }) {
     tone: IconTone
     count?: number
   }> = [
+    { key: 'issues', label: '議題', icon: 'circle-dot', tone: 'emerald' },
+    { key: 'discussions', label: '討論', icon: 'message-square', tone: 'violet' },
+    {
+      key: 'projects',
+      label: '專案',
+      icon: 'folder',
+      tone: 'slate',
+      count: personalProjects.length,
+    },
+    { key: 'repository', label: '儲存庫', icon: 'book', tone: 'zinc', count: allRepos.length },
     {
       key: 'organization',
       label: '組織',
@@ -153,9 +186,7 @@ function WorkspaceHub({ userId }: { userId: string }) {
       tone: 'amber',
       count: organizations.length,
     },
-    { key: 'team', label: '團隊', icon: 'users', tone: 'violet' },
     { key: 'enterprise', label: '企業', icon: 'globe', tone: 'blue', count: enterprises.length },
-    { key: 'repository', label: '儲存庫', icon: 'book', tone: 'zinc', count: allRepos.length },
   ]
 
   return (
@@ -214,23 +245,6 @@ function WorkspaceHub({ userId }: { userId: string }) {
                   </Button>
                 </div>
               ))}
-              <Separator />
-              <Button
-                variant="ghost"
-                nativeButton={false}
-                role="link"
-                render={<Link to="/$owner" params={{ owner: selfSlug }} />}
-                className="h-14 w-full justify-between rounded-none px-4 font-normal"
-              >
-                <span className="flex items-center gap-3.5 text-sm font-medium">
-                  <IconTile name="folder" tone="emerald" />
-                  <span>個人空間</span>
-                </span>
-                <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                  <span>{personalRepos.length + personalProjects.length}</span>
-                  <Icon name="chevron-right" className="size-4" />
-                </span>
-              </Button>
             </div>
           </section>
 
@@ -242,7 +256,7 @@ function WorkspaceHub({ userId }: { userId: string }) {
                   <Card size="sm">
                     <CardHeader>
                       <CardTitle>組織空間</CardTitle>
-                      <CardDescription>出勤打卡與薪資帶管理</CardDescription>
+                      <CardDescription>出勤打卡、薪資帶與團隊管理</CardDescription>
                     </CardHeader>
                     <CardContent>
                       <OrgLinks organizations={organizations} />
@@ -265,22 +279,170 @@ function WorkspaceHub({ userId }: { userId: string }) {
                 <CardHeader>
                   <CardTitle>開始建立工作空間</CardTitle>
                   <CardDescription>
-                    建立組織或接受邀請，即可使用出勤、薪資帶與協作功能
+                    建立組織或儲存庫，即可快速存取出勤、薪資帶與協作工作
                   </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="grid gap-2 sm:grid-cols-2">
                   <Button
                     type="button"
                     variant="outline"
                     className="h-11 w-full"
                     onClick={() => setSection('organization')}
                   >
-                    前往組織管理
+                    前往組織
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11 w-full"
+                    onClick={() => setSection('repository')}
+                  >
+                    前往儲存庫
                   </Button>
                 </CardContent>
               </Card>
             )}
           </section>
+        </div>
+      )}
+
+      {(section === 'issues' || section === 'discussions') && (
+        <Card>
+          <CardHeader>
+            <CardTitle>選擇儲存庫檢視{domainLabels[section]}</CardTitle>
+            <CardDescription>
+              {section === 'issues'
+                ? '議題隸屬於儲存庫，選擇儲存庫直接進入議題清單'
+                : '討論隸屬於儲存庫，選擇儲存庫直接進入討論區'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {allRepos.length > 0 ? (
+              <RepoLinks repos={allRepos} target={section} columns />
+            ) : (
+              <div className="grid gap-3">
+                <p className="text-sm text-muted-foreground">尚無可存取的儲存庫。</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-fit"
+                  onClick={() => setSection('repository')}
+                >
+                  前往建立儲存庫
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {section === 'projects' && (
+        <div className="grid gap-5">
+          <Card>
+            <CardHeader>
+              <CardTitle>個人專案</CardTitle>
+              <CardDescription>跨儲存庫追蹤進度與草稿任務</CardDescription>
+              <CardAction>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  nativeButton={false}
+                  role="link"
+                  render={<Link to="/$owner" params={{ owner: selfSlug }} />}
+                >
+                  管理個人專案 →
+                </Button>
+              </CardAction>
+            </CardHeader>
+            <CardContent>
+              {personalProjects.length > 0 ? (
+                <ItemGroup className="grid gap-2 sm:grid-cols-2">
+                  {personalProjects.map((p) => (
+                    <Item
+                      key={p.number}
+                      variant="outline"
+                      size="sm"
+                      render={
+                        <Link
+                          to="/users/$owner/projects/$number"
+                          params={{ owner: selfSlug, number: String(p.number) }}
+                        />
+                      }
+                    >
+                      <IconTile name="folder" tone="slate" />
+                      <ItemContent>
+                        <ItemTitle>
+                          #{p.number} {p.title}
+                        </ItemTitle>
+                        <ItemDescription>{p.closed ? '已關閉' : '進行中'}</ItemDescription>
+                      </ItemContent>
+                      <Icon name="chevron-right" className="text-muted-foreground" />
+                    </Item>
+                  ))}
+                </ItemGroup>
+              ) : (
+                <p className="text-sm text-muted-foreground">尚無個人專案。</p>
+              )}
+            </CardContent>
+          </Card>
+
+          {organizations.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>組織專案</CardTitle>
+                <CardDescription>進入組織工作區查看與建立組織專案</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <OrgLinks organizations={organizations} columns />
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
+
+      {section === 'repository' && (
+        <div className="grid gap-5">
+          {allRepos.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>我的儲存庫</CardTitle>
+                <CardDescription>進入儲存庫檢視總覽、議題、討論與專案</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <RepoLinks repos={allRepos} columns />
+              </CardContent>
+            </Card>
+          )}
+          <Card>
+            <CardHeader>
+              <CardTitle>建立與權限管理</CardTitle>
+              <CardDescription>切換個人或組織歸屬，建立私人儲存庫或管理協作授權</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4">
+              {organizations.length > 0 && (
+                <NativeSelect
+                  aria-label="選擇儲存庫歸屬"
+                  value={activeRepoOrg?.org ?? ''}
+                  onChange={(event) => setRepoScope(event.target.value)}
+                  className="w-full sm:max-w-xs"
+                >
+                  <NativeSelectOption value="">個人空間 /{selfSlug}</NativeSelectOption>
+                  {organizations.map((o) => (
+                    <NativeSelectOption key={o.org} value={o.org}>
+                      組織 /{o.org}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              )}
+              <Repositories
+                key={activeRepoOrg ? activeRepoOrg.org : userId + ':'}
+                org={activeRepoOrg?.org ?? ''}
+                user={userId}
+                owner={activeRepoOrg?.role === 'owner'}
+                post={manageIdentity}
+              />
+            </CardContent>
+          </Card>
         </div>
       )}
 
@@ -301,56 +463,6 @@ function WorkspaceHub({ userId }: { userId: string }) {
           )}
           <OrganizationGovernancePanel key={userId} userId={userId} post={manageIdentity} />
         </div>
-      )}
-
-      {section === 'team' && (
-        <Card>
-          <CardHeader>
-            <CardTitle>組織團隊</CardTitle>
-            <CardDescription>團隊隸屬於特定組織，用於階層分組與儲存庫團隊授權</CardDescription>
-            {activeTeamOrg && (
-              <CardAction>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  nativeButton={false}
-                  role="link"
-                  render={<Link to="/$owner" params={{ owner: activeTeamOrg }} />}
-                >
-                  前往 /{activeTeamOrg} →
-                </Button>
-              </CardAction>
-            )}
-          </CardHeader>
-          <CardContent className="grid gap-4">
-            {organizations.length > 0 ? (
-              <>
-                <NativeSelect
-                  aria-label="選擇所屬組織"
-                  value={activeTeamOrg}
-                  onChange={(event) => setTeamOrg(event.target.value)}
-                  className="w-full sm:max-w-xs"
-                >
-                  {organizations.map((o) => (
-                    <NativeSelectOption key={o.org} value={o.org}>
-                      /{o.org} · {o.role === 'owner' ? '擁有者' : '成員'}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-                <Teams
-                  key={activeTeamOrg}
-                  org={activeTeamOrg}
-                  owner={activeTeamOwner}
-                  post={manageIdentity}
-                />
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                尚無所屬組織，請先在「組織」建立組織或接受邀請。
-              </p>
-            )}
-          </CardContent>
-        </Card>
       )}
 
       {section === 'enterprise' && (
@@ -395,54 +507,6 @@ function WorkspaceHub({ userId }: { userId: string }) {
                     post={manageIdentity}
                   />
                 )}
-              />
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {section === 'repository' && (
-        <div className="grid gap-5">
-          {allRepos.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>我的儲存庫</CardTitle>
-                <CardDescription>
-                  儲存庫歸屬於個人或組織，內含總覽、議題、討論與專案
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <RepoLinks repos={allRepos} columns />
-              </CardContent>
-            </Card>
-          )}
-          <Card>
-            <CardHeader>
-              <CardTitle>建立與權限管理</CardTitle>
-              <CardDescription>切換個人或組織歸屬，建立私人儲存庫或管理協作授權</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-4">
-              {organizations.length > 0 && (
-                <NativeSelect
-                  aria-label="選擇儲存庫歸屬"
-                  value={activeRepoOrg?.org ?? ''}
-                  onChange={(event) => setRepoScope(event.target.value)}
-                  className="w-full sm:max-w-xs"
-                >
-                  <NativeSelectOption value="">個人空間 /{selfSlug}</NativeSelectOption>
-                  {organizations.map((o) => (
-                    <NativeSelectOption key={o.org} value={o.org}>
-                      組織 /{o.org}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              )}
-              <Repositories
-                key={activeRepoOrg ? activeRepoOrg.org : userId + ':'}
-                org={activeRepoOrg?.org ?? ''}
-                user={userId}
-                owner={activeRepoOrg?.role === 'owner'}
-                post={manageIdentity}
               />
             </CardContent>
           </Card>
