@@ -2,7 +2,6 @@ import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
 import { Teams } from './organization-teams.components'
 
 export type GovernancePost = (operation: Record<string, string | number>) => Promise<any>
@@ -35,19 +34,12 @@ function field(data: FormData, key: string) {
 }
 export function OrganizationGovernancePanel({
   userId,
-  renderModules,
   security = false,
   post,
 }: {
   userId: string
   security?: boolean
   post: GovernancePost
-  renderModules: (ctx: {
-    org: string
-    selected: boolean
-    owner: boolean
-    post: GovernancePost
-  }) => ReactNode
 }) {
   const [creating, setCreating] = useState(false)
   const [tab, setTab] = useState<Tab>(security ? 'methods' : 'mine')
@@ -85,7 +77,6 @@ export function OrganizationGovernancePanel({
   }, [])
   const last = rows.at(-1)
   const selected = tab === 'members' || tab === 'sent'
-  const modules = renderModules({ org, selected, owner, post })
   function act(op: string, r?: Row) {
     if (
       ['unlink', 'logoutAll', 'remove', 'owner', 'member', 'revoke'].includes(op) &&
@@ -363,12 +354,6 @@ export function OrganizationGovernancePanel({
           </p>
         )}
       </section>
-
-      {modules && (
-        <section className="grid min-w-0 gap-4 rounded-xl border border-border bg-card p-4">
-          {modules}
-        </section>
-      )}
     </fieldset>
   )
 }

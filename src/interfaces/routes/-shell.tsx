@@ -1,22 +1,23 @@
 import { Button } from '@/interfaces/shadcn/button'
+import { Icon } from '@/interfaces/shadcn/icon'
 import { Link, useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { postIdentity } from '../web/workspace-api'
 
 const destinations = [
-  { to: '/', label: '首頁' },
-  { to: '/notifications', label: '通知' },
-  { to: '/profile', label: '我的' },
+  { to: '/', label: '首頁', icon: 'home' },
+  { to: '/notifications', label: '通知', icon: 'bell' },
+  { to: '/profile', label: '我的', icon: 'user' },
 ] as const
 
 function Navigation({ mobile = false }: { mobile?: boolean }) {
   return (
     <nav
       aria-label={mobile ? '行動主導航' : '桌面主導航'}
-      className={mobile ? 'grid grid-cols-3 gap-2' : 'grid gap-2'}
+      className={mobile ? 'grid grid-cols-3 gap-1' : 'grid gap-1.5'}
     >
-      {destinations.map(({ to, label }) => (
+      {destinations.map(({ to, label, icon }) => (
         <Button
           key={to}
           variant="ghost"
@@ -31,11 +32,23 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
           }
           className={
             mobile
-              ? 'h-12 w-full flex-col gap-0.5 text-xs data-[status=active]:bg-accent data-[status=active]:text-accent-foreground'
-              : 'h-10 w-full justify-start data-[status=active]:bg-accent data-[status=active]:text-accent-foreground'
+              ? 'group h-14 w-full flex-col gap-1 rounded-xl text-[11px] font-medium text-muted-foreground hover:bg-transparent data-[status=active]:bg-transparent data-[status=active]:text-foreground'
+              : 'h-10 w-full justify-start gap-2.5 px-3 text-muted-foreground data-[status=active]:bg-accent data-[status=active]:text-accent-foreground'
           }
         >
-          {label}
+          {mobile ? (
+            <>
+              <span className="inline-flex h-7 w-14 items-center justify-center rounded-full transition-colors group-data-[status=active]:bg-primary/15 group-data-[status=active]:text-primary">
+                <Icon name={icon} className="size-4.5" />
+              </span>
+              <span>{label}</span>
+            </>
+          ) : (
+            <>
+              <Icon name={icon} className="size-4" />
+              <span>{label}</span>
+            </>
+          )}
         </Button>
       ))}
     </nav>
@@ -84,14 +97,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div
         className={
           authenticated
-            ? 'min-w-0 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0'
+            ? 'min-w-0 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:pb-0'
             : 'min-w-0'
         }
       >
         {children}
       </div>
       {authenticated && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom,0px))] backdrop-blur md:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-3 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))] backdrop-blur md:hidden">
           <Navigation mobile />
         </div>
       )}

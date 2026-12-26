@@ -18,7 +18,6 @@ function Security() {
             security
             userId={userId}
             post={(operation) => postIdentity({ action: 'manage', operation })}
-            renderModules={() => null}
           />
         )}
       />

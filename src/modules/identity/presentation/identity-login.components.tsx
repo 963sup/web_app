@@ -1,4 +1,6 @@
 import { Button } from '@/interfaces/shadcn/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/interfaces/shadcn/card'
+import { Icon } from '@/interfaces/shadcn/icon'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
@@ -117,51 +119,92 @@ export function Login({
     }
   }
 
+  const availableProviders = (Object.keys(labels) as Array<LoginProvider>).filter(
+    (p) => !account?.providers.includes(p),
+  )
+
   return (
     <div
       className={
         account
           ? 'grid w-full min-w-0 gap-6'
-          : 'mx-auto grid min-h-[70dvh] w-full max-w-sm content-center gap-4'
+          : 'mx-auto flex min-h-[78dvh] w-full max-w-sm flex-col justify-between py-8'
       }
     >
       {account && panel(account.userId)}
       {busy && !account ? (
-        <p role="status" className="text-center text-muted-foreground">
+        <p role="status" className="my-auto text-center text-sm text-muted-foreground">
           確認登入狀態中…
         </p>
-      ) : (
-        (!account || security) && (
-          <section className="grid gap-4 rounded-xl border bg-card p-5">
-            {!account && <h1 className="text-2xl font-semibold">歡迎使用工作區</h1>}
-            <strong className="text-xl">{account ? '我的登入方式' : '登入帳號'}</strong>
-            {account && <p>已綁定 {account.providers.map((p) => labels[p]).join('、')}</p>}
-            {(Object.keys(labels) as Array<LoginProvider>)
-              .filter((p) => !account?.providers.includes(p))
-              .map((p) => (
-                <Button
-                  type="button"
-                  className="h-12 w-full"
-                  key={p}
-                  disabled={busy}
-                  onClick={() => run(p)}
-                >
-                  {account ? '綁定 ' : ''}
-                  {labels[p]}
-                  {account ? '' : ' 登入'}
-                </Button>
-              ))}
-            {account && (
-              <Button variant="outline" type="button" disabled={busy} onClick={() => run()}>
-                登出
+      ) : !account ? (
+        <>
+          <div className="my-auto grid justify-items-center gap-3 text-center">
+            <div className="flex size-16 items-center justify-center rounded-2xl bg-foreground text-background">
+              <Icon name="layers" className="size-8" />
+            </div>
+            <h1 className="text-2xl font-semibold tracking-tight">歡迎使用工作區</h1>
+            <p className="text-sm text-muted-foreground">
+              整合個人、組織、團隊、企業與儲存庫的工作平台
+            </p>
+          </div>
+          <section aria-label="登入帳號" className="grid gap-2.5">
+            {availableProviders.map((p, index) => (
+              <Button
+                type="button"
+                variant={index === 0 ? 'default' : 'outline'}
+                className="h-12 w-full rounded-xl font-medium"
+                key={p}
+                disabled={busy}
+                onClick={() => run(p)}
+              >
+                {labels[p]} 登入
               </Button>
-            )}
+            ))}
             {message && (
-              <p role="status" className="break-all text-amber-300">
+              <p role="status" className="pt-1 text-center text-xs break-all text-destructive">
                 {message}
               </p>
             )}
           </section>
+        </>
+      ) : (
+        security && (
+          <Card>
+            <CardHeader>
+              <CardTitle>我的登入方式</CardTitle>
+              <CardDescription>
+                已綁定 {account.providers.map((p) => labels[p]).join('、')}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-2.5">
+              {availableProviders.map((p) => (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 w-full"
+                  key={p}
+                  disabled={busy}
+                  onClick={() => run(p)}
+                >
+                  綁定 {labels[p]}
+                </Button>
+              ))}
+              <Button
+                variant="destructive"
+                type="button"
+                className="h-11 w-full"
+                disabled={busy}
+                onClick={() => run()}
+              >
+                登出
+              </Button>
+              {message && (
+                <p role="status" className="text-xs break-all text-destructive">
+                  {message}
+                </p>
+              )}
+            </CardContent>
+          </Card>
         )
       )}
     </div>

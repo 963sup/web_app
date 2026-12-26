@@ -1,0 +1,77 @@
+import {
+  ArrowLeft,
+  Bell,
+  BookMarked,
+  Building2,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  FolderKanban,
+  Globe,
+  Home,
+  Layers,
+  Plus,
+  Settings,
+  User,
+  Users,
+} from 'lucide-react'
+import { cn } from './utils'
+
+const icons = {
+  'arrow-left': ArrowLeft,
+  bell: Bell,
+  book: BookMarked,
+  building: Building2,
+  check: Check,
+  'chevron-down': ChevronDown,
+  'chevron-right': ChevronRight,
+  folder: FolderKanban,
+  globe: Globe,
+  home: Home,
+  layers: Layers,
+  plus: Plus,
+  settings: Settings,
+  user: User,
+  users: Users,
+} as const
+
+export type IconName = keyof typeof icons
+
+const tones = {
+  amber: 'bg-amber-500/90 text-white dark:bg-amber-500',
+  blue: 'bg-blue-500/90 text-white dark:bg-blue-500',
+  emerald: 'bg-emerald-500/90 text-white dark:bg-emerald-500',
+  violet: 'bg-violet-500/90 text-white dark:bg-violet-500',
+  zinc: 'bg-zinc-700 text-white dark:bg-zinc-600',
+} as const
+
+export type IconTone = keyof typeof tones
+
+export function Icon({ name, className }: { name: IconName; className?: string }) {
+  const Glyph = icons[name]
+  return <Glyph aria-hidden="true" className={cn('size-4 shrink-0', className)} />
+}
+
+export function IconTile({
+  name,
+  tone,
+  className,
+}: {
+  name: IconName
+  tone: IconTone
+  className?: string
+}) {
+  const Glyph = icons[name]
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'inline-flex size-8 shrink-0 items-center justify-center rounded-lg',
+        tones[tone],
+        className,
+      )}
+    >
+      <Glyph className="size-4" />
+    </span>
+  )
+}
