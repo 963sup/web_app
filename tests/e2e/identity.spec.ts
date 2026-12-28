@@ -51,30 +51,44 @@ test('child maintainer sees direct controls only on the child', async ({ page })
     const { action, operation } = route.request().postDataJSON()
     if (action === 'current')
       return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
-    if (operation.op === 'mine')
-      return route.fulfill({ json: [{ org: 'studio', role: 'member', userId: 'demo' }] })
-    if (operation.action === 'candidates')
-      return route.fulfill({ json: [{ userId: 'candidate', label: '@candidate' }] })
-    if (operation.action === 'list')
+    if (operation?.op === 'owner' && operation.owner === 'studio')
       return route.fulfill({
-        json: [
-          { team: 'design', parent: '', role: 'inherited', owner: false },
-          { team: 'mobile', parent: 'design', role: 'maintainer', owner: false },
-        ],
+        json: {
+          kind: 'organization',
+          org: 'studio',
+          name: 'Studio',
+          role: 'member',
+          canAdmin: false,
+          repos: [],
+          projects: [],
+          teams: [
+            { team: 'design', parent: '', role: 'inherited', owner: false },
+            { team: 'mobile', parent: 'design', role: 'maintainer', owner: false },
+          ],
+        },
+      })
+    if (operation?.op === 'team' && operation.action === 'view')
+      return route.fulfill({
+        json:
+          operation.team === 'mobile'
+            ? {
+                isOwner: false,
+                canManage: true,
+                candidates: [{ userId: 'candidate', label: '@candidate' }],
+                roster: [],
+              }
+            : { isOwner: false, canManage: false, candidates: [], roster: [] },
       })
     return route.fulfill({ json: [] })
   })
-  await page.goto('/')
-  await page.getByRole('button', { name: /^組織/ }).click()
-  const button = (name: string) => page.getByRole('button', { name })
-  await button('studio · member').click()
-  await button('組織團隊').click()
-  await button('design · 繼承成員').click()
-  await expect(page.getByText('design · 直接成員')).toBeVisible()
-  await expect(button('加入團隊')).toHaveCount(0)
-  await button('design → mobile').click()
-  await expect(button('加入團隊')).toBeVisible()
+  await page.goto('/studio')
+  await page.getByRole('tab', { name: '團隊' }).click()
+  await page.getByRole('link', { name: /design · inherited/ }).click()
+  await expect(page.getByRole('heading', { name: 'studio / design' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '加入團隊' })).toHaveCount(0)
+  await page.goto('/orgs/studio/teams/mobile')
+  await expect(page.getByRole('button', { name: '加入團隊' })).toBeVisible()
   await page.getByLabel('選擇成員').selectOption('candidate')
-  await expect(button('加入團隊')).toBeEnabled()
-  await expect(button('刪除空團隊')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '加入團隊' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: '刪除空團隊' })).toHaveCount(0)
 })

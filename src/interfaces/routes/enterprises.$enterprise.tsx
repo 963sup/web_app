@@ -1,6 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { EnterpriseDetail } from '../../modules/enterprise/presentation/enterprise-detail.components'
-import type { EnterpriseDetailView } from '../../modules/enterprise/presentation/enterprise-detail.components'
+import type {
+  EnterpriseDetailView,
+  EnterpriseRosterMember,
+  EnterpriseTeamCandidate,
+} from '../../modules/enterprise/presentation/enterprise-detail.components'
 import { callWorkspace } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useWorkspace } from './-workspace'
@@ -9,14 +13,39 @@ export const Route = createFileRoute('/enterprises/$enterprise')({ component: En
 
 function EnterprisePage() {
   const { enterprise } = Route.useParams()
-  const { data, loading, error } = useWorkspace<EnterpriseDetailView>(
+  const { data, loading, error, reload } = useWorkspace<EnterpriseDetailView>(
     'enterprise:' + enterprise,
     () => callWorkspace<EnterpriseDetailView>({ op: 'enterprise', enterprise, action: 'details' }),
   )
 
   return (
     <PageLayout crumbs={[{ label: '企業' }, { label: enterprise }]} loading={loading} error={error}>
-      {data && <EnterpriseDetail data={data} />}
+      {data && (
+        <EnterpriseDetail
+          data={data}
+          onMutate={async (payload) => {
+            await callWorkspace({ op: 'enterprise', enterprise, ...payload })
+            reload()
+          }}
+          onLoadRoster={(team) =>
+            callWorkspace<Array<EnterpriseRosterMember>>({
+              op: 'enterprise',
+              enterprise,
+              action: 'roster',
+              team,
+            })
+          }
+          onLoadCandidates={(team, org) =>
+            callWorkspace<Array<EnterpriseTeamCandidate>>({
+              op: 'enterprise',
+              enterprise,
+              action: 'teamCandidates',
+              team,
+              org,
+            })
+          }
+        />
+      )}
     </PageLayout>
   )
 }

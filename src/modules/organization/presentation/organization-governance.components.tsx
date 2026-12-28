@@ -2,7 +2,6 @@ import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { Teams } from './organization-teams.components'
 
 export type GovernancePost = (operation: Record<string, string | number>) => Promise<any>
 
@@ -183,8 +182,6 @@ export function OrganizationGovernancePanel({
             <Button type="submit">建立組織</Button>
           </form>
         )}
-
-        {selected && <Teams key={org} org={org} owner={owner} post={post} />}
 
         {selected && owner && (
           <form

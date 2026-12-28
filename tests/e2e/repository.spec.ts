@@ -1,74 +1,117 @@
 import { expect, test } from '@playwright/test'
 
 test('outside collaborator opens a direct share with read-only controls', async ({ page }) => {
-  const entry = { owner: 'organization:studio', name: 'roadmap', permission: 'read' }
   await page.route('**/api/identity', async (route) => {
     const { action, operation } = route.request().postDataJSON()
     if (action === 'current')
       return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
-    if (operation.action === 'shared') return route.fulfill({ json: [entry] })
-    if (
-      operation.action === 'view' &&
-      operation.ownerId === 'studio' &&
-      operation.kind === 'organization' &&
-      operation.name === 'roadmap'
-    )
+    if (operation?.op === 'home')
       return route.fulfill({
-        json: { ...entry, description: 'Milestones', relationship: 'outside' },
+        json: {
+          userId: 'demo',
+          handle: 'demo',
+          organizations: [],
+          personalRepos: [],
+          sharedRepos: [{ owner: 'studio', name: 'roadmap', permission: 'read' }],
+          personalProjects: [],
+          enterprises: [],
+        },
+      })
+    if (operation?.op === 'repo' && operation.owner === 'studio' && operation.repo === 'roadmap')
+      return route.fulfill({
+        json: {
+          ownerHandle: 'studio',
+          ownerKind: 'organization',
+          name: 'roadmap',
+          description: 'Milestones',
+          permission: 'read',
+          visibility: 'private',
+          affiliated: false,
+          grantChoices: { teams: [], enterpriseTeams: [] },
+          grants: [],
+          canWrite: false,
+          canAdmin: false,
+        },
       })
     return route.fulfill({ json: [] })
   })
   await page.goto('/')
   await page.getByRole('button', { name: /^儲存庫/ }).click()
-  await page.getByRole('button', { name: '直接分享給我' }).click()
-  await page.getByRole('button', { name: /studio.*roadmap/ }).click()
-  await expect(page.getByText('外部協作者 · 讀取')).toBeVisible()
+  await page.getByRole('link', { name: /studio\/roadmap/ }).click()
+  await expect(page.getByText('權限：read · 可見度：private')).toBeVisible()
   await expect(page.getByText('Milestones')).toBeVisible()
-  await expect(page.getByRole('button', { name: '儲存說明' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '新增或更新授權' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '儲存' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '協作權限授權' })).toHaveCount(0)
 })
 
 test('enterprise member reads across organizations without admin controls', async ({ page }) => {
-  const record = {
-    owner: 'organization:studio',
-    name: 'brief',
-    permission: 'read',
-    relationship: 'internal',
-    visibility: 'internal',
-    description: 'Quarterly brief',
-  }
   await page.route('**/api/identity', async (route) => {
     const { action, operation } = route.request().postDataJSON()
     if (action === 'current')
       return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
-    if (operation.op === 'enterprise' && operation.action === 'affiliationCandidates')
-      return route.fulfill({ json: [] })
-    if (operation.op === 'enterprise')
+    if (operation?.op === 'home')
       return route.fulfill({
-        json:
-          operation.action === 'mine'
-            ? ['acme']
-            : {
-                name: 'Acme',
-                admin: false,
-                teams: [],
-                links: [{ org: 'studio', active: true, id: null }],
-              },
+        json: {
+          userId: 'demo',
+          handle: 'demo',
+          organizations: [],
+          personalRepos: [],
+          sharedRepos: [],
+          personalProjects: [],
+          enterprises: ['acme'],
+        },
       })
-    if (operation.op === 'repository' && operation.ownerId === 'studio')
-      return route.fulfill({ json: operation.action === 'list' ? [record] : record })
+    if (operation?.op === 'enterprise' && operation.action === 'details')
+      return route.fulfill({
+        json: {
+          name: 'Acme',
+          admin: false,
+          teams: [],
+          links: [{ org: 'studio', active: true, id: null }],
+        },
+      })
+    if (operation?.op === 'owner' && operation.owner === 'studio')
+      return route.fulfill({
+        json: {
+          kind: 'organization',
+          org: 'studio',
+          name: 'Studio',
+          role: 'member',
+          canAdmin: false,
+          repos: [{ name: 'brief', permission: 'read' }],
+          teams: [],
+          projects: [],
+        },
+      })
+    if (operation?.op === 'repo' && operation.owner === 'studio' && operation.repo === 'brief')
+      return route.fulfill({
+        json: {
+          ownerHandle: 'studio',
+          ownerKind: 'organization',
+          name: 'brief',
+          description: 'Quarterly brief',
+          permission: 'read',
+          visibility: 'internal',
+          affiliated: true,
+          grantChoices: { teams: [], enterpriseTeams: [] },
+          grants: [],
+          canWrite: false,
+          canAdmin: false,
+        },
+      })
     return route.fulfill({ json: [] })
   })
-  const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   await page.goto('/')
   await page.getByRole('button', { name: /^企業/ }).click()
-  await click('我的企業')
-  await click('acme')
-  await click('studio')
-  await click('studio 的儲存庫')
-  await click('studio / brief · 讀取')
+  await page.getByRole('link', { name: /\/enterprises\/acme/ }).click()
+  await expect(page.getByRole('heading', { name: 'Acme' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /解除歸屬|建立企業團隊/ })).toHaveCount(0)
+  await page
+    .getByRole('link', { name: /\/studio/ })
+    .first()
+    .click()
+  await page.getByRole('tab', { name: '儲存庫與專案' }).click()
+  await page.getByRole('link', { name: /brief/ }).click()
   await expect(page.getByText('Quarterly brief')).toBeVisible()
-  await expect(
-    page.getByRole('button', { name: /解除歸屬|儲存說明|改為私人|建立企業團隊/ }),
-  ).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /儲存|切換為/ })).toHaveCount(0)
 })

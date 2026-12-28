@@ -51,9 +51,22 @@ export function OrganizationTeamDetail({
 
   return (
     <>
-      <h1 className="text-2xl font-bold">
-        {org} / {team}
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">
+          {org} / {team}
+        </h1>
+        {data?.isOwner && !data.roster.length && (
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            disabled={busy}
+            onClick={() => void act('delete', '')}
+          >
+            刪除空團隊
+          </Button>
+        )}
+      </div>
       {note && <p className="text-sm text-amber-300">{note}</p>}
       {data?.canManage && (
         <form
