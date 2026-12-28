@@ -313,7 +313,7 @@ export function ProjectBoard({
       {data.canWrite && (
         <details className="rounded-xl border border-border bg-card/60 p-3 text-xs">
           <summary className="cursor-pointer font-medium text-foreground">
-            自訂欄位與週期 ({data.fields.length})
+            自訂欄位 ({data.fields.length})
           </summary>
           <div className="mt-3 grid gap-3">
             <form

@@ -2,7 +2,6 @@ import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { Label } from '@/interfaces/shadcn/label'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
-import { Separator } from '@/interfaces/shadcn/separator'
 import {
   Table,
   TableBody,
@@ -80,89 +79,100 @@ type WorkforceView = {
   }>
 }
 type Field = readonly [name: string, label: string, type?: string]
-type ActionGroup = 'attendance' | 'salaryBand' | 'compensation' | 'settlement'
+type WorkforceSection = 'attendance' | 'salaryBand' | 'compensation' | 'settlement'
 
-const actions: Record<string, { label: string; group: ActionGroup; fields: ReadonlyArray<Field> }> =
-  {
-    clockIn: { label: '上班打卡', group: 'attendance', fields: [['repositoryName', '場域名稱']] },
-    transferAttendance: {
-      label: '切換場域',
-      group: 'attendance',
-      fields: [['repositoryName', '場域名稱']],
-    },
-    clockOut: { label: '下班打卡', group: 'attendance', fields: [] },
-    createGrade: {
-      label: '建立職級',
-      group: 'salaryBand',
-      fields: [
-        ['code', '職級代碼'],
-        ['name', '名稱'],
-        ['rank', '排序', 'number'],
-      ],
-    },
-    proposeSalaryBand: {
-      label: '申請薪資帶',
-      group: 'salaryBand',
-      fields: [
-        ['jobGradeId', '職級'],
-        ['minimum', '每小時下限', 'number'],
-        ['midpoint', '每小時中點', 'number'],
-        ['maximum', '每小時上限', 'number'],
-      ],
-    },
-    decideSalaryBand: {
-      label: '審核薪資帶',
-      group: 'salaryBand',
-      fields: [
-        ['id', '待審批申請'],
-        ['reason', '理由'],
-      ],
-    },
-    proposeCompensation: {
-      label: '申請個人薪酬',
-      group: 'compensation',
-      fields: [
-        ['accountId', '成員'],
-        ['jobGradeId', '職級'],
-        ['rate', '每小時 Contribution', 'number'],
-        ['effectiveFrom', '生效時間', 'datetime-local'],
-      ],
-    },
-    decideCompensation: {
-      label: '審核個人薪酬',
-      group: 'compensation',
-      fields: [
-        ['id', '待審批申請'],
-        ['reason', '理由'],
-      ],
-    },
-    proposeSettlement: {
-      label: '建立結算',
-      group: 'settlement',
-      fields: [['attendanceId', '出勤紀錄']],
-    },
-    decideSettlement: {
-      label: '審核結算',
-      group: 'settlement',
-      fields: [
-        ['attendanceId', '出勤紀錄'],
-        ['reason', '理由'],
-      ],
-    },
-    paySettlement: {
-      label: '支付結算',
-      group: 'settlement',
-      fields: [['attendanceId', '出勤紀錄']],
-    },
-  }
+const sectionTitles: Record<WorkforceSection, string> = {
+  attendance: '出勤打卡',
+  salaryBand: '薪資帶',
+  compensation: '個人薪酬',
+  settlement: '出勤結算',
+}
+
+const actions: Record<
+  string,
+  { label: string; group: WorkforceSection; fields: ReadonlyArray<Field> }
+> = {
+  clockIn: { label: '上班打卡', group: 'attendance', fields: [['repositoryName', '場域名稱']] },
+  transferAttendance: {
+    label: '切換場域',
+    group: 'attendance',
+    fields: [['repositoryName', '場域名稱']],
+  },
+  clockOut: { label: '下班打卡', group: 'attendance', fields: [] },
+  createGrade: {
+    label: '建立職級',
+    group: 'salaryBand',
+    fields: [
+      ['code', '職級代碼'],
+      ['name', '名稱'],
+      ['rank', '排序', 'number'],
+    ],
+  },
+  proposeSalaryBand: {
+    label: '申請薪資帶',
+    group: 'salaryBand',
+    fields: [
+      ['jobGradeId', '職級'],
+      ['minimum', '每小時下限', 'number'],
+      ['midpoint', '每小時中點', 'number'],
+      ['maximum', '每小時上限', 'number'],
+    ],
+  },
+  decideSalaryBand: {
+    label: '審核薪資帶',
+    group: 'salaryBand',
+    fields: [
+      ['id', '待審批申請'],
+      ['reason', '理由'],
+    ],
+  },
+  proposeCompensation: {
+    label: '申請個人薪酬',
+    group: 'compensation',
+    fields: [
+      ['accountId', '成員'],
+      ['jobGradeId', '職級'],
+      ['rate', '每小時費率（Contribution）', 'number'],
+      ['effectiveFrom', '生效時間', 'datetime-local'],
+    ],
+  },
+  decideCompensation: {
+    label: '審核個人薪酬',
+    group: 'compensation',
+    fields: [
+      ['id', '待審批申請'],
+      ['reason', '理由'],
+    ],
+  },
+  proposeSettlement: {
+    label: '建立結算',
+    group: 'settlement',
+    fields: [['attendanceId', '出勤紀錄']],
+  },
+  decideSettlement: {
+    label: '審核結算',
+    group: 'settlement',
+    fields: [
+      ['attendanceId', '出勤紀錄'],
+      ['reason', '理由'],
+    ],
+  },
+  paySettlement: {
+    label: '支付結算',
+    group: 'settlement',
+    fields: [['attendanceId', '出勤紀錄']],
+  },
+}
 
 export function OperationsWorkforce({
   organizationId,
+  section,
   canAdmin,
   repositories,
   post,
 }: {
   organizationId: string
+  section: WorkforceSection
   canAdmin: boolean
   repositories: ReadonlyArray<{ name: string; permission: string }>
   post: Post
@@ -170,6 +180,7 @@ export function OperationsWorkforce({
   const [policyRepo, setPolicyRepo] = useState('')
   const [policy, setPolicy] = useState<LocationPolicy | null>(null)
   const [action, setAction] = useState('')
+  const [selectedGradeId, setSelectedGradeId] = useState('')
   const [view, setView] = useState<WorkforceView | null>(null)
   const [viewError, setViewError] = useState(false)
   const [refresh, setRefresh] = useState(0)
@@ -198,14 +209,16 @@ export function OperationsWorkforce({
   const error = outcome.kind === 'error' ? outcome.message : ''
 
   const bands = view?.bands ?? []
-  const available = Object.entries(actions).filter(([key]) => {
+  const grades = view?.grades ?? []
+  const available = Object.entries(actions).filter(([key, config]) => {
+    if (config.group !== section) return false
     if (key === 'clockIn') return !!view && !view.attendance
     if (key === 'clockOut') return !!view?.attendance
     if (key === 'transferAttendance') return view?.attendance?.organizationId === organizationId
     return canAdmin
   })
   const selected = available.find(([key]) => key === action)
-  const gradeName = (id: string) => view?.grades.find((grade) => grade.id === id)?.name ?? '職級'
+  const gradeName = (id: string) => grades.find((grade) => grade.id === id)?.name ?? '職級'
   const requests =
     action === 'decideSalaryBand'
       ? (view?.salaryRequests ?? []).map((r) => ({
@@ -242,6 +255,10 @@ export function OperationsWorkforce({
             label: row.label + ' · ' + row.amount + ' Contribution',
           }))
   const writable = repositories.filter((repo) => ['write', 'admin'].includes(repo.permission))
+  const effectiveGradeId = selectedGradeId || (grades.length === 1 ? grades[0].id : '')
+  const activeBandForGrade = effectiveGradeId
+    ? bands.find((item) => item.jobGradeId === effectiveGradeId)
+    : undefined
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -258,6 +275,15 @@ export function OperationsWorkforce({
           : type === 'datetime-local'
             ? new Date(value).getTime()
             : value
+    }
+    if (key === 'proposeSalaryBand') {
+      const min = Number(operation.minimum)
+      const mid = Number(operation.midpoint)
+      const max = Number(operation.maximum)
+      if (min > mid || mid > max) {
+        setOutcome({ kind: 'error', message: '薪資帶須符合「下限 ≤ 中點 ≤ 上限」。' })
+        return
+      }
     }
     if (key.startsWith('decide')) operation.status = form.get('status')
     setOutcome({ kind: 'busy' })
@@ -286,47 +312,33 @@ export function OperationsWorkforce({
       await post(operation)
       setOutcome({ kind: 'success', message: config.label + '完成' })
       setAction('')
+      setSelectedGradeId('')
       setRefresh((n) => n + 1)
     } catch {
       setOutcome({ kind: 'error', message: '操作失敗，請確認資料、權限及目前狀態。' })
     }
   }
 
-  function renderButtons(group: ActionGroup, ariaLabel?: string) {
-    const items = available.filter(([, config]) => config.group === group)
-    if (!items.length) return null
-    return (
-      <div className="flex flex-wrap gap-2" aria-label={ariaLabel}>
-        {items.map(([key, config]) => (
-          <Button
-            key={key}
-            type="button"
-            variant={action === key ? 'default' : 'outline'}
-            aria-pressed={action === key}
-            disabled={busy}
-            className="h-10 shrink-0 px-4 whitespace-nowrap"
-            onClick={() => {
-              setAction((prev) => (prev === key ? '' : key))
-              setOutcome({ kind: 'idle' })
-            }}
-          >
-            {config.label}
-          </Button>
-        ))}
-      </div>
-    )
-  }
-
-  function renderForm(group: ActionGroup) {
-    if (!selected || selected[1].group !== group) return null
+  function renderForm() {
+    if (!selected) return null
     const [key, config] = selected
     const fieldNames = new Set(config.fields.map(([name]) => name))
     const missingChoices =
       (fieldNames.has('attendanceId') && !attendanceChoices.length) ||
       (fieldNames.has('accountId') && !view?.members.length) ||
       (fieldNames.has('id') && !requests.length) ||
-      (fieldNames.has('jobGradeId') && !view?.grades.length) ||
+      (fieldNames.has('jobGradeId') && !grades.length) ||
       (fieldNames.has('repositoryName') && !writable.length)
+
+    const emptyHint =
+      fieldNames.has('repositoryName') && !writable.length
+        ? '尚未有可寫入的組織儲存庫作為工作場域，請先於「儲存庫」建立或取得寫入權限。'
+        : fieldNames.has('jobGradeId') && !grades.length
+          ? '尚未建立任何職級，請先點擊「建立職級」。'
+          : fieldNames.has('id') && !requests.length
+            ? '目前無可審核項目（提案人不可審核自己的申請，須由另一位組織擁有者審核）。'
+            : '目前沒有可選擇的資料或待審批項目。'
+
     return (
       <form
         key={key}
@@ -346,6 +358,20 @@ export function OperationsWorkforce({
             取消
           </Button>
         </div>
+
+        {key === 'proposeSalaryBand' && (
+          <p className="text-xs text-muted-foreground">
+            數值規則：下限 ≤ 中點 ≤ 上限；送出後須由另一位組織擁有者審核才會生效。
+          </p>
+        )}
+
+        {key === 'proposeCompensation' && effectiveGradeId && (
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {activeBandForGrade
+              ? `此職級生效薪資帶：${activeBandForGrade.minimum} – ${activeBandForGrade.maximum}（中點 ${activeBandForGrade.midpoint}）`
+              : '此職級尚未有核准生效的薪資帶，請先至「薪資帶」完成審核。'}
+          </p>
+        )}
 
         <div className="grid gap-3 sm:grid-cols-2">
           {config.fields.map(([name, label, type]) => (
@@ -370,12 +396,13 @@ export function OperationsWorkforce({
                 <NativeSelect
                   name={name}
                   required
-                  disabled={busy || !view?.grades.length}
-                  defaultValue={view?.grades.length === 1 ? view.grades[0].id : ''}
+                  disabled={busy || !grades.length}
+                  value={effectiveGradeId}
+                  onChange={(event) => setSelectedGradeId(event.target.value)}
                   className="w-full"
                 >
                   <NativeSelectOption value="">選擇職級</NativeSelectOption>
-                  {view?.grades.map((grade) => (
+                  {grades.map((grade) => (
                     <NativeSelectOption key={grade.id} value={grade.id}>
                       {grade.code} · {grade.name}
                     </NativeSelectOption>
@@ -456,9 +483,7 @@ export function OperationsWorkforce({
           )}
         </div>
 
-        {missingChoices && (
-          <p className="text-xs text-muted-foreground">目前沒有可選擇的資料或待審批項目。</p>
-        )}
+        {missingChoices && <p className="text-xs text-muted-foreground">{emptyHint}</p>}
 
         <div>
           <Button
@@ -474,17 +499,23 @@ export function OperationsWorkforce({
   }
 
   return (
-    <section className="grid gap-6 rounded-xl border border-border bg-card p-4 sm:p-6">
+    <section className="grid gap-5 rounded-xl border border-border bg-card p-4 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold tracking-tight">人力與薪酬</h2>
+        <h2 className="text-base font-semibold tracking-tight">{sectionTitles[section]}</h2>
         <p role="status" className="text-xs text-muted-foreground tabular-nums">
           {viewError
-            ? '無法取得出勤狀態'
+            ? '無法載入資料'
             : !view
-              ? '載入出勤狀態…'
-              : view.attendance
-                ? '上班中 · ' + new Date(view.attendance.clockInAt).toLocaleString('zh-TW')
-                : '尚未上班'}
+              ? '載入中…'
+              : section === 'attendance'
+                ? view.attendance
+                  ? '上班中 · ' + new Date(view.attendance.clockInAt).toLocaleString('zh-TW')
+                  : '尚未上班'
+                : section === 'salaryBand'
+                  ? `職級 ${grades.length} · 生效 ${bands.length} · 待審 ${view.salaryRequests.length}`
+                  : section === 'compensation'
+                    ? `待審 ${view.compensationRequests.length}`
+                    : `待建立 ${view.completedAttendances.length} · 待審 ${view.settlementRows.filter((row) => row.canDecide).length} · 待付 ${view.settlementRows.filter((row) => row.canPay).length}`}
         </p>
       </div>
 
@@ -505,260 +536,238 @@ export function OperationsWorkforce({
         </p>
       )}
 
-      <div className="grid gap-3">
-        {viewError && (
-          <div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setRefresh((n) => n + 1)}
-            >
-              重新載入
-            </Button>
-          </div>
-        )}
-        {renderButtons('attendance', '出勤操作')}
-        {renderForm('attendance')}
+      {viewError && (
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setRefresh((n) => n + 1)}
+          >
+            重新載入
+          </Button>
+        </div>
+      )}
 
-        {canAdmin && (
-          <details className="text-sm">
-            <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
-              工作場域定位政策
-            </summary>
-            <div className="mt-3 grid gap-3 rounded-lg border border-border bg-muted/20 p-4">
-              <NativeSelect
-                aria-label="設定場域"
-                value={policyRepo}
-                disabled={busy}
-                className="w-full"
-                onChange={async (event) => {
-                  const repositoryName = event.target.value
-                  setPolicyRepo(repositoryName)
-                  setPolicy(null)
-                  if (!repositoryName) return
-                  setOutcome({ kind: 'busy' })
-                  try {
-                    setPolicy(
-                      (await post({
-                        action: 'locationPolicy',
-                        organizationId,
-                        repositoryName,
-                      })) as LocationPolicy,
-                    )
-                    setOutcome({ kind: 'idle' })
-                  } catch {
-                    setOutcome({ kind: 'error', message: '無法載入定位政策' })
+      {section === 'salaryBand' && (
+        <>
+          <p className="text-xs text-muted-foreground">
+            流程：① 建立職級 → ② 申請薪資帶（下限 ≤ 中點 ≤ 上限）→ ③ 由另一位組織擁有者審核生效。
+          </p>
+          {grades.length > 0 && (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>代碼</TableHead>
+                  <TableHead>職級</TableHead>
+                  <TableHead className="text-right">下限</TableHead>
+                  <TableHead className="text-right">中點</TableHead>
+                  <TableHead className="text-right">上限</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {grades.map((grade) => {
+                  const band = bands.find((item) => item.jobGradeId === grade.id)
+                  return (
+                    <TableRow key={grade.id}>
+                      <TableCell className="font-mono text-xs">{grade.code}</TableCell>
+                      <TableCell className="font-medium">{grade.name}</TableCell>
+                      {band ? (
+                        <>
+                          <TableCell className="text-right font-mono tabular-nums">
+                            {band.minimum}
+                          </TableCell>
+                          <TableCell className="text-right font-mono tabular-nums">
+                            {band.midpoint}
+                          </TableCell>
+                          <TableCell className="text-right font-mono tabular-nums">
+                            {band.maximum}
+                          </TableCell>
+                        </>
+                      ) : (
+                        <TableCell colSpan={3} className="text-right text-xs text-muted-foreground">
+                          未核准
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </>
+      )}
+
+      {available.length > 0 && (
+        <div
+          className="flex flex-wrap gap-2"
+          aria-label={section === 'attendance' ? '出勤操作' : undefined}
+        >
+          {available.map(([key, config]) => (
+            <Button
+              key={key}
+              type="button"
+              variant={action === key ? 'default' : 'outline'}
+              aria-pressed={action === key}
+              disabled={busy}
+              className="h-10 shrink-0 px-4 whitespace-nowrap"
+              onClick={() => {
+                setAction((prev) => (prev === key ? '' : key))
+                setSelectedGradeId('')
+                setOutcome({ kind: 'idle' })
+              }}
+            >
+              {config.label}
+            </Button>
+          ))}
+        </div>
+      )}
+
+      {renderForm()}
+
+      {section === 'attendance' && canAdmin && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
+            工作場域定位政策
+          </summary>
+          <div className="mt-3 grid gap-3 rounded-lg border border-border bg-muted/20 p-4">
+            <NativeSelect
+              aria-label="設定場域"
+              value={policyRepo}
+              disabled={busy}
+              className="w-full"
+              onChange={async (event) => {
+                const repositoryName = event.target.value
+                setPolicyRepo(repositoryName)
+                setPolicy(null)
+                if (!repositoryName) return
+                setOutcome({ kind: 'busy' })
+                try {
+                  setPolicy(
+                    (await post({
+                      action: 'locationPolicy',
+                      organizationId,
+                      repositoryName,
+                    })) as LocationPolicy,
+                  )
+                  setOutcome({ kind: 'idle' })
+                } catch {
+                  setOutcome({ kind: 'error', message: '無法載入定位政策' })
+                }
+              }}
+            >
+              <NativeSelectOption value="">選擇場域</NativeSelectOption>
+              {writable.map((repo) => (
+                <NativeSelectOption key={repo.name} value={repo.name}>
+                  {repo.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+            {policy && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <NativeSelect
+                  aria-label="定位政策"
+                  value={policy.mode}
+                  disabled={busy}
+                  className="w-full"
+                  onChange={(event) =>
+                    setPolicy({ ...policy, mode: event.target.value as LocationPolicy['mode'] })
                   }
-                }}
-              >
-                <NativeSelectOption value="">選擇場域</NativeSelectOption>
-                {writable.map((repo) => (
-                  <NativeSelectOption key={repo.name} value={repo.name}>
-                    {repo.name}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-              {policy && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <NativeSelect
-                    aria-label="定位政策"
-                    value={policy.mode}
-                    disabled={busy}
-                    className="w-full"
-                    onChange={(event) =>
-                      setPolicy({ ...policy, mode: event.target.value as LocationPolicy['mode'] })
-                    }
-                  >
-                    <NativeSelectOption value="unrestricted">遠端／不要求定位</NativeSelectOption>
-                    <NativeSelectOption value="location_required">要求定位</NativeSelectOption>
-                    <NativeSelectOption value="geofence_required">地理圍欄</NativeSelectOption>
-                  </NativeSelect>
-                  {policy.mode !== 'unrestricted' && (
+                >
+                  <NativeSelectOption value="unrestricted">遠端／不要求定位</NativeSelectOption>
+                  <NativeSelectOption value="location_required">要求定位</NativeSelectOption>
+                  <NativeSelectOption value="geofence_required">地理圍欄</NativeSelectOption>
+                </NativeSelect>
+                {policy.mode !== 'unrestricted' && (
+                  <Label className="grid gap-1.5">
+                    <span>最大定位誤差（公尺）</span>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={10000}
+                      className="tabular-nums"
+                      value={policy.maxAccuracy}
+                      onChange={(event) =>
+                        setPolicy({ ...policy, maxAccuracy: Number(event.target.value) })
+                      }
+                    />
+                  </Label>
+                )}
+                {policy.mode === 'geofence_required' && (
+                  <>
+                    <div className="grid gap-1.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={async () => {
+                          setOutcome({ kind: 'busy' })
+                          try {
+                            const location = await captureLocation()
+                            setPolicy({
+                              ...policy,
+                              latitude: location.latitude,
+                              longitude: location.longitude,
+                              radius: policy.radius ?? 150,
+                            })
+                            setOutcome({ kind: 'idle' })
+                          } catch {
+                            setOutcome({ kind: 'error', message: '無法取得場域定位' })
+                          }
+                        }}
+                      >
+                        使用目前位置設定場域中心
+                      </Button>
+                      <p className="text-xs text-muted-foreground">
+                        {policy.latitude === undefined ? '尚未設定中心' : '已設定場域中心'}
+                      </p>
+                    </div>
                     <Label className="grid gap-1.5">
-                      <span>最大定位誤差（公尺）</span>
+                      <span>圍欄半徑（公尺）</span>
                       <Input
                         type="number"
                         min={1}
-                        max={10000}
+                        max={100000}
                         className="tabular-nums"
-                        value={policy.maxAccuracy}
+                        value={policy.radius ?? 150}
                         onChange={(event) =>
-                          setPolicy({ ...policy, maxAccuracy: Number(event.target.value) })
+                          setPolicy({ ...policy, radius: Number(event.target.value) })
                         }
                       />
                     </Label>
-                  )}
-                  {policy.mode === 'geofence_required' && (
-                    <>
-                      <div className="grid gap-1.5">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={async () => {
-                            setOutcome({ kind: 'busy' })
-                            try {
-                              const location = await captureLocation()
-                              setPolicy({
-                                ...policy,
-                                latitude: location.latitude,
-                                longitude: location.longitude,
-                                radius: policy.radius ?? 150,
-                              })
-                              setOutcome({ kind: 'idle' })
-                            } catch {
-                              setOutcome({ kind: 'error', message: '無法取得場域定位' })
-                            }
-                          }}
-                        >
-                          使用目前位置設定場域中心
-                        </Button>
-                        <p className="text-xs text-muted-foreground">
-                          {policy.latitude === undefined ? '尚未設定中心' : '已設定場域中心'}
-                        </p>
-                      </div>
-                      <Label className="grid gap-1.5">
-                        <span>圍欄半徑（公尺）</span>
-                        <Input
-                          type="number"
-                          min={1}
-                          max={100000}
-                          className="tabular-nums"
-                          value={policy.radius ?? 150}
-                          onChange={(event) =>
-                            setPolicy({ ...policy, radius: Number(event.target.value) })
-                          }
-                        />
-                      </Label>
-                    </>
-                  )}
-                  <div className="sm:col-span-2">
-                    <Button
-                      type="button"
-                      disabled={
-                        busy ||
-                        (policy.mode === 'geofence_required' && policy.latitude === undefined)
+                  </>
+                )}
+                <div className="sm:col-span-2">
+                  <Button
+                    type="button"
+                    disabled={
+                      busy || (policy.mode === 'geofence_required' && policy.latitude === undefined)
+                    }
+                    onClick={async () => {
+                      setOutcome({ kind: 'busy' })
+                      try {
+                        setPolicy(
+                          (await post({
+                            action: 'configureLocationPolicy',
+                            organizationId,
+                            repositoryName: policyRepo,
+                            policy,
+                          })) as LocationPolicy,
+                        )
+                        setOutcome({ kind: 'success', message: '定位政策已儲存' })
+                        setRefresh((n) => n + 1)
+                      } catch {
+                        setOutcome({ kind: 'error', message: '定位政策儲存失敗' })
                       }
-                      onClick={async () => {
-                        setOutcome({ kind: 'busy' })
-                        try {
-                          setPolicy(
-                            (await post({
-                              action: 'configureLocationPolicy',
-                              organizationId,
-                              repositoryName: policyRepo,
-                              policy,
-                            })) as LocationPolicy,
-                          )
-                          setOutcome({ kind: 'success', message: '定位政策已儲存' })
-                          setRefresh((n) => n + 1)
-                        } catch {
-                          setOutcome({ kind: 'error', message: '定位政策儲存失敗' })
-                        }
-                      }}
-                    >
-                      儲存定位政策
-                    </Button>
-                  </div>
+                    }}
+                  >
+                    儲存定位政策
+                  </Button>
                 </div>
-              )}
-            </div>
-          </details>
-        )}
-      </div>
-
-      {canAdmin && (
-        <>
-          <Separator />
-          <div className="grid gap-6">
-            <div className="grid gap-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold">職級與薪資帶</h3>
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  職級 {view?.grades.length ?? 0} · 生效 {bands.length} · 待審{' '}
-                  {view?.salaryRequests.length ?? 0}
-                </p>
               </div>
-
-              {(view?.grades.length ?? 0) > 0 && (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>代碼</TableHead>
-                      <TableHead>職級</TableHead>
-                      <TableHead className="text-right">下限</TableHead>
-                      <TableHead className="text-right">中點</TableHead>
-                      <TableHead className="text-right">上限</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {(view?.grades ?? []).map((grade) => {
-                      const band = bands.find((item) => item.jobGradeId === grade.id)
-                      return (
-                        <TableRow key={grade.id}>
-                          <TableCell className="font-mono text-xs">{grade.code}</TableCell>
-                          <TableCell className="font-medium">{grade.name}</TableCell>
-                          {band ? (
-                            <>
-                              <TableCell className="text-right font-mono tabular-nums">
-                                {band.minimum}
-                              </TableCell>
-                              <TableCell className="text-right font-mono tabular-nums">
-                                {band.midpoint}
-                              </TableCell>
-                              <TableCell className="text-right font-mono tabular-nums">
-                                {band.maximum}
-                              </TableCell>
-                            </>
-                          ) : (
-                            <TableCell
-                              colSpan={3}
-                              className="text-right text-xs text-muted-foreground"
-                            >
-                              未核准
-                            </TableCell>
-                          )}
-                        </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </Table>
-              )}
-
-              {renderButtons('salaryBand')}
-              {renderForm('salaryBand')}
-            </div>
-
-            <Separator />
-
-            <div className="grid gap-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold">個人薪酬</h3>
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  待審 {view?.compensationRequests.length ?? 0}
-                </p>
-              </div>
-              {renderButtons('compensation')}
-              {renderForm('compensation')}
-            </div>
-
-            <Separator />
-
-            <div className="grid gap-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold">出勤結算</h3>
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  待建立 {view?.completedAttendances.length ?? 0} · 待審{' '}
-                  {view?.settlementRows.filter((row) => row.canDecide).length ?? 0} · 待付{' '}
-                  {view?.settlementRows.filter((row) => row.canPay).length ?? 0}
-                </p>
-              </div>
-              {renderButtons('settlement')}
-              {renderForm('settlement')}
-            </div>
+            )}
           </div>
-        </>
+        </details>
       )}
     </section>
   )

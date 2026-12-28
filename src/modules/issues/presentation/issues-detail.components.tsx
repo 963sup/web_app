@@ -314,7 +314,7 @@ export function IssuesDetail({
       {/* Phase 3: Sub-issues & Dependencies */}
       {relations && (
         <section className="grid gap-2 rounded-xl border border-border bg-card/60 p-3 text-xs">
-          <h3 className="font-semibold text-foreground">子議題與依賴關係</h3>
+          <h3 className="font-semibold text-foreground">議題關聯</h3>
           {relations.parent && (
             <div className="text-muted-foreground">
               父議題：

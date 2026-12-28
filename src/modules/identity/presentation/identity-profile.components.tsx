@@ -127,7 +127,7 @@ export function IdentityProfile({
                     <ItemContent>
                       <ItemTitle>/{o.org}</ItemTitle>
                       <ItemDescription>
-                        組織 · {o.role === 'owner' ? '擁有者' : '成員'} · 出勤與薪資帶
+                        組織 · {o.role === 'owner' ? '擁有者' : '成員'}
                       </ItemDescription>
                     </ItemContent>
                     <Icon name="chevron-right" className="text-muted-foreground" />
@@ -163,7 +163,7 @@ export function IdentityProfile({
                 >
                   <Icon name="plus" className="mx-2 size-4 text-muted-foreground" />
                   <ItemContent>
-                    <ItemTitle>管理登入與安全性</ItemTitle>
+                    <ItemTitle>登入安全性</ItemTitle>
                   </ItemContent>
                 </Item>
               </div>
@@ -223,11 +223,23 @@ export function IdentityProfile({
           <Item render={<Link to="/$owner" params={{ owner: selfSlug }} />} className="min-h-14">
             <IconTile name="book" tone="zinc" />
             <ItemContent>
-              <ItemTitle>個人空間與儲存庫</ItemTitle>
+              <ItemTitle>個人儲存庫</ItemTitle>
               <ItemDescription>/{selfSlug}</ItemDescription>
             </ItemContent>
             <span className="text-xs text-muted-foreground tabular-nums">
-              {personalRepos.length + personalProjectCount}
+              {personalRepos.length}
+            </span>
+            <Icon name="chevron-right" className="text-muted-foreground" />
+          </Item>
+          <Separator />
+          <Item render={<Link to="/$owner" params={{ owner: selfSlug }} />} className="min-h-14">
+            <IconTile name="folder" tone="slate" />
+            <ItemContent>
+              <ItemTitle>個人專案</ItemTitle>
+              <ItemDescription>/{selfSlug}</ItemDescription>
+            </ItemContent>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {personalProjectCount}
             </span>
             <Icon name="chevron-right" className="text-muted-foreground" />
           </Item>
@@ -236,7 +248,7 @@ export function IdentityProfile({
             <IconTile name="building" tone="amber" />
             <ItemContent>
               <ItemTitle>組織</ItemTitle>
-              <ItemDescription>出勤、薪資帶、成員與團隊</ItemDescription>
+              <ItemDescription>組織空間</ItemDescription>
             </ItemContent>
             <span className="text-xs text-muted-foreground tabular-nums">
               {organizations.length}
@@ -247,8 +259,8 @@ export function IdentityProfile({
           <Item render={<Link to="/profile/security" />} className="min-h-14">
             <IconTile name="settings" tone="blue" />
             <ItemContent>
-              <ItemTitle>帳號與安全性</ItemTitle>
-              <ItemDescription>登入方式、裝置與登出</ItemDescription>
+              <ItemTitle>帳號安全</ItemTitle>
+              <ItemDescription>登入方式、裝置、登出</ItemDescription>
             </ItemContent>
             <Icon name="chevron-right" className="text-muted-foreground" />
           </Item>

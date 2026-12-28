@@ -106,7 +106,7 @@ export function NotificationsInbox({
 
       {prefs && (
         <details className="rounded-xl border border-border bg-card p-3 text-xs">
-          <summary className="cursor-pointer font-medium text-foreground">通知與通道偏好</summary>
+          <summary className="cursor-pointer font-medium text-foreground">通知偏好</summary>
           <div className="mt-3 flex flex-wrap gap-3">
             {(
               [

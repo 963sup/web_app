@@ -8,7 +8,7 @@ import { PageLayout } from './-shell'
 export const Route = createFileRoute('/profile/security')({ component: Security })
 function Security() {
   return (
-    <PageLayout crumbs={[{ label: '我的', to: '/profile' }, { label: '帳號與安全性' }]}>
+    <PageLayout crumbs={[{ label: '我的', to: '/profile' }, { label: '帳號安全' }]}>
       <Login
         security
         loginProof={loginProof}

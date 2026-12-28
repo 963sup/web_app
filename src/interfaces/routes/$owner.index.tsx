@@ -48,7 +48,7 @@ function OwnerPage() {
       await callWorkspace(op)
       reload()
     } catch {
-      setNote('操作失敗，請確認名稱格式與存取權限。')
+      setNote('操作失敗，請確認名稱格式及存取權限。')
     } finally {
       setBusy(false)
     }
@@ -57,6 +57,8 @@ function OwnerPage() {
   const slug = data ? (data.kind === 'user' ? data.handle : data.org) : owner
   const canCreate = data ? (data.kind === 'user' ? data.isSelf : data.canAdmin) : false
   const canCreateProject = data ? (data.kind === 'user' ? data.isSelf : true) : false
+  const postWorkforce = (operation: Record<string, unknown>) =>
+    callWorkspace(operation, 'workforce')
 
   return (
     <PageLayout
@@ -73,51 +75,112 @@ function OwnerPage() {
             <p className="text-xs text-muted-foreground tabular-nums">
               {data.kind === 'organization'
                 ? `組織空間 /${data.org} · ${data.role === 'owner' ? '擁有者' : '成員'}`
-                : '個人空間 · 個人儲存庫與專案'}
+                : '個人空間'}
             </p>
           </header>
           {note && <p className="text-sm text-destructive">{note}</p>}
 
           {data.kind === 'organization' ? (
-            <Tabs defaultValue="workforce" className="gap-5">
-              <TabsList className="grid h-10 w-full grid-cols-3 p-1 sm:inline-flex sm:w-fit">
-                <TabsTrigger value="workforce">出勤與薪資帶</TabsTrigger>
-                <TabsTrigger value="collaboration">儲存庫與專案</TabsTrigger>
-                <TabsTrigger value="teams">團隊</TabsTrigger>
+            <Tabs defaultValue="attendance" className="gap-5">
+              <TabsList className="flex h-10 w-full justify-start overflow-x-auto p-1 sm:w-fit">
+                <TabsTrigger value="attendance" className="shrink-0 px-3">
+                  出勤
+                </TabsTrigger>
+                {data.canAdmin && (
+                  <>
+                    <TabsTrigger value="salaryBand" className="shrink-0 px-3">
+                      薪資帶
+                    </TabsTrigger>
+                    <TabsTrigger value="compensation" className="shrink-0 px-3">
+                      薪酬
+                    </TabsTrigger>
+                    <TabsTrigger value="settlement" className="shrink-0 px-3">
+                      結算
+                    </TabsTrigger>
+                  </>
+                )}
+                <TabsTrigger value="repos" className="shrink-0 px-3">
+                  儲存庫
+                </TabsTrigger>
+                <TabsTrigger value="projects" className="shrink-0 px-3">
+                  專案
+                </TabsTrigger>
+                <TabsTrigger value="teams" className="shrink-0 px-3">
+                  團隊
+                </TabsTrigger>
               </TabsList>
 
-              <TabsContent value="workforce">
+              <TabsContent value="attendance">
                 <OperationsWorkforce
-                  key={data.org}
+                  key={data.org + ':attendance'}
                   organizationId={data.org}
+                  section="attendance"
                   canAdmin={data.canAdmin}
                   repositories={data.repos}
-                  post={(operation) => callWorkspace(operation, 'workforce')}
+                  post={postWorkforce}
                 />
               </TabsContent>
 
-              <TabsContent value="collaboration">
-                <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
-                  <CollaborationOwnerReposSection
-                    ownerSlug={slug}
-                    repos={data.repos}
-                    canCreate={canCreate}
-                    busy={busy}
-                    onCreate={(repo) =>
-                      void run({ op: 'repoAction', owner: slug, action: 'create', repo })
-                    }
-                  />
-                  <ProjectOwnerSection
-                    ownerKind={data.kind}
-                    ownerSlug={data.org}
-                    projects={data.projects}
-                    canCreate={canCreateProject}
-                    busy={busy}
-                    onCreate={({ title, description }) =>
-                      void run({ op: 'project', owner: slug, action: 'create', title, description })
-                    }
-                  />
-                </div>
+              {data.canAdmin && (
+                <>
+                  <TabsContent value="salaryBand">
+                    <OperationsWorkforce
+                      key={data.org + ':salaryBand'}
+                      organizationId={data.org}
+                      section="salaryBand"
+                      canAdmin={data.canAdmin}
+                      repositories={data.repos}
+                      post={postWorkforce}
+                    />
+                  </TabsContent>
+
+                  <TabsContent value="compensation">
+                    <OperationsWorkforce
+                      key={data.org + ':compensation'}
+                      organizationId={data.org}
+                      section="compensation"
+                      canAdmin={data.canAdmin}
+                      repositories={data.repos}
+                      post={postWorkforce}
+                    />
+                  </TabsContent>
+
+                  <TabsContent value="settlement">
+                    <OperationsWorkforce
+                      key={data.org + ':settlement'}
+                      organizationId={data.org}
+                      section="settlement"
+                      canAdmin={data.canAdmin}
+                      repositories={data.repos}
+                      post={postWorkforce}
+                    />
+                  </TabsContent>
+                </>
+              )}
+
+              <TabsContent value="repos">
+                <CollaborationOwnerReposSection
+                  ownerSlug={slug}
+                  repos={data.repos}
+                  canCreate={canCreate}
+                  busy={busy}
+                  onCreate={(repo) =>
+                    void run({ op: 'repoAction', owner: slug, action: 'create', repo })
+                  }
+                />
+              </TabsContent>
+
+              <TabsContent value="projects">
+                <ProjectOwnerSection
+                  ownerKind={data.kind}
+                  ownerSlug={data.org}
+                  projects={data.projects}
+                  canCreate={canCreateProject}
+                  busy={busy}
+                  onCreate={({ title, description }) =>
+                    void run({ op: 'project', owner: slug, action: 'create', title, description })
+                  }
+                />
               </TabsContent>
 
               <TabsContent value="teams">
@@ -135,8 +198,8 @@ function OwnerPage() {
           ) : (
             <Tabs defaultValue="repos" className="gap-5">
               <TabsList className="grid h-10 w-full grid-cols-2 p-1 sm:inline-flex sm:w-fit">
-                <TabsTrigger value="repos">個人儲存庫</TabsTrigger>
-                <TabsTrigger value="projects">個人專案</TabsTrigger>
+                <TabsTrigger value="repos">儲存庫</TabsTrigger>
+                <TabsTrigger value="projects">專案</TabsTrigger>
               </TabsList>
 
               <TabsContent value="repos">

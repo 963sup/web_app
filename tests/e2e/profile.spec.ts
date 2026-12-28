@@ -17,7 +17,7 @@ test('profile separates account management from workspace', async ({ page }) => 
     .click()
   await expect(page.getByText('@ac', { exact: true })).toBeVisible()
   await expect(page.getByText('LINE 已綁定')).toBeVisible()
-  await page.getByRole('link', { name: /帳號與安全性/ }).click()
+  await page.getByRole('link', { name: /帳號安全/ }).click()
   await expect(page.getByRole('button', { name: '綁定 Google' })).toBeVisible()
   await expect(page.getByRole('button', { name: '登入紀錄' })).toBeVisible()
 })

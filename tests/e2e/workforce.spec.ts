@@ -43,6 +43,7 @@ test('organization workforce uses existing transport and hides owner actions fro
     return route.fulfill({ json: { id: 'proposal-1' } })
   })
   await page.goto('/studio')
+  await page.getByRole('tab', { name: '薪資帶' }).click()
   await page.getByRole('button', { name: '申請薪資帶', exact: true }).click()
   await page.getByLabel('職級').selectOption('grade-1')
   await page.getByLabel('下限').fill('10')
@@ -53,7 +54,7 @@ test('organization workforce uses existing transport and hides owner actions fro
   owner = false
   await page.reload()
   await expect(page.getByRole('button', { name: '上班打卡' })).toBeVisible()
-  await expect(page.getByRole('button', { name: '申請薪資帶', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: '薪資帶' })).toHaveCount(0)
 })
 
 test('settlement uses selected attendance and never asks for an internal ID', async ({ page }) => {
@@ -96,6 +97,7 @@ test('settlement uses selected attendance and never asks for an internal ID', as
     return route.fulfill({ json: {} })
   })
   await page.goto('/studio')
+  await page.getByRole('tab', { name: '結算' }).click()
   await page.getByRole('button', { name: '建立結算', exact: true }).click()
   await page.getByLabel('出勤紀錄').selectOption('attendance-1')
   await page.getByRole('button', { name: '確認建立結算' }).click()

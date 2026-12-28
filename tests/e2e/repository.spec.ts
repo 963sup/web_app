@@ -110,7 +110,7 @@ test('enterprise member reads across organizations without admin controls', asyn
     .getByRole('link', { name: /\/studio/ })
     .first()
     .click()
-  await page.getByRole('tab', { name: '儲存庫與專案' }).click()
+  await page.getByRole('tab', { name: '儲存庫' }).click()
   await page.getByRole('link', { name: /brief/ }).click()
   await expect(page.getByText('Quarterly brief')).toBeVisible()
   await expect(page.getByRole('button', { name: /儲存|切換為/ })).toHaveCount(0)
