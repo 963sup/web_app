@@ -1,4 +1,5 @@
-import { fanoutCommittedActivity } from '../web/activity.server'
+import { enqueueCommittedActivity } from '../web/activity.server'
+import { drainOutboxAfterCommit } from '../web/notifications.server'
 import type { IssueActivityEvent } from '../../modules/issues/domain/issues-issue-activity.events'
 import type { DiscussionActivityEvent } from '../../modules/discussions/domain/discussions-discussion-activity.events'
 import {
@@ -41,6 +42,7 @@ import { catalog } from '../../modules/collaboration/adapters/collaboration-cata
 import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
 import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
 import { botStore } from '../../infrastructure/firebase/bot.server'
+import { outboxWriter } from '../../infrastructure/firebase/outbox.server'
 import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
 
 async function withBotGroupStore<T>(run: (bots: ReturnType<typeof botStore>) => Promise<T>) {
@@ -58,6 +60,7 @@ async function withBotExecutionStores<T>(
     sequence: ReturnType<typeof sequenceStore>,
     bots: ReturnType<typeof botStore>,
     discussions: ReturnType<typeof discussionStore>,
+    outbox: ReturnType<typeof outboxWriter>,
   ) => Promise<T>,
 ) {
   return firebaseTransaction((db, tx) =>
@@ -71,6 +74,7 @@ async function withBotExecutionStores<T>(
       sequenceStore(db, tx),
       botStore(db, tx),
       discussionStore(db, tx),
+      outboxWriter(db, tx),
     ),
   )
 }
@@ -168,8 +172,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
 
   const now = Date.now()
 
-  const issueEvents: Array<IssueActivityEvent> = []
-  const discussionEvents: Array<DiscussionActivityEvent> = []
+  let enqueuedCount = 0
   try {
     const committedReply = await withBotExecutionStores(
       async (
@@ -182,11 +185,14 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         sequence,
         bots,
         discussions,
+        outbox,
       ) => {
-        issueEvents.length = 0
-        discussionEvents.length = 0
+        const issueEvents: Array<IssueActivityEvent> = []
+        const discussionEvents: Array<DiscussionActivityEvent> = []
+        enqueuedCount = 0
         function remember(reply: string) {
           if (receiptKey) bots.recordReceipt(receiptKey, reply, now + receiptTtlMs)
+          enqueuedCount = enqueueCommittedActivity(outbox, issueEvents, discussionEvents, now)
           return reply
         }
 
@@ -948,7 +954,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         )
       },
     )
-    await fanoutCommittedActivity(issueEvents, discussionEvents, now)
+    if (enqueuedCount > 0) await drainOutboxAfterCommit(now)
     return committedReply
   } catch (error) {
     const message = error instanceof Error ? error.message : ''

@@ -153,6 +153,33 @@ export async function handleIssuesWorkspace(
     now,
     { assigneeEligible, emitActivity },
   )
+  if (input.action === 'list' && 'items' in issueResult) {
+    const list = issueResult as {
+      repositoryId: string
+      canWrite: boolean
+      items: Array<{ author: string; assignees: ReadonlyArray<string> } & Record<string, unknown>>
+    }
+    const labels = new Map<string, string>()
+    const resolveLabel = async (uid: string) => {
+      const cached = labels.get(uid)
+      if (cached) return cached
+      const next = await directory.displayUser(uid)
+      labels.set(uid, next)
+      return next
+    }
+    return {
+      ...list,
+      items: await Promise.all(
+        list.items.map(async (item) => ({
+          ...item,
+          authorLabel: await resolveLabel(item.author),
+          assigneeEntries: await Promise.all(
+            item.assignees.map(async (uid) => ({ id: uid, label: await resolveLabel(uid) })),
+          ),
+        })),
+      ),
+    }
+  }
   if (input.action === 'view' && 'comments' in issueResult) {
     const view = issueResult as {
       issue: { author: string; assignees: ReadonlyArray<string> } & Record<string, unknown>

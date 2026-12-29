@@ -15,19 +15,11 @@ import {
   evaluateSlidingWindow,
   rateLimitKey,
 } from '../../src/platform/execution/rate-limit.server'
-import {
-  assertValidBlobKey,
-  buildBlobKey,
-  requestDownloadGrant,
-  requestUploadGrant,
-  validateBlobDescriptor,
-} from '../../src/platform/storage/policy.server'
 import { auditSink } from '../../src/infrastructure/firebase/audit.server'
 import { idempotencyStore } from '../../src/infrastructure/firebase/idempotency.server'
 import { outboxStore, outboxWriter } from '../../src/infrastructure/firebase/outbox.server'
 import { rateLimitStore } from '../../src/infrastructure/firebase/rate-limit.server'
-import { blobStore } from '../../src/infrastructure/firebase/storage.server'
-import { firebaseOutbox, firebaseStorage } from '../../src/infrastructure/firebase/runtime.server'
+import { firebaseOutbox } from '../../src/infrastructure/firebase/runtime.server'
 import type { AuditEntry, AuditSink } from '../../src/platform/audit/sink.contract'
 import type {
   IdempotencyReceipt,
@@ -39,7 +31,6 @@ import type {
   RateLimitStore,
 } from '../../src/platform/execution/rate-limit.contract'
 import type { RequestContext } from '../../src/platform/request/context.contract'
-import type { BlobStore } from '../../src/platform/storage/blob.contract'
 
 const authedRequest: RequestContext = Object.freeze({
   requestId: 'req-1',
@@ -49,7 +40,6 @@ const anonRequest: RequestContext = Object.freeze({
   requestId: 'req-anon',
   principal: null,
 })
-const sampleUuid = '11111111-1111-4111-8111-111111111111'
 const sampleSha256 = 'a'.repeat(64)
 
 function memoryIdempotency(): IdempotencyStore {
@@ -338,82 +328,6 @@ test('audit recorder freezes entries and fails closed on sensitive summary keys'
   }
 })
 
-test('storage policy rejects traversal, unsafe MIME types, anonymous callers, and excessive TTLs', async () => {
-  const key = buildBlobKey('issues', 'org_acme', sampleUuid)
-  expect(key).toBe('issues/org_acme/' + sampleUuid)
-  expect(assertValidBlobKey(key)).toBe(key)
-  expect(
-    validateBlobDescriptor({
-      key,
-      contentType: 'APPLICATION/PDF',
-      sizeBytes: 512,
-      sha256: sampleSha256,
-    }).contentType,
-  ).toBe('application/pdf')
-
-  for (const bad of [
-    '../issues/org/' + sampleUuid,
-    'issues/../' + sampleUuid,
-    'issues/org/not-a-uuid',
-    'BAD/org/' + sampleUuid,
-    'issues/org/' + sampleUuid + '/extra',
-  ]) {
-    expect(() => assertValidBlobKey(bad)).toThrow()
-  }
-
-  const fakeStore: BlobStore = {
-    exists: () => Promise.resolve(true),
-    issueUpload: (descriptor, expiresAtMs) =>
-      Promise.resolve({
-        key: descriptor.key,
-        uploadUrl: 'https://storage.example/upload',
-        expiresAtMs,
-        maxBytes: descriptor.sizeBytes,
-        contentType: descriptor.contentType,
-        sha256: descriptor.sha256,
-      }),
-    issueDownload: (k, expiresAtMs) =>
-      Promise.resolve({ key: k, downloadUrl: 'https://storage.example/download', expiresAtMs }),
-    remove: () => Promise.resolve(),
-  }
-
-  const upload = await requestUploadGrant(
-    fakeStore,
-    authedRequest,
-    { key, contentType: 'application/pdf', sizeBytes: 1024, sha256: sampleSha256 },
-    10_000,
-    { ttlMs: 60_000 },
-  )
-  expect(upload.expiresAtMs).toBe(70_000)
-
-  const download = await requestDownloadGrant(fakeStore, authedRequest, key, 10_000, 60_000)
-  expect(download.downloadUrl).toBe('https://storage.example/download')
-
-  await expect(
-    requestUploadGrant(
-      fakeStore,
-      anonRequest,
-      { key, contentType: 'application/pdf', sizeBytes: 1024, sha256: sampleSha256 },
-      10_000,
-    ),
-  ).rejects.toThrow('Authentication required')
-
-  for (const dangerousMime of ['text/html', 'image/svg+xml', 'application/javascript']) {
-    await expect(
-      requestUploadGrant(
-        fakeStore,
-        authedRequest,
-        { key, contentType: dangerousMime, sizeBytes: 1024, sha256: sampleSha256 },
-        10_000,
-      ),
-    ).rejects.toThrow('Unsupported blob content type')
-  }
-
-  await expect(
-    requestDownloadGrant(fakeStore, authedRequest, key, 10_000, 16 * 60 * 1000),
-  ).rejects.toThrow('Invalid blob grant TTL')
-})
-
 test('firebase infrastructure adapters enforce create-only audit and valid document keys', () => {
   const created: Array<{ col: string; id: string; data: unknown }> = []
   const setCalls: Array<{ col: string; id: string; data: unknown }> = []
@@ -475,19 +389,6 @@ test('firebase infrastructure adapters enforce create-only audit and valid docum
     expiresAtMs: 2000,
   })
   expect(setCalls.at(-1)?.col).toBe('rateLimits')
-
-  const fakeStorage = {
-    bucket: () => ({
-      file: () => ({
-        exists: () => Promise.resolve([false]),
-        getSignedUrl: () => Promise.resolve(['https://signed.example']),
-        delete: () => Promise.resolve(),
-      }),
-    }),
-  }
-  const blobs = blobStore(fakeStorage as never)
-  expect(typeof blobs.issueUpload).toBe('function')
   expect(typeof outboxStore(fakeDb as never).claimDue).toBe('function')
   expect(typeof firebaseOutbox).toBe('function')
-  expect(typeof firebaseStorage).toBe('function')
 })

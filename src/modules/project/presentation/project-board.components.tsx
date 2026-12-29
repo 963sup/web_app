@@ -189,13 +189,9 @@ export function ProjectBoard({
                 required
                 maxLength={120}
                 placeholder="新增草稿項目"
-                className="min-w-0 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
+                className="min-w-0 flex-1"
               />
-              <Button
-                type="submit"
-                disabled={busy}
-                className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
-              >
+              <Button type="submit" size="sm" disabled={busy}>
                 加入
               </Button>
             </form>
@@ -342,13 +338,12 @@ export function ProjectBoard({
                 required
                 maxLength={60}
                 placeholder="欄位名稱（如 優先級 / 稽核週期）"
-                className="min-w-36 flex-1 rounded border border-border bg-background px-2.5 py-1"
+                className="min-w-36 flex-1"
               />
               <NativeSelect
                 name="fieldKind"
                 value={fieldKind}
                 onChange={(event) => setFieldKind(event.target.value)}
-                className="rounded border border-border bg-background px-2 py-1"
               >
                 <NativeSelectOption value="single_select">單選</NativeSelectOption>
                 <NativeSelectOption value="iteration">週期 (Iteration)</NativeSelectOption>
@@ -360,14 +355,10 @@ export function ProjectBoard({
                 <Input
                   name="options"
                   placeholder="單選初始選項（逗號分隔）"
-                  className="min-w-36 flex-1 rounded border border-border bg-background px-2.5 py-1"
+                  className="min-w-36 flex-1"
                 />
               )}
-              <Button
-                type="submit"
-                disabled={busy}
-                className="rounded bg-secondary px-2.5 py-1 text-foreground hover:bg-accent"
-              >
+              <Button type="submit" size="sm" variant="secondary" disabled={busy}>
                 新增欄位
               </Button>
             </form>
@@ -375,7 +366,7 @@ export function ProjectBoard({
             {data.fields.map((field) => (
               <div
                 key={field.id}
-                className="grid gap-1.5 rounded border border-border bg-background/60 p-2.5"
+                className="grid gap-1.5 border-b border-border/60 py-2.5 last:border-b-0"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-foreground">
@@ -416,14 +407,9 @@ export function ProjectBoard({
                       name="iterationTitle"
                       required
                       placeholder="週期名稱（如 Sprint 1）"
-                      className="min-w-28 flex-1 rounded border border-border bg-card px-2 py-1"
+                      className="min-w-28 flex-1"
                     />
-                    <Input
-                      name="startDate"
-                      type="date"
-                      required
-                      className="rounded border border-border bg-card px-2 py-1"
-                    />
+                    <Input name="startDate" type="date" required />
                     <Input
                       name="durationDays"
                       type="number"
@@ -431,13 +417,9 @@ export function ProjectBoard({
                       max={365}
                       defaultValue={14}
                       required
-                      className="w-20 rounded border border-border bg-card px-2 py-1"
+                      className="w-20"
                     />
-                    <Button
-                      type="submit"
-                      disabled={busy}
-                      className="rounded bg-secondary px-2 py-1 text-foreground hover:bg-accent"
-                    >
+                    <Button type="submit" size="sm" variant="secondary" disabled={busy}>
                       新增週期
                     </Button>
                   </form>
@@ -463,13 +445,9 @@ export function ProjectBoard({
                       name="optionName"
                       required
                       placeholder="新增選項"
-                      className="min-w-28 flex-1 rounded border border-border bg-card px-2 py-1"
+                      className="min-w-28 flex-1"
                     />
-                    <Button
-                      type="submit"
-                      disabled={busy}
-                      className="rounded bg-secondary px-2 py-1 text-foreground hover:bg-accent"
-                    >
+                    <Button type="submit" size="sm" variant="secondary" disabled={busy}>
                       加入選項
                     </Button>
                   </form>
@@ -610,7 +588,7 @@ export function ProjectBoard({
                               value: e.target.value || null,
                             })
                           }
-                          className="rounded border border-border bg-background px-1.5 py-0.5"
+                          className="h-7 text-xs"
                         >
                           <NativeSelectOption value="">—</NativeSelectOption>
                           {field.kind === 'single_select'

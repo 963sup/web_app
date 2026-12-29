@@ -1,4 +1,5 @@
-import { fanoutCommittedActivity } from './activity.server'
+import { enqueueCommittedActivity } from './activity.server'
+import { drainOutboxAfterCommit } from './notifications.server'
 import { achievementStore } from '../../modules/achievements/adapters/achievements-grant.outbound'
 import { handleAchievementsWorkspace } from '../../modules/achievements/adapters/achievements-workspace.inbound'
 import { handleCollaborationWorkspace } from '../../modules/collaboration/adapters/collaboration-workspace.inbound'
@@ -44,6 +45,7 @@ import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.
 import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
 import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
 import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
+import { outboxWriter } from '../../infrastructure/firebase/outbox.server'
 import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
 import { sessions as sessionStore } from '../../infrastructure/firebase/session.server'
 
@@ -61,6 +63,7 @@ async function withWorkspaceStores<T>(
     notifications: ReturnType<typeof notificationRepository>,
     social: ReturnType<typeof socialStore>,
     achievements: ReturnType<typeof achievementStore>,
+    outbox: ReturnType<typeof outboxWriter>,
   ) => Promise<T>,
 ) {
   return firebaseTransaction((db, tx) =>
@@ -77,6 +80,7 @@ async function withWorkspaceStores<T>(
       notificationRepository(db, tx),
       socialStore(db, tx),
       achievementStore(db, tx),
+      outboxWriter(db, tx),
     ),
   )
 }
@@ -140,8 +144,7 @@ export async function workspace(token: string, payload: unknown) {
   if (typeof input.op !== 'string') throw Error('Invalid operation')
   const key = await digest(token)
   const now = Date.now()
-  const pendingIssueEvents: Array<IssueActivityEvent> = []
-  const pendingDiscussionEvents: Array<DiscussionActivityEvent> = []
+  let enqueuedCount = 0
 
   const result = await withWorkspaceStores(
     async (
@@ -157,10 +160,12 @@ export async function workspace(token: string, payload: unknown) {
       notifications,
       social,
       achievements,
+      outbox,
     ) => {
       // Firestore may retry the callback; only the committed attempt may emit events.
-      pendingIssueEvents.length = 0
-      pendingDiscussionEvents.length = 0
+      const pendingIssueEvents: Array<IssueActivityEvent> = []
+      const pendingDiscussionEvents: Array<DiscussionActivityEvent> = []
+      enqueuedCount = 0
       const snapshot = await store.read(key)
       const eligible = (id: string) => isEligibleAccount(accounts, id)
       const request = await authorizeRequest(
@@ -353,7 +358,7 @@ export async function workspace(token: string, payload: unknown) {
       }
 
       if (op === 'repo' || op === 'repoAction') {
-        return handleCollaborationWorkspace(
+        const repoResult = await handleCollaborationWorkspace(
           {
             repositories,
             access,
@@ -370,10 +375,35 @@ export async function workspace(token: string, payload: unknown) {
           actor,
           { ...input, op },
         )
+        if (op === 'repo' && 'ownerId' in repoResult) {
+          const { repositoryId, ownerId, ...publicRepo } = repoResult
+          const canViewProjects =
+            publicRepo.ownerKind === 'personal'
+              ? ownerId === actor
+              : Boolean(await access.role(ownerId, actor))
+          const [repoSubs, issueItems, discussionItems, projectItems] = await Promise.all([
+            notifications.listSubscriptionsForRepository(repositoryId),
+            issues.list(repositoryId),
+            discussions.list(repositoryId),
+            canViewProjects ? projects.list(publicRepo.ownerKind, ownerId) : Promise.resolve(null),
+          ])
+          return {
+            ...publicRepo,
+            subscription: repoSubs.find((item) => item.accountId === actor)?.state ?? null,
+            counts: {
+              issues: issueItems.filter((item) => item.state === 'open').length,
+              discussions: discussionItems.length,
+              ...(projectItems !== null ? { projects: projectItems.length } : {}),
+              watchers: repoSubs.filter((item) => item.state === 'watching').length,
+            },
+          }
+        }
+        return repoResult
       }
 
+      let response: unknown
       if (op === 'issue' || op === 'milestone' || op === 'issueRelation') {
-        return handleIssuesWorkspace(
+        response = await handleIssuesWorkspace(
           {
             issues,
             sequence,
@@ -386,10 +416,8 @@ export async function workspace(token: string, payload: unknown) {
           { ...input, op },
           now,
         )
-      }
-
-      if (op === 'discussion') {
-        return handleDiscussionsWorkspace(
+      } else if (op === 'discussion') {
+        response = await handleDiscussionsWorkspace(
           {
             discussions,
             sequence,
@@ -401,6 +429,18 @@ export async function workspace(token: string, payload: unknown) {
           input,
           now,
         )
+      } else {
+        response = null
+      }
+
+      if (op === 'issue' || op === 'milestone' || op === 'issueRelation' || op === 'discussion') {
+        enqueuedCount = enqueueCommittedActivity(
+          outbox,
+          pendingIssueEvents,
+          pendingDiscussionEvents,
+          now,
+        )
+        return response
       }
 
       if (op === 'repoProjects' || op === 'project' || op === 'projectField') {
@@ -473,7 +513,7 @@ export async function workspace(token: string, payload: unknown) {
     },
   )
 
-  await fanoutCommittedActivity(pendingIssueEvents, pendingDiscussionEvents, now)
+  if (enqueuedCount > 0) await drainOutboxAfterCommit(now)
 
   return result
 }

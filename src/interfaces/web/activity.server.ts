@@ -15,6 +15,12 @@ import { catalog } from '../../modules/collaboration/adapters/collaboration-cata
 import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
 import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
 import { repositoryAssigneeEligibility } from '../../modules/collaboration/application/collaboration-repository.queries'
+import { enqueueOutboxEvent } from '../../platform/execution/outbox.server'
+import type { OutboxEvent, OutboxWriter } from '../../platform/execution/outbox.contract'
+
+export const ACTIVITY_ISSUE_NOTIFY_TYPE = 'activity.issue.notify'
+export const ACTIVITY_ISSUE_ACHIEVE_TYPE = 'activity.issue.achieve'
+export const ACTIVITY_DISCUSSION_NOTIFY_TYPE = 'activity.discussion.notify'
 
 async function withNotificationFanoutStores<T>(
   run: (
@@ -38,50 +44,134 @@ async function withNotificationFanoutStores<T>(
   )
 }
 
-export async function fanoutCommittedActivity(
+/**
+ * Enqueues domain activity events atomically inside the primary write transaction.
+ * Separate outbox records isolate notifications and achievements retries and dead-letters.
+ */
+export function enqueueCommittedActivity(
+  outbox: OutboxWriter,
   pendingIssueEvents: ReadonlyArray<IssueActivityEvent>,
   pendingDiscussionEvents: ReadonlyArray<DiscussionActivityEvent>,
   now: number,
-) {
-  // Post-commit transactional fan-out: reads subscriptions/preferences/access before writing
-  // notifications + outboxEvents atomically (zero Firestore read-after-write violation).
-  if (pendingIssueEvents.length || pendingDiscussionEvents.length) {
-    try {
-      await withNotificationFanoutStores(
-        async (accounts, organizations, repositories, enterprises, notifications, outbox) => {
-          const eligible = (id: string) => isEligibleAccount(accounts, id)
-          const access = accessQuery(organizations)
-          const enterpriseScope = scopeQuery(enterprises, access)
-          const canReadRepository = repositoryAssigneeEligibility(
-            repositories,
-            access,
-            enterpriseScope,
-            eligible,
-          )
-          const lookupChannel = channelBindingQuery(accounts)
-          await fanoutWorkspaceActivity(
-            { notifications, canReadRepository, lookupChannel, outbox },
-            {
-              issueEvents: pendingIssueEvents,
-              discussionEvents: pendingDiscussionEvents,
-              now,
-            },
-          )
-        },
-      )
-    } catch {
-      // Primary governance transaction already committed; notification fan-out failure never rolls it back.
-    }
+): number {
+  let count = 0
+  for (const event of pendingIssueEvents) {
+    enqueueOutboxEvent(
+      outbox,
+      {
+        id: 'act-issue-notify-' + event.eventId,
+        type: ACTIVITY_ISSUE_NOTIFY_TYPE,
+        aggregateId: event.repositoryId,
+        payload: { ...event },
+      },
+      now,
+    )
+    enqueueOutboxEvent(
+      outbox,
+      {
+        id: 'act-issue-achieve-' + event.eventId,
+        type: ACTIVITY_ISSUE_ACHIEVE_TYPE,
+        aggregateId: event.repositoryId,
+        payload: { ...event },
+      },
+      now,
+    )
+    count += 2
   }
+  for (const event of pendingDiscussionEvents) {
+    enqueueOutboxEvent(
+      outbox,
+      {
+        id: 'act-discussion-notify-' + event.eventId,
+        type: ACTIVITY_DISCUSSION_NOTIFY_TYPE,
+        aggregateId: event.repositoryId,
+        payload: { ...event },
+      },
+      now,
+    )
+    count += 1
+  }
+  return count
+}
 
-  // Isolated achievement projection transaction so gamification failures never block notifications.
-  if (pendingIssueEvents.length) {
-    try {
-      await firebaseTransaction((db, tx) =>
-        fanoutAchievementActivity(achievementStore(db, tx), pendingIssueEvents, now),
-      )
-    } catch {
-      // Primary governance transaction already committed; achievement projection failure never rolls it back.
-    }
+function parseIssueEvent(payload: string): IssueActivityEvent {
+  const parsed: unknown = JSON.parse(payload)
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Invalid issue activity payload')
   }
+  const event = parsed as Partial<IssueActivityEvent>
+  if (
+    typeof event.eventId !== 'string' ||
+    typeof event.repositoryId !== 'string' ||
+    typeof event.type !== 'string'
+  ) {
+    throw new Error('Invalid issue activity payload')
+  }
+  return parsed as IssueActivityEvent
+}
+
+function parseDiscussionEvent(payload: string): DiscussionActivityEvent {
+  const parsed: unknown = JSON.parse(payload)
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Invalid discussion activity payload')
+  }
+  const event = parsed as Partial<DiscussionActivityEvent>
+  if (
+    typeof event.eventId !== 'string' ||
+    typeof event.repositoryId !== 'string' ||
+    typeof event.type !== 'string'
+  ) {
+    throw new Error('Invalid discussion activity payload')
+  }
+  return parsed as DiscussionActivityEvent
+}
+
+async function runNotificationFanout(
+  issueEvents: ReadonlyArray<IssueActivityEvent>,
+  discussionEvents: ReadonlyArray<DiscussionActivityEvent>,
+  now: number,
+) {
+  await withNotificationFanoutStores(
+    async (accounts, organizations, repositories, enterprises, notifications, outbox) => {
+      const eligible = (id: string) => isEligibleAccount(accounts, id)
+      const access = accessQuery(organizations)
+      const enterpriseScope = scopeQuery(enterprises, access)
+      const canReadRepository = repositoryAssigneeEligibility(
+        repositories,
+        access,
+        enterpriseScope,
+        eligible,
+      )
+      const lookupChannel = channelBindingQuery(accounts)
+      await fanoutWorkspaceActivity(
+        { notifications, canReadRepository, lookupChannel, outbox },
+        { issueEvents, discussionEvents, now },
+      )
+    },
+  )
+}
+
+/**
+ * Processes a single durable activity outbox record.
+ * Throws on failure so the outbox dispatcher applies exponential backoff retries and dead-lettering.
+ */
+export async function processActivityOutboxEvent(event: OutboxEvent, now: number): Promise<void> {
+  if (event.type === ACTIVITY_ISSUE_NOTIFY_TYPE) {
+    const issueEvent = parseIssueEvent(event.payload)
+    await runNotificationFanout([issueEvent], [], now)
+    return
+  }
+  if (event.type === ACTIVITY_DISCUSSION_NOTIFY_TYPE) {
+    const discussionEvent = parseDiscussionEvent(event.payload)
+    await runNotificationFanout([], [discussionEvent], now)
+    return
+  }
+  if (event.type === ACTIVITY_ISSUE_ACHIEVE_TYPE) {
+    const issueEvent = parseIssueEvent(event.payload)
+    await firebaseTransaction((db, tx) =>
+      fanoutAchievementActivity(achievementStore(db, tx), [issueEvent], now),
+    )
+    return
+  }
+  throw new Error('Unsupported activity outbox type')
 }

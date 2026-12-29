@@ -336,7 +336,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
                   {organizations.length > 0 && allRepos.length > 0 && (
                     <Separator className="ml-16" />
                   )}
-                  {allRepos.length > 0 && <CollaborationRepoLinks repos={allRepos} flat />}
+                  {allRepos.length > 0 && <CollaborationRepoLinks repos={allRepos} />}
                 </ItemGroup>
               </div>
             </section>
@@ -348,7 +348,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
         <section className="grid gap-3">
           {allRepos.length > 0 ? (
             <div className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-              <CollaborationRepoLinks repos={allRepos} target={section} flat />
+              <CollaborationRepoLinks repos={allRepos} target={section} />
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -416,7 +416,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
           />
           {allRepos.length > 0 ? (
             <div className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-              <CollaborationRepoLinks repos={allRepos} flat />
+              <CollaborationRepoLinks repos={allRepos} />
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">尚無儲存庫。組織儲存庫請於組織頁建立。</p>

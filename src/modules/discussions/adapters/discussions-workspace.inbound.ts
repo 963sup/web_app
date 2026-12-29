@@ -55,6 +55,30 @@ export async function handleDiscussionsWorkspace(
     now,
     { emitActivity },
   )
+  if (input.action === 'list' && 'items' in discussionResult) {
+    const list = discussionResult as {
+      repositoryId: string
+      canModerate: boolean
+      items: Array<{ author: string } & Record<string, unknown>>
+    }
+    const labels = new Map<string, string>()
+    const resolveLabel = async (uid: string) => {
+      const cached = labels.get(uid)
+      if (cached) return cached
+      const next = await directory.displayUser(uid)
+      labels.set(uid, next)
+      return next
+    }
+    return {
+      ...list,
+      items: await Promise.all(
+        list.items.map(async (item) => ({
+          ...item,
+          authorLabel: await resolveLabel(item.author),
+        })),
+      ),
+    }
+  }
   if (input.action === 'view' && 'comments' in discussionResult && discussionResult.comments) {
     return {
       ...discussionResult,

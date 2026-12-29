@@ -3,7 +3,6 @@ import { logStartup } from '../observability/logging.server'
 import { connectFirebase } from './admin.server'
 import type { Database, Transaction } from './admin.server'
 import { outboxStore } from './outbox.server'
-import { blobStore } from './storage.server'
 import { verifyGoogleIdentity } from './identity.server'
 
 let services: ReturnType<typeof connectFirebase> | undefined
@@ -28,10 +27,6 @@ export function firebaseTransaction<T>(run: (db: Database, tx: Transaction) => P
 
 export function firebaseOutbox() {
   return outboxStore(firebaseRuntime().firestore)
-}
-
-export function firebaseStorage(bucketName?: string) {
-  return blobStore(firebaseRuntime().storage(), bucketName)
 }
 
 export function firebaseGoogleLogin(raw: string) {

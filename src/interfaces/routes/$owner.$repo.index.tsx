@@ -1,14 +1,23 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { Button } from '@/interfaces/shadcn/button'
+import { Icon } from '@/interfaces/shadcn/icon'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { CollaborationRepositoryOverview } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import type { RepoDetailView } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
-import { NotificationSubscriptionButton } from '../../modules/notifications/presentation/notifications-inbox.components'
-import type { SubscriptionView } from '../../modules/notifications/presentation/notifications-inbox.components'
+import {
+  NotificationSubscriptionButton,
+  NotificationWatchersList,
+} from '../../modules/notifications/presentation/notifications-inbox.components'
+import type { WatchersView } from '../../modules/notifications/presentation/notifications-inbox.components'
 import { callWorkspace } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 
+type RepoSection = 'settings' | 'watchers'
+
 export const Route = createFileRoute('/$owner/$repo/')({
-  validateSearch: (search: Record<string, unknown>): { section?: 'settings' } =>
-    search.section === 'settings' ? { section: 'settings' } : {},
+  validateSearch: (search: Record<string, unknown>): { section?: RepoSection } =>
+    search.section === 'settings' || search.section === 'watchers'
+      ? { section: search.section }
+      : {},
   component: RepoIndexPage,
 })
 
@@ -19,32 +28,16 @@ function RepoIndexPage() {
     'repo:' + owner + ':' + repo,
     () => callWorkspace<RepoDetailView>({ op: 'repo', owner, repo }),
   )
-  const sub = useWorkspace<SubscriptionView>('sub:repo:' + owner + ':' + repo, () =>
-    callWorkspace<SubscriptionView>({
-      op: 'subscription',
-      owner,
-      repo,
-      action: 'get',
-    }),
-  )
-  const issues = useWorkspace<{ items: Array<{ state: string }> }>(
-    'issues:' + owner + ':' + repo,
+  const watchers = useWorkspace<WatchersView>(
+    'watchers:' + owner + ':' + repo,
     () =>
-      callWorkspace<{ items: Array<{ state: string }> }>({
-        op: 'issue',
+      callWorkspace<WatchersView>({
+        op: 'subscription',
         owner,
         repo,
-        action: 'list',
+        action: 'watchers',
       }),
-  )
-  const discussions = useWorkspace<{ items: Array<unknown> }>(
-    'discussions:' + owner + ':' + repo,
-    () =>
-      callWorkspace<{ items: Array<unknown> }>({ op: 'discussion', owner, repo, action: 'list' }),
-  )
-  const projects = useWorkspace<{ projects: Array<unknown> }>(
-    'repoProjects:' + owner + ':' + repo,
-    () => callWorkspace<{ projects: Array<unknown> }>({ op: 'repoProjects', owner, repo }),
+    section === 'watchers',
   )
 
   if (loading) return <p className="py-4 text-sm text-muted-foreground">載入中…</p>
@@ -55,24 +48,51 @@ function RepoIndexPage() {
       </p>
     )
 
+  if (section === 'watchers') {
+    return (
+      <div className="grid gap-5">
+        <header className="flex min-h-11 items-center gap-2 border-b border-border pb-2.5">
+          <Button
+            variant="ghost"
+            size="icon"
+            nativeButton={false}
+            role="link"
+            aria-label="返回儲存庫"
+            className="size-11"
+            render={<Link to="/$owner/$repo" params={{ owner, repo }} />}
+          >
+            <Icon name="arrow-left" className="size-5" />
+          </Button>
+          <div className="min-w-0">
+            <p className="truncate text-xs text-muted-foreground">
+              {data.ownerHandle}/{data.name}
+            </p>
+            <h1 className="text-xl font-semibold tracking-tight">追蹤通知者</h1>
+          </div>
+        </header>
+        {watchers.loading ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">載入中…</p>
+        ) : watchers.error || !watchers.data ? (
+          <p
+            role="alert"
+            className="border-y border-destructive/40 py-2.5 text-sm text-destructive"
+          >
+            {watchers.error || '無法載入追蹤通知清單。'}
+          </p>
+        ) : (
+          <NotificationWatchersList items={watchers.data.items} />
+        )}
+      </div>
+    )
+  }
+
   return (
     <CollaborationRepositoryOverview
       data={data}
       section={section}
-      counts={{
-        issues: Array.isArray(issues.data?.items)
-          ? issues.data.items.filter((item) => item.state === 'open').length
-          : undefined,
-        discussions: Array.isArray(discussions.data?.items)
-          ? discussions.data.items.length
-          : undefined,
-        projects: Array.isArray(projects.data?.projects)
-          ? projects.data.projects.length
-          : undefined,
-      }}
       subscriptionSlot={
         <NotificationSubscriptionButton
-          state={sub.data?.repository ?? null}
+          state={data.subscription}
           className="h-10 w-full justify-center gap-2 sm:w-auto sm:min-w-44"
           onToggle={async (state) => {
             await callWorkspace({
@@ -82,7 +102,8 @@ function RepoIndexPage() {
               action: 'setRepository',
               state,
             })
-            sub.reload()
+            reload()
+            watchers.reload()
           }}
         />
       }

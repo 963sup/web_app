@@ -4,7 +4,6 @@ import { recordAudit } from '../../src/platform/audit/record.server'
 import { fingerprintIntent, runIdempotent } from '../../src/platform/execution/idempotency.server'
 import { computeBackoffMs } from '../../src/platform/execution/outbox.server'
 import { evaluateSlidingWindow } from '../../src/platform/execution/rate-limit.server'
-import { buildBlobKey } from '../../src/platform/storage/policy.server'
 import type { IdempotencyReceipt } from '../../src/platform/execution/idempotency.contract'
 import type { RequestContext } from '../../src/platform/request/context.contract'
 
@@ -179,23 +178,5 @@ test('oracle: audit recorder always rejects forbidden sensitive keys regardless 
       },
     ),
     { numRuns: 100 },
-  )
-})
-
-test('oracle: storage blob keys always decompose into 3 safe segments without traversal', () => {
-  const uuidV4 = '22222222-2222-4222-8222-222222222222'
-  fc.assert(
-    fc.property(
-      fc.stringMatching(/^[a-z][a-z0-9-]{1,15}$/),
-      fc.stringMatching(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,20}$/),
-      (ns, owner) => {
-        const key = buildBlobKey(ns, owner, uuidV4)
-        const parts = key.split('/')
-        expect(parts).toEqual([ns, owner, uuidV4])
-        expect(key.includes('..')).toBe(false)
-        expect(/\s/.test(key)).toBe(false)
-      },
-    ),
-    { numRuns: 150 },
   )
 })

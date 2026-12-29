@@ -3,18 +3,8 @@ import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { Separator } from '@/interfaces/shadcn/separator'
 import { Link } from '@tanstack/react-router'
+import { formatUserLabel, userInitials } from '@/interfaces/shadcn/format'
 import type { SocialListItemDto } from '../application/social-follow.dtos'
-
-const isUuid = (value: string) =>
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
-
-function displayHandle(handle: string): string {
-  return isUuid(handle) ? '使用者' : '@' + handle
-}
-
-function avatarInitials(handle: string): string {
-  return isUuid(handle) ? '用' : handle.slice(0, 2).toUpperCase()
-}
 
 export function SocialStatsRow({
   owner,
@@ -108,11 +98,11 @@ export function SocialFollowList({
             >
               <Avatar className="size-10 shrink-0">
                 <AvatarFallback className="text-xs font-semibold">
-                  {avatarInitials(item.handle)}
+                  {userInitials(item.handle)}
                 </AvatarFallback>
               </Avatar>
               <span className="truncate text-sm font-medium text-foreground">
-                {displayHandle(item.handle)}
+                {formatUserLabel(item.handle)}
               </span>
             </Link>
             {!item.isSelf && (

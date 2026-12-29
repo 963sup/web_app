@@ -71,7 +71,7 @@ export function boundaries(registry = contexts) {
     ),
     rule(
       'firebase-runtime-scope',
-      '^src/(?!interfaces/(?:web/(?:provider|notifications|governance|workspace|activity)|messaging/bot(?:-account)?)[.]server[.]ts$|modules/(?:identity/infrastructure/identity-store|operations/infrastructure/operations-(?:wallet|document|attendance))[.]di[.]ts$|infrastructure/firebase/)',
+      '^src/(?!interfaces/(?:web/(?:provider|notifications|identity|governance|workspace|activity)|messaging/bot(?:-account)?)[.]server[.]ts$|modules/(?:identity/infrastructure/identity-store|operations/infrastructure/operations-(?:wallet|document|attendance))[.]di[.]ts$|infrastructure/firebase/)',
       {
         path: '^src/infrastructure/firebase/runtime[.]server[.]ts$',
       },
@@ -84,7 +84,7 @@ export function boundaries(registry = contexts) {
     rule('web-notification-scope', '^src/interfaces/web/notifications[.]server[.]ts$', {
       path: '^src/',
       pathNot:
-        '^(?:src/modules/notifications/infrastructure/notifications-delivery[.]di[.]ts|src/platform/execution/outbox[.]server[.]ts|src/infrastructure/firebase/runtime[.]server[.]ts)$',
+        '^(?:src/interfaces/web/activity[.]server[.]ts|src/modules/notifications/infrastructure/notifications-delivery[.]di[.]ts|src/platform/execution/outbox[.]server[.]ts|src/infrastructure/firebase/runtime[.]server[.]ts|src/infrastructure/observability/logging[.]server[.]ts)$',
     }),
     rule(
       'platform-public',

@@ -33,6 +33,8 @@ import {
   socialQueryKeys,
   socialSummaryQueryOptions,
 } from '../../modules/social/presentation/social-follow.query-options'
+import { userInitials } from '@/interfaces/shadcn/format'
+import { isUuid } from '../../shared/primitives/values'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'
@@ -103,9 +105,6 @@ const permissionLabels: Record<string, string> = {
 
 const manageIdentity = (operation: Record<string, string | number>) =>
   postIdentity({ action: 'manage', operation })
-
-const isUuid = (value: string) =>
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
 
 const isWorkforceSection = (
   section: OwnerSection | null,
@@ -314,7 +313,7 @@ function OwnerPage() {
                   ) : (
                     <Avatar className="size-14">
                       <AvatarFallback className="text-base font-semibold">
-                        {isUuid(data.handle) ? '我' : data.handle.slice(0, 2).toUpperCase()}
+                        {userInitials(data.handle, '我')}
                       </AvatarFallback>
                     </Avatar>
                   )}

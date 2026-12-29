@@ -82,7 +82,7 @@ export function DiscussionsDetail({
           params={{ owner, repo }}
           className="text-xs text-muted-foreground hover:text-foreground"
         >
-          ← 返回 Discussions
+          ← 返回討論列表
         </Link>
         <div className="flex items-center gap-2">
           {data.canEdit && (
@@ -127,11 +127,7 @@ export function DiscussionsDetail({
             }}
           >
             <div className="flex flex-wrap gap-2">
-              <NativeSelect
-                name="category"
-                defaultValue={item.category}
-                className="rounded border border-border bg-background px-2.5 py-1.5 text-sm"
-              >
+              <NativeSelect name="category" defaultValue={item.category}>
                 <NativeSelectOption value="general">一般</NativeSelectOption>
                 <NativeSelectOption value="qna">問答 Q&A</NativeSelectOption>
                 <NativeSelectOption value="ideas">提案</NativeSelectOption>
@@ -144,21 +140,12 @@ export function DiscussionsDetail({
                 required
                 maxLength={200}
                 defaultValue={item.title}
-                className="min-w-44 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
+                className="min-w-44 flex-1"
               />
             </div>
-            <Textarea
-              name="body"
-              rows={4}
-              defaultValue={item.body}
-              className="rounded border border-border bg-background px-3 py-1.5 text-sm"
-            />
+            <Textarea name="body" rows={4} defaultValue={item.body} />
             <div>
-              <Button
-                type="submit"
-                disabled={busy}
-                className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
-              >
+              <Button type="submit" size="sm" disabled={busy}>
                 儲存變更
               </Button>
             </div>
@@ -253,19 +240,9 @@ export function DiscussionsDetail({
             if (ok) form.reset()
           }}
         >
-          <Textarea
-            name="body"
-            required
-            rows={3}
-            placeholder="輸入回覆…"
-            className="rounded border border-border bg-background px-3 py-1.5 text-sm"
-          />
+          <Textarea name="body" required rows={3} placeholder="輸入回覆…" />
           <div>
-            <Button
-              type="submit"
-              disabled={busy}
-              className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
-            >
+            <Button type="submit" size="sm" disabled={busy}>
               送出回覆
             </Button>
           </div>

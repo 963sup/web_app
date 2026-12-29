@@ -27,7 +27,6 @@ import { wallets } from '../../modules/operations/adapters/operations-wallet.out
 import { walletOperations } from '../../modules/operations/application/operations-wallet.services'
 import { canIssueContribution } from '../../modules/operations/domain/operations-issuance.policies'
 import { sessionPort } from './session.server'
-import { withIdentityStores } from '../../modules/identity/infrastructure/identity-store.di'
 import { handleCollaborationGovernance } from '../../modules/collaboration/adapters/collaboration-governance.inbound'
 import { prepareDeparture } from '../../modules/collaboration/application/collaboration-repository.commands'
 import type { RepositoryInput } from '../../modules/collaboration/application/collaboration-repository.commands'
@@ -46,15 +45,54 @@ import { handleOrganizationGovernance } from '../../modules/organization/adapter
 import { accessQuery } from '../../modules/organization/application/organization-access.queries'
 import type { Input } from '../../modules/organization/application/organization-govern.commands'
 import { login } from '../../modules/organization/domain/organization-login.value-objects'
+import { recordAudit } from '../../platform/audit/record.server'
+import type { AuditScope, AuditSummaryValue } from '../../platform/audit/sink.contract'
 import { digest } from '../../platform/session/session.server'
 import { authorizeRequest } from '../../platform/authorization/gate.server'
 import { resolvePrincipal } from '../../platform/session/principal.server'
+import { auditSink } from '../../infrastructure/firebase/audit.server'
 import { firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
 import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
 import { sessions } from '../../infrastructure/firebase/session.server'
 import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
 import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
 import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.outbound'
+
+const READ_ONLY_GOVERNANCE_ACTIONS = new Set([
+  'list',
+  'get',
+  'view',
+  'details',
+  'members',
+  'teams',
+  'invitations',
+  'mine',
+  'shared',
+  'overview',
+  'search',
+  'candidates',
+])
+
+function safeAuditId(raw: unknown, fallback = 'unknown'): string {
+  if (typeof raw !== 'string') return fallback
+  const clean = raw.trim()
+  if (!clean || clean.length > 160 || clean.includes('/') || clean.includes('\0')) return fallback
+  return clean
+}
+
+function toAuditActionSegment(value: string): string {
+  const kebab = value.replaceAll(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
+  return /^[a-z][a-z0-9-]*$/.test(kebab) ? kebab : 'unknown'
+}
+
+function scopeFromOrg(org: unknown): AuditScope {
+  if (typeof org !== 'string') return { kind: 'system' }
+  const clean = org.trim()
+  if (!clean || clean.length > 160 || clean.includes('/') || clean.includes('\0')) {
+    return { kind: 'system' }
+  }
+  return { kind: 'organization', id: clean }
+}
 
 async function withGovernanceStores<T>(
   run: (
@@ -63,18 +101,47 @@ async function withGovernanceStores<T>(
     organizations: ReturnType<typeof registry>,
     repositories: ReturnType<typeof catalog>,
     enterprises: ReturnType<typeof groups>,
+    audit: ReturnType<typeof auditSink>,
   ) => Promise<T>,
 ) {
   return firebaseTransaction((db, tx) =>
-    run(accountStore(db, tx), sessions(db, tx), registry(db, tx), catalog(db, tx), groups(db, tx)),
+    run(
+      accountStore(db, tx),
+      sessions(db, tx),
+      registry(db, tx),
+      catalog(db, tx),
+      groups(db, tx),
+      auditSink(db, tx),
+    ),
   )
 }
 
 // Trusted operations only. No public route accepts status changes.
 export async function changeStatus(userId: string, status: 'active' | 'suspended') {
-  await withIdentityStores((accounts, store) =>
-    changeAccountStatus(accounts, sessionPort(store), userId, status, Date.now()),
-  )
+  const now = Date.now()
+  await firebaseTransaction(async (db, tx) => {
+    await changeAccountStatus(
+      accountStore(db, tx),
+      sessionPort(sessions(db, tx)),
+      userId,
+      status,
+      now,
+    )
+    recordAudit(
+      auditSink(db, tx),
+      { requestId: crypto.randomUUID(), principal: null },
+      {
+        id: crypto.randomUUID(),
+        channel: 'system',
+        scope: { kind: 'account', id: safeAuditId(userId) },
+        action: 'account.status-changed',
+        outcome: 'allowed',
+        target: { kind: 'account', id: safeAuditId(userId) },
+        summary: { status },
+      },
+      now,
+    )
+  })
 }
 
 export async function manage(token: string, input: Input & RepositoryInput & EnterpriseInput) {
@@ -87,8 +154,10 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
     op === 'logoutAll' ||
     op === 'end'
   ) {
-    return withIdentityStores(async (accounts, store) => {
+    return firebaseTransaction(async (db, tx) => {
       const now = Date.now()
+      const accounts = accountStore(db, tx)
+      const store = sessions(db, tx)
       const snapshot = await store.read(key)
       const request = await authorizeRequest(
         crypto.randomUUID(),
@@ -98,90 +167,178 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
       if (!request?.principal) throw Error('Denied')
       const actor = request.principal.userId
       const sessionAccess = sessionPort(store)
-      if (op === 'methods' || op === 'unlink')
-        return handleAccountMethods(accounts, sessionAccess, actor, key, op, id, now)
-      return handleAccountSessions(sessionAccess, actor, key, op, id, now)
+      const result =
+        op === 'methods' || op === 'unlink'
+          ? await handleAccountMethods(accounts, sessionAccess, actor, key, op, id, now)
+          : await handleAccountSessions(sessionAccess, actor, key, op, id, now)
+      if (op === 'unlink' || op === 'logoutAll' || op === 'end') {
+        const action =
+          op === 'unlink'
+            ? 'account.unlink'
+            : op === 'logoutAll'
+              ? 'session.logout-all'
+              : 'session.revoke'
+        recordAudit(
+          auditSink(db, tx),
+          request,
+          {
+            id: crypto.randomUUID(),
+            channel: 'web',
+            scope: { kind: 'account', id: actor },
+            action,
+            outcome: 'allowed',
+            target: { kind: op === 'unlink' ? 'identity' : 'session', id: safeAuditId(id, actor) },
+          },
+          now,
+        )
+      }
+      return result
     })
   }
-  return withGovernanceStores(async (accounts, store, organizations, repositories, enterprises) => {
-    const now = Date.now()
-    const snapshot = await store.read(key)
-    const eligible = (userId: string) => isEligibleAccount(accounts, userId)
-    const request = await authorizeRequest(
-      crypto.randomUUID(),
-      resolvePrincipal(snapshot, now),
-      (p) => eligible(p.userId),
-    )
-    if (!request?.principal) throw Error('Denied')
-    const actor = request.principal.userId
-    const access = accessQuery(organizations)
-    const enterpriseScope = scopeQuery(enterprises, access)
+  return withGovernanceStores(
+    async (accounts, store, organizations, repositories, enterprises, audit) => {
+      const now = Date.now()
+      const snapshot = await store.read(key)
+      const eligible = (userId: string) => isEligibleAccount(accounts, userId)
+      const request = await authorizeRequest(
+        crypto.randomUUID(),
+        resolvePrincipal(snapshot, now),
+        (p) => eligible(p.userId),
+      )
+      if (!request?.principal) throw Error('Denied')
+      const actor = request.principal.userId
+      const access = accessQuery(organizations)
+      const enterpriseScope = scopeQuery(enterprises, access)
 
-    const directory = createUserDirectory(
-      accounts,
-      async (slug) => (await organizations.load(login(slug))) ?? null,
-    )
+      const directory = createUserDirectory(
+        accounts,
+        async (slug) => (await organizations.load(login(slug))) ?? null,
+      )
 
-    if (op === 'enterprise') {
-      return handleEnterpriseGovernance(
+      const rawAction =
+        'action' in input && typeof input.action === 'string' ? input.action : undefined
+      const shouldAudit = !rawAction || !READ_ONLY_GOVERNANCE_ACTIONS.has(rawAction)
+
+      if (op === 'enterprise') {
+        const result = await handleEnterpriseGovernance(
+          {
+            enterprises,
+            access,
+            eligible,
+            directory,
+            organizationMembers: async (org) => {
+              const members: Array<string> = []
+              let cursor = ''
+              do {
+                const page = await organizations.list('org', org, cursor)
+                members.push(...page.map((member) => member.userId))
+                cursor = page.length === 25 ? org + '_' + page[page.length - 1].userId : ''
+              } while (cursor)
+              return members
+            },
+          },
+          actor,
+          input,
+        )
+        if (shouldAudit) {
+          const entId = safeAuditId('enterprise' in input ? input.enterprise : undefined, actor)
+          recordAudit(
+            audit,
+            request,
+            {
+              id: crypto.randomUUID(),
+              channel: 'web',
+              scope: entId !== actor ? { kind: 'enterprise', id: entId } : { kind: 'system' },
+              action: 'enterprise.govern',
+              outcome: 'allowed',
+              target: { kind: 'enterprise', id: entId },
+              summary: rawAction ? { subAction: rawAction } : undefined,
+            },
+            now,
+          )
+        }
+        return result
+      }
+      if (op === 'repository') {
+        const result = await handleCollaborationGovernance(
+          {
+            repositories,
+            access,
+            enterpriseScope,
+            eligible,
+            directory,
+            organizationTeams: async (org) =>
+              (await organizations.teams(org).all()).map((team) => team.team),
+            enterpriseTeams: async (org) => {
+              const link = await enterprises.link(org)
+              return link?.active ? enterprises.teams(link.enterprise) : []
+            },
+          },
+          actor,
+          input,
+        )
+        if (shouldAudit) {
+          const repoName = safeAuditId('name' in input ? input.name : undefined, actor)
+          recordAudit(
+            audit,
+            request,
+            {
+              id: crypto.randomUUID(),
+              channel: 'web',
+              scope: scopeFromOrg('org' in input ? input.org : undefined),
+              action: 'repository.govern',
+              outcome: 'allowed',
+              target: { kind: 'repository', id: repoName },
+              summary: rawAction ? { subAction: rawAction } : undefined,
+            },
+            now,
+          )
+        }
+        return result
+      }
+      const result = await handleOrganizationGovernance(
         {
-          enterprises,
+          organizations,
           access,
           eligible,
           directory,
-          organizationMembers: async (org) => {
-            const members: Array<string> = []
-            let cursor = ''
-            do {
-              const page = await organizations.list('org', org, cursor)
-              members.push(...page.map((member) => member.userId))
-              cursor = page.length === 25 ? org + '_' + page[page.length - 1].userId : ''
-            } while (cursor)
-            return members
-          },
+          prepareCleanup: (org, kind, target) => prepareDeparture(repositories, org, kind, target),
         },
         actor,
         input,
       )
-    }
-    if (op === 'repository') {
-      return handleCollaborationGovernance(
-        {
-          repositories,
-          access,
-          enterpriseScope,
-          eligible,
-          directory,
-          organizationTeams: async (org) =>
-            (await organizations.teams(org).all()).map((team) => team.team),
-          enterpriseTeams: async (org) => {
-            const link = await enterprises.link(org)
-            return link?.active ? enterprises.teams(link.enterprise) : []
+      if (shouldAudit) {
+        const orgScope = scopeFromOrg('org' in input ? input.org : undefined)
+        const targetId = orgScope.kind === 'organization' ? orgScope.id : safeAuditId(op, actor)
+        recordAudit(
+          audit,
+          request,
+          {
+            id: crypto.randomUUID(),
+            channel: 'web',
+            scope: orgScope,
+            action: 'organization.govern',
+            outcome: 'allowed',
+            target: { kind: 'organization', id: targetId },
+            summary: {
+              op: safeAuditId(op),
+              ...(rawAction ? { subAction: rawAction } : {}),
+            },
           },
-        },
-        actor,
-        input,
-      )
-    }
-    return handleOrganizationGovernance(
-      {
-        organizations,
-        access,
-        eligible,
-        directory,
-        prepareCleanup: (org, kind, target) => prepareDeparture(repositories, org, kind, target),
-      },
-      actor,
-      input,
-    )
-  })
+          now,
+        )
+      }
+      return result
+    },
+  )
 }
 
 // Trusted server entry only; no public route exposes issuance.
 export async function issueContribution(token: string, transactionId: string, amount: number) {
   const key = await digest(token)
+  const now = Date.now()
   return firebaseTransaction(async (db, tx) => {
-    const principal = resolvePrincipal(await sessions(db, tx).read(key), Date.now())
+    const principal = resolvePrincipal(await sessions(db, tx).read(key), now)
     const actor = principal?.userId
     if (
       !actor ||
@@ -192,9 +349,24 @@ export async function issueContribution(token: string, transactionId: string, am
       )
     )
       throw Error('Denied')
-    return walletOperations(wallets(db, tx), (request) =>
+    const result = await walletOperations(wallets(db, tx), (request) =>
       Promise.resolve(request.action === 'issue' && request.actorAccountId === actor),
     ).issue(transactionId, amount, actor)
+    recordAudit(
+      auditSink(db, tx),
+      { requestId: crypto.randomUUID(), principal: { userId: actor } },
+      {
+        id: crypto.randomUUID(),
+        channel: 'system',
+        scope: { kind: 'system' },
+        action: 'wallet.issue',
+        outcome: 'allowed',
+        target: { kind: 'transaction', id: safeAuditId(transactionId) },
+        summary: { amount },
+      },
+      now,
+    )
+    return result
   })
 }
 
@@ -238,10 +410,34 @@ export async function workforceOperation(token: string, input: unknown) {
   const key = await digest(token)
   return firebaseTransaction(async (db, tx) => {
     const now = Date.now()
+    const requestId = crypto.randomUUID()
     const principal = resolvePrincipal(await sessions(db, tx).read(key), now)
     const accounts = accountStore(db, tx)
     if (!principal || !(await isEligibleAccount(accounts, principal.userId))) throw Error('Denied')
     const actor = principal.userId
+    const audit = auditSink(db, tx)
+    const writeAudit = (
+      actionName: string,
+      targetKind: string,
+      targetId: string,
+      orgId?: unknown,
+      summary?: Record<string, AuditSummaryValue>,
+    ) => {
+      recordAudit(
+        audit,
+        { requestId, principal },
+        {
+          id: crypto.randomUUID(),
+          channel: 'web',
+          scope: scopeFromOrg(orgId),
+          action: 'workforce.' + toAuditActionSegment(actionName),
+          outcome: 'allowed',
+          target: { kind: targetKind, id: safeAuditId(targetId, actor) },
+          summary,
+        },
+        now,
+      )
+    }
     const access = accessQuery(registry(db, tx))
     const source = compensations(db, tx)
     async function permitted(request: {
@@ -366,12 +562,19 @@ export async function workforceOperation(token: string, input: unknown) {
           (org) => permitted({ actorAccountId: actor, organizationId: org }),
           actor,
         )
-        if (row.action === 'decideSalaryBand')
-          return operations.decide(str('id'), decision(), now, str('reason'))
-        return operations.propose(
-          crypto.randomUUID(),
+        if (row.action === 'decideSalaryBand') {
+          const id = str('id')
+          const status = decision()
+          const result = await operations.decide(id, status, now, str('reason'))
+          writeAudit('decideSalaryBand', 'salary-band', id, undefined, { decision: status })
+          return result
+        }
+        const org = access.scope(str('organizationId'))
+        const id = crypto.randomUUID()
+        const result = await operations.propose(
+          id,
           {
-            organizationId: access.scope(str('organizationId')),
+            organizationId: org,
             jobGradeId: str('jobGradeId'),
             minimum: num('minimum'),
             midpoint: num('midpoint'),
@@ -379,6 +582,8 @@ export async function workforceOperation(token: string, input: unknown) {
           },
           now,
         )
+        writeAudit('proposeSalaryBand', 'salary-band', id, org)
+        return result
       }
       case 'locationPolicy':
       case 'configureLocationPolicy': {
@@ -395,7 +600,9 @@ export async function workforceOperation(token: string, input: unknown) {
         const locations = attendanceLocations(db, tx)
         if (row.action === 'locationPolicy') return locations.policy(target.repositoryId)
         if ((await access.role(org, actor)) !== 'owner') throw Error('Denied')
-        return locations.configure(target.repositoryId, row.policy)
+        const result = locations.configure(target.repositoryId, row.policy)
+        writeAudit('configureLocationPolicy', 'repository', target.repositoryId, org)
+        return result
       }
       case 'clockIn':
       case 'transferAttendance':
@@ -433,6 +640,7 @@ export async function workforceOperation(token: string, input: unknown) {
         if (row.action === 'clockOut') {
           const result = await operations.clockOut(now)
           locations.record(result.id, 'clockOut', repositoryId, now, policy, evidence)
+          writeAudit('clockOut', 'attendance', result.id, org, { repositoryId })
           return result
         }
         if (!target) throw Error('Denied')
@@ -448,48 +656,76 @@ export async function workforceOperation(token: string, input: unknown) {
             membershipRevision,
           )
           locations.record(result.id, 'clockIn', repositoryId, now, policy, evidence)
+          writeAudit('clockIn', 'attendance', result.id, org, { repositoryId })
           return result
         }
         const result = await operations.transfer(crypto.randomUUID(), target.repositoryId, now)
         locations.record(result.id, 'transferAttendance', repositoryId, now, policy, evidence)
+        writeAudit('transferAttendance', 'attendance', result.id, org, { repositoryId })
         return result
       }
-      case 'createGrade':
-        return compensation.createGrade({
-          id: crypto.randomUUID(),
-          organizationId: access.scope(str('organizationId')),
+      case 'createGrade': {
+        const org = access.scope(str('organizationId'))
+        const id = crypto.randomUUID()
+        const result = await compensation.createGrade({
+          id,
+          organizationId: org,
           code: str('code'),
           name: str('name'),
           rank: num('rank'),
           description: typeof row.description === 'string' ? row.description : '',
         })
+        writeAudit('createGrade', 'job-grade', id, org)
+        return result
+      }
       case 'proposeCompensation': {
-        const membershipRevision = await access.membership(
-          access.scope(str('organizationId')),
-          str('accountId'),
-        )
+        const org = access.scope(str('organizationId'))
+        const targetAccountId = str('accountId')
+        const membershipRevision = await access.membership(org, targetAccountId)
         if (!membershipRevision) throw Error('Denied')
-        return compensation.propose(
+        const id = crypto.randomUUID()
+        const rate = num('rate')
+        const result = await compensation.propose(
           {
-            id: crypto.randomUUID(),
-            organizationId: access.scope(str('organizationId')),
-            accountId: str('accountId'),
+            id,
+            organizationId: org,
+            accountId: targetAccountId,
             membershipRevision,
             jobGradeId: str('jobGradeId'),
-            rate: num('rate'),
+            rate,
             effectiveFrom: num('effectiveFrom'),
           },
           now,
         )
+        writeAudit('proposeCompensation', 'compensation', id, org, { rate })
+        return result
       }
-      case 'decideCompensation':
-        return compensation.decide(str('id'), decision(), now, str('reason'))
-      case 'proposeSettlement':
-        return settlement.propose(str('attendanceId'), now)
-      case 'decideSettlement':
-        return settlement.decide(str('attendanceId'), decision(), now, str('reason'))
-      case 'paySettlement':
-        return settlement.pay(str('attendanceId'), now)
+      case 'decideCompensation': {
+        const id = str('id')
+        const status = decision()
+        const result = await compensation.decide(id, status, now, str('reason'))
+        writeAudit('decideCompensation', 'compensation', id, undefined, { decision: status })
+        return result
+      }
+      case 'proposeSettlement': {
+        const attendanceId = str('attendanceId')
+        const result = await settlement.propose(attendanceId, now)
+        writeAudit('proposeSettlement', 'settlement', attendanceId)
+        return result
+      }
+      case 'decideSettlement': {
+        const attendanceId = str('attendanceId')
+        const status = decision()
+        const result = await settlement.decide(attendanceId, status, now, str('reason'))
+        writeAudit('decideSettlement', 'settlement', attendanceId, undefined, { decision: status })
+        return result
+      }
+      case 'paySettlement': {
+        const attendanceId = str('attendanceId')
+        const result = await settlement.pay(attendanceId, now)
+        writeAudit('paySettlement', 'settlement', attendanceId)
+        return result
+      }
       default:
         throw Error('Invalid operation')
     }

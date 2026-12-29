@@ -54,7 +54,7 @@ export async function handleNotificationsWorkspace(
     return subscription(notifications, repoAccess, actor, { action: 'list' }, now)
   }
   const resolved = await directory.resolveOwner(input.owner)
-  return subscription(
+  const result = await subscription(
     notifications,
     repoAccess,
     actor,
@@ -69,4 +69,24 @@ export async function handleNotificationsWorkspace(
     },
     now,
   )
+  if (input.action === 'watchers' && 'items' in result) {
+    const watcherResult = result as {
+      repositoryId: string
+      count: number
+      items: Array<{ accountId: string; updatedAt: number }>
+    }
+    const labels = new Map<string, string>()
+    const items = await Promise.all(
+      watcherResult.items.map(async (item) => {
+        let handle = labels.get(item.accountId)
+        if (!handle) {
+          handle = await directory.displayUser(item.accountId)
+          labels.set(item.accountId, handle)
+        }
+        return { ...item, handle }
+      }),
+    )
+    return { ...watcherResult, items }
+  }
+  return result
 }

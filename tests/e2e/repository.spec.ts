@@ -31,6 +31,8 @@ test('outside collaborator opens a direct share with read-only controls', async 
           grants: [],
           canWrite: false,
           canAdmin: false,
+          subscription: null,
+          counts: { issues: 0, discussions: 0, watchers: 0 },
         },
       })
     return route.fulfill({ json: [] })
@@ -98,6 +100,8 @@ test('enterprise member reads across organizations without admin controls', asyn
           grants: [],
           canWrite: false,
           canAdmin: false,
+          subscription: null,
+          counts: { issues: 0, discussions: 0, projects: 0, watchers: 0 },
         },
       })
     return route.fulfill({ json: [] })

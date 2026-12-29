@@ -14,7 +14,7 @@ function OrgProjectPage() {
     () => callWorkspace<ProjectView>({ op: 'project', owner: org, action: 'view', number }),
   )
 
-  const home = useWorkspace<{ repos: Array<{ name: string }> }>('project-repos:' + org, () =>
+  const home = useWorkspace<{ repos: Array<{ name: string }> }>('owner:' + org, () =>
     callWorkspace({ op: 'owner', owner: org }),
   )
   return (

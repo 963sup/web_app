@@ -205,6 +205,40 @@ describe('Notifications oracle', () => {
       },
       1001,
     )
+    await subscription(
+      store,
+      accessFor(ignoredUser),
+      ignoredUser,
+      {
+        action: 'setRepository',
+        kind: 'organization',
+        ownerId: 'acme',
+        name: 'ops',
+        state: 'ignored',
+      },
+      1001,
+    )
+
+    // Outsider cannot read repository watchers; authorized reader sees only active watchers
+    await expect(
+      subscription(
+        store,
+        accessFor(revokedUser),
+        revokedUser,
+        { action: 'watchers', kind: 'organization', ownerId: 'acme', name: 'ops' },
+        1002,
+      ),
+    ).rejects.toThrow('Denied')
+
+    const watchersResult = (await subscription(
+      store,
+      accessFor(actor),
+      actor,
+      { action: 'watchers', kind: 'organization', ownerId: 'acme', name: 'ops' },
+      1002,
+    )) as { count: number; items: Array<{ accountId: string }> }
+    expect(watchersResult.count).toBe(1)
+    expect(watchersResult.items.map((item) => item.accountId)).toEqual([watcher])
 
     // Assignee disables Telegram push, keeping LINE push enabled
     await notification(

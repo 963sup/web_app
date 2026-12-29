@@ -3,7 +3,7 @@ import { Button } from '@/interfaces/shadcn/button'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
 import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
 import { Input } from '@/interfaces/shadcn/input'
-import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/interfaces/shadcn/item'
+import { Item, ItemContent, ItemDescription, ItemTitle } from '@/interfaces/shadcn/item'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Separator } from '@/interfaces/shadcn/separator'
 import {
@@ -30,6 +30,8 @@ export type RepoDetailView = {
   grants: Array<{ type: string; target: string; label: string; level: string }>
   canWrite: boolean
   canAdmin: boolean
+  subscription: 'watching' | 'participating' | 'ignored' | null
+  counts: { issues: number; discussions: number; projects?: number; watchers: number }
 }
 
 export type OwnerRepoItem = {
@@ -57,13 +59,11 @@ function formValue(form: HTMLFormElement, name: string) {
 export function CollaborationRepositoryOverview({
   data,
   section = null,
-  counts,
   subscriptionSlot,
   onMutate,
 }: {
   data: RepoDetailView
   section?: 'settings' | null
-  counts?: { issues?: number; discussions?: number; projects?: number }
   subscriptionSlot?: ReactNode
   onMutate: (payload: Record<string, string | number | undefined>) => Promise<void>
 }) {
@@ -275,15 +275,21 @@ export function CollaborationRepositoryOverview({
     tone: IconTone
     count?: number
   }> = [
-    { key: 'issues', label: '議題', icon: 'circle-dot', tone: 'emerald', count: counts?.issues },
+    {
+      key: 'issues',
+      label: '議題',
+      icon: 'circle-dot',
+      tone: 'emerald',
+      count: data.counts.issues,
+    },
     {
       key: 'discussions',
       label: '討論',
       icon: 'message-square',
       tone: 'violet',
-      count: counts?.discussions,
+      count: data.counts.discussions,
     },
-    { key: 'projects', label: '專案', icon: 'folder', tone: 'slate', count: counts?.projects },
+    { key: 'projects', label: '專案', icon: 'folder', tone: 'slate', count: data.counts.projects },
     ...(canManage
       ? ([{ key: 'settings', label: '權限與設定', icon: 'settings', tone: 'zinc' }] as const)
       : []),
@@ -434,6 +440,16 @@ export function CollaborationRepositoryOverview({
           </span>
           <span aria-hidden="true">·</span>
           <span>權限：{permissionLabels[data.permission] ?? data.permission}</span>
+          <span aria-hidden="true">·</span>
+          <Link
+            to="/$owner/$repo"
+            params={{ owner: data.ownerHandle, repo: data.name }}
+            search={{ section: 'watchers' }}
+            className="inline-flex items-center gap-1 hover:text-foreground hover:underline tabular-nums"
+          >
+            <Icon name="bell" className="size-3.5" />
+            <span className="font-semibold text-foreground">{data.counts.watchers}</span> 追蹤通知
+          </Link>
         </div>
 
         {subscriptionSlot && <div className="pt-1">{subscriptionSlot}</div>}
@@ -552,83 +568,49 @@ export function CollaborationOwnerReposSection({
   )
 }
 
-/** Reusable repository list linking to overview, issues, or discussions. */
+/** Reusable flat hairline repository list linking to overview, issues, or discussions. */
 export function CollaborationRepoLinks({
   repos,
   target = 'overview',
-  flat = false,
 }: {
   repos: ReadonlyArray<RepoLinkItem>
   target?: 'overview' | 'issues' | 'discussions'
-  flat?: boolean
 }) {
   const icon: IconName =
     target === 'issues' ? 'circle-dot' : target === 'discussions' ? 'message-square' : 'book'
   const tone: IconTone =
     target === 'issues' ? 'emerald' : target === 'discussions' ? 'violet' : 'zinc'
 
-  if (flat) {
-    return (
-      <>
-        {repos.map((r, idx) => (
-          <div key={r.owner + '/' + r.name}>
-            {idx > 0 && <Separator className="ml-16" />}
-            <Item
-              size="sm"
-              className="min-h-14 rounded-none px-4"
-              render={
-                target === 'issues' ? (
-                  <Link to="/$owner/$repo/issues" params={{ owner: r.owner, repo: r.name }} />
-                ) : target === 'discussions' ? (
-                  <Link to="/$owner/$repo/discussions" params={{ owner: r.owner, repo: r.name }} />
-                ) : (
-                  <Link to="/$owner/$repo" params={{ owner: r.owner, repo: r.name }} />
-                )
-              }
-            >
-              <IconTile name={icon} tone={tone} />
-              <ItemContent>
-                <ItemTitle>
-                  {r.owner}/{r.name}
-                </ItemTitle>
-                <ItemDescription>{permissionLabels[r.permission] ?? r.permission}</ItemDescription>
-              </ItemContent>
-              <Icon name="chevron-right" className="text-muted-foreground/70" />
-            </Item>
-          </div>
-        ))}
-      </>
-    )
-  }
-
   return (
-    <ItemGroup className="gap-1.5">
-      {repos.map((r) => (
-        <Item
-          key={r.owner + '/' + r.name}
-          variant="outline"
-          size="sm"
-          render={
-            target === 'issues' ? (
-              <Link to="/$owner/$repo/issues" params={{ owner: r.owner, repo: r.name }} />
-            ) : target === 'discussions' ? (
-              <Link to="/$owner/$repo/discussions" params={{ owner: r.owner, repo: r.name }} />
-            ) : (
-              <Link to="/$owner/$repo" params={{ owner: r.owner, repo: r.name }} />
-            )
-          }
-        >
-          <IconTile name={icon} tone={tone} />
-          <ItemContent>
-            <ItemTitle>
-              {r.owner}/{r.name}
-            </ItemTitle>
-            <ItemDescription>{permissionLabels[r.permission] ?? r.permission}</ItemDescription>
-          </ItemContent>
-          <Icon name="chevron-right" className="text-muted-foreground" />
-        </Item>
+    <>
+      {repos.map((r, idx) => (
+        <div key={r.owner + '/' + r.name}>
+          {idx > 0 && <Separator className="ml-16" />}
+          <Item
+            size="sm"
+            className="min-h-14 rounded-none px-4"
+            render={
+              target === 'issues' ? (
+                <Link to="/$owner/$repo/issues" params={{ owner: r.owner, repo: r.name }} />
+              ) : target === 'discussions' ? (
+                <Link to="/$owner/$repo/discussions" params={{ owner: r.owner, repo: r.name }} />
+              ) : (
+                <Link to="/$owner/$repo" params={{ owner: r.owner, repo: r.name }} />
+              )
+            }
+          >
+            <IconTile name={icon} tone={tone} />
+            <ItemContent>
+              <ItemTitle>
+                {r.owner}/{r.name}
+              </ItemTitle>
+              <ItemDescription>{permissionLabels[r.permission] ?? r.permission}</ItemDescription>
+            </ItemContent>
+            <Icon name="chevron-right" className="text-muted-foreground/70" />
+          </Item>
+        </div>
       ))}
-    </ItemGroup>
+    </>
   )
 }
 

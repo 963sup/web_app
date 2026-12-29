@@ -73,6 +73,21 @@ export async function subscription(
     }
   }
 
+  if (action === 'watchers') {
+    const subs = await store.listSubscriptionsForRepository(repo.repositoryId)
+    const watching = subs
+      .filter((item) => item.state === 'watching')
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+    return {
+      repositoryId: repo.repositoryId,
+      count: watching.length,
+      items: watching.map((item) => ({
+        accountId: item.accountId,
+        updatedAt: item.updatedAt,
+      })),
+    }
+  }
+
   if (action === 'setRepository') {
     const key = repositorySubscriptionKey(actorId, repo.repositoryId)
     const existing = await store.getSubscription(key)

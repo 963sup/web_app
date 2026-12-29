@@ -1,9 +1,12 @@
+import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
 import { Button } from '@/interfaces/shadcn/button'
 import { Checkbox } from '@/interfaces/shadcn/checkbox'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { Label } from '@/interfaces/shadcn/label'
+import { Separator } from '@/interfaces/shadcn/separator'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
+import { formatUserLabel, userInitials } from '@/interfaces/shadcn/format'
 
 type InboxItem = {
   id: string
@@ -40,6 +43,15 @@ export type SubscriptionState = 'watching' | 'participating' | 'ignored' | null
 export type SubscriptionView = {
   repository: SubscriptionState
   thread: SubscriptionState
+}
+
+export type WatchersView = {
+  count: number
+  items: Array<{
+    accountId: string
+    handle: string
+    updatedAt: number
+  }>
 }
 
 export function NotificationsInbox({
@@ -250,5 +262,38 @@ export function NotificationSubscriptionButton({
         {state === 'watching' ? '訂閱通知中' : state === 'ignored' ? '已靜音' : '訂閱通知'}
       </span>
     </Button>
+  )
+}
+
+export function NotificationWatchersList({ items }: { items: WatchersView['items'] }) {
+  if (items.length === 0) {
+    return <p className="py-8 text-center text-sm text-muted-foreground">目前尚無追蹤通知者。</p>
+  }
+
+  return (
+    <section
+      aria-label="追蹤通知清單"
+      className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border"
+    >
+      {items.map((item, idx) => (
+        <div key={item.accountId}>
+          {idx > 0 && <Separator className="ml-16" />}
+          <Link
+            to="/$owner"
+            params={{ owner: item.handle }}
+            className="flex min-h-14 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/50"
+          >
+            <Avatar className="size-10 shrink-0">
+              <AvatarFallback className="text-xs font-semibold">
+                {userInitials(item.handle)}
+              </AvatarFallback>
+            </Avatar>
+            <span className="truncate text-sm font-medium text-foreground">
+              {formatUserLabel(item.handle)}
+            </span>
+          </Link>
+        </div>
+      ))}
+    </section>
   )
 }

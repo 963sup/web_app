@@ -18,7 +18,7 @@ export type IssueDetailView = {
     stateReason: string | null
     labels: Array<string>
     assignees: Array<string>
-    assigneeEntries?: Array<{ id: string; label: string }>
+    assigneeEntries: Array<{ id: string; label: string }>
     milestoneNumber: number | null
     author: string
     authorLabel: string
@@ -195,7 +195,7 @@ export function IssuesDetail({
         <div className="grid gap-1.5">
           <span className="font-medium text-foreground">指派人</span>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {(current.assigneeEntries ?? []).map((entry) => (
+            {current.assigneeEntries.map((entry) => (
               <span key={entry.id} className="inline-flex items-center gap-1 text-foreground">
                 <span>{entry.label}</span>
                 {data.canWrite && (
@@ -212,7 +212,7 @@ export function IssuesDetail({
                 )}
               </span>
             ))}
-            {!(current.assigneeEntries ?? []).length && (
+            {!current.assigneeEntries.length && (
               <span className="text-muted-foreground">尚未指派</span>
             )}
           </div>
@@ -231,13 +231,9 @@ export function IssuesDetail({
               <Input
                 name="assignee"
                 placeholder="@handle 或帳號 ID"
-                className="min-w-0 flex-1 rounded border border-border bg-background px-2 py-1 text-xs"
+                className="min-w-0 flex-1 text-xs"
               />
-              <Button
-                type="submit"
-                disabled={busy}
-                className="rounded bg-secondary px-2 py-1 text-foreground hover:bg-accent"
-              >
+              <Button type="submit" size="sm" variant="secondary" disabled={busy}>
                 指派
               </Button>
             </form>
@@ -255,7 +251,7 @@ export function IssuesDetail({
                   milestoneNumber: e.target.value ? Number(e.target.value) : null,
                 })
               }
-              className="rounded border border-border bg-background px-2 py-1 text-xs"
+              className="text-xs"
             >
               <NativeSelectOption value="">無里程碑</NativeSelectOption>
               {milestones.map((m) => (
@@ -286,29 +282,14 @@ export function IssuesDetail({
             })
           }}
         >
-          <Input
-            name="title"
-            required
-            maxLength={200}
-            defaultValue={current.title}
-            className="rounded border border-border bg-background px-3 py-1.5 text-sm"
-          />
-          <Textarea
-            name="body"
-            rows={4}
-            defaultValue={current.body}
-            className="rounded border border-border bg-background px-3 py-1.5 text-sm"
-          />
+          <Input name="title" required maxLength={200} defaultValue={current.title} />
+          <Textarea name="body" rows={4} defaultValue={current.body} />
           <div className="flex flex-wrap gap-2">
             <IssueLabels
               options={issueOptions.flatMap((item) => item.labels)}
               initial={current.labels}
             />
-            <Button
-              type="submit"
-              disabled={busy}
-              className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
-            >
+            <Button type="submit" size="sm" disabled={busy}>
               儲存變更
             </Button>
           </div>
@@ -449,19 +430,11 @@ export function IssuesDetail({
                   className="min-w-0 flex-1"
                 />
               )}
-              <NativeSelect
-                name="relAction"
-                defaultValue="addSubIssue"
-                className="rounded border border-border bg-background px-2 py-1 text-xs"
-              >
+              <NativeSelect name="relAction" defaultValue="addSubIssue" className="text-xs">
                 <NativeSelectOption value="addSubIssue">加入子議題</NativeSelectOption>
                 <NativeSelectOption value="addBlockedBy">受阻於</NativeSelectOption>
               </NativeSelect>
-              <Button
-                type="submit"
-                disabled={busy}
-                className="rounded bg-secondary px-2.5 py-1 text-foreground hover:bg-accent"
-              >
+              <Button type="submit" size="sm" variant="secondary" disabled={busy}>
                 連結
               </Button>
             </form>
@@ -497,19 +470,9 @@ export function IssuesDetail({
               form.reset()
             }}
           >
-            <Textarea
-              name="body"
-              required
-              rows={3}
-              placeholder="新增留言…（支援 @handle 提及）"
-              className="rounded border border-border bg-background px-3 py-2 text-sm"
-            />
+            <Textarea name="body" required rows={3} placeholder="新增留言…（支援 @handle 提及）" />
             <div>
-              <Button
-                type="submit"
-                disabled={busy}
-                className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
-              >
+              <Button type="submit" size="sm" disabled={busy}>
                 送出留言
               </Button>
             </div>

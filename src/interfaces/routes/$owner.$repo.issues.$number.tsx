@@ -20,9 +20,7 @@ function IssueDetailPage() {
   )
   const issueOptions = useWorkspace<{
     items: Array<{ number: number; title: string; labels: Array<string> }>
-  }>(`issue-options:${owner}:${repo}`, () =>
-    callWorkspace({ op: 'issue', owner, repo, action: 'list' }),
-  )
+  }>(`issues:${owner}:${repo}`, () => callWorkspace({ op: 'issue', owner, repo, action: 'list' }))
   const relations = useWorkspace<IssueRelationView>(`rel:${owner}:${repo}:${number}`, () =>
     callWorkspace<IssueRelationView>({ op: 'issueRelation', owner, repo, action: 'view', number }),
   )

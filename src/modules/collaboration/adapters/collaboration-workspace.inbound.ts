@@ -3,6 +3,7 @@ import type { EnterpriseScope } from '../../enterprise/ports/enterprise-scope.po
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 import { repository } from '../application/collaboration-repository.commands'
+import type { view } from '../application/collaboration-repository.queries'
 
 export type CollaborationWorkspaceInput = {
   op: 'repo' | 'repoAction'
@@ -38,16 +39,7 @@ export async function handleCollaborationWorkspace(
       { action: 'view', kind: resolved.kind, ownerId: resolved.targetId, name: input.repo },
       eligible,
       enterpriseScope,
-    )) as {
-      owner: string
-      name: string
-      description: string
-      repositoryId: string
-      permission: 'read' | 'write' | 'admin'
-      relationship: string
-      affiliated: boolean
-      visibility: 'internal' | 'private'
-    }
+    )) as Awaited<ReturnType<typeof view>>
     const rawGrants =
       detail.permission === 'admin'
         ? ((await repository(
@@ -74,6 +66,8 @@ export async function handleCollaborationWorkspace(
       })),
     )
     return {
+      repositoryId: detail.repositoryId,
+      ownerId: resolved.targetId,
       ownerHandle: resolved.slug,
       ownerKind: resolved.kind,
       name: detail.name,

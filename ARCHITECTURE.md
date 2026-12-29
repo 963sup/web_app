@@ -81,7 +81,7 @@ flowchart TD
     interfaces --> infrastructure
     interfaces --> modules
     interfaces --> platform
-    interfaces -.-> shared
+    interfaces --> shared
     modules --> infrastructure
     modules --> interfaces
     modules --> platform
@@ -144,8 +144,6 @@ src/
     authorization/gate.server.ts
     execution/{sequence.*,idempotency.*,outbox.*,rate-limit.*,bot.port.ts}
     audit/{sink.contract.ts,sink.port.ts,record.server.ts}
-    storage/{blob.contract.ts,blob.port.ts,policy.server.ts}
-    tenancy/                       # 預留，僅規範
   interfaces/
     routes/                        # 薄路由與路由局部 -*.tsx / -*.ts 協調輔助
     web/                           # entry.server.ts, http.server.ts, {identity,session,governance,workspace,activity,notifications,provider}.server.ts, login.client.ts, workspace-api.ts, identity-login.ts
@@ -156,7 +154,7 @@ src/
     telegram/
       mini-app/                    # login.client.ts
       webhook/                     # receive.server.ts
-    shadcn/                        # 唯一共用 UI 基礎元件目錄（shadcn/ui）
+    shadcn/                        # 唯一共用 UI 基礎元件目錄（shadcn/ui，含 format.ts 顯示格式化）
     i18n/generated/                # 自動生成，禁止手改
     styles/                        # globals.css
   infrastructure/
@@ -211,10 +209,8 @@ tooling/oracle-lint/
 2. `request`：僅攜帶請求 ID 與最少內部身分，逐次建立並凍結（`Object.freeze`），避免共用可變狀態。
 3. `authorization`：僅在業務判定明確回傳 `true` 時放行；拒絕時回傳 `null`，例外向上傳遞。
 4. **寫入重查**：所有寫入用例須於交易內重新檢查可能變動的資格；請求當下的許可不得取代寫入交易內的判定。
-5. `execution`：提供跨 Context 共用的交易序號（`sequence.*` → `counters`，已接線）、Bot 執行狀態 Port（`bot.port.ts` → `botReceipts`、`botGroups`，已接線）、交易內事件箱（`outbox.*` → `outboxEvents`，已接線至通知扇出）、冪等防重送（`idempotency.*` → `idempotencyReceipts`，已實作與測試，尚未接線至線上路由）與精確整數滑動視窗限流（`rate-limit.*` → `rateLimits`，已實作與測試，尚未接線至線上路由）。
-6. `audit`：只寫、不可竄改的交易內稽核匯入介面（`sink.contract.ts` / `sink.port.ts` / `record.server.ts` → `auditLogs`，以 `tx.create` 確保只增不改，強制阻擋憑證／個資／座標鍵名）；已實作與測試，尚未接線至線上路由；查詢與權限仍由業務 Context 擁有。
-7. `storage`：受控檔案／附件契約、Port 與安全政策（`blob.contract.ts` / `blob.port.ts` / `policy.server.ts` → Firebase Storage），強制防路徑穿越鍵名、安全 MIME 白名單、SHA-256 完整性、已驗證主體與短效簽名授權（`<= 15 分鐘`）；已實作與測試，尚未接線至線上路由。
-8. `tenancy`：預留區，等待產品定義隔離單位，目前僅保留規範（無程式碼實作）。
+5. `execution`：提供跨 Context 共用的交易序號（`sequence.*` → `counters`，已接線）、Bot 執行狀態 Port（`bot.port.ts` → `botReceipts`、`botGroups`，已接線）、交易內事件箱（`outbox.*` → `outboxEvents`，已接線至 `workspace`/`bot` 主交易並獨立路由 `activity.issue.notify`、`activity.issue.achieve`、`activity.discussion.notify` 與渠道推播）、精確整數滑動視窗限流（`rate-limit.*` → `rateLimits`，已接線至 `/api/identity` login/register/bind/logout、LINE/Telegram Webhook 與 flush 端點），以及冪等防重送（`idempotency.*` → `idempotencyReceipts`，已實作與測試，待前端送出 `requestKey` 契約時接入）。
+6. `audit`：只寫、不可竄改的交易內稽核匯入介面（`sink.contract.ts` / `sink.port.ts` / `record.server.ts` → `auditLogs`，以 `tx.create` 確保只增不改，強制阻擋憑證／個資／座標鍵名）；已接線至 `governance.server.ts`（帳號狀態、取消連結、撤銷工作階段、組織／儲存庫／企業治理異動、貢獻幣發行與 Workforce 寫入操作）。
 
 ### Platform 相依規則
 

@@ -74,18 +74,10 @@ export function ProjectRepoList({
           required
           maxLength={120}
           placeholder="在擁有者底下建立跨儲存庫專案（支援追蹤多 Repo 議題）"
-          className="min-w-52 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
+          className="min-w-52 flex-1"
         />
-        <Input
-          name="description"
-          placeholder="簡介（選填）"
-          className="min-w-40 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
-        />
-        <Button
-          type="submit"
-          disabled={busy}
-          className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
-        >
+        <Input name="description" placeholder="簡介（選填）" className="min-w-40 flex-1" />
+        <Button type="submit" size="sm" disabled={busy}>
           建立專案
         </Button>
         {note && <p className="w-full text-xs text-amber-300">{note}</p>}
