@@ -1,5 +1,6 @@
 import { Button } from '@/interfaces/shadcn/button'
 import { Checkbox } from '@/interfaces/shadcn/checkbox'
+import { Icon } from '@/interfaces/shadcn/icon'
 import { Label } from '@/interfaces/shadcn/label'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -220,9 +221,11 @@ export function NotificationsInbox({
 export function NotificationSubscriptionButton({
   state,
   onToggle,
+  className,
 }: {
   state: SubscriptionState
   onToggle: (nextState: 'watching' | 'ignored') => Promise<void>
+  className?: string
 }) {
   const [busy, setBusy] = useState(false)
 
@@ -230,8 +233,9 @@ export function NotificationSubscriptionButton({
     <Button
       type="button"
       size="sm"
-      variant="outline"
+      variant={state === 'watching' ? 'secondary' : 'outline'}
       disabled={busy}
+      className={className}
       onClick={async () => {
         setBusy(true)
         try {
@@ -241,7 +245,10 @@ export function NotificationSubscriptionButton({
         }
       }}
     >
-      {state === 'watching' ? '通知：訂閱中' : state === 'ignored' ? '通知：已靜音' : '訂閱通知'}
+      <Icon name="bell" className="size-4" />
+      <span>
+        {state === 'watching' ? '訂閱通知中' : state === 'ignored' ? '已靜音' : '訂閱通知'}
+      </span>
     </Button>
   )
 }

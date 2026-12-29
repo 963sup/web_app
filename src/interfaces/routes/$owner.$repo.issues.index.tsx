@@ -22,10 +22,7 @@ function IssuesListPage() {
   if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
   if (error || !data)
     return (
-      <p
-        role="alert"
-        className="rounded-lg border border-amber-500/40 bg-amber-950/40 p-3 text-sm text-amber-200"
-      >
+      <p role="alert" className="border-y border-destructive/40 py-2.5 text-sm text-destructive">
         {error || '無法載入議題清單。'}
       </p>
     )
