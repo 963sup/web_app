@@ -241,6 +241,9 @@ export async function issue(
           ? '關閉了議題 #' + updated.number
           : '重新開啟了議題 #' + updated.number,
       occurredAt: now,
+      previousState: existing.state,
+      issueState: updated.state,
+      issueCreatedAt: updated.createdAt,
     })
     return { number: updated.number, state: updated.state }
   }

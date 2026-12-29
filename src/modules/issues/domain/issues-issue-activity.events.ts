@@ -21,4 +21,7 @@ export type IssueActivityEvent = Readonly<{
   participantIds: ReadonlyArray<string>
   summary: string
   occurredAt: number
+  previousState?: 'open' | 'closed'
+  issueState?: 'open' | 'closed'
+  issueCreatedAt?: number
 }>

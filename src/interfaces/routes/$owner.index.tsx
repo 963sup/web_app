@@ -4,8 +4,12 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/interfaces/shadc
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
 import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
 import { Separator } from '@/interfaces/shadcn/separator'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
+import type { AchievementListDto } from '../../modules/achievements/application/achievements-grant.dtos'
+import { AchievementBadgesStrip } from '../../modules/achievements/presentation/achievements-badge.components'
+import { achievementsListQueryOptions } from '../../modules/achievements/presentation/achievements-grant.query-options'
 import { CollaborationOwnerReposSection } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import type { OwnerRepoItem } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import { OperationsWorkforce } from '../../modules/operations/presentation/operations-workforce.components'
@@ -15,6 +19,20 @@ import { OrganizationOwnerTeamsSection } from '../../modules/organization/presen
 import type { OwnerTeamItem } from '../../modules/organization/presentation/organization-team-detail.components'
 import { ProjectOwnerSection } from '../../modules/project/presentation/project-list.components'
 import type { OwnerProjectItem } from '../../modules/project/presentation/project-list.components'
+import type {
+  SocialListDto,
+  SocialSummaryDto,
+} from '../../modules/social/application/social-follow.dtos'
+import {
+  SocialFollowButton,
+  SocialFollowList,
+  SocialStatsRow,
+} from '../../modules/social/presentation/social-follow.components'
+import {
+  socialListQueryOptions,
+  socialQueryKeys,
+  socialSummaryQueryOptions,
+} from '../../modules/social/presentation/social-follow.query-options'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'
@@ -44,6 +62,8 @@ type OwnerSection =
   | 'projects'
   | 'teams'
   | 'members'
+  | 'followers'
+  | 'following'
   | 'attendance'
   | 'salaryBand'
   | 'compensation'
@@ -54,6 +74,8 @@ const sectionTitles: Record<OwnerSection, string> = {
   projects: '專案',
   teams: '團隊',
   members: '成員',
+  followers: '粉絲',
+  following: '追蹤中',
   attendance: '出勤',
   salaryBand: '薪資帶',
   compensation: '薪酬',
@@ -65,6 +87,8 @@ const validSections = new Set<OwnerSection>([
   'projects',
   'teams',
   'members',
+  'followers',
+  'following',
   'attendance',
   'salaryBand',
   'compensation',
@@ -92,30 +116,72 @@ const isWorkforceSection = (
   section === 'settlement'
 
 export const Route = createFileRoute('/$owner/')({
-  validateSearch: (search: Record<string, unknown>): { section?: OwnerSection } => {
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { section?: OwnerSection; achievement?: string } => {
     const value = typeof search.section === 'string' ? search.section : undefined
-    return value && validSections.has(value as OwnerSection)
-      ? { section: value as OwnerSection }
-      : {}
+    const achievement =
+      typeof search.achievement === 'string' && search.achievement.trim()
+        ? search.achievement.trim()
+        : undefined
+    return {
+      ...(value && validSections.has(value as OwnerSection)
+        ? { section: value as OwnerSection }
+        : {}),
+      ...(achievement ? { achievement } : {}),
+    }
   },
   component: OwnerPage,
 })
 
 function OwnerPage() {
   const { owner } = Route.useParams()
-  const { section = null } = Route.useSearch()
+  const { section = null, achievement } = Route.useSearch()
+  const queryClient = useQueryClient()
   const invalidateWorkspace = useInvalidateWorkspace()
+  const isBrowser = typeof window !== 'undefined'
   const { data, loading, error, reload } = useWorkspace<OwnerView>('owner:' + owner, () =>
     callWorkspace<OwnerView>({ op: 'owner', owner }),
   )
 
   const orgSlug = data?.kind === 'organization' ? data.org : ''
+  const userSlug = data?.kind === 'user' ? data.handle : ''
   const workforce = useWorkspace<WorkforceView>(
     'workforce:' + orgSlug,
     () => callWorkspace<WorkforceView>({ action: 'view', organizationId: orgSlug }, 'workforce'),
     Boolean(orgSlug && isWorkforceSection(section)),
   )
+  const socialSummary = useQuery(
+    socialSummaryQueryOptions(
+      userSlug,
+      () => callWorkspace<SocialSummaryDto>({ op: 'social', action: 'summary', target: userSlug }),
+      Boolean(userSlug) && isBrowser,
+    ),
+  )
+  const followListKind = section === 'followers' || section === 'following' ? section : 'followers'
+  const socialList = useQuery(
+    socialListQueryOptions(
+      userSlug,
+      followListKind,
+      () =>
+        callWorkspace<SocialListDto>({
+          op: 'social',
+          action: followListKind,
+          target: userSlug,
+        }),
+      Boolean(userSlug && (section === 'followers' || section === 'following')) && isBrowser,
+    ),
+  )
+  const achievements = useQuery(
+    achievementsListQueryOptions(
+      userSlug,
+      () => callWorkspace<AchievementListDto>({ op: 'achievements', target: userSlug }),
+      Boolean(userSlug) && isBrowser,
+    ),
+  )
+
   const [busy, setBusy] = useState(false)
+  const [followBusy, setFollowBusy] = useState<string | null>(null)
   const [note, setNote] = useState('')
 
   async function run(op: Record<string, string | number | undefined>) {
@@ -129,6 +195,23 @@ function OwnerPage() {
       setNote('操作失敗，請確認名稱格式及存取權限。')
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function toggleFollow(target: string, nextFollow: boolean) {
+    setFollowBusy(target)
+    setNote('')
+    try {
+      await callWorkspace({
+        op: 'social',
+        action: nextFollow ? 'follow' : 'unfollow',
+        target,
+      })
+      await queryClient.invalidateQueries({ queryKey: socialQueryKeys.all })
+    } catch {
+      setNote('無法更新追蹤狀態，請稍後再試。')
+    } finally {
+      setFollowBusy(null)
     }
   }
 
@@ -219,34 +302,62 @@ function OwnerPage() {
               </div>
             </header>
           ) : (
-            <header className="flex items-center gap-4 border-b border-border pb-4">
-              {data.kind === 'organization' ? (
-                <IconTile
-                  name="building"
-                  tone="amber"
-                  className="size-14 rounded-2xl [&>svg]:size-7"
-                />
-              ) : (
-                <Avatar className="size-14">
-                  <AvatarFallback className="text-base font-semibold">
-                    {isUuid(data.handle) ? '我' : data.handle.slice(0, 2).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-              )}
-              <div className="grid min-w-0 gap-0.5">
-                <h1 className="truncate text-2xl font-semibold tracking-tight">
-                  {data.kind === 'organization'
-                    ? data.name
-                    : isUuid(data.handle)
-                      ? '我的個人空間'
-                      : '@' + data.handle}
-                </h1>
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  {data.kind === 'organization'
-                    ? `/${data.org} · ${data.role === 'owner' ? '擁有者' : '成員'}`
-                    : '個人空間'}
-                </p>
+            <header className="grid gap-3 border-b border-border pb-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-4">
+                  {data.kind === 'organization' ? (
+                    <IconTile
+                      name="building"
+                      tone="amber"
+                      className="size-14 rounded-2xl [&>svg]:size-7"
+                    />
+                  ) : (
+                    <Avatar className="size-14">
+                      <AvatarFallback className="text-base font-semibold">
+                        {isUuid(data.handle) ? '我' : data.handle.slice(0, 2).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                  )}
+                  <div className="grid min-w-0 gap-0.5">
+                    <h1 className="truncate text-2xl font-semibold tracking-tight">
+                      {data.kind === 'organization'
+                        ? data.name
+                        : isUuid(data.handle)
+                          ? '我的個人空間'
+                          : '@' + data.handle}
+                    </h1>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      {data.kind === 'organization'
+                        ? `/${data.org} · ${data.role === 'owner' ? '擁有者' : '成員'}`
+                        : '個人空間'}
+                    </p>
+                  </div>
+                </div>
+                {data.kind === 'user' && !data.isSelf && socialSummary.data && (
+                  <SocialFollowButton
+                    isFollowing={socialSummary.data.isFollowing}
+                    busy={followBusy === userSlug}
+                    onToggle={() => void toggleFollow(userSlug, !socialSummary.data.isFollowing)}
+                  />
+                )}
               </div>
+
+              {data.kind === 'user' && (
+                <div className="grid gap-2.5">
+                  <SocialStatsRow
+                    owner={slug}
+                    followerCount={socialSummary.data?.followerCount}
+                    followingCount={socialSummary.data?.followingCount}
+                  />
+                  {achievements.data && achievements.data.badges.length > 0 && (
+                    <AchievementBadgesStrip
+                      owner={slug}
+                      badges={achievements.data.badges}
+                      initialSlug={achievement}
+                    />
+                  )}
+                </div>
+              )}
             </header>
           )}
 
@@ -316,6 +427,25 @@ function OwnerPage() {
                 ))}
               </section>
             </div>
+          )}
+
+          {data.kind === 'user' && (section === 'followers' || section === 'following') && (
+            <>
+              {socialList.isPending ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">載入中...</p>
+              ) : socialList.isError ? (
+                <p role="alert" className="py-6 text-center text-sm text-destructive">
+                  無法載入追蹤清單。
+                </p>
+              ) : (
+                <SocialFollowList
+                  kind={section}
+                  items={socialList.data.items}
+                  busyTarget={followBusy}
+                  onToggleFollow={(target, nextFollow) => void toggleFollow(target, nextFollow)}
+                />
+              )}
+            </>
           )}
 
           {section === 'repos' && (

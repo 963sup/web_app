@@ -1,3 +1,5 @@
+import { fanoutAchievementActivity } from '../../modules/achievements/adapters/achievements-fanout.inbound'
+import { achievementStore } from '../../modules/achievements/adapters/achievements-grant.outbound'
 import { channelBindingQuery } from '../../modules/identity/application/identity-channel-binding.queries'
 import { fanoutWorkspaceActivity } from '../../modules/notifications/adapters/notifications-fanout.inbound'
 import { outboxWriter as createOutboxWriter } from '../../infrastructure/firebase/outbox.server'
@@ -69,6 +71,17 @@ export async function fanoutCommittedActivity(
       )
     } catch {
       // Primary governance transaction already committed; notification fan-out failure never rolls it back.
+    }
+  }
+
+  // Isolated achievement projection transaction so gamification failures never block notifications.
+  if (pendingIssueEvents.length) {
+    try {
+      await firebaseTransaction((db, tx) =>
+        fanoutAchievementActivity(achievementStore(db, tx), pendingIssueEvents, now),
+      )
+    } catch {
+      // Primary governance transaction already committed; achievement projection failure never rolls it back.
     }
   }
 }

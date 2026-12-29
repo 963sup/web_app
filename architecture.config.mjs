@@ -87,6 +87,18 @@ export const contexts = {
     decides: ['exchange', 'lifecycle'],
     consumes: [],
   },
+  social: {
+    purpose: 'Own personal account follow graph and materialized follower/following counts',
+    owns: ['follow', 'social-counter'],
+    decides: ['follow'],
+    consumes: ['identity/directory.ports'],
+  },
+  achievements: {
+    purpose: 'Project event-driven achievement badges, progress and idempotency receipts',
+    owns: ['achievement-grant', 'achievement-progress', 'achievement-receipt'],
+    decides: ['award'],
+    consumes: ['issues/issue-activity.events', 'identity/directory.ports'],
+  },
 }
 const slug = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*'
 const name = '(?!(?:utils|helpers|common|misc)[.])' + slug
@@ -287,6 +299,10 @@ export const serverScopes = {
     'src/modules/project/adapters/project-project.outbound.ts',
     'src/modules/project/adapters/project-workspace.inbound.ts',
     'src/modules/project/application/project-project.commands.ts',
+    'src/modules/social/adapters/social-follow.outbound.ts',
+    'src/modules/social/adapters/social-workspace.inbound.ts',
+    'src/modules/achievements/adapters/achievements-grant.outbound.ts',
+    'src/modules/achievements/adapters/achievements-workspace.inbound.ts',
     'src/platform/authorization/gate.server.ts',
     'src/platform/session/principal.server.ts',
     'src/platform/session/session.server.ts',
@@ -305,6 +321,8 @@ export const serverScopes = {
     'src/modules/issues/domain/issues-issue-activity.events.ts',
     'src/modules/notifications/adapters/notifications-fanout.inbound.ts',
     'src/modules/notifications/adapters/notifications-notification.outbound.ts',
+    'src/modules/achievements/adapters/achievements-fanout.inbound.ts',
+    'src/modules/achievements/adapters/achievements-grant.outbound.ts',
     'src/modules/organization/adapters/organization-organization.outbound.ts',
     'src/modules/organization/application/organization-access.queries.ts',
   ],

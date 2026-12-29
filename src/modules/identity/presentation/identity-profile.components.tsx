@@ -30,6 +30,7 @@ export function IdentityProfile({
   personalRepoCount,
   organizationCount,
   enterpriseCount,
+  headerMeta,
   children,
 }: {
   selfSlug: string
@@ -42,6 +43,7 @@ export function IdentityProfile({
   personalRepoCount?: number
   organizationCount?: number
   enterpriseCount?: number
+  headerMeta?: ReactNode
   children?: ReactNode
 }) {
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -193,6 +195,8 @@ export function IdentityProfile({
           )}
         </div>
       </div>
+
+      {headerMeta}
 
       {personalRepos.length > 0 && (
         <section aria-label="個人儲存庫精選" className="grid gap-2">

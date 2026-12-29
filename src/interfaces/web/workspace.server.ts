@@ -1,4 +1,6 @@
 import { fanoutCommittedActivity } from './activity.server'
+import { achievementStore } from '../../modules/achievements/adapters/achievements-grant.outbound'
+import { handleAchievementsWorkspace } from '../../modules/achievements/adapters/achievements-workspace.inbound'
 import { handleCollaborationWorkspace } from '../../modules/collaboration/adapters/collaboration-workspace.inbound'
 import { repository } from '../../modules/collaboration/application/collaboration-repository.commands'
 import {
@@ -28,6 +30,8 @@ import { govern } from '../../modules/organization/application/organization-gove
 import { login } from '../../modules/organization/domain/organization-login.value-objects'
 import { handleProjectWorkspace } from '../../modules/project/adapters/project-workspace.inbound'
 import { project } from '../../modules/project/application/project-project.commands'
+import { socialStore } from '../../modules/social/adapters/social-follow.outbound'
+import { handleSocialWorkspace } from '../../modules/social/adapters/social-workspace.inbound'
 import { digest } from '../../platform/session/session.server'
 import { authorizeRequest } from '../../platform/authorization/gate.server'
 import { resolvePrincipal } from '../../platform/session/principal.server'
@@ -55,6 +59,8 @@ async function withWorkspaceStores<T>(
     sequence: ReturnType<typeof sequenceStore>,
     discussions: ReturnType<typeof discussionStore>,
     notifications: ReturnType<typeof notificationRepository>,
+    social: ReturnType<typeof socialStore>,
+    achievements: ReturnType<typeof achievementStore>,
   ) => Promise<T>,
 ) {
   return firebaseTransaction((db, tx) =>
@@ -69,6 +75,8 @@ async function withWorkspaceStores<T>(
       sequenceStore(db, tx),
       discussionStore(db, tx),
       notificationRepository(db, tx),
+      socialStore(db, tx),
+      achievementStore(db, tx),
     ),
   )
 }
@@ -147,6 +155,8 @@ export async function workspace(token: string, payload: unknown) {
       sequence,
       discussions,
       notifications,
+      social,
+      achievements,
     ) => {
       // Firestore may retry the callback; only the committed attempt may emit events.
       pendingIssueEvents.length = 0
@@ -417,6 +427,14 @@ export async function workspace(token: string, payload: unknown) {
           actor,
           input,
         )
+      }
+
+      if (op === 'social') {
+        return handleSocialWorkspace({ social, directory }, actor, { ...input, op }, now)
+      }
+
+      if (op === 'achievements') {
+        return handleAchievementsWorkspace({ achievements, directory }, { ...input, op })
       }
 
       if (op === 'enterprise') {

@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  Award,
   Bell,
   BookMarked,
   Building2,
@@ -17,14 +18,17 @@ import {
   ReceiptText,
   RefreshCw,
   Settings,
+  Share2,
   User,
   Users,
   Wallet,
+  Zap,
 } from 'lucide-react'
 import { cn } from './utils'
 
 const icons = {
   'arrow-left': ArrowLeft,
+  award: Award,
   bell: Bell,
   book: BookMarked,
   building: Building2,
@@ -42,9 +46,11 @@ const icons = {
   receipt: ReceiptText,
   'refresh-cw': RefreshCw,
   settings: Settings,
+  'share-2': Share2,
   user: User,
   users: Users,
   wallet: Wallet,
+  zap: Zap,
 } as const
 
 export type IconName = keyof typeof icons
