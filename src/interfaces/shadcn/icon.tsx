@@ -7,14 +7,18 @@ import {
   ChevronDown,
   ChevronRight,
   CircleDot,
+  Clock,
   FolderKanban,
   Globe,
   Home,
   Layers,
   MessageSquare,
   Plus,
+  ReceiptText,
   Settings,
   User,
+  Users,
+  Wallet,
 } from 'lucide-react'
 import { cn } from './utils'
 
@@ -27,14 +31,18 @@ const icons = {
   'chevron-down': ChevronDown,
   'chevron-right': ChevronRight,
   'circle-dot': CircleDot,
+  clock: Clock,
   folder: FolderKanban,
   globe: Globe,
   home: Home,
   layers: Layers,
   'message-square': MessageSquare,
   plus: Plus,
+  receipt: ReceiptText,
   settings: Settings,
   user: User,
+  users: Users,
+  wallet: Wallet,
 } as const
 
 export type IconName = keyof typeof icons

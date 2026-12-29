@@ -1,15 +1,21 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/interfaces/shadcn/tabs'
-import { createFileRoute } from '@tanstack/react-router'
+import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
+import { Button } from '@/interfaces/shadcn/button'
+import { Card, CardDescription, CardHeader, CardTitle } from '@/interfaces/shadcn/card'
+import { Icon, IconTile } from '@/interfaces/shadcn/icon'
+import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
+import { Separator } from '@/interfaces/shadcn/separator'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { CollaborationOwnerReposSection } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import type { OwnerRepoItem } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import { OperationsWorkforce } from '../../modules/operations/presentation/operations-workforce.components'
 import type { WorkforceView } from '../../modules/operations/presentation/operations-workforce.components'
+import { OrganizationMembersPanel } from '../../modules/organization/presentation/organization-governance.components'
 import { OrganizationOwnerTeamsSection } from '../../modules/organization/presentation/organization-team-detail.components'
 import type { OwnerTeamItem } from '../../modules/organization/presentation/organization-team-detail.components'
 import { ProjectOwnerSection } from '../../modules/project/presentation/project-list.components'
 import type { OwnerProjectItem } from '../../modules/project/presentation/project-list.components'
-import { callWorkspace } from '../web/workspace-api'
+import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useWorkspace } from './-workspace'
 
@@ -32,21 +38,66 @@ type OwnerView =
       projects: Array<OwnerProjectItem>
     }
 
-export const Route = createFileRoute('/$owner/')({ component: OwnerPage })
+type OwnerSection =
+  | 'repos'
+  | 'projects'
+  | 'teams'
+  | 'members'
+  | 'attendance'
+  | 'salaryBand'
+  | 'compensation'
+  | 'settlement'
+
+const sectionTitles: Record<OwnerSection, string> = {
+  repos: '儲存庫',
+  projects: '專案',
+  teams: '團隊',
+  members: '成員',
+  attendance: '出勤',
+  salaryBand: '薪資帶',
+  compensation: '薪酬',
+  settlement: '結算',
+}
+
+const permissionLabels: Record<string, string> = {
+  admin: '管理',
+  write: '寫入',
+  read: '讀取',
+}
+
+const manageIdentity = (operation: Record<string, string | number>) =>
+  postIdentity({ action: 'manage', operation })
 
 const isUuid = (value: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+
+const isWorkforceSection = (
+  section: OwnerSection | null,
+): section is 'attendance' | 'salaryBand' | 'compensation' | 'settlement' =>
+  section === 'attendance' ||
+  section === 'salaryBand' ||
+  section === 'compensation' ||
+  section === 'settlement'
+
+export const Route = createFileRoute('/$owner/')({ component: OwnerPage })
 
 function OwnerPage() {
   const { owner } = Route.useParams()
   const { data, loading, error, reload } = useWorkspace<OwnerView>('owner:' + owner, () =>
     callWorkspace<OwnerView>({ op: 'owner', owner }),
   )
+  const [active, setActive] = useState<{ owner: string; section: OwnerSection | null }>({
+    owner,
+    section: null,
+  })
+  const section = active.owner === owner ? active.section : null
+  const openSection = (next: OwnerSection | null) => setActive({ owner, section: next })
+
   const orgSlug = data?.kind === 'organization' ? data.org : ''
   const workforce = useWorkspace<WorkforceView>(
     'workforce:' + orgSlug,
     () => callWorkspace<WorkforceView>({ action: 'view', organizationId: orgSlug }, 'workforce'),
-    !!orgSlug,
+    Boolean(orgSlug && isWorkforceSection(section)),
   )
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
@@ -71,187 +122,238 @@ function OwnerPage() {
   const postWorkforce = (operation: Record<string, unknown>) =>
     callWorkspace(operation, 'workforce')
 
+  const menuRows: Array<{
+    key: OwnerSection
+    label: string
+    icon: IconName
+    tone: IconTone
+    count?: number
+  }> = !data
+    ? []
+    : data.kind === 'organization'
+      ? [
+          { key: 'repos', label: '儲存庫', icon: 'book', tone: 'zinc', count: data.repos.length },
+          {
+            key: 'projects',
+            label: '專案',
+            icon: 'folder',
+            tone: 'slate',
+            count: data.projects.length,
+          },
+          { key: 'teams', label: '團隊', icon: 'users', tone: 'blue', count: data.teams.length },
+          { key: 'members', label: '成員', icon: 'user', tone: 'violet' },
+          { key: 'attendance', label: '出勤', icon: 'clock', tone: 'emerald' },
+          ...(data.canAdmin
+            ? ([
+                { key: 'salaryBand', label: '薪資帶', icon: 'layers', tone: 'amber' },
+                { key: 'compensation', label: '薪酬', icon: 'wallet', tone: 'blue' },
+                { key: 'settlement', label: '結算', icon: 'receipt', tone: 'slate' },
+              ] as const)
+            : []),
+        ]
+      : [
+          { key: 'repos', label: '儲存庫', icon: 'book', tone: 'zinc', count: data.repos.length },
+          {
+            key: 'projects',
+            label: '專案',
+            icon: 'folder',
+            tone: 'slate',
+            count: data.projects.length,
+          },
+        ]
+
+  const crumbs =
+    data?.kind === 'organization'
+      ? [
+          { label: '組織', to: '/organizations' },
+          ...(section
+            ? [{ label: displaySlug, to: '/' + data.org }, { label: sectionTitles[section] }]
+            : [{ label: displaySlug }]),
+        ]
+      : [
+          { label: '個人' },
+          ...(section
+            ? [{ label: displaySlug }, { label: sectionTitles[section] }]
+            : [{ label: displaySlug }]),
+        ]
+
   return (
-    <PageLayout
-      crumbs={[{ label: data?.kind === 'organization' ? '組織' : '個人' }, { label: displaySlug }]}
-      loading={loading}
-      error={error}
-    >
+    <PageLayout crumbs={crumbs} loading={loading} error={error}>
       {data && (
-        <>
-          <header className="grid gap-1 border-b border-border pb-4">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              {data.kind === 'organization'
-                ? data.name
-                : isUuid(data.handle)
-                  ? '我的個人空間'
-                  : '@' + data.handle}
-            </h1>
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {data.kind === 'organization'
-                ? `組織空間 /${data.org} · ${data.role === 'owner' ? '擁有者' : '成員'}`
-                : '個人空間'}
-            </p>
-          </header>
-          {note && <p className="text-sm text-destructive">{note}</p>}
-
-          {data.kind === 'organization' ? (
-            <Tabs defaultValue="attendance" className="gap-5">
-              <TabsList className="flex h-10 w-full justify-start overflow-x-auto p-1 sm:w-fit">
-                <TabsTrigger value="attendance" className="shrink-0 px-3">
-                  出勤
-                </TabsTrigger>
-                {data.canAdmin && (
-                  <>
-                    <TabsTrigger value="salaryBand" className="shrink-0 px-3">
-                      薪資帶
-                    </TabsTrigger>
-                    <TabsTrigger value="compensation" className="shrink-0 px-3">
-                      薪酬
-                    </TabsTrigger>
-                    <TabsTrigger value="settlement" className="shrink-0 px-3">
-                      結算
-                    </TabsTrigger>
-                  </>
-                )}
-                <TabsTrigger value="repos" className="shrink-0 px-3">
-                  儲存庫
-                </TabsTrigger>
-                <TabsTrigger value="projects" className="shrink-0 px-3">
-                  專案
-                </TabsTrigger>
-                <TabsTrigger value="teams" className="shrink-0 px-3">
-                  團隊
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="attendance">
-                <OperationsWorkforce
-                  organizationId={data.org}
-                  section="attendance"
-                  canAdmin={data.canAdmin}
-                  repositories={data.repos}
-                  view={workforce.data}
-                  viewError={!!workforce.error}
-                  onReload={workforce.reload}
-                  post={postWorkforce}
+        <div className="grid min-w-0 gap-5">
+          {section ? (
+            <header className="flex items-center gap-2 border-b border-border pb-3">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="返回空間總覽"
+                onClick={() => {
+                  openSection(null)
+                  setNote('')
+                }}
+              >
+                <Icon name="arrow-left" className="size-5" />
+              </Button>
+              <div className="min-w-0">
+                <p className="truncate text-xs text-muted-foreground">
+                  {data.kind === 'organization' ? data.name : displaySlug}
+                </p>
+                <h1 className="text-xl font-semibold tracking-tight">{sectionTitles[section]}</h1>
+              </div>
+            </header>
+          ) : (
+            <header className="flex items-center gap-4 border-b border-border pb-4">
+              {data.kind === 'organization' ? (
+                <IconTile
+                  name="building"
+                  tone="amber"
+                  className="size-14 rounded-2xl [&>svg]:size-7"
                 />
-              </TabsContent>
+              ) : (
+                <Avatar className="size-14">
+                  <AvatarFallback className="text-base font-semibold">
+                    {isUuid(data.handle) ? '我' : data.handle.slice(0, 2).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+              )}
+              <div className="grid min-w-0 gap-0.5">
+                <h1 className="truncate text-2xl font-semibold tracking-tight">
+                  {data.kind === 'organization'
+                    ? data.name
+                    : isUuid(data.handle)
+                      ? '我的個人空間'
+                      : '@' + data.handle}
+                </h1>
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  {data.kind === 'organization'
+                    ? `/${data.org} · ${data.role === 'owner' ? '擁有者' : '成員'}`
+                    : '個人空間'}
+                </p>
+              </div>
+            </header>
+          )}
 
-              {data.canAdmin && (
-                <>
-                  <TabsContent value="salaryBand">
-                    <OperationsWorkforce
-                      organizationId={data.org}
-                      section="salaryBand"
-                      canAdmin={data.canAdmin}
-                      repositories={data.repos}
-                      view={workforce.data}
-                      viewError={!!workforce.error}
-                      onReload={workforce.reload}
-                      post={postWorkforce}
-                    />
-                  </TabsContent>
+          {note && (
+            <p role="alert" className="text-sm text-destructive">
+              {note}
+            </p>
+          )}
 
-                  <TabsContent value="compensation">
-                    <OperationsWorkforce
-                      organizationId={data.org}
-                      section="compensation"
-                      canAdmin={data.canAdmin}
-                      repositories={data.repos}
-                      view={workforce.data}
-                      viewError={!!workforce.error}
-                      onReload={workforce.reload}
-                      post={postWorkforce}
-                    />
-                  </TabsContent>
-
-                  <TabsContent value="settlement">
-                    <OperationsWorkforce
-                      organizationId={data.org}
-                      section="settlement"
-                      canAdmin={data.canAdmin}
-                      repositories={data.repos}
-                      view={workforce.data}
-                      viewError={!!workforce.error}
-                      onReload={workforce.reload}
-                      post={postWorkforce}
-                    />
-                  </TabsContent>
-                </>
+          {section === null && (
+            <div className="grid min-w-0 gap-5">
+              {data.repos.length > 0 && (
+                <section aria-label="精選儲存庫" className="grid gap-2.5">
+                  <h2 className="px-1 text-sm font-semibold text-foreground">精選儲存庫</h2>
+                  <div className="flex snap-x gap-3 overflow-x-auto pb-1">
+                    {data.repos.slice(0, 6).map((repo) => (
+                      <Link
+                        key={repo.name}
+                        to="/$owner/$repo"
+                        params={{ owner: slug, repo: repo.name }}
+                        className="w-60 shrink-0 snap-start"
+                      >
+                        <Card size="sm" className="h-full transition-colors hover:bg-muted/40">
+                          <CardHeader>
+                            <CardDescription className="truncate">{displaySlug}</CardDescription>
+                            <CardTitle className="truncate">{repo.name}</CardTitle>
+                            <CardDescription>
+                              {permissionLabels[repo.permission] ?? repo.permission}
+                            </CardDescription>
+                          </CardHeader>
+                        </Card>
+                      </Link>
+                    ))}
+                  </div>
+                </section>
               )}
 
-              <TabsContent value="repos">
-                <CollaborationOwnerReposSection
-                  ownerSlug={slug}
-                  repos={data.repos}
-                  canCreate={canCreate}
-                  busy={busy}
-                  onCreate={(repo) =>
-                    void run({ op: 'repoAction', owner: slug, action: 'create', repo })
-                  }
-                />
-              </TabsContent>
-
-              <TabsContent value="projects">
-                <ProjectOwnerSection
-                  ownerKind={data.kind}
-                  ownerSlug={data.org}
-                  projects={data.projects}
-                  canCreate={canCreateProject}
-                  busy={busy}
-                  onCreate={({ title, description }) =>
-                    void run({ op: 'project', owner: slug, action: 'create', title, description })
-                  }
-                />
-              </TabsContent>
-
-              <TabsContent value="teams">
-                <OrganizationOwnerTeamsSection
-                  org={data.org}
-                  teams={data.teams}
-                  canAdmin={data.canAdmin}
-                  busy={busy}
-                  onCreate={({ team, parent }) =>
-                    void run({ op: 'team', org: data.org, action: 'create', team, parent })
-                  }
-                />
-              </TabsContent>
-            </Tabs>
-          ) : (
-            <Tabs defaultValue="repos" className="gap-5">
-              <TabsList className="grid h-10 w-full grid-cols-2 p-1 sm:inline-flex sm:w-fit">
-                <TabsTrigger value="repos">儲存庫</TabsTrigger>
-                <TabsTrigger value="projects">專案</TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="repos">
-                <CollaborationOwnerReposSection
-                  ownerSlug={slug}
-                  repos={data.repos}
-                  canCreate={canCreate}
-                  busy={busy}
-                  onCreate={(repo) =>
-                    void run({ op: 'repoAction', owner: slug, action: 'create', repo })
-                  }
-                />
-              </TabsContent>
-
-              <TabsContent value="projects">
-                <ProjectOwnerSection
-                  ownerKind={data.kind}
-                  ownerSlug={slug}
-                  projects={data.projects}
-                  canCreate={canCreateProject}
-                  busy={busy}
-                  onCreate={({ title, description }) =>
-                    void run({ op: 'project', owner: slug, action: 'create', title, description })
-                  }
-                />
-              </TabsContent>
-            </Tabs>
+              <section
+                aria-label="空間功能"
+                className="overflow-hidden rounded-xl border border-border bg-card"
+              >
+                {menuRows.map((item, idx) => (
+                  <div key={item.key}>
+                    {idx > 0 && <Separator />}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="h-14 w-full justify-between rounded-none px-4 font-normal"
+                      onClick={() => openSection(item.key)}
+                    >
+                      <span className="flex items-center gap-3.5 text-sm font-medium">
+                        <IconTile name={item.icon} tone={item.tone} />
+                        <span>{item.label}</span>
+                      </span>
+                      <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                        {item.count !== undefined && <span>{item.count}</span>}
+                        <Icon name="chevron-right" className="size-4" />
+                      </span>
+                    </Button>
+                  </div>
+                ))}
+              </section>
+            </div>
           )}
-        </>
+
+          {section === 'repos' && (
+            <CollaborationOwnerReposSection
+              ownerSlug={slug}
+              repos={data.repos}
+              canCreate={canCreate}
+              busy={busy}
+              onCreate={(repo) =>
+                void run({ op: 'repoAction', owner: slug, action: 'create', repo })
+              }
+            />
+          )}
+
+          {section === 'projects' && (
+            <ProjectOwnerSection
+              ownerKind={data.kind}
+              ownerSlug={data.kind === 'organization' ? data.org : slug}
+              projects={data.projects}
+              canCreate={canCreateProject}
+              busy={busy}
+              onCreate={({ title, description }) =>
+                void run({ op: 'project', owner: slug, action: 'create', title, description })
+              }
+            />
+          )}
+
+          {data.kind === 'organization' && section === 'teams' && (
+            <OrganizationOwnerTeamsSection
+              org={data.org}
+              teams={data.teams}
+              canAdmin={data.canAdmin}
+              busy={busy}
+              onCreate={({ team, parent }) =>
+                void run({ op: 'team', org: data.org, action: 'create', team, parent })
+              }
+            />
+          )}
+
+          {data.kind === 'organization' && section === 'members' && (
+            <OrganizationMembersPanel
+              org={data.org}
+              canAdmin={data.canAdmin}
+              post={manageIdentity}
+            />
+          )}
+
+          {data.kind === 'organization' && isWorkforceSection(section) && (
+            <OperationsWorkforce
+              organizationId={data.org}
+              section={section}
+              canAdmin={data.canAdmin}
+              repositories={data.repos}
+              view={workforce.data}
+              viewError={!!workforce.error}
+              onReload={workforce.reload}
+              post={postWorkforce}
+            />
+          )}
+        </div>
       )}
     </PageLayout>
   )

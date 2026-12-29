@@ -3,7 +3,12 @@ import { IdentityHandleForm } from '../../modules/identity/presentation/identity
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
 import { IdentityProfile } from '../../modules/identity/presentation/identity-profile.components'
-import { loginProof, peekIdentitySession, sendIdentity } from '../web/identity-login'
+import {
+  clearIdentityCache,
+  loginProof,
+  peekIdentitySession,
+  sendIdentity,
+} from '../web/identity-login'
 import { callWorkspace } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 
@@ -62,6 +67,7 @@ function ProfileBody({ account }: { account: LoginAccount }) {
                 op: 'claimHandle',
                 handle: nextHandle,
               })
+              clearIdentityCache()
               window.dispatchEvent(new Event('identity-session-changed'))
               home.reload()
               return result

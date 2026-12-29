@@ -9,13 +9,9 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
-import { OrganizationGovernancePanel } from '../../modules/organization/presentation/organization-governance.components'
 import { loginProof, peekIdentitySession, sendIdentity } from '../web/identity-login'
-import { callWorkspace, postIdentity } from '../web/workspace-api'
+import { callWorkspace } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
-
-const manageIdentity = (operation: Record<string, string | number>) =>
-  postIdentity({ action: 'manage', operation })
 
 export const Route = createFileRoute('/')({ component: Home })
 
@@ -32,20 +28,13 @@ type HomeSummary = {
   enterprises: Array<string>
 }
 
-type DomainKey =
-  | 'issues'
-  | 'discussions'
-  | 'projects'
-  | 'repository'
-  | 'organization'
-  | 'enterprise'
+type DomainKey = 'issues' | 'discussions' | 'projects' | 'repository' | 'enterprise'
 
 const domainLabels: Record<DomainKey, string> = {
   issues: '議題',
   discussions: '討論',
   projects: '專案',
   repository: '儲存庫',
-  organization: '組織',
   enterprise: '企業',
 }
 
@@ -150,11 +139,12 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
 
   const ready = !loading && data !== null
   const workItems: ReadonlyArray<{
-    key: DomainKey
+    key: DomainKey | 'organization'
     label: string
     icon: IconName
     tone: IconTone
     count?: number
+    to?: '/organizations'
   }> = [
     { key: 'issues', label: '議題', icon: 'circle-dot', tone: 'emerald' },
     { key: 'discussions', label: '討論', icon: 'message-square', tone: 'violet' },
@@ -178,6 +168,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
       icon: 'building',
       tone: 'amber',
       count: ready ? organizations.length : undefined,
+      to: '/organizations',
     },
     {
       key: 'enterprise',
@@ -241,15 +232,9 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
           <section aria-label="我的工作" className="grid gap-2">
             <h2 className="px-1 text-sm font-semibold text-foreground">我的工作</h2>
             <div className="overflow-hidden rounded-xl border border-border bg-card">
-              {workItems.map((item, idx) => (
-                <div key={item.key}>
-                  {idx > 0 && <Separator />}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="h-14 w-full justify-between rounded-none px-4 font-normal"
-                    onClick={() => setSection(item.key)}
-                  >
+              {workItems.map((item, idx) => {
+                const rowContent = (
+                  <>
                     <span className="flex items-center gap-3.5 text-sm font-medium">
                       <IconTile name={item.icon} tone={item.tone} />
                       <span>{item.label}</span>
@@ -258,9 +243,34 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
                       {item.count !== undefined && <span>{item.count}</span>}
                       <Icon name="chevron-right" className="size-4" />
                     </span>
-                  </Button>
-                </div>
-              ))}
+                  </>
+                )
+                return (
+                  <div key={item.key}>
+                    {idx > 0 && <Separator />}
+                    {item.to ? (
+                      <Button
+                        variant="ghost"
+                        nativeButton={false}
+                        role="link"
+                        render={<Link to={item.to} />}
+                        className="h-14 w-full justify-between rounded-none px-4 font-normal"
+                      >
+                        {rowContent}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="h-14 w-full justify-between rounded-none px-4 font-normal"
+                        onClick={() => setSection(item.key as DomainKey)}
+                      >
+                        {rowContent}
+                      </Button>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           </section>
 
@@ -375,10 +385,6 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
             <p className="text-sm text-muted-foreground">尚無儲存庫。組織儲存庫請於組織頁建立。</p>
           )}
         </section>
-      )}
-
-      {section === 'organization' && (
-        <OrganizationGovernancePanel key={userId} userId={userId} post={manageIdentity} />
       )}
 
       {section === 'enterprise' && (

@@ -10,8 +10,10 @@ export type IdentitySession = {
 
 let cachedSession: IdentitySession | null | undefined
 let pendingCurrent: Promise<IdentitySession | null> | null = null
+let sessionEpoch = 0
 
 export function clearIdentityCache() {
+  sessionEpoch += 1
   cachedSession = undefined
   pendingCurrent = null
 }
@@ -34,20 +36,24 @@ export function sendIdentity(
   credential?: string,
 ): Promise<IdentitySession | null> {
   if (action === 'current' && typeof window !== 'undefined') {
+    if (cachedSession !== undefined) return Promise.resolve(cachedSession)
     if (pendingCurrent) return pendingCurrent
-    pendingCurrent = postIdentity<IdentitySession | null>({ action: 'current' })
+    const epoch = sessionEpoch
+    const request = postIdentity<IdentitySession | null>({ action: 'current' })
       .then((value) => {
-        cachedSession = value
+        if (sessionEpoch === epoch) cachedSession = value
         return value
       })
       .finally(() => {
-        pendingCurrent = null
+        if (pendingCurrent === request) pendingCurrent = null
       })
-    return pendingCurrent
+    pendingCurrent = request
+    return request
   }
   clearIdentityCache()
+  const epoch = sessionEpoch
   return postIdentity<IdentitySession | null>({ action, provider, credential }).then((value) => {
-    if (action === 'logout') cachedSession = null
+    if (action === 'logout' && sessionEpoch === epoch) cachedSession = null
     return value
   })
 }

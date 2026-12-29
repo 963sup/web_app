@@ -251,11 +251,11 @@ export function IdentityProfile({
             <Icon name="chevron-right" className="text-muted-foreground" />
           </Item>
           <Separator />
-          <Item render={<Link to="/" />} className="min-h-14">
+          <Item render={<Link to="/organizations" />} className="min-h-14">
             <IconTile name="building" tone="amber" />
             <ItemContent>
               <ItemTitle>組織</ItemTitle>
-              <ItemDescription>組織空間</ItemDescription>
+              <ItemDescription>組織列表</ItemDescription>
             </ItemContent>
             <span className="text-xs text-muted-foreground tabular-nums">
               {organizations.length}
