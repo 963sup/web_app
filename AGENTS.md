@@ -76,13 +76,23 @@ Choose the owner before creating any file. Read the matching area's `AGENTS.md`.
 6. **Authorized write transactions**: Recheck mutable authorization and eligibility facts inside the write transaction; never trust client roles or UI projections.
 7. **Emulator alignment**: Use `demo-web-app` emulators locally and keep ports aligned with `firebase.json`.
 8. **No generated edits or speculative abstractions**: Never hand-edit `src/routeTree.gen.ts`, `src/interfaces/i18n/generated/*`, or the generated block in `ARCHITECTURE.md`. Grow capabilities under their owner without parallel folders or forwarding barrels.
+9. **Single-owner TanStack ecosystem & dependency gate**: Use registered TanStack libraries instead of hand-rolling equivalent infrastructure (Router, Start, Query, Table v9, Form, Pacer, Hotkeys, Markdown, Highlight). Every actively used package MUST be granted explicitly in `architecture.config.mjs` (`external`) and removed from `knip.json` `ignoreDependencies` so `knip` enforces real usage; never hand-roll fetch caches, `window` event buses, debounce timers, or raw HTML markdown rendering.
+10. **Honest projections & single-purpose UI**: Keep domain views inside `src/modules/<module>/presentation/`; routes compose only. Omit unknown counts while loading (never flash fake `0`, raw UUIDs, or premature empty states before data resolves), and wire every rendered control to a verified server action.
+
+### TanStack Ecosystem Gate
+
+| Status | Packages | Canonical Home / Rule |
+| --- | --- | --- |
+| Active (gated by `knip` + `architecture.config.mjs`) | `@tanstack/react-start`, `@tanstack/react-router`, `@tanstack/react-query`, `@tanstack/react-table` (v9 `useTable` + explicit features), `@tanstack/react-form`, `@tanstack/react-pacer`, `@tanstack/react-hotkeys`, `@tanstack/markdown`, `@tanstack/highlight` | Start/Router in `routes/` & `router.tsx`; Query in `__root.tsx`, `*.query-options.ts`, `routes/-workspace.ts`; Markdown/Highlight in `src/interfaces/shadcn/markdown.tsx` (`allowHtml={false}` + URL-scheme guard); Table/Form/Pacer/Hotkeys in module `presentation/`. |
+| Tooling (active) | `@tanstack/devtools-vite`, `@tanstack/oxlint-config`, `@tanstack/oxfmt-config`, `@tanstack/oracles` | Configured in `vite.config.ts`, `oxlint.config.ts`, `oxfmt.config.ts`, and `tooling/oracle-lint/`. |
+| Gated-off / On-demand (`knip.json` `ignoreDependencies`) | `@tanstack/react-store`, `@tanstack/react-virtual`, `@tanstack/charts`, `@tanstack/react-db` (`rc`), `@tanstack/ai` | Do NOT import speculatively. `react-store` backs Table v9 internally (no parallel app store); adopt `virtual` when rendered lists exceed ~100 rows, `charts` for real analytics views, `db` only for local-first relational sync, and `ai` only when an AI feature is explicitly requested. |
 
 ## Default Change Workflow
 
 1. **Identify ownership first**: Determine the user action, the business facts it changes, and who can reject it. Inspect that owner's `AGENTS.md`, existing use case, callers, and tests before creating files. For display-only changes, prefer a projection.
 2. **Reuse across entry points**: Share operations across Web, LINE, and Telegram. Add a port only for a real external capability. Prefer existing providers and dependencies. Split a context only for independent decision authority.
 3. **Trace impact and prove invariants**:
-   - Trace affected imports and consumers via TypeScript references (use Graphify or Repomix for unclear cross-module impact).
+   - Trace affected imports and consumers via TypeScript references, verify cross-area edges with `pnpm check:dependencies`, and audit dead exports with `npx knip`.
    - For authorization, concurrency, or replay risks: record the invariant and independent expected outcome first, then exercise a counterexample in `tests/oracles/` or `tests/integration/`.
    - When changing flows or cross-area imports: review the diagrams in `ARCHITECTURE.md`, check `architecture.config.mjs` and `.dependency-cruiser.mjs`, and never add a dependency solely to match a diagram.
    - When changing policy/boundaries: update both accepted and rejected cases in `tests/contracts/architecture.test.mjs`, run `pnpm architecture:sync` if cross-area edges changed, and run `pnpm check:architecture` before `pnpm check`.

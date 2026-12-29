@@ -1,35 +1,229 @@
 import { Button } from '@/interfaces/shadcn/button'
+import { Icon, IconTile } from '@/interfaces/shadcn/icon'
+import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
 import { Input } from '@/interfaces/shadcn/input'
+import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/interfaces/shadcn/item'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import { Separator } from '@/interfaces/shadcn/separator'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
+
+type EnterpriseInternalRepo = {
+  owner: string
+  name: string
+  description: string
+}
 
 export type EnterpriseDetailView = {
   name: string
   admin: boolean
   links: Array<{ org: string; active: boolean; id: string | null }>
   teams: Array<string>
+  internalRepos?: Array<EnterpriseInternalRepo>
 }
 
 export type EnterpriseRosterMember = { org: string; user: string; label?: string }
 export type EnterpriseTeamCandidate = { user: string; label: string }
+
+type EnterpriseSection = 'repos' | 'orgs' | 'teams'
+
+const sectionTitles: Record<EnterpriseSection, string> = {
+  repos: '內部儲存庫',
+  orgs: '所屬組織',
+  teams: '企業團隊',
+}
 
 function formValue(form: HTMLFormElement, key: string) {
   const v = new FormData(form).get(key)
   return typeof v === 'string' ? v.trim() : ''
 }
 
+/** GitHub-style enterprise directory: primary tap enters `/enterprises/$enterprise` directly. */
+export function EnterpriseDirectory({
+  enterprises,
+  loading = false,
+  onMutate,
+  onLoadOrgCandidates,
+}: {
+  enterprises: ReadonlyArray<string>
+  loading?: boolean
+  onMutate: (payload: Record<string, string>) => Promise<void>
+  onLoadOrgCandidates: () => Promise<Array<string>>
+}) {
+  const [mode, setMode] = useState<'create' | 'request' | null>(null)
+  const [orgCandidates, setOrgCandidates] = useState<Array<string>>([])
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+
+  async function toggleRequest() {
+    if (mode === 'request') {
+      setMode(null)
+      return
+    }
+    setMode('request')
+    setNote('')
+    setBusy(true)
+    try {
+      setOrgCandidates(await onLoadOrgCandidates())
+    } catch {
+      setOrgCandidates([])
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submit(payload: Record<string, string>, successMessage: string) {
+    setBusy(true)
+    setNote('')
+    try {
+      await onMutate(payload)
+      setMode(null)
+      setNote(successMessage)
+    } catch {
+      setNote('無法完成操作，請確認代號格式、所屬權限與歸屬狀態。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="grid min-w-0 gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">企業</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant={mode === 'request' ? 'default' : 'outline'}
+            onClick={() => void toggleRequest()}
+          >
+            申請組織歸屬
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={mode === 'create' ? 'secondary' : 'outline'}
+            onClick={() => setMode((m) => (m === 'create' ? null : 'create'))}
+          >
+            {mode === 'create' ? '取消' : '新增企業'}
+          </Button>
+        </div>
+      </div>
+
+      {note && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {note}
+        </p>
+      )}
+
+      {mode === 'create' && (
+        <form
+          className="grid gap-2 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const form = e.currentTarget
+            const enterprise = formValue(form, 'slug').toLowerCase()
+            const name = formValue(form, 'name')
+            if (!enterprise || !name) return
+            void submit({ action: 'create', enterprise, name }, '已建立企業').then(() =>
+              form.reset(),
+            )
+          }}
+        >
+          <Input name="slug" required maxLength={39} placeholder="企業代號（英數與連字號）" />
+          <Input name="name" required maxLength={100} placeholder="企業名稱" />
+          <Button type="submit" disabled={busy}>
+            建立企業
+          </Button>
+        </form>
+      )}
+
+      {mode === 'request' && (
+        <form
+          className="grid gap-2 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const form = e.currentTarget
+            const enterprise = formValue(form, 'enterprise').toLowerCase()
+            const org = formValue(form, 'org')
+            if (!enterprise || !org) return
+            void submit({ action: 'request', enterprise, org }, '已送出組織歸屬申請').then(() =>
+              form.reset(),
+            )
+          }}
+        >
+          <Input name="enterprise" required placeholder="目標企業代號" />
+          {orgCandidates.length > 0 ? (
+            <NativeSelect name="org" aria-label="選擇組織" required defaultValue="">
+              <NativeSelectOption value="">選擇要歸屬的組織</NativeSelectOption>
+              {orgCandidates.map((org) => (
+                <NativeSelectOption key={org} value={org}>
+                  /{org}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          ) : (
+            <Input name="org" required placeholder="尚無可歸屬組織（需為未歸屬組織的擁有者）" />
+          )}
+          <Button type="submit" disabled={busy || orgCandidates.length === 0}>
+            送出申請
+          </Button>
+        </form>
+      )}
+
+      {enterprises.length > 0 ? (
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <ItemGroup className="gap-0">
+            {enterprises.map((slug, idx) => (
+              <div key={slug}>
+                {idx > 0 && <Separator />}
+                <Item
+                  render={<Link to="/enterprises/$enterprise" params={{ enterprise: slug }} />}
+                  className="min-h-14"
+                >
+                  <IconTile name="globe" tone="blue" />
+                  <ItemContent>
+                    <ItemTitle>{slug}</ItemTitle>
+                    <ItemDescription>/enterprises/{slug}</ItemDescription>
+                  </ItemContent>
+                  <Icon name="chevron-right" className="text-muted-foreground" />
+                </Item>
+              </div>
+            ))}
+          </ItemGroup>
+        </div>
+      ) : (
+        !loading && (
+          <p className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">
+            尚未加入任何企業。可點擊上方「新增企業」建立，或「申請組織歸屬」加入既有企業。
+          </p>
+        )
+      )}
+    </div>
+  )
+}
+
+/** GitHub-style enterprise overview & drill-down panels for `/enterprises/$enterprise`. */
 export function EnterpriseDetail({
+  slug,
   data,
   onMutate,
   onLoadRoster,
   onLoadCandidates,
 }: {
+  slug: string
   data: EnterpriseDetailView
   onMutate: (payload: Record<string, string>) => Promise<void>
   onLoadRoster: (team: string) => Promise<Array<EnterpriseRosterMember>>
   onLoadCandidates: (team: string, org: string) => Promise<Array<EnterpriseTeamCandidate>>
 }) {
+  const [active, setActive] = useState<{ slug: string; section: EnterpriseSection | null }>({
+    slug,
+    section: null,
+  })
+  const section = active.slug === slug ? active.section : null
+  const openSection = (next: EnterpriseSection | null) => setActive({ slug, section: next })
+
   const [team, setTeam] = useState('')
   const [roster, setRoster] = useState<Array<EnterpriseRosterMember>>([])
   const [memberOrg, setMemberOrg] = useState('')
@@ -37,7 +231,9 @@ export function EnterpriseDetail({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  const internalRepos = Array.isArray(data.internalRepos) ? data.internalRepos : []
   const activeOrgs = data.links.filter((l) => l.active)
+  const pendingCount = data.links.length - activeOrgs.length
 
   async function selectTeam(nextTeam: string) {
     setBusy(true)
@@ -82,9 +278,6 @@ export function EnterpriseDetail({
         setRoster(await onLoadRoster(reloadTeam))
         setMemberOrg('')
         setCandidates([])
-      } else if (payload.action === 'removeTeam') {
-        setTeam('')
-        setRoster([])
       }
     } catch {
       setError('無法完成操作，請確認代號、申請狀態與管理權限。')
@@ -93,15 +286,70 @@ export function EnterpriseDetail({
     }
   }
 
+  const menuRows: ReadonlyArray<{
+    key: EnterpriseSection
+    label: string
+    hint?: string
+    icon: IconName
+    tone: IconTone
+    count: number
+  }> = [
+    {
+      key: 'repos',
+      label: '內部儲存庫',
+      icon: 'book',
+      tone: 'zinc',
+      count: internalRepos.length,
+    },
+    {
+      key: 'orgs',
+      label: '所屬組織',
+      hint: pendingCount > 0 ? `${pendingCount} 待核准` : undefined,
+      icon: 'building',
+      tone: 'amber',
+      count: data.links.length,
+    },
+    {
+      key: 'teams',
+      label: '企業團隊',
+      icon: 'users',
+      tone: 'blue',
+      count: data.teams.length,
+    },
+  ]
+
   return (
-    <fieldset disabled={busy} className="grid gap-5">
-      <header className="grid gap-1 border-b border-border pb-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{data.name}</h1>
-        <p className="text-xs text-muted-foreground">
-          {data.admin ? '企業擁有者' : '企業成員'} · {data.links.length} 個關聯組織 ·{' '}
-          {data.teams.length} 個企業團隊
-        </p>
-      </header>
+    <fieldset disabled={busy} className="grid min-w-0 gap-5">
+      {section ? (
+        <header className="flex items-center gap-2 border-b border-border pb-3">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="返回企業總覽"
+            onClick={() => {
+              openSection(null)
+              setError('')
+            }}
+          >
+            <Icon name="arrow-left" className="size-5" />
+          </Button>
+          <div className="min-w-0">
+            <p className="truncate text-xs text-muted-foreground">{data.name}</p>
+            <h1 className="text-xl font-semibold tracking-tight">{sectionTitles[section]}</h1>
+          </div>
+        </header>
+      ) : (
+        <header className="flex items-center gap-4 border-b border-border pb-4">
+          <IconTile name="globe" tone="blue" className="size-14 rounded-2xl [&>svg]:size-7" />
+          <div className="grid min-w-0 gap-0.5">
+            <h1 className="truncate text-2xl font-semibold tracking-tight">{data.name}</h1>
+            <p className="text-xs text-muted-foreground">
+              /enterprises/{slug} · {data.admin ? '企業擁有者' : '企業成員'}
+            </p>
+          </div>
+        </header>
+      )}
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -109,189 +357,245 @@ export function EnterpriseDetail({
         </p>
       )}
 
-      <section className="grid gap-3 rounded-xl border border-border bg-card p-4">
-        <h2 className="text-base font-semibold">所屬組織</h2>
-        <div className="grid gap-2">
-          {data.links.map((l) => (
-            <div
-              key={l.org}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3.5 py-2 text-sm"
-            >
-              <Link
-                to="/$owner"
-                params={{ owner: l.org }}
-                className="font-medium text-foreground hover:underline"
+      {section === null && (
+        <section
+          aria-label="企業功能"
+          className="overflow-hidden rounded-xl border border-border bg-card"
+        >
+          {menuRows.map((item, idx) => (
+            <div key={item.key}>
+              {idx > 0 && <Separator />}
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-14 w-full justify-between rounded-none px-4 font-normal"
+                onClick={() => openSection(item.key)}
               >
-                /{l.org}
-                <span className="ml-2 text-xs font-normal text-muted-foreground">
-                  {l.active ? '已加入' : '待核准'}
+                <span className="flex items-center gap-3.5 text-sm font-medium">
+                  <IconTile name={item.icon} tone={item.tone} />
+                  <span>{item.label}</span>
+                  {item.hint && (
+                    <span className="text-xs font-normal text-muted-foreground">{item.hint}</span>
+                  )}
                 </span>
-              </Link>
-              <div className="flex items-center gap-2">
-                {data.admin && !l.active && l.id && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => void act({ action: 'approve', org: l.org, id: l.id ?? '' })}
-                  >
-                    核准歸屬
-                  </Button>
-                )}
-                {(data.admin || !l.active) && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void act({ action: 'detach', org: l.org, id: l.id ?? '' })}
-                  >
-                    {l.active ? '解除歸屬' : '取消申請'}
-                  </Button>
-                )}
+                <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                  <span>{item.count}</span>
+                  <Icon name="chevron-right" className="size-4" />
+                </span>
+              </Button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {section === 'repos' && (
+        <section className="grid gap-3">
+          {internalRepos.length > 0 ? (
+            <div className="overflow-hidden rounded-xl border border-border bg-card">
+              <ItemGroup className="gap-0">
+                {internalRepos.map((repo, idx) => (
+                  <div key={repo.owner + '/' + repo.name}>
+                    {idx > 0 && <Separator />}
+                    <Item
+                      render={
+                        <Link to="/$owner/$repo" params={{ owner: repo.owner, repo: repo.name }} />
+                      }
+                      className="min-h-14"
+                    >
+                      <IconTile name="book" tone="zinc" />
+                      <ItemContent>
+                        <ItemTitle>
+                          {repo.owner}/{repo.name}
+                        </ItemTitle>
+                        <ItemDescription>
+                          {repo.description || '企業內共用儲存庫 · 唯讀'}
+                        </ItemDescription>
+                      </ItemContent>
+                      <Icon name="chevron-right" className="text-muted-foreground" />
+                    </Item>
+                  </div>
+                ))}
+              </ItemGroup>
+            </div>
+          ) : (
+            <p className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">
+              目前沒有可檢視的企業內部儲存庫。當所屬組織將儲存庫可見度切換為「企業內可見」時，所屬組織成員即可在此瀏覽。
+            </p>
+          )}
+        </section>
+      )}
+
+      {section === 'orgs' && (
+        <section className="grid gap-3 rounded-xl border border-border bg-card p-4">
+          <div className="grid gap-2">
+            {data.links.map((l) => (
+              <div
+                key={l.org}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm"
+              >
                 <Link
                   to="/$owner"
                   params={{ owner: l.org }}
-                  className="text-xs text-muted-foreground hover:text-foreground hover:underline"
+                  className="font-medium text-foreground hover:underline"
                 >
-                  前往空間 →
-                </Link>
-              </div>
-            </div>
-          ))}
-          {!data.links.length && <p className="text-sm text-muted-foreground">尚無關聯組織。</p>}
-        </div>
-      </section>
-
-      <section className="grid gap-3 rounded-xl border border-border bg-card p-4">
-        <h2 className="text-base font-semibold">企業團隊</h2>
-        {data.admin && (
-          <form
-            className="grid gap-2 sm:grid-cols-[1fr_auto]"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const form = e.currentTarget
-              const name = formValue(form, 'team').toLowerCase()
-              if (!name) return
-              void act({ action: 'team', team: name })
-              form.reset()
-            }}
-          >
-            <Input name="team" required placeholder="新企業團隊代號" />
-            <Button type="submit" size="sm">
-              建立企業團隊
-            </Button>
-          </form>
-        )}
-
-        <div className="flex flex-wrap gap-2">
-          {data.teams.map((t) => (
-            <Button
-              key={t}
-              type="button"
-              size="sm"
-              variant={t === team ? 'default' : 'outline'}
-              onClick={() => void selectTeam(t)}
-            >
-              {t}
-            </Button>
-          ))}
-          {!data.teams.length && <p className="text-sm text-muted-foreground">尚無企業團隊。</p>}
-        </div>
-
-        {team && (
-          <div className="grid gap-3 rounded-lg border border-border bg-background/60 p-3 text-sm">
-            <div className="flex items-center justify-between gap-2">
-              <strong className="font-medium">{team} · 團隊成員</strong>
-              {data.admin && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="destructive"
-                  onClick={() => void act({ action: 'removeTeam', team })}
-                >
-                  刪除團隊
-                </Button>
-              )}
-            </div>
-
-            {data.admin && (
-              <form
-                className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const form = e.currentTarget
-                  void act(
-                    {
-                      action: 'add',
-                      team,
-                      org: formValue(form, 'org'),
-                      target: formValue(form, 'target'),
-                    },
-                    team,
-                  )
-                }}
-              >
-                <NativeSelect
-                  name="org"
-                  aria-label="成員所屬組織"
-                  required
-                  value={memberOrg}
-                  onChange={(event) => void selectMemberOrg(event.target.value)}
-                >
-                  <NativeSelectOption value="">選擇組織</NativeSelectOption>
-                  {activeOrgs.map((l) => (
-                    <NativeSelectOption key={l.org} value={l.org}>
-                      {l.org}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-                <NativeSelect
-                  name="target"
-                  aria-label="選擇企業成員"
-                  required
-                  defaultValue=""
-                  disabled={!memberOrg || !candidates.length}
-                >
-                  <NativeSelectOption value="">選擇成員</NativeSelectOption>
-                  {candidates.map((c) => (
-                    <NativeSelectOption key={c.user} value={c.user}>
-                      {c.label}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-                <Button type="submit" size="sm" disabled={!memberOrg || !candidates.length}>
-                  加入企業團隊
-                </Button>
-              </form>
-            )}
-
-            <div className="grid gap-1.5">
-              {roster.map((m) => (
-                <div
-                  key={m.org + ':' + m.user}
-                  className="flex items-center justify-between gap-2 rounded border border-border px-3 py-1.5"
-                >
-                  <span className="text-sm">
-                    {m.org} · {m.label ?? m.user}
+                  /{l.org}
+                  <span className="ml-2 text-xs font-normal text-muted-foreground">
+                    {l.active ? '已歸屬' : '待核准'}
                   </span>
-                  {data.admin && (
+                </Link>
+                <div className="flex items-center gap-2">
+                  {data.admin && !l.active && l.id && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => void act({ action: 'approve', org: l.org, id: l.id ?? '' })}
+                    >
+                      核准歸屬
+                    </Button>
+                  )}
+                  {(data.admin || !l.active) && (
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() =>
-                        void act({ action: 'drop', team, org: m.org, target: m.user }, team)
-                      }
+                      onClick={() => void act({ action: 'detach', org: l.org, id: l.id ?? '' })}
                     >
-                      移出
+                      {l.active ? '解除歸屬' : '取消申請'}
                     </Button>
                   )}
                 </div>
-              ))}
-              {!roster.length && <p className="text-xs text-muted-foreground">尚無成員。</p>}
-            </div>
+              </div>
+            ))}
+            {!data.links.length && (
+              <p className="text-sm text-muted-foreground">
+                尚無關聯組織。請由組織擁有者於「企業 → 申請組織歸屬」送出申請。
+              </p>
+            )}
           </div>
-        )}
-      </section>
+        </section>
+      )}
+
+      {section === 'teams' && (
+        <section className="grid gap-3 rounded-xl border border-border bg-card p-4">
+          {data.admin && (
+            <form
+              className="grid gap-2 sm:grid-cols-[1fr_auto]"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const form = e.currentTarget
+                const name = formValue(form, 'team').toLowerCase()
+                if (!name) return
+                void act({ action: 'createTeam', team: name }).then(() => form.reset())
+              }}
+            >
+              <Input name="team" required placeholder="新企業團隊代號（英數與連字號）" />
+              <Button type="submit" size="sm">
+                建立企業團隊
+              </Button>
+            </form>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            {data.teams.map((t) => (
+              <Button
+                key={t}
+                type="button"
+                size="sm"
+                variant={t === team ? 'default' : 'outline'}
+                onClick={() => void selectTeam(t)}
+              >
+                {t}
+              </Button>
+            ))}
+            {!data.teams.length && <p className="text-sm text-muted-foreground">尚無企業團隊。</p>}
+          </div>
+
+          {team && (
+            <div className="grid gap-3 rounded-lg border border-border bg-background/60 p-3 text-sm">
+              <strong className="font-medium">
+                {team} · 團隊成員（{roster.length}）
+              </strong>
+
+              {data.admin && (
+                <form
+                  className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    const form = e.currentTarget
+                    void act(
+                      {
+                        action: 'add',
+                        team,
+                        org: formValue(form, 'org'),
+                        target: formValue(form, 'target'),
+                      },
+                      team,
+                    )
+                  }}
+                >
+                  <NativeSelect
+                    name="org"
+                    aria-label="成員所屬組織"
+                    required
+                    value={memberOrg}
+                    onChange={(event) => void selectMemberOrg(event.target.value)}
+                  >
+                    <NativeSelectOption value="">選擇組織</NativeSelectOption>
+                    {activeOrgs.map((l) => (
+                      <NativeSelectOption key={l.org} value={l.org}>
+                        {l.org}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                  <NativeSelect
+                    name="target"
+                    aria-label="選擇企業成員"
+                    required
+                    defaultValue=""
+                    disabled={!memberOrg || !candidates.length}
+                  >
+                    <NativeSelectOption value="">選擇成員</NativeSelectOption>
+                    {candidates.map((c) => (
+                      <NativeSelectOption key={c.user} value={c.user}>
+                        {c.label}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                  <Button type="submit" size="sm" disabled={!memberOrg || !candidates.length}>
+                    加入企業團隊
+                  </Button>
+                </form>
+              )}
+
+              <div className="grid gap-1.5">
+                {roster.map((m) => (
+                  <div
+                    key={m.org + ':' + m.user}
+                    className="flex items-center justify-between gap-2 rounded border border-border px-3 py-1.5"
+                  >
+                    <span className="text-sm">
+                      {m.org} · {m.label ?? m.user}
+                    </span>
+                    {data.admin && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          void act({ action: 'drop', team, org: m.org, target: m.user }, team)
+                        }
+                      >
+                        移出
+                      </Button>
+                    )}
+                  </div>
+                ))}
+                {!roster.length && <p className="text-xs text-muted-foreground">尚無成員。</p>}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
     </fieldset>
   )
 }

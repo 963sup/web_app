@@ -321,12 +321,21 @@ export async function workspace(token: string, payload: unknown) {
         )) as {
           projects: Array<{ number: number; title: string; description: string; closed: boolean }>
         }
+        let memberCount = 0
+        let memberCursor = ''
+        for (;;) {
+          const page = await organizations.list('org', resolved.targetId, memberCursor)
+          memberCount += page.length
+          if (page.length < 25) break
+          memberCursor = resolved.targetId + '_' + page[24].userId
+        }
         return {
           kind: 'organization' as const,
           org: orgRecord.org,
           name: orgRecord.name,
           role,
           canAdmin: role === 'owner',
+          memberCount,
           repos: repos.map((r) => ({ name: r.name, permission: r.permission })),
           teams,
           projects: proj.projects,
@@ -411,7 +420,35 @@ export async function workspace(token: string, payload: unknown) {
       }
 
       if (op === 'enterprise') {
-        return handleEnterpriseWorkspace({ enterprises, access, eligible, directory }, actor, input)
+        const enterpriseResult = await handleEnterpriseWorkspace(
+          { enterprises, access, eligible, directory },
+          actor,
+          input,
+        )
+        if (input.action === 'details' && typeof input.enterprise === 'string') {
+          const detail = enterpriseResult as {
+            name: string
+            admin: boolean
+            links: Array<{ org: string; active: boolean; id: string | null }>
+            teams: Array<string>
+          }
+          const enterpriseSlug = input.enterprise.trim().toLowerCase()
+          const allLinks = await enterprises.links(enterpriseSlug)
+          const activeLinks = allLinks.filter((l) => l.active)
+          const myOrgs = await access.organizations(actor)
+          const isInsider = activeLinks.some((l) => myOrgs.includes(l.org))
+          const internalRepos = isInsider
+            ? (await Promise.all(activeLinks.map((l) => repositories.internal(l.id))))
+                .flat()
+                .map((r) => ({
+                  owner: r.owner.replace(/^organization:/, ''),
+                  name: r.name,
+                  description: r.description,
+                }))
+            : []
+          return { ...detail, internalRepos }
+        }
+        return enterpriseResult
       }
 
       throw Error('Unknown workspace operation')

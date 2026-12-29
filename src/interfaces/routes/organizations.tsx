@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
 import { OrganizationDirectory } from '../../modules/organization/presentation/organization-governance.components'
-import { loginProof, peekIdentitySession, sendIdentity } from '../web/identity-login'
+import { loginProof, sendIdentity } from '../web/identity-login'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useWorkspace } from './-workspace'
@@ -20,7 +20,6 @@ function OrganizationsPage() {
   return (
     <PageLayout crumbs={[{ label: '組織' }]}>
       <Login
-        initialAccount={peekIdentitySession()}
         loginProof={loginProof}
         send={sendIdentity}
         panel={(account) => <OrganizationsBody key={account.userId} account={account} />}

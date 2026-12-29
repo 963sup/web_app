@@ -102,13 +102,13 @@ flowchart TD
 | application | application、domain、dtos、ports、platform、shared | 無 |
 | inputAdapter | inputAdapter、ports、application、dtos、platform、shared | 無 |
 | outputAdapter | outputAdapter、ports、domain、dtos、infrastructure、platform、shared | 無 |
-| presentation | presentation、dtos、platform、shared、shadcn | react、react-dom、@tanstack/react-router、@tanstack/react-start、@tanstack/react-query、@tanstack/react-form |
+| presentation | presentation、dtos、platform、shared、shadcn | react、react-dom、@tanstack/react-router、@tanstack/react-start、@tanstack/react-query、@tanstack/react-form、@tanstack/react-table、@tanstack/react-pacer、@tanstack/react-hotkeys |
 | moduleInfra | moduleInfra、domain、application、ports、dtos、inputAdapter、outputAdapter、infrastructure、platform、shared | 無 |
 | infrastructure | infrastructure、platform、shared | firebase、@firebase、firebase-admin、@vercel/oidc、google-auth-library、@upstash/redis、@line、grammy、@grammyjs、@upstash/qstash、@opentelemetry |
 | wiring | wiring、application、domain、dtos、ports、inputAdapter、outputAdapter、moduleInfra、infrastructure、platform、shared | 無 |
 | shared | shared | 無 |
-| shadcn | shadcn | react、react-dom、@base-ui/react、class-variance-authority、cn、lucide-react、shadcn |
-| interfaces | interfaces、wiring、presentation、dtos、platform、shared、shadcn | react、react-dom、@tanstack/react-router、@tanstack/react-start |
+| shadcn | shadcn | react、react-dom、@base-ui/react、class-variance-authority、cn、lucide-react、shadcn、@tanstack/markdown、@tanstack/highlight |
+| interfaces | interfaces、wiring、presentation、dtos、platform、shared、shadcn | react、react-dom、@tanstack/react-router、@tanstack/react-start、@tanstack/react-query |
 
 <!-- architecture:end -->
 

@@ -1,6 +1,7 @@
 import { IssueLabels } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
+import { MarkdownContent } from '@/interfaces/shadcn/markdown'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
 import { Link } from '@tanstack/react-router'
@@ -306,8 +307,12 @@ export function IssuesDetail({
           </div>
         </form>
       ) : (
-        <article className="whitespace-pre-wrap rounded-xl border border-border bg-card p-4 text-sm text-foreground">
-          {current.body || '（無內容說明）'}
+        <article className="rounded-xl border border-border bg-card p-4">
+          {current.body ? (
+            <MarkdownContent content={current.body} />
+          ) : (
+            <p className="text-sm text-muted-foreground">（無內容說明）</p>
+          )}
         </article>
       )}
 
@@ -469,7 +474,7 @@ export function IssuesDetail({
             <div className="text-xs text-muted-foreground">
               {c.authorLabel} · {new Date(c.createdAt).toLocaleString('zh-TW')}
             </div>
-            <p className="whitespace-pre-wrap text-foreground">{c.body}</p>
+            <MarkdownContent content={c.body} />
           </div>
         ))}
         {data.canComment && (

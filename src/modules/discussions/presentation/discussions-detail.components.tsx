@@ -1,5 +1,6 @@
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
+import { MarkdownContent } from '@/interfaces/shadcn/markdown'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
 import { Link } from '@tanstack/react-router'
@@ -175,9 +176,11 @@ export function DiscussionsDetail({
               )}
             </div>
             <p className="text-xs text-muted-foreground">發起者：{item.authorLabel}</p>
-            <p className="whitespace-pre-wrap text-sm text-foreground">
-              {item.body || '（無詳細內容）'}
-            </p>
+            {item.body ? (
+              <MarkdownContent content={item.body} />
+            ) : (
+              <p className="text-sm text-muted-foreground">（無詳細內容）</p>
+            )}
           </>
         )}
       </article>
@@ -220,7 +223,7 @@ export function DiscussionsDetail({
                   </Button>
                 )}
               </div>
-              <p className="whitespace-pre-wrap text-foreground">{comment.body}</p>
+              <MarkdownContent content={comment.body} />
             </div>
           )
         })}

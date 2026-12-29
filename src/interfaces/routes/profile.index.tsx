@@ -1,14 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { IdentityHandleForm } from '../../modules/identity/presentation/identity-handle.components'
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
 import { IdentityProfile } from '../../modules/identity/presentation/identity-profile.components'
-import {
-  clearIdentityCache,
-  loginProof,
-  peekIdentitySession,
-  sendIdentity,
-} from '../web/identity-login'
+import { identitySessionQueryKey } from '../../modules/identity/presentation/identity-session.query-options'
+import { loginProof, sendIdentity } from '../web/identity-login'
 import { callWorkspace } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 
@@ -25,7 +22,6 @@ function Profile() {
   return (
     <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-5 sm:px-6 sm:py-6">
       <Login
-        initialAccount={peekIdentitySession()}
         loginProof={loginProof}
         send={sendIdentity}
         panel={(account) => <ProfileBody key={account.userId} account={account} />}
@@ -35,6 +31,7 @@ function Profile() {
 }
 
 function ProfileBody({ account }: { account: LoginAccount }) {
+  const queryClient = useQueryClient()
   const home = useWorkspace<ProfileHomeSummary>('home:' + account.userId, () =>
     callWorkspace<ProfileHomeSummary>({ op: 'home' }),
   )
@@ -67,8 +64,7 @@ function ProfileBody({ account }: { account: LoginAccount }) {
                 op: 'claimHandle',
                 handle: nextHandle,
               })
-              clearIdentityCache()
-              window.dispatchEvent(new Event('identity-session-changed'))
+              await queryClient.invalidateQueries({ queryKey: identitySessionQueryKey })
               home.reload()
               return result
             }}

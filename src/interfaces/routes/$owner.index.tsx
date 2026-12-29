@@ -17,7 +17,7 @@ import { ProjectOwnerSection } from '../../modules/project/presentation/project-
 import type { OwnerProjectItem } from '../../modules/project/presentation/project-list.components'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
-import { useWorkspace } from './-workspace'
+import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 
 type OwnerView =
   | {
@@ -33,6 +33,7 @@ type OwnerView =
       name: string
       role: string
       canAdmin: boolean
+      memberCount?: number
       repos: Array<OwnerRepoItem>
       teams: Array<OwnerTeamItem>
       projects: Array<OwnerProjectItem>
@@ -59,6 +60,17 @@ const sectionTitles: Record<OwnerSection, string> = {
   settlement: '結算',
 }
 
+const validSections = new Set<OwnerSection>([
+  'repos',
+  'projects',
+  'teams',
+  'members',
+  'attendance',
+  'salaryBand',
+  'compensation',
+  'settlement',
+])
+
 const permissionLabels: Record<string, string> = {
   admin: '管理',
   write: '寫入',
@@ -79,19 +91,23 @@ const isWorkforceSection = (
   section === 'compensation' ||
   section === 'settlement'
 
-export const Route = createFileRoute('/$owner/')({ component: OwnerPage })
+export const Route = createFileRoute('/$owner/')({
+  validateSearch: (search: Record<string, unknown>): { section?: OwnerSection } => {
+    const value = typeof search.section === 'string' ? search.section : undefined
+    return value && validSections.has(value as OwnerSection)
+      ? { section: value as OwnerSection }
+      : {}
+  },
+  component: OwnerPage,
+})
 
 function OwnerPage() {
   const { owner } = Route.useParams()
+  const { section = null } = Route.useSearch()
+  const invalidateWorkspace = useInvalidateWorkspace()
   const { data, loading, error, reload } = useWorkspace<OwnerView>('owner:' + owner, () =>
     callWorkspace<OwnerView>({ op: 'owner', owner }),
   )
-  const [active, setActive] = useState<{ owner: string; section: OwnerSection | null }>({
-    owner,
-    section: null,
-  })
-  const section = active.owner === owner ? active.section : null
-  const openSection = (next: OwnerSection | null) => setActive({ owner, section: next })
 
   const orgSlug = data?.kind === 'organization' ? data.org : ''
   const workforce = useWorkspace<WorkforceView>(
@@ -108,6 +124,7 @@ function OwnerPage() {
     try {
       await callWorkspace(op)
       reload()
+      invalidateWorkspace('home')
     } catch {
       setNote('操作失敗，請確認名稱格式及存取權限。')
     } finally {
@@ -141,7 +158,7 @@ function OwnerPage() {
             count: data.projects.length,
           },
           { key: 'teams', label: '團隊', icon: 'users', tone: 'blue', count: data.teams.length },
-          { key: 'members', label: '成員', icon: 'user', tone: 'violet' },
+          { key: 'members', label: '成員', icon: 'user', tone: 'violet', count: data.memberCount },
           { key: 'attendance', label: '出勤', icon: 'clock', tone: 'emerald' },
           ...(data.canAdmin
             ? ([
@@ -173,7 +190,7 @@ function OwnerPage() {
       : [
           { label: '個人' },
           ...(section
-            ? [{ label: displaySlug }, { label: sectionTitles[section] }]
+            ? [{ label: displaySlug, to: '/' + slug }, { label: sectionTitles[section] }]
             : [{ label: displaySlug }]),
         ]
 
@@ -184,14 +201,13 @@ function OwnerPage() {
           {section ? (
             <header className="flex items-center gap-2 border-b border-border pb-3">
               <Button
-                type="button"
                 variant="ghost"
                 size="icon"
+                nativeButton={false}
+                role="link"
                 aria-label="返回空間總覽"
-                onClick={() => {
-                  openSection(null)
-                  setNote('')
-                }}
+                render={<Link to="/$owner" params={{ owner }} />}
+                onClick={() => setNote('')}
               >
                 <Icon name="arrow-left" className="size-5" />
               </Button>
@@ -276,10 +292,13 @@ function OwnerPage() {
                   <div key={item.key}>
                     {idx > 0 && <Separator />}
                     <Button
-                      type="button"
                       variant="ghost"
+                      nativeButton={false}
+                      role="link"
+                      render={
+                        <Link to="/$owner" params={{ owner }} search={{ section: item.key }} />
+                      }
                       className="h-14 w-full justify-between rounded-none px-4 font-normal"
-                      onClick={() => openSection(item.key)}
                     >
                       <span className="flex items-center gap-3.5 text-sm font-medium">
                         <IconTile name={item.icon} tone={item.tone} />
@@ -337,6 +356,10 @@ function OwnerPage() {
             <OrganizationMembersPanel
               org={data.org}
               canAdmin={data.canAdmin}
+              onMutated={() => {
+                reload()
+                invalidateWorkspace('home')
+              }}
               post={manageIdentity}
             />
           )}

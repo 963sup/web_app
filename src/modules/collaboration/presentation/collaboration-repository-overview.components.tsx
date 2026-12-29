@@ -1,5 +1,8 @@
 import { Button } from '@/interfaces/shadcn/button'
+import { Icon, IconTile } from '@/interfaces/shadcn/icon'
+import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
 import { Input } from '@/interfaces/shadcn/input'
+import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/interfaces/shadcn/item'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -21,6 +24,18 @@ export type RepoDetailView = {
 export type OwnerRepoItem = {
   name: string
   permission: string
+}
+
+export type RepoLinkItem = {
+  owner: string
+  name: string
+  permission: string
+}
+
+const permissionLabels: Record<string, string> = {
+  admin: '管理',
+  write: '寫入',
+  read: '讀取',
 }
 
 function formValue(form: HTMLFormElement, name: string) {
@@ -239,7 +254,9 @@ export function CollaborationOwnerReposSection({
             <span className="font-medium text-sky-300">
               {ownerSlug}/{r.name}
             </span>
-            <span className="text-xs text-muted-foreground">{r.permission}</span>
+            <span className="text-xs text-muted-foreground">
+              {permissionLabels[r.permission] ?? r.permission}
+            </span>
           </Link>
         ))}
         {!repos.length && <p className="text-sm text-muted-foreground">尚無儲存庫。</p>}
@@ -270,5 +287,77 @@ export function CollaborationOwnerReposSection({
         </form>
       )}
     </section>
+  )
+}
+
+/** Reusable repository list linking to overview, issues, or discussions. */
+export function CollaborationRepoLinks({
+  repos,
+  target = 'overview',
+}: {
+  repos: ReadonlyArray<RepoLinkItem>
+  target?: 'overview' | 'issues' | 'discussions'
+}) {
+  const icon: IconName =
+    target === 'issues' ? 'circle-dot' : target === 'discussions' ? 'message-square' : 'book'
+  const tone: IconTone =
+    target === 'issues' ? 'emerald' : target === 'discussions' ? 'violet' : 'zinc'
+
+  return (
+    <ItemGroup className="gap-1.5">
+      {repos.map((r) => (
+        <Item
+          key={r.owner + '/' + r.name}
+          variant="outline"
+          size="sm"
+          render={
+            target === 'issues' ? (
+              <Link to="/$owner/$repo/issues" params={{ owner: r.owner, repo: r.name }} />
+            ) : target === 'discussions' ? (
+              <Link to="/$owner/$repo/discussions" params={{ owner: r.owner, repo: r.name }} />
+            ) : (
+              <Link to="/$owner/$repo" params={{ owner: r.owner, repo: r.name }} />
+            )
+          }
+        >
+          <IconTile name={icon} tone={tone} />
+          <ItemContent>
+            <ItemTitle>
+              {r.owner}/{r.name}
+            </ItemTitle>
+            <ItemDescription>{permissionLabels[r.permission] ?? r.permission}</ItemDescription>
+          </ItemContent>
+          <Icon name="chevron-right" className="text-muted-foreground" />
+        </Item>
+      ))}
+    </ItemGroup>
+  )
+}
+
+/** Personal repository quick-create form owned by collaboration presentation. */
+export function CollaborationPersonalRepoForm({
+  busy,
+  onCreate,
+}: {
+  busy: boolean
+  onCreate: (repo: string) => void
+}) {
+  return (
+    <form
+      className="grid gap-2 sm:grid-cols-[1fr_auto]"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const form = e.currentTarget
+        const repo = formValue(form, 'repo')
+        if (!repo) return
+        onCreate(repo)
+        form.reset()
+      }}
+    >
+      <Input name="repo" required maxLength={100} placeholder="建立個人私人儲存庫名稱" />
+      <Button type="submit" disabled={busy}>
+        建立儲存庫
+      </Button>
+    </form>
   )
 }

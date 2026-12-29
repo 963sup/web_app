@@ -3,8 +3,11 @@ import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
+import { useForm } from '@tanstack/react-form'
+import { useHotkey } from '@tanstack/react-hotkeys'
+import { useDebouncedValue } from '@tanstack/react-pacer'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 export type IssueListView = {
   repositoryId: string
@@ -62,10 +65,57 @@ export function IssuesList({
 }) {
   const [creating, setCreating] = useState(false)
   const [filter, setFilter] = useState<'all' | 'open' | 'closed'>('open')
+  const [searchInput, setSearchInput] = useState('')
+  const [debouncedSearch] = useDebouncedValue(searchInput, { wait: 200 })
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
 
-  const visible = data.items.filter((item) => filter === 'all' || item.state === filter)
+  useHotkey('/', (event) => {
+    event.preventDefault()
+    searchRef.current?.focus()
+  })
+
+  const issueForm = useForm({
+    defaultValues: {
+      title: '',
+      body: '',
+      labels: '',
+      milestoneNumber: '',
+    },
+    onSubmit: async ({ value, formApi }) => {
+      const title = value.title.trim()
+      if (!title) return
+      setBusy(true)
+      setNote('')
+      try {
+        const res = await onCreateIssue({
+          title,
+          body: value.body.trim(),
+          labels: value.labels.trim(),
+          milestoneNumber: value.milestoneNumber ? Number(value.milestoneNumber) : null,
+        })
+        formApi.reset()
+        setCreating(false)
+        setNote(`已建立 #${res.number}`)
+      } catch {
+        setNote('建立議題失敗，請檢查標題與權限。')
+      } finally {
+        setBusy(false)
+      }
+    },
+  })
+
+  const normalizedQuery = debouncedSearch.trim().toLowerCase()
+  const visible = data.items.filter((item) => {
+    if (filter !== 'all' && item.state !== filter) return false
+    if (!normalizedQuery) return true
+    return (
+      item.title.toLowerCase().includes(normalizedQuery) ||
+      `#${item.number}`.includes(normalizedQuery) ||
+      item.labels.some((label) => label.toLowerCase().includes(normalizedQuery))
+    )
+  })
   const openMilestones = (milestones?.milestones ?? []).filter((m) => m.state === 'open')
 
   return (
@@ -78,57 +128,71 @@ export function IssuesList({
       {data.canWrite && creating && (
         <form
           className="grid gap-2 rounded-xl border border-border bg-card p-4"
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault()
-            const form = e.currentTarget
-            setBusy(true)
-            setNote('')
-            try {
-              const rawMilestone = formValue(form, 'milestoneNumber')
-              const res = await onCreateIssue({
-                title: formValue(form, 'title'),
-                body: formValue(form, 'body'),
-                labels: formValue(form, 'labels'),
-                milestoneNumber: rawMilestone ? Number(rawMilestone) : null,
-              })
-              form.reset()
-              setCreating(false)
-              setNote(`已建立 #${res.number}`)
-            } catch {
-              setNote('建立議題失敗，請檢查標題與權限。')
-            } finally {
-              setBusy(false)
-            }
+            e.stopPropagation()
+            const labels = formValue(e.currentTarget, 'labels')
+            issueForm.setFieldValue('labels', labels)
+            void issueForm.handleSubmit()
           }}
         >
-          <Input
+          <issueForm.Field
             name="title"
-            required
-            maxLength={200}
-            placeholder="新增議題標題（自動編號 #1, #2…）"
-            className="rounded border border-border bg-background px-3 py-1.5 text-sm"
-          />
-          <Textarea
-            name="body"
-            rows={2}
-            placeholder="詳細說明（選填，支援 @handle 提及）"
-            className="rounded border border-border bg-background px-3 py-1.5 text-sm"
-          />
+            validators={{
+              onChange: ({ value }) => (!value.trim() ? '請輸入議題標題' : undefined),
+            }}
+          >
+            {(field) => (
+              <div className="grid gap-1">
+                <Input
+                  name={field.name}
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  required
+                  maxLength={200}
+                  placeholder="新增議題標題（自動編號 #1, #2…）"
+                  className="rounded border border-border bg-background px-3 py-1.5 text-sm"
+                />
+                {field.state.meta.isTouched && field.state.meta.errors.length > 0 && (
+                  <p className="text-xs text-destructive">{field.state.meta.errors[0]}</p>
+                )}
+              </div>
+            )}
+          </issueForm.Field>
+          <issueForm.Field name="body">
+            {(field) => (
+              <Textarea
+                name={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+                rows={2}
+                placeholder="詳細說明（選填，支援 Markdown 與 @handle 提及）"
+                className="rounded border border-border bg-background px-3 py-1.5 text-sm"
+              />
+            )}
+          </issueForm.Field>
           <div className="flex flex-wrap gap-2">
             <IssueLabels options={data.items.flatMap((item) => item.labels)} />
             {openMilestones.length > 0 && (
-              <NativeSelect
-                name="milestoneNumber"
-                defaultValue=""
-                className="rounded border border-border bg-background px-2.5 py-1.5 text-sm"
-              >
-                <NativeSelectOption value="">無里程碑</NativeSelectOption>
-                {openMilestones.map((m) => (
-                  <NativeSelectOption key={m.number} value={m.number}>
-                    #{m.number} {m.title}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+              <issueForm.Field name="milestoneNumber">
+                {(field) => (
+                  <NativeSelect
+                    name={field.name}
+                    value={field.state.value}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                    className="rounded border border-border bg-background px-2.5 py-1.5 text-sm"
+                  >
+                    <NativeSelectOption value="">無里程碑</NativeSelectOption>
+                    {openMilestones.map((m) => (
+                      <NativeSelectOption key={m.number} value={m.number}>
+                        #{m.number} {m.title}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                )}
+              </issueForm.Field>
             )}
             <Button
               type="submit"
@@ -221,21 +285,32 @@ export function IssuesList({
         </div>
       </details>
 
-      <div className="flex gap-2 text-xs">
-        {(['open', 'closed', 'all'] as const).map((tab) => (
-          <Button
-            type="button"
-            key={tab}
-            onClick={() => setFilter(tab)}
-            className={
-              filter === tab
-                ? 'rounded bg-secondary px-3 py-1 font-medium text-foreground'
-                : 'rounded border border-border px-3 py-1 text-muted-foreground hover:text-foreground'
-            }
-          >
-            {tab === 'open' ? '開啟中' : tab === 'closed' ? '已關閉' : '全部'}
-          </Button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex gap-2">
+          {(['open', 'closed', 'all'] as const).map((tab) => (
+            <Button
+              type="button"
+              key={tab}
+              onClick={() => setFilter(tab)}
+              className={
+                filter === tab
+                  ? 'rounded bg-secondary px-3 py-1 font-medium text-foreground'
+                  : 'rounded border border-border px-3 py-1 text-muted-foreground hover:text-foreground'
+              }
+            >
+              {tab === 'open' ? '開啟中' : tab === 'closed' ? '已關閉' : '全部'}
+            </Button>
+          ))}
+        </div>
+        <Input
+          ref={searchRef}
+          type="search"
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          placeholder="搜尋標題、標籤或 #編號（按 /）"
+          aria-label="搜尋議題"
+          className="h-8 w-full max-w-xs text-xs"
+        />
       </div>
 
       <div className="grid gap-2">

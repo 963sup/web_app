@@ -19,9 +19,14 @@ function EnterprisePage() {
   )
 
   return (
-    <PageLayout crumbs={[{ label: '企業' }, { label: enterprise }]} loading={loading} error={error}>
+    <PageLayout
+      crumbs={[{ label: '企業', to: '/enterprises' }, { label: enterprise }]}
+      loading={loading}
+      error={error}
+    >
       {data && (
         <EnterpriseDetail
+          slug={enterprise}
           data={data}
           onMutate={async (payload) => {
             await callWorkspace({ op: 'enterprise', enterprise, ...payload })

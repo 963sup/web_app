@@ -24,14 +24,6 @@ type InviteRow = {
   expires: number
 }
 
-type SecurityRow = {
-  id?: string
-  issued: number
-  current: boolean
-  provider: string
-  boundAt: number
-}
-
 const roleLabels: Record<string, string> = {
   owner: '擁有者',
   member: '成員',
@@ -249,10 +241,12 @@ export function OrganizationDirectory({
 export function OrganizationMembersPanel({
   org,
   canAdmin,
+  onMutated,
   post,
 }: {
   org: string
   canAdmin: boolean
+  onMutated?: () => void
   post: GovernancePost
 }) {
   const [view, setView] = useState<'members' | 'sent'>('members')
@@ -268,6 +262,7 @@ export function OrganizationMembersPanel({
     try {
       if (change) {
         await post(change)
+        if (change.op === 'remove') onMutated?.()
         setNote('已完成')
       }
       const page = (await post({ op: targetView, org, cursor })) as Array<MemberRow | InviteRow>
@@ -420,141 +415,6 @@ export function OrganizationMembersPanel({
           >
             載入更多
           </Button>
-        )}
-
-        {(busy || note) && (
-          <p role="status" className="text-xs text-muted-foreground">
-            {busy ? '處理中…' : note}
-          </p>
-        )}
-      </section>
-    </fieldset>
-  )
-}
-
-/** Account sessions and bound login methods for `/profile/security`. */
-export function AccountSecurityPanel({ userId, post }: { userId: string; post: GovernancePost }) {
-  const [tab, setTab] = useState<'methods' | 'sessions'>('methods')
-  const [rows, setRows] = useState<Array<SecurityRow>>([])
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState('')
-
-  async function run(view: 'methods' | 'sessions', change?: Record<string, string>) {
-    setBusy(true)
-    setNote('')
-    try {
-      if (change) {
-        const result = await post(change)
-        if (result.signedOut) {
-          window.location.reload()
-          return
-        }
-        setNote('已完成')
-      }
-      const page = (await post({ op: view, org: '', cursor: '' })) as Array<SecurityRow>
-      setRows(page)
-      setTab(view)
-    } catch {
-      setNote('操作未完成。請確認權限與登入時效。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  useEffect(() => {
-    void run('methods')
-  }, [])
-
-  function act(op: 'logoutAll' | 'end' | 'unlink', r?: SecurityRow) {
-    if (
-      (op === 'unlink' || op === 'logoutAll') &&
-      !window.confirm('確認執行這項操作？解除綁定會登出所有裝置。')
-    )
-      return
-    void run(tab, { op, org: '', id: r?.id ?? '', target: '' })
-  }
-
-  return (
-    <fieldset disabled={busy} className="grid min-w-0 gap-5">
-      <section className="grid min-w-0 gap-4 rounded-xl border border-border bg-card p-4">
-        <details className="text-xs text-muted-foreground">
-          <summary className="cursor-pointer">帳號識別資訊</summary>
-          <p className="mt-1 font-mono break-all">{userId}</p>
-        </details>
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <nav
-            aria-label="安全性分頁"
-            className="flex items-center gap-1 rounded-lg bg-muted/60 p-1"
-          >
-            {(['sessions', 'methods'] as const).map((t) => (
-              <Button
-                type="button"
-                size="sm"
-                variant={tab === t ? 'default' : 'ghost'}
-                key={t}
-                onClick={() => void run(t)}
-              >
-                {t === 'sessions' ? '登入紀錄' : '管理登入方式'}
-              </Button>
-            ))}
-          </nav>
-          {tab === 'sessions' && (
-            <Button type="button" size="sm" variant="destructive" onClick={() => act('logoutAll')}>
-              登出所有裝置
-            </Button>
-          )}
-        </div>
-
-        {tab === 'methods' && (
-          <p className="text-xs text-muted-foreground">
-            解除綁定需在登入後五分鐘內完成，至少保留一種登入方式。
-          </p>
-        )}
-
-        {rows.length > 0 ? (
-          <div className="grid gap-2">
-            {rows.map((r) => (
-              <div
-                key={r.id ?? r.provider + String(r.boundAt)}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background/60 px-3 py-2.5 text-sm"
-              >
-                {tab === 'sessions' ? (
-                  <>
-                    <span className="text-xs tabular-nums">
-                      {r.current ? '目前裝置' : '其他工作階段'} ·{' '}
-                      {new Date(r.issued).toLocaleString()}
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="destructive"
-                      onClick={() => act('end', r)}
-                    >
-                      登出此裝置
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <span className="text-xs tabular-nums">
-                      {r.provider} · {new Date(r.boundAt).toLocaleString()}
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="destructive"
-                      disabled={rows.length === 1}
-                      onClick={() => act('unlink', r)}
-                    >
-                      解除綁定
-                    </Button>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          !busy && <p className="text-sm text-muted-foreground">目前沒有資料。</p>
         )}
 
         {(busy || note) && (

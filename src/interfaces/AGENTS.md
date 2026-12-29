@@ -7,9 +7,9 @@ Transport and UI boundary (`routes/`, channel directories and shared Messaging) 
 ## Rules
 
 - Keep TanStack file routes flat under `routes/`; compose multiple modules' `presentation/` views here via props and slots.
-- Delegate all business decisions and authorization to server use cases through narrow composed operations; render allowed actions from returned projections.
+- Delegate all business decisions and authorization to server use cases through narrow composed operations; render allowed actions from returned projections, and never flash placeholder `0` counts, raw UUIDs, or controls lacking a verified server action.
 - Validate form inputs for immediate user feedback, while rechecking permissions, pricing, and state transitions in the owning server use case.
-- Place state in its canonical home: URL state in TanStack Router, remote data in TanStack Query, drafts in Form, local interaction in React state, shared transient UI state in Store, and DB only for real local collections.
+- Place state and UI utilities in their canonical TanStack home: URL and drill-down navigation state in TanStack Router (`validateSearch`), remote session and workspace reads in TanStack Query (`*.query-options.ts` + `routes/-workspace.ts`, SSR-isolated `QueryClient` in `routes/__root.tsx`), sortable data grids in TanStack Table v9 (`useTable` + explicit features kept at module scope), reactive multi-field forms in TanStack Form (1-field inline actions may stay native `FormData`), input debouncing in TanStack Pacer, keyboard shortcuts in TanStack Hotkeys, and untrusted rich text in `src/interfaces/shadcn/markdown.tsx` (TanStack Markdown + Highlight with `allowHtml={false}`).
 - Keep single-module views in module `presentation/`; compose cross-module layouts in route-local `-*.tsx` helpers; keep module hooks in module `presentation/` and cross-module route coordination in route-local `-*.ts` helpers; initialize platform SDKs lazily via channel-specific `login.client.ts` adapters.
 - MUST use shadcn for UI primitives; the sole shared UI primitive directory is `src/interfaces/shadcn/`. Business views remain in their owning presentation layer. Do not create alternative primitive libraries or hand-build controls available in shadcn.
 

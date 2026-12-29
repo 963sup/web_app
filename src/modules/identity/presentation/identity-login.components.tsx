@@ -1,10 +1,24 @@
 import { Button } from '@/interfaces/shadcn/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/interfaces/shadcn/card'
 import { Icon } from '@/interfaces/shadcn/icon'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import {
+  identitySessionQueryKey,
+  identitySessionQueryOptions,
+} from './identity-session.query-options'
+import type {
+  IdentityLoginProvider,
+  IdentitySessionAccount,
+} from './identity-session.query-options'
 
-const labels = { firebase: 'Google', line: 'LINE', telegram: 'Telegram' }
+const labels: Record<IdentityLoginProvider, string> = {
+  firebase: 'Google',
+  line: 'LINE',
+  telegram: 'Telegram',
+}
+
 const clientErrors = {
   missing_config: '此登入入口尚未完成設定，請確認環境變數後重試。',
   invalid_config:
@@ -21,46 +35,43 @@ const clientErrors = {
   auth_failed: '無法完成外部驗證，請確認入口與網域設定後重試。',
 }
 
-export type LoginProvider = keyof typeof labels
 type LoginErrorCode = keyof typeof clientErrors
 type LoginProofResult =
   | { status: 'proof'; credential: string }
   | { status: 'redirect' }
   | { status: 'error'; code: LoginErrorCode }
-export type LoginProofLoader = (
-  provider: LoginProvider,
+type LoginProofLoader = (
+  provider: IdentityLoginProvider,
   used?: ReadonlySet<string>,
 ) => Promise<LoginProofResult>
 
-export type LoginAccount = {
-  userId: string
-  handle?: string | null
-  providers: Array<LoginProvider>
-}
+export type LoginAccount = IdentitySessionAccount
 
 export function Login({
   panel,
   security = false,
-  initialAccount,
   loginProof,
   send,
 }: {
   panel: (account: LoginAccount) => ReactNode
   security?: boolean
-  initialAccount?: LoginAccount | null
   loginProof: LoginProofLoader
   send: (
     action: string,
-    provider?: LoginProvider,
+    provider?: IdentityLoginProvider,
     credential?: string,
   ) => Promise<LoginAccount | null>
 }) {
-  const [account, setAccount] = useState<LoginAccount | null>(initialAccount ?? null)
-  const [busy, setBusy] = useState(initialAccount === undefined)
+  const queryClient = useQueryClient()
+  const session = useQuery(identitySessionQueryOptions(() => send('current')))
+  const account = session.data ?? null
+
+  const [mutating, setMutating] = useState(false)
   const [message, setMessage] = useState('')
   const usedProofs = useRef<Set<string>>(new Set())
+  const callbackStarted = useRef(false)
 
-  async function complete(provider: LoginProvider, currentAccount: LoginAccount | null) {
+  async function complete(provider: IdentityLoginProvider, currentAccount: LoginAccount | null) {
     const proof = await loginProof(provider, usedProofs.current)
     if (provider === 'line') {
       const params = new URLSearchParams(location.search)
@@ -83,62 +94,48 @@ export function Login({
     usedProofs.current.add(proof.credential)
     const view = await send('current')
     if (!view) throw Error('No session')
-    setAccount(view)
-    window.dispatchEvent(new Event('identity-session-changed'))
+    queryClient.setQueryData(identitySessionQueryKey, view)
+    void queryClient.invalidateQueries({ queryKey: ['workspace'] })
   }
 
   useEffect(() => {
-    let alive = true
+    if (session.isPending || callbackStarted.current || typeof window === 'undefined') return
     const params = new URLSearchParams(location.search)
     const isLineCallback = (params.has('code') && params.has('state')) || params.has('liff.state')
-    send('current')
-      .then((value) => {
-        if (!alive) return
-        setAccount(value)
-        if (isLineCallback && !value?.providers.includes('line'))
-          return complete('line', value).catch(() => {
-            if (alive) setMessage('未完成操作。請確認入口、帳號及登入時效後重試。')
-          })
-      })
+    if (!isLineCallback || account?.providers.includes('line')) return
+    callbackStarted.current = true
+    setMutating(true)
+    void complete('line', account)
       .catch(() => {
-        if (alive) setMessage('目前無法確認登入狀態')
+        setMessage('未完成操作。請確認入口、帳號及登入時效後重試。')
       })
       .finally(() => {
-        if (alive) setBusy(false)
+        setMutating(false)
       })
-    const onSessionChanged = () => {
-      void send('current')
-        .then((value) => {
-          if (alive) setAccount(value)
-        })
-        .catch(() => {})
-    }
-    window.addEventListener('identity-session-changed', onSessionChanged)
-    return () => {
-      alive = false
-      window.removeEventListener('identity-session-changed', onSessionChanged)
-    }
-  }, [])
+  }, [session.isPending, account])
 
-  async function run(provider?: LoginProvider) {
-    setBusy(true)
+  async function run(provider?: IdentityLoginProvider) {
+    setMutating(true)
     setMessage('')
     try {
       if (!provider) {
         await send('logout')
-        setAccount(null)
-        window.dispatchEvent(new Event('identity-session-changed'))
+        await queryClient.cancelQueries()
+        queryClient.removeQueries({ queryKey: ['workspace'] })
+        queryClient.setQueryData(identitySessionQueryKey, null)
         return
       }
       await complete(provider, account)
     } catch {
       setMessage('未完成操作。請確認入口、帳號及登入時效後重試。')
     } finally {
-      setBusy(false)
+      setMutating(false)
     }
   }
 
-  const availableProviders = (Object.keys(labels) as Array<LoginProvider>).filter(
+  const busy = session.isPending || mutating
+  const statusMessage = message || (session.isError ? '目前無法確認登入狀態' : '')
+  const availableProviders = (Object.keys(labels) as Array<IdentityLoginProvider>).filter(
     (p) => !account?.providers.includes(p),
   )
 
@@ -179,9 +176,9 @@ export function Login({
                 {labels[p]} 登入
               </Button>
             ))}
-            {message && (
+            {statusMessage && (
               <p role="status" className="pt-1 text-center text-xs break-all text-destructive">
-                {message}
+                {statusMessage}
               </p>
             )}
           </section>
@@ -217,9 +214,9 @@ export function Login({
               >
                 登出
               </Button>
-              {message && (
+              {statusMessage && (
                 <p role="status" className="text-xs break-all text-destructive">
-                  {message}
+                  {statusMessage}
                 </p>
               )}
             </CardContent>

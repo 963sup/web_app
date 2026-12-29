@@ -102,9 +102,10 @@ test('enterprise member reads across organizations without admin controls', asyn
     return route.fulfill({ json: [] })
   })
   await page.goto('/')
-  await page.getByRole('button', { name: /^企業/ }).click()
+  await page.getByRole('link', { name: /^企業/ }).click()
   await page.getByRole('link', { name: /\/enterprises\/acme/ }).click()
   await expect(page.getByRole('heading', { name: 'Acme' })).toBeVisible()
+  await page.getByRole('button', { name: /^所屬組織/ }).click()
   await expect(page.getByRole('button', { name: /解除歸屬|建立企業團隊/ })).toHaveCount(0)
   await page
     .getByRole('link', { name: /\/studio/ })

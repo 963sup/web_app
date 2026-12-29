@@ -446,6 +446,8 @@ export const external = {
     'cn',
     'lucide-react',
     'shadcn',
+    '@tanstack/markdown',
+    '@tanstack/highlight',
   ],
   presentation: [
     'react',
@@ -454,8 +456,17 @@ export const external = {
     '@tanstack/react-start',
     '@tanstack/react-query',
     '@tanstack/react-form',
+    '@tanstack/react-table',
+    '@tanstack/react-pacer',
+    '@tanstack/react-hotkeys',
   ],
-  interfaces: ['react', 'react-dom', '@tanstack/react-router', '@tanstack/react-start'],
+  interfaces: [
+    'react',
+    'react-dom',
+    '@tanstack/react-router',
+    '@tanstack/react-start',
+    '@tanstack/react-query',
+  ],
   infrastructure: Object.values(infrastructure).flatMap((area) => area.sdk?.split('|') ?? []),
 }
 export const providerPattern =

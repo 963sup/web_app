@@ -1,5 +1,10 @@
+import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { HeadContent, Link, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
+import { useState } from 'react'
+import { identitySessionQueryOptions } from '../../modules/identity/presentation/identity-session.query-options'
+import { sendIdentity } from '../web/identity-login'
 import { AppShell } from './-shell'
+import { createWorkspaceQueryClient } from './-workspace'
 import '../styles/globals.css'
 
 export const Route = createRootRoute({
@@ -30,16 +35,26 @@ function NotFound() {
   )
 }
 
+function SessionShell() {
+  const session = useQuery(identitySessionQueryOptions(() => sendIdentity('current')))
+  return (
+    <AppShell authenticated={Boolean(session.data?.userId)}>
+      <Outlet />
+    </AppShell>
+  )
+}
+
 function Root() {
+  const [queryClient] = useState(createWorkspaceQueryClient)
   return (
     <html lang="zh-TW" className="dark">
       <head>
         <HeadContent />
       </head>
       <body>
-        <AppShell>
-          <Outlet />
-        </AppShell>
+        <QueryClientProvider client={queryClient}>
+          <SessionShell />
+        </QueryClientProvider>
         <Scripts />
       </body>
     </html>

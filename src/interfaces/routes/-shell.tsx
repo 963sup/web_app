@@ -1,9 +1,7 @@
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { Link, useRouter } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { peekIdentitySession, sendIdentity } from '../web/identity-login'
 
 const destinations = [
   { to: '/', label: '首頁', icon: 'home' },
@@ -55,26 +53,13 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
   )
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
-  const [authenticated, setAuthenticated] = useState(() => !!peekIdentitySession()?.userId)
-  useEffect(() => {
-    let alive = true
-    const refresh = () => {
-      void sendIdentity('current')
-        .then((account) => {
-          if (alive) setAuthenticated(!!account?.userId)
-        })
-        .catch(() => {
-          if (alive) setAuthenticated(false)
-        })
-    }
-    refresh()
-    window.addEventListener('identity-session-changed', refresh)
-    return () => {
-      alive = false
-      window.removeEventListener('identity-session-changed', refresh)
-    }
-  }, [])
+export function AppShell({
+  authenticated,
+  children,
+}: {
+  authenticated: boolean
+  children: ReactNode
+}) {
   return (
     <div
       className={

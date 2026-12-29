@@ -263,6 +263,16 @@ export function IdentityProfile({
             <Icon name="chevron-right" className="text-muted-foreground" />
           </Item>
           <Separator />
+          <Item render={<Link to="/enterprises" />} className="min-h-14">
+            <IconTile name="globe" tone="blue" />
+            <ItemContent>
+              <ItemTitle>企業</ItemTitle>
+              <ItemDescription>企業列表</ItemDescription>
+            </ItemContent>
+            <span className="text-xs text-muted-foreground tabular-nums">{enterprises.length}</span>
+            <Icon name="chevron-right" className="text-muted-foreground" />
+          </Item>
+          <Separator />
           <Item render={<Link to="/profile/security" />} className="min-h-14">
             <IconTile name="settings" tone="blue" />
             <ItemContent>
