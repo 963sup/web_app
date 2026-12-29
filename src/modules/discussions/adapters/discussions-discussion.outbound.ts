@@ -16,6 +16,23 @@ export function discussionStore(db: Database, tx: Transaction): DiscussionStore 
         requiredSnapshot(doc, restoreDiscussion),
       )
     },
+    async listByRepositories(repoIds) {
+      const unique = [...new Set(repoIds)]
+      if (!unique.length) return []
+      const chunks: Array<Array<string>> = []
+      for (let i = 0; i < unique.length; i += 30) chunks.push(unique.slice(i, i + 30))
+      const snaps = await Promise.all(
+        chunks.map((chunk) => tx.get(discussions.where('repositoryId', 'in', chunk))),
+      )
+      return snaps.flatMap((snap) =>
+        snap.docs.map((doc) => requiredSnapshot(doc, restoreDiscussion)),
+      )
+    },
+    async listByAuthor(authorId) {
+      return (await tx.get(discussions.where('author', '==', authorId))).docs.map((doc) =>
+        requiredSnapshot(doc, restoreDiscussion),
+      )
+    },
     async byNumber(repoId, num) {
       return (
         readSnapshot(await tx.get(discussions.doc(key(repoId, num))), restoreDiscussion) ?? null

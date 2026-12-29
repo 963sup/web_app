@@ -90,6 +90,17 @@ export const contexts = {
     decides: ['award'],
     consumes: ['issues/issue-activity.events', 'identity/directory.ports'],
   },
+  'my-work': {
+    purpose: 'Aggregate user-centric cross-repository issues and discussions for My Work views',
+    owns: ['work-feed-view'],
+    decides: ['work-feed'],
+    consumes: [
+      'collaboration/repository-access.ports',
+      'issues/issue-access.ports',
+      'discussions/discussion-access.ports',
+      'identity/directory.ports',
+    ],
+  },
 }
 const slug = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*'
 const name = '(?!(?:utils|helpers|common|misc)[.])' + slug
@@ -288,6 +299,7 @@ export const serverScopes = {
     'src/modules/collaboration/application/collaboration-repository.queries.ts',
     'src/modules/discussions/adapters/discussions-discussion.outbound.ts',
     'src/modules/discussions/adapters/discussions-workspace.inbound.ts',
+    'src/modules/discussions/application/discussions-discussion-access.queries.ts',
     'src/modules/discussions/domain/discussions-discussion-activity.events.ts',
     'src/modules/enterprise/adapters/enterprise-enterprise.outbound.ts',
     'src/modules/enterprise/adapters/enterprise-workspace.inbound.ts',
@@ -317,6 +329,8 @@ export const serverScopes = {
     'src/modules/social/adapters/social-workspace.inbound.ts',
     'src/modules/achievements/adapters/achievements-grant.outbound.ts',
     'src/modules/achievements/adapters/achievements-workspace.inbound.ts',
+    'src/modules/my-work/adapters/my-work-workspace.inbound.ts',
+    'src/modules/my-work/application/my-work-feed.queries.ts',
     'src/platform/authorization/gate.server.ts',
     'src/platform/session/principal.server.ts',
     'src/platform/session/session.server.ts',

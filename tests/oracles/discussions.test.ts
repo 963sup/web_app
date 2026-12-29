@@ -17,6 +17,13 @@ function memoryDiscussions(): DiscussionStore {
     list(repoId) {
       return Promise.resolve([...rows.values()].filter((d) => d.repositoryId === repoId))
     },
+    listByRepositories(repoIds) {
+      const allowed = new Set(repoIds)
+      return Promise.resolve([...rows.values()].filter((d) => allowed.has(d.repositoryId)))
+    },
+    listByAuthor(authorId) {
+      return Promise.resolve([...rows.values()].filter((d) => d.author === authorId))
+    },
     byNumber(repoId, num) {
       return Promise.resolve(rows.get(repoId + '_' + num) ?? null)
     },

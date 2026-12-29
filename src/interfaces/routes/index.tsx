@@ -12,7 +12,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/interfaces/shadcn/sheet'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { useQuery } from '@tanstack/react-query'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import {
   CollaborationPersonalRepoForm,
@@ -21,6 +22,14 @@ import {
 import type { RepoLinkItem } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
+import type {
+  MyWorkDiscussionItemDto,
+  MyWorkFeedDto,
+  MyWorkIssueItemDto,
+} from '../../modules/my-work/application/my-work-feed.dtos'
+import { MyWorkFeed } from '../../modules/my-work/presentation/my-work-feed.components'
+import { myWorkFeedQueryOptions } from '../../modules/my-work/presentation/my-work-feed.query-options'
+import type { MyWorkFiltersState } from '../../modules/my-work/presentation/my-work-feed.query-options'
 import { loginProof, sendIdentity } from '../web/identity-login'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
@@ -48,10 +57,111 @@ const domainLabels: Record<DomainKey, string> = {
 
 const validDomains = new Set<DomainKey>(['issues', 'discussions', 'projects', 'repository'])
 
+type HomeSearch = {
+  section?: DomainKey
+  repository?: string
+  search?: string
+  sort?: 'updated' | 'created'
+  state?: 'open' | 'closed' | 'all'
+  scope?: 'all' | 'created' | 'assigned'
+  label?: string
+  author?: string
+  assignee?: string
+  category?: 'all' | 'general' | 'qna' | 'ideas' | 'announcements'
+  answered?: 'all' | 'answered' | 'unanswered'
+  locked?: 'all' | 'locked' | 'unlocked'
+}
+
+const defaultWorkFilters: MyWorkFiltersState = {
+  repository: '',
+  search: '',
+  sort: 'updated',
+  state: 'open',
+  scope: 'all',
+  label: '',
+  author: '',
+  assignee: '',
+  category: 'all',
+  answered: 'all',
+  locked: 'all',
+}
+
+function buildWorkPayload(
+  kind: 'issues' | 'discussions',
+  filters: MyWorkFiltersState,
+  cursor?: string,
+) {
+  return {
+    op: 'myWork',
+    kind,
+    ...(filters.repository ? { repository: filters.repository } : {}),
+    ...(filters.search ? { search: filters.search } : {}),
+    ...(filters.sort !== 'updated' ? { sort: filters.sort } : {}),
+    ...(filters.author ? { author: filters.author } : {}),
+    ...(kind === 'issues'
+      ? {
+          state: filters.state,
+          scope: filters.scope,
+          ...(filters.label ? { label: filters.label } : {}),
+          ...(filters.assignee ? { assignee: filters.assignee } : {}),
+        }
+      : {
+          category: filters.category,
+          answered: filters.answered,
+          locked: filters.locked,
+          scope: filters.scope === 'created' ? 'created' : 'all',
+        }),
+    ...(cursor ? { cursor } : {}),
+  }
+}
+
 export const Route = createFileRoute('/')({
-  validateSearch: (search: Record<string, unknown>): { section?: DomainKey } => {
+  validateSearch: (search: Record<string, unknown>): HomeSearch => {
     const value = typeof search.section === 'string' ? search.section : undefined
-    return value && validDomains.has(value as DomainKey) ? { section: value as DomainKey } : {}
+    const section = value && validDomains.has(value as DomainKey) ? (value as DomainKey) : undefined
+    const str = (key: string) =>
+      typeof search[key] === 'string' && search[key].trim() ? search[key].trim() : undefined
+    const sort = search.sort === 'created' || search.sort === 'updated' ? search.sort : undefined
+    const state =
+      search.state === 'open' || search.state === 'closed' || search.state === 'all'
+        ? search.state
+        : undefined
+    const scope =
+      search.scope === 'all' || search.scope === 'created' || search.scope === 'assigned'
+        ? search.scope
+        : undefined
+    const category =
+      search.category === 'all' ||
+      search.category === 'general' ||
+      search.category === 'qna' ||
+      search.category === 'ideas' ||
+      search.category === 'announcements'
+        ? search.category
+        : undefined
+    const answered =
+      search.answered === 'all' ||
+      search.answered === 'answered' ||
+      search.answered === 'unanswered'
+        ? search.answered
+        : undefined
+    const locked =
+      search.locked === 'all' || search.locked === 'locked' || search.locked === 'unlocked'
+        ? search.locked
+        : undefined
+    return {
+      ...(section ? { section } : {}),
+      ...(str('repository') ? { repository: str('repository') } : {}),
+      ...(str('search') ? { search: str('search') } : {}),
+      ...(sort ? { sort } : {}),
+      ...(state ? { state } : {}),
+      ...(scope ? { scope } : {}),
+      ...(str('label') ? { label: str('label') } : {}),
+      ...(str('author') ? { author: str('author') } : {}),
+      ...(str('assignee') ? { assignee: str('assignee') } : {}),
+      ...(category ? { category } : {}),
+      ...(answered ? { answered } : {}),
+      ...(locked ? { locked } : {}),
+    }
   },
   component: Home,
 })
@@ -69,11 +179,52 @@ function Home() {
 }
 
 function WorkspaceHub({ account }: { account: LoginAccount }) {
-  const { section = null } = Route.useSearch()
+  const searchParams = Route.useSearch()
+  const navigate = useNavigate({ from: '/' })
+  const { section = null } = searchParams
   const { userId } = account
+  const isWorkFeed = section === 'issues' || section === 'discussions'
+  const filters: MyWorkFiltersState = {
+    repository: searchParams.repository ?? '',
+    search: searchParams.search ?? '',
+    sort: searchParams.sort ?? 'updated',
+    state: searchParams.state ?? 'open',
+    scope:
+      section === 'discussions' && searchParams.scope === 'assigned'
+        ? 'all'
+        : (searchParams.scope ?? 'all'),
+    label: searchParams.label ?? '',
+    author: searchParams.author ?? '',
+    assignee: searchParams.assignee ?? '',
+    category: searchParams.category ?? 'all',
+    answered: searchParams.answered ?? 'all',
+    locked: searchParams.locked ?? 'all',
+  }
+  const filterKey = JSON.stringify([section, filters])
+  const [pagedState, setPagedState] = useState<{
+    key: string
+    items: Array<MyWorkIssueItemDto | MyWorkDiscussionItemDto>
+    nextCursor: string | null | undefined
+  }>({ key: '', items: [], nextCursor: undefined })
+  const [loadingMore, setLoadingMore] = useState(false)
+
   const { data, loading, reload } = useWorkspace<HomeSummary>('home:' + userId, () =>
     callWorkspace<HomeSummary>({ op: 'home' }),
   )
+  const isBrowser = typeof window !== 'undefined'
+  const workFeed = useQuery(
+    myWorkFeedQueryOptions(
+      userId,
+      section === 'discussions' ? 'discussions' : 'issues',
+      filters,
+      () =>
+        callWorkspace<MyWorkFeedDto>(
+          buildWorkPayload(section === 'discussions' ? 'discussions' : 'issues', filters),
+        ),
+      isWorkFeed && isBrowser,
+    ),
+  )
+
   const organizations = Array.isArray(data?.organizations) ? data.organizations : []
   const personalRepos = Array.isArray(data?.personalRepos) ? data.personalRepos : []
   const sharedRepos = Array.isArray(data?.sharedRepos) ? data.sharedRepos : []
@@ -87,6 +238,59 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
   const [createOpen, setCreateOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
+
+  const activeExtraItems = pagedState.key === filterKey ? pagedState.items : []
+  const effectiveNextCursor =
+    pagedState.key === filterKey && pagedState.nextCursor !== undefined
+      ? pagedState.nextCursor
+      : (workFeed.data?.nextCursor ?? null)
+
+  function updateWorkFilters(patch: Partial<MyWorkFiltersState>) {
+    const next = { ...filters, ...patch }
+    void navigate({
+      search: {
+        section: section ?? 'issues',
+        ...(next.repository ? { repository: next.repository } : {}),
+        ...(next.search ? { search: next.search } : {}),
+        ...(next.sort !== 'updated' ? { sort: next.sort } : {}),
+        ...(next.author ? { author: next.author } : {}),
+        ...(section === 'issues'
+          ? {
+              ...(next.state !== 'open' ? { state: next.state } : {}),
+              ...(next.scope !== 'all' ? { scope: next.scope } : {}),
+              ...(next.label ? { label: next.label } : {}),
+              ...(next.assignee ? { assignee: next.assignee } : {}),
+            }
+          : {
+              ...(next.category !== 'all' ? { category: next.category } : {}),
+              ...(next.answered !== 'all' ? { answered: next.answered } : {}),
+              ...(next.locked !== 'all' ? { locked: next.locked } : {}),
+              ...(next.scope === 'created' ? { scope: 'created' } : {}),
+            }),
+      },
+      replace: true,
+    })
+  }
+
+  async function loadMoreWork() {
+    if (!isWorkFeed || !effectiveNextCursor) return
+    setLoadingMore(true)
+    setNote('')
+    try {
+      const nextPage = await callWorkspace<MyWorkFeedDto>(
+        buildWorkPayload(section, filters, effectiveNextCursor),
+      )
+      setPagedState((prev) => ({
+        key: filterKey,
+        items: [...(prev.key === filterKey ? prev.items : []), ...nextPage.items],
+        nextCursor: nextPage.nextCursor,
+      }))
+    } catch {
+      setNote('無法載入更多項目，請稍後重試。')
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   async function mutate(operation: Record<string, string>) {
     setBusy(true)
@@ -175,11 +379,23 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
             variant="ghost"
             size="icon"
             aria-label="重新整理"
-            disabled={loading}
+            disabled={isWorkFeed ? workFeed.isFetching : loading}
             className="size-11 text-muted-foreground hover:text-foreground"
-            onClick={() => reload()}
+            onClick={() => {
+              if (isWorkFeed) {
+                setPagedState({ key: '', items: [], nextCursor: undefined })
+                void workFeed.refetch()
+              } else {
+                reload()
+              }
+            }}
           >
-            <Icon name="refresh-cw" className={loading ? 'size-4.5 animate-spin' : 'size-4.5'} />
+            <Icon
+              name="refresh-cw"
+              className={
+                (isWorkFeed ? workFeed.isFetching : loading) ? 'size-4.5 animate-spin' : 'size-4.5'
+              }
+            />
           </Button>
 
           <Sheet open={createOpen} onOpenChange={setCreateOpen}>
@@ -345,17 +561,20 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
       )}
 
       {(section === 'issues' || section === 'discussions') && (
-        <section className="grid gap-3">
-          {allRepos.length > 0 ? (
-            <div className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-              <CollaborationRepoLinks repos={allRepos} target={section} />
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              尚無儲存庫，請先於「儲存庫」建立後檢視{domainLabels[section]}。
-            </p>
-          )}
-        </section>
+        <MyWorkFeed
+          kind={section}
+          data={workFeed.data}
+          extraItems={activeExtraItems}
+          loading={workFeed.isPending}
+          error={workFeed.isError}
+          loadingMore={loadingMore}
+          nextCursor={effectiveNextCursor}
+          filters={filters}
+          repositories={workFeed.data?.facets.repositories ?? []}
+          onChangeFilters={updateWorkFilters}
+          onResetFilters={() => updateWorkFilters(defaultWorkFilters)}
+          onLoadMore={() => void loadMoreWork()}
+        />
       )}
 
       {section === 'projects' && (

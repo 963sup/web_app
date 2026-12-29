@@ -23,6 +23,26 @@ export function issueStore(db: Database, tx: Transaction): IssueStore {
         requiredSnapshot(doc, restoreIssue),
       )
     },
+    async listByRepositories(repoIds) {
+      const unique = [...new Set(repoIds)]
+      if (!unique.length) return []
+      const chunks: Array<Array<string>> = []
+      for (let i = 0; i < unique.length; i += 30) chunks.push(unique.slice(i, i + 30))
+      const snaps = await Promise.all(
+        chunks.map((chunk) => tx.get(issues.where('repositoryId', 'in', chunk))),
+      )
+      return snaps.flatMap((snap) => snap.docs.map((doc) => requiredSnapshot(doc, restoreIssue)))
+    },
+    async listByAuthor(authorId) {
+      return (await tx.get(issues.where('author', '==', authorId))).docs.map((doc) =>
+        requiredSnapshot(doc, restoreIssue),
+      )
+    },
+    async listByAssignee(assigneeId) {
+      return (await tx.get(issues.where('assignees', 'array-contains', assigneeId))).docs.map(
+        (doc) => requiredSnapshot(doc, restoreIssue),
+      )
+    },
     async byNumber(repoId, num) {
       return readSnapshot(await tx.get(issues.doc(key(repoId, num))), restoreIssue)
     },

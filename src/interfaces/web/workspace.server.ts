@@ -5,10 +5,12 @@ import { handleAchievementsWorkspace } from '../../modules/achievements/adapters
 import { handleCollaborationWorkspace } from '../../modules/collaboration/adapters/collaboration-workspace.inbound'
 import { repository } from '../../modules/collaboration/application/collaboration-repository.commands'
 import {
+  accessibleRepositories,
   anyRepositoryAccess,
   repositoryAssigneeEligibility,
 } from '../../modules/collaboration/application/collaboration-repository.queries'
 import { handleDiscussionsWorkspace } from '../../modules/discussions/adapters/discussions-workspace.inbound'
+import { discussionWorkQuery } from '../../modules/discussions/application/discussions-discussion-access.queries'
 import type { DiscussionActivityEvent } from '../../modules/discussions/domain/discussions-discussion-activity.events'
 import { handleEnterpriseWorkspace } from '../../modules/enterprise/adapters/enterprise-workspace.inbound'
 import { enterprise } from '../../modules/enterprise/application/enterprise-enterprise.commands'
@@ -23,8 +25,12 @@ import {
 } from '../../modules/identity/application/identity-directory.services'
 import { accountId } from '../../modules/identity/domain/identity-account-id.value-objects'
 import { handleIssuesWorkspace } from '../../modules/issues/adapters/issues-workspace.inbound'
-import { issueLookup } from '../../modules/issues/application/issues-issue-access.queries'
+import {
+  issueLookup,
+  issueWorkQuery,
+} from '../../modules/issues/application/issues-issue-access.queries'
 import type { IssueActivityEvent } from '../../modules/issues/domain/issues-issue-activity.events'
+import { handleMyWorkWorkspace } from '../../modules/my-work/adapters/my-work-workspace.inbound'
 import { handleNotificationsWorkspace } from '../../modules/notifications/adapters/notifications-workspace.inbound'
 import { notification } from '../../modules/notifications/application/notifications-notification.commands'
 import type { NotificationPreferencePatch } from '../../modules/notifications/domain/notifications-notification-preference.aggregates'
@@ -289,6 +295,15 @@ type WorkspaceInput = {
   threadNumber?: number | string
   scopeKind?: unknown
   scopeId?: unknown
+  kind?: unknown
+  repository?: unknown
+  search?: unknown
+  sort?: unknown
+  cursor?: unknown
+  scope?: unknown
+  label?: unknown
+  author?: unknown
+  answered?: unknown
 }
 
 export async function workspace(token: string, payload: unknown) {
@@ -352,6 +367,24 @@ export async function workspace(token: string, payload: unknown) {
 
       if (op === 'claimHandle') {
         return claimUserHandle(accounts, lookupOrg, actor, input.handle)
+      }
+
+      if (op === 'myWork') {
+        return handleMyWorkWorkspace(
+          {
+            accessibleRepositories: accessibleRepositories(
+              repositories,
+              access,
+              actor,
+              enterpriseScope,
+            ),
+            queryIssues: issueWorkQuery(issues),
+            queryDiscussions: discussionWorkQuery(discussions),
+            directory,
+          },
+          actor,
+          { ...input, op },
+        )
       }
 
       if (op === 'home') {

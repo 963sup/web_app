@@ -47,6 +47,16 @@ function memoryIssues(): IssueStore {
     list(repoId) {
       return Promise.resolve([...issues.values()].filter((i) => i.repositoryId === repoId))
     },
+    listByRepositories(repoIds) {
+      const allowed = new Set(repoIds)
+      return Promise.resolve([...issues.values()].filter((i) => allowed.has(i.repositoryId)))
+    },
+    listByAuthor(authorId) {
+      return Promise.resolve([...issues.values()].filter((i) => i.author === authorId))
+    },
+    listByAssignee(assigneeId) {
+      return Promise.resolve([...issues.values()].filter((i) => i.assignees.includes(assigneeId)))
+    },
     byNumber(repoId, num) {
       return Promise.resolve(
         [...issues.values()].find((i) => i.repositoryId === repoId && i.number === num),

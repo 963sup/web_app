@@ -5,6 +5,9 @@ import type { Milestone } from './issues-milestone.aggregates'
 
 export type IssueStore = {
   list: (repositoryId: RepositoryId) => Promise<Array<Issue>>
+  listByRepositories: (repositoryIds: ReadonlyArray<RepositoryId>) => Promise<Array<Issue>>
+  listByAuthor: (authorId: string) => Promise<Array<Issue>>
+  listByAssignee: (assigneeId: string) => Promise<Array<Issue>>
   byNumber: (repositoryId: RepositoryId, number: number) => Promise<Issue | undefined>
   save: (issue: Issue) => void
   comments: (issueId: string) => Promise<Array<IssueComment>>

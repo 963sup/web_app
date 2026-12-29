@@ -724,19 +724,8 @@ export function CollaborationOwnerReposSection({
   )
 }
 
-/** Reusable flat hairline repository list linking to overview, issues, or discussions. */
-export function CollaborationRepoLinks({
-  repos,
-  target = 'overview',
-}: {
-  repos: ReadonlyArray<RepoLinkItem>
-  target?: 'overview' | 'issues' | 'discussions'
-}) {
-  const icon: IconName =
-    target === 'issues' ? 'circle-dot' : target === 'discussions' ? 'message-square' : 'book'
-  const tone: IconTone =
-    target === 'issues' ? 'emerald' : target === 'discussions' ? 'violet' : 'zinc'
-
+/** Reusable flat hairline repository list linking to repository overview. */
+export function CollaborationRepoLinks({ repos }: { repos: ReadonlyArray<RepoLinkItem> }) {
   return (
     <>
       {repos.map((r, idx) => (
@@ -745,17 +734,9 @@ export function CollaborationRepoLinks({
           <Item
             size="sm"
             className="min-h-14 rounded-none px-4"
-            render={
-              target === 'issues' ? (
-                <Link to="/$owner/$repo/issues" params={{ owner: r.owner, repo: r.name }} />
-              ) : target === 'discussions' ? (
-                <Link to="/$owner/$repo/discussions" params={{ owner: r.owner, repo: r.name }} />
-              ) : (
-                <Link to="/$owner/$repo" params={{ owner: r.owner, repo: r.name }} />
-              )
-            }
+            render={<Link to="/$owner/$repo" params={{ owner: r.owner, repo: r.name }} />}
           >
-            <IconTile name={icon} tone={tone} />
+            <IconTile name="book" tone="zinc" />
             <ItemContent>
               <ItemTitle>
                 {r.owner}/{r.name}

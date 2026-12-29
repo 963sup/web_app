@@ -1,12 +1,15 @@
 import { decodeSubject, encodeSubject } from '../domain/collaboration-grant-subject.value-objects'
 import type { EnterpriseScope } from '../../enterprise/ports/enterprise-scope.ports'
 import type {
+  AccessibleRepositories,
+  AccessibleRepository,
   AnyRepositoryAccess,
   RepositoryAssigneeEligibility,
 } from '../ports/collaboration-repository-access.ports'
 import { repositoryName } from '../domain/collaboration-repository-name.value-objects'
 import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
 import { internalRead, permission } from '../domain/collaboration-repository.aggregates'
+import type { Repository } from '../domain/collaboration-repository.aggregates'
 import type { Catalog } from '../domain/collaboration-repository.repositories'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 
@@ -159,6 +162,152 @@ export function repositoryAssigneeEligibility(
     } catch {
       return false
     }
+  }
+}
+
+export function accessibleRepositories(
+  repo: Catalog,
+  access: OrganizationAccess,
+  actor: string,
+  enterprise: EnterpriseScope,
+): AccessibleRepositories {
+  return async () => {
+    const records = new Map<string, Repository>()
+    const levels = new Map<string, { admin: boolean; paths: Array<'read' | 'write'> }>()
+    const keyOf = (owner: string, name: string) => owner + ':' + name
+    const addLevel = (record: Repository, level: 'admin' | 'write' | 'read') => {
+      const key = keyOf(record.owner, record.name)
+      records.set(key, record)
+      const current = levels.get(key) ?? { admin: false, paths: [] }
+      if (level === 'admin') current.admin = true
+      else current.paths.push(level)
+      levels.set(key, current)
+    }
+
+    const subjects = new Set([encodeSubject({ kind: 'user', account: actor })])
+    const personalKey = 'personal:' + actor
+    const [personalRepos, memberOrgs] = await Promise.all([
+      repo.owned(personalKey),
+      access.organizations(actor),
+    ])
+    for (const record of personalRepos) addLevel(record, 'admin')
+
+    const seenInternalLinks = new Set<string>()
+    const orgReads = await Promise.all(
+      memberOrgs.map(async (org) => {
+        const scope = access.scope(org)
+        const [role, rawBase, affiliation] = await Promise.all([
+          access.role(scope, actor),
+          access.basePermission ? access.basePermission(scope) : Promise.resolve('none' as const),
+          enterprise.resolve(scope, actor),
+        ])
+        if (!role) return null
+        const teams = role === 'member' ? await access.teams(scope, actor) : []
+        const policy = affiliation?.policy ?? defaultPolicy
+        const basePermission = affiliation
+          ? capPermission(rawBase, policy.maxBasePermission)
+          : rawBase
+        return { scope, role, teams, affiliation, policy, basePermission }
+      }),
+    )
+
+    const ownedLoads: Array<Promise<void>> = []
+    const internalLoads: Array<Promise<void>> = []
+    for (const entry of orgReads) {
+      if (!entry) continue
+      const orgKey = 'organization:' + entry.scope
+      if (entry.role === 'owner') {
+        ownedLoads.push(
+          repo.owned(orgKey).then((list) => {
+            for (const record of list) addLevel(record, 'admin')
+          }),
+        )
+      } else if (entry.basePermission !== 'none') {
+        const base = entry.basePermission
+        ownedLoads.push(
+          repo.owned(orgKey).then((list) => {
+            for (const record of list) addLevel(record, base)
+          }),
+        )
+      }
+      for (const team of entry.teams) {
+        subjects.add(encodeSubject({ kind: 'team', org: entry.scope, team }))
+      }
+      if (entry.affiliation?.member) {
+        for (const team of entry.affiliation.teams) {
+          subjects.add(
+            encodeSubject({ kind: 'enterprise', affiliation: entry.affiliation.link, team }),
+          )
+        }
+        if (
+          entry.policy.allowInternalRepositories &&
+          !seenInternalLinks.has(entry.affiliation.link)
+        ) {
+          seenInternalLinks.add(entry.affiliation.link)
+          internalLoads.push(
+            repo.internal(entry.affiliation.link).then((list) => {
+              for (const record of list) addLevel(record, 'read')
+            }),
+          )
+        }
+      }
+    }
+
+    const grantBatches = [...subjects].map((subject) => repo.assigned(subject))
+    const [, , grantResults] = await Promise.all([
+      Promise.all(ownedLoads),
+      Promise.all(internalLoads),
+      Promise.all(grantBatches),
+    ])
+
+    const missing = new Map<string, { owner: string; name: string }>()
+    for (const grantList of grantResults) {
+      for (const grant of grantList) {
+        const key = keyOf(grant.owner, grant.name)
+        const existing = records.get(key)
+        if (existing) {
+          addLevel(existing, grant.level)
+        } else {
+          missing.set(key, { owner: grant.owner, name: grant.name })
+          const current = levels.get(key) ?? { admin: false, paths: [] }
+          current.paths.push(grant.level)
+          levels.set(key, current)
+        }
+      }
+    }
+
+    if (missing.size > 0) {
+      const loaded = await Promise.all(
+        [...missing.values()].map((entry) => repo.load(entry.owner, entry.name)),
+      )
+      for (const record of loaded) {
+        if (!record) continue
+        const key = keyOf(record.owner, record.name)
+        records.set(key, record)
+      }
+    }
+
+    const result: Array<AccessibleRepository> = []
+    for (const [key, record] of records) {
+      const entry = levels.get(key)
+      if (!entry) continue
+      const level = permission(entry.admin, entry.paths)
+      if (!level) continue
+      const colon = record.owner.indexOf(':')
+      const rawKind = colon > 0 ? record.owner.slice(0, colon) : ''
+      if (rawKind !== 'personal' && rawKind !== 'organization') continue
+      const ownerId = record.owner.slice(colon + 1)
+      result.push({
+        repositoryId: record.repositoryId,
+        ownerKind: rawKind,
+        ownerId,
+        owner: record.owner,
+        name: record.name,
+        permission: level,
+        archived: Boolean(record.archived),
+      })
+    }
+    return result
   }
 }
 
