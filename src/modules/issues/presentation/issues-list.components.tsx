@@ -121,9 +121,16 @@ export function IssuesList({
   return (
     <div className="grid gap-4">
       {data.canWrite && (
-        <Button type="button" onClick={() => setCreating((value) => !value)}>
-          {creating ? '取消新增' : '新增議題'}
-        </Button>
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            size="sm"
+            variant={creating ? 'outline' : 'default'}
+            onClick={() => setCreating((value) => !value)}
+          >
+            {creating ? '取消新增' : '新增議題'}
+          </Button>
+        </div>
       )}
       {data.canWrite && creating && (
         <form
@@ -206,8 +213,8 @@ export function IssuesList({
         </form>
       )}
 
-      <details className="rounded-xl border border-border bg-card/60 p-3 text-xs">
-        <summary className="cursor-pointer font-medium text-foreground">
+      <details className="border-y border-border py-2.5 text-xs">
+        <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground tabular-nums">
           里程碑 ({milestones?.milestones.length ?? 0})
         </summary>
         <div className="mt-3 grid gap-2">
@@ -286,17 +293,15 @@ export function IssuesList({
       </details>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex gap-2">
+        <div className="flex items-center gap-1 rounded-lg bg-muted/60 p-1">
           {(['open', 'closed', 'all'] as const).map((tab) => (
             <Button
               type="button"
+              size="sm"
+              variant={filter === tab ? 'default' : 'ghost'}
               key={tab}
+              className="h-7 whitespace-nowrap"
               onClick={() => setFilter(tab)}
-              className={
-                filter === tab
-                  ? 'rounded bg-secondary px-3 py-1 font-medium text-foreground'
-                  : 'rounded border border-border px-3 py-1 text-muted-foreground hover:text-foreground'
-              }
             >
               {tab === 'open' ? '開啟中' : tab === 'closed' ? '已關閉' : '全部'}
             </Button>
@@ -309,50 +314,53 @@ export function IssuesList({
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="搜尋標題、標籤或 #編號（按 /）"
           aria-label="搜尋議題"
-          className="h-8 w-full max-w-xs text-xs"
+          className="h-9 w-full max-w-xs text-xs"
         />
       </div>
 
-      <div className="grid gap-2">
-        {visible.map((item) => (
-          <Link
-            key={item.id}
-            to="/$owner/$repo/issues/$number"
-            params={{ owner, repo, number: String(item.number) }}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-3 hover:border-input"
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs text-muted-foreground">#{item.number}</span>
-              <span className="font-medium text-foreground">{item.title}</span>
-              {item.milestoneTitle && (
-                <span className="rounded border border-sky-800 bg-sky-950/60 px-2 py-0.5 text-xs text-sky-300">
-                  {item.milestoneTitle}
-                </span>
-              )}
-              {item.assignees.length > 0 && (
-                <span className="text-xs text-muted-foreground">
-                  指派 {item.assignees.length} 人
-                </span>
-              )}
-              {item.labels.map((label) => (
-                <span key={label} className="rounded bg-muted px-2 py-0.5 text-xs text-foreground">
-                  {label}
-                </span>
-              ))}
-            </div>
-            <span
-              className={
-                item.state === 'open' ? 'text-xs text-emerald-400' : 'text-xs text-muted-foreground'
-              }
+      {visible.length > 0 ? (
+        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+          {visible.map((item) => (
+            <Link
+              key={item.id}
+              to="/$owner/$repo/issues/$number"
+              params={{ owner, repo, number: String(item.number) }}
+              className="flex min-h-14 items-start justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
             >
-              {item.state}
-            </span>
-          </Link>
-        ))}
-        {!visible.length && (
-          <p className="text-sm text-muted-foreground">目前沒有符合條件的議題。</p>
-        )}
-      </div>
+              <div className="grid min-w-0 gap-0.5">
+                <div className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                    #{item.number}
+                  </span>
+                  <span className="font-medium text-foreground">{item.title}</span>
+                </div>
+                {(item.milestoneTitle || item.labels.length > 0 || item.assignees.length > 0) && (
+                  <p className="text-xs text-muted-foreground">
+                    {[
+                      item.milestoneTitle,
+                      item.assignees.length > 0 ? `指派 ${item.assignees.length} 人` : null,
+                      ...item.labels,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                )}
+              </div>
+              <span
+                className={
+                  item.state === 'open'
+                    ? 'shrink-0 text-xs font-medium whitespace-nowrap text-emerald-400'
+                    : 'shrink-0 text-xs whitespace-nowrap text-muted-foreground'
+                }
+              >
+                {item.state === 'open' ? '開啟中' : '已關閉'}
+              </span>
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <p className="py-6 text-center text-sm text-muted-foreground">目前沒有符合條件的議題。</p>
+      )}
     </div>
   )
 }

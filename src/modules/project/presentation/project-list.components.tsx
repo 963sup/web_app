@@ -91,53 +91,52 @@ export function ProjectRepoList({
         {note && <p className="w-full text-xs text-amber-300">{note}</p>}
       </form>
 
-      <div className="grid gap-2">
-        {data.projects.map((p) => {
-          const content = (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs text-muted-foreground">#{p.number}</span>
-                  <span className="font-medium text-foreground">{p.title}</span>
-                  {p.closed && (
-                    <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                      已關閉
+      {data.projects.length > 0 ? (
+        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+          {data.projects.map((p) => {
+            const content = (
+              <div className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-muted/50">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                      #{p.number}
                     </span>
+                    <span className="font-medium text-foreground">{p.title}</span>
+                    {p.closed && <span className="text-xs text-muted-foreground">· 已關閉</span>}
+                  </div>
+                  {p.description && (
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">{p.description}</p>
                   )}
                 </div>
-                {p.description && (
-                  <p className="mt-1 text-xs text-muted-foreground">{p.description}</p>
-                )}
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums whitespace-nowrap">
+                  關聯 {p.linkedCount} 項
+                </span>
               </div>
-              <span className="rounded bg-muted px-2.5 py-1 text-xs text-foreground">
-                本儲存庫關聯：{p.linkedCount} 項
-              </span>
-            </div>
-          )
-          return data.ownerKind === 'organization' ? (
-            <Link
-              key={p.number}
-              to="/orgs/$org/projects/$number"
-              params={{ org: data.ownerSlug, number: String(p.number) }}
-              className="rounded-lg border border-border bg-card px-4 py-3 hover:border-input"
-            >
-              {content}
-            </Link>
-          ) : (
-            <Link
-              key={p.number}
-              to="/users/$owner/projects/$number"
-              params={{ owner: data.ownerSlug, number: String(p.number) }}
-              className="rounded-lg border border-border bg-card px-4 py-3 hover:border-input"
-            >
-              {content}
-            </Link>
-          )
-        })}
-        {!data.projects.length && (
-          <p className="text-sm text-muted-foreground">尚未建立任何專案。</p>
-        )}
-      </div>
+            )
+            return data.ownerKind === 'organization' ? (
+              <Link
+                key={p.number}
+                to="/orgs/$org/projects/$number"
+                params={{ org: data.ownerSlug, number: String(p.number) }}
+                className="block"
+              >
+                {content}
+              </Link>
+            ) : (
+              <Link
+                key={p.number}
+                to="/users/$owner/projects/$number"
+                params={{ owner: data.ownerSlug, number: String(p.number) }}
+                className="block"
+              >
+                {content}
+              </Link>
+            )
+          })}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">尚未建立任何專案。</p>
+      )}
     </div>
   )
 }
@@ -158,45 +157,57 @@ export function ProjectOwnerSection({
   onCreate: (payload: { title: string; description: string }) => void
 }) {
   return (
-    <section className="grid gap-3 rounded-xl border border-border bg-card p-4">
-      <h2 className="font-semibold">專案看板 Projects</h2>
-      <div className="grid gap-2">
-        {projects.map((p) =>
-          ownerKind === 'organization' ? (
-            <Link
-              key={p.number}
-              to="/orgs/$org/projects/$number"
-              params={{ org: ownerSlug, number: String(p.number) }}
-              className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm hover:border-input"
-            >
-              <span className="font-medium text-sky-300">
-                #{p.number} {p.title} {p.closed ? '（已關閉）' : ''}
-              </span>
-              {p.description && (
-                <span className="text-xs text-muted-foreground">{p.description}</span>
-              )}
-            </Link>
-          ) : (
-            <Link
-              key={p.number}
-              to="/users/$owner/projects/$number"
-              params={{ owner: ownerSlug, number: String(p.number) }}
-              className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm hover:border-input"
-            >
-              <span className="font-medium text-sky-300">
-                #{p.number} {p.title} {p.closed ? '（已關閉）' : ''}
-              </span>
-              {p.description && (
-                <span className="text-xs text-muted-foreground">{p.description}</span>
-              )}
-            </Link>
-          ),
-        )}
-        {!projects.length && <p className="text-sm text-muted-foreground">尚無專案。</p>}
-      </div>
+    <section className="grid gap-4">
+      {projects.length > 0 ? (
+        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+          {projects.map((p) => {
+            const inner = (
+              <>
+                <span className="min-w-0 truncate font-medium text-foreground">
+                  <span className="mr-1.5 font-mono text-xs text-muted-foreground tabular-nums">
+                    #{p.number}
+                  </span>
+                  {p.title}
+                  {p.closed && (
+                    <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                      · 已關閉
+                    </span>
+                  )}
+                </span>
+                {p.description && (
+                  <span className="max-w-[45%] truncate text-xs text-muted-foreground">
+                    {p.description}
+                  </span>
+                )}
+              </>
+            )
+            return ownerKind === 'organization' ? (
+              <Link
+                key={p.number}
+                to="/orgs/$org/projects/$number"
+                params={{ org: ownerSlug, number: String(p.number) }}
+                className="flex min-h-13 items-center justify-between gap-2 px-4 py-2.5 text-sm transition-colors hover:bg-muted/50"
+              >
+                {inner}
+              </Link>
+            ) : (
+              <Link
+                key={p.number}
+                to="/users/$owner/projects/$number"
+                params={{ owner: ownerSlug, number: String(p.number) }}
+                className="flex min-h-13 items-center justify-between gap-2 px-4 py-2.5 text-sm transition-colors hover:bg-muted/50"
+              >
+                {inner}
+              </Link>
+            )
+          })}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">尚無專案。</p>
+      )}
       {canCreate && (
         <form
-          className="flex flex-wrap gap-2 pt-2"
+          className="flex flex-wrap gap-2"
           onSubmit={(e) => {
             e.preventDefault()
             const form = e.currentTarget
@@ -211,18 +222,10 @@ export function ProjectOwnerSection({
             name="title"
             required
             placeholder="新專案名稱（自動編號 #1, #2…）"
-            className="min-w-44 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
+            className="min-w-44 flex-1"
           />
-          <Input
-            name="description"
-            placeholder="說明（選填）"
-            className="min-w-44 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
-          />
-          <Button
-            type="submit"
-            disabled={busy}
-            className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
-          >
+          <Input name="description" placeholder="說明（選填）" className="min-w-44 flex-1" />
+          <Button type="submit" disabled={busy}>
             建立專案
           </Button>
         </form>

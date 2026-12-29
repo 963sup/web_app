@@ -88,9 +88,10 @@ export function DiscussionsDetail({
           {data.canEdit && (
             <Button
               type="button"
+              size="sm"
+              variant="outline"
               disabled={busy}
               onClick={() => setEditing((v) => !v)}
-              className="rounded border border-border px-3 py-1 text-xs text-foreground hover:bg-muted"
             >
               {editing ? '取消編輯' : '編輯'}
             </Button>
@@ -98,9 +99,10 @@ export function DiscussionsDetail({
           {data.canModerate && (
             <Button
               type="button"
+              size="sm"
+              variant="outline"
               disabled={busy}
               onClick={() => void act({ action: 'lock', locked: !item.locked })}
-              className="rounded border border-border px-3 py-1 text-xs text-foreground hover:bg-muted"
             >
               {item.locked ? '解除鎖定' : '鎖定討論'}
             </Button>
@@ -163,19 +165,18 @@ export function DiscussionsDetail({
           </form>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-sm text-muted-foreground">#{item.number}</span>
-              <span className="rounded bg-muted px-2 py-0.5 text-xs text-foreground">
-                {categoryLabel[item.category]}
-              </span>
-              <h2 className="text-lg font-semibold text-foreground">{item.title}</h2>
-              {item.locked && (
-                <span className="rounded bg-amber-950 px-2 py-0.5 text-xs text-amber-300">
-                  已鎖定
-                </span>
-              )}
+            <div className="grid gap-1">
+              <h2 className="text-xl font-semibold tracking-tight text-foreground">
+                <span className="font-mono text-base text-muted-foreground tabular-nums">
+                  #{item.number}
+                </span>{' '}
+                {item.title}
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                {categoryLabel[item.category]} · {item.authorLabel}
+                {item.locked && <span className="text-amber-400"> · 已鎖定</span>}
+              </p>
             </div>
-            <p className="text-xs text-muted-foreground">發起者：{item.authorLabel}</p>
             {item.body ? (
               <MarkdownContent content={item.body} />
             ) : (
@@ -185,49 +186,61 @@ export function DiscussionsDetail({
         )}
       </article>
 
-      {note && <p className="text-xs text-amber-300">{note}</p>}
+      {note && (
+        <p role="alert" className="text-xs text-destructive">
+          {note}
+        </p>
+      )}
 
       <section className="grid gap-2">
-        <h3 className="text-sm font-semibold text-foreground">回覆（{data.comments.length}）</h3>
-        {data.comments.map((comment) => {
-          const isAnswer = item.answerCommentId === comment.id
-          return (
-            <div
-              key={comment.id}
-              className={
-                isAnswer
-                  ? 'rounded-lg border border-emerald-500/60 bg-emerald-950/20 p-3 text-sm'
-                  : 'rounded-lg border border-border bg-card p-3 text-sm'
-              }
-            >
-              <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <div className="flex items-center gap-2">
-                  <span>{comment.authorLabel}</span>
-                  <span>{new Date(comment.createdAt).toLocaleString()}</span>
-                  {isAnswer && (
-                    <span className="rounded bg-emerald-900/60 px-2 py-0.5 text-emerald-300">
-                      已採納解答
-                    </span>
-                  )}
+        <h3 className="text-sm font-semibold text-foreground tabular-nums">
+          回覆（{data.comments.length}）
+        </h3>
+        {data.comments.length > 0 ? (
+          <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+            {data.comments.map((comment) => {
+              const isAnswer = item.answerCommentId === comment.id
+              return (
+                <div
+                  key={comment.id}
+                  className={isAnswer ? 'bg-emerald-950/20 px-4 py-3 text-sm' : 'px-4 py-3 text-sm'}
+                >
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-x-2">
+                      <span>{comment.authorLabel}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">
+                        {new Date(comment.createdAt).toLocaleString()}
+                      </span>
+                      {isAnswer && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-medium text-emerald-400">已採納解答</span>
+                        </>
+                      )}
+                    </div>
+                    {data.canEdit && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() =>
+                          void act({ action: 'answer', commentId: isAnswer ? null : comment.id })
+                        }
+                      >
+                        {isAnswer ? '取消採納' : '標記為解答'}
+                      </Button>
+                    )}
+                  </div>
+                  <MarkdownContent content={comment.body} />
                 </div>
-                {data.canEdit && (
-                  <Button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void act({ action: 'answer', commentId: isAnswer ? null : comment.id })
-                    }
-                    className="text-xs text-foreground hover:underline"
-                  >
-                    {isAnswer ? '取消採納' : '標記為解答'}
-                  </Button>
-                )}
-              </div>
-              <MarkdownContent content={comment.body} />
-            </div>
-          )
-        })}
-        {!data.comments.length && <p className="text-sm text-muted-foreground">尚無回覆。</p>}
+              )
+            })}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">尚無回覆。</p>
+        )}
       </section>
 
       {data.canComment ? (

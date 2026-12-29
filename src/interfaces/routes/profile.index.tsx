@@ -36,6 +36,7 @@ function ProfileBody({ account }: { account: LoginAccount }) {
     callWorkspace<ProfileHomeSummary>({ op: 'home' }),
   )
 
+  const ready = !home.loading && home.data !== null
   const handle = account.handle ?? null
   const organizations = Array.isArray(home.data?.organizations) ? home.data.organizations : []
   const personalRepos = Array.isArray(home.data?.personalRepos) ? home.data.personalRepos : []
@@ -52,10 +53,15 @@ function ProfileBody({ account }: { account: LoginAccount }) {
       organizations={organizations}
       enterprises={enterprises}
       personalRepos={personalRepos}
-      personalProjectCount={personalProjects.length}
+      personalRepoCount={ready ? personalRepos.length : undefined}
+      personalProjectCount={ready ? personalProjects.length : undefined}
+      organizationCount={ready ? organizations.length : undefined}
+      enterpriseCount={ready ? enterprises.length : undefined}
     >
-      <details className="rounded-xl border border-border bg-card p-4">
-        <summary className="cursor-pointer text-sm font-medium">個人代號</summary>
+      <details className="border-t border-border pt-3">
+        <summary className="cursor-pointer py-1 text-sm font-medium text-muted-foreground hover:text-foreground">
+          個人代號
+        </summary>
         <div className="pt-3">
           <IdentityHandleForm
             currentHandle={handle}

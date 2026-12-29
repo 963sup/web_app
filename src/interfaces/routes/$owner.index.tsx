@@ -259,9 +259,9 @@ function OwnerPage() {
           {section === null && (
             <div className="grid min-w-0 gap-5">
               {data.repos.length > 0 && (
-                <section aria-label="精選儲存庫" className="grid gap-2.5">
-                  <h2 className="px-1 text-sm font-semibold text-foreground">精選儲存庫</h2>
-                  <div className="flex snap-x gap-3 overflow-x-auto pb-1">
+                <section aria-label="精選儲存庫" className="grid gap-2">
+                  <h2 className="text-sm font-semibold text-foreground">精選儲存庫</h2>
+                  <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
                     {data.repos.slice(0, 6).map((repo) => (
                       <Link
                         key={repo.name}
@@ -269,7 +269,10 @@ function OwnerPage() {
                         params={{ owner: slug, repo: repo.name }}
                         className="w-60 shrink-0 snap-start"
                       >
-                        <Card size="sm" className="h-full transition-colors hover:bg-muted/40">
+                        <Card
+                          size="sm"
+                          className="h-full border border-border/80 bg-card/70 transition-colors hover:bg-muted/50"
+                        >
                           <CardHeader>
                             <CardDescription className="truncate">{displaySlug}</CardDescription>
                             <CardTitle className="truncate">{repo.name}</CardTitle>
@@ -286,11 +289,11 @@ function OwnerPage() {
 
               <section
                 aria-label="空間功能"
-                className="overflow-hidden rounded-xl border border-border bg-card"
+                className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border"
               >
                 {menuRows.map((item, idx) => (
                   <div key={item.key}>
-                    {idx > 0 && <Separator />}
+                    {idx > 0 && <Separator className="ml-16" />}
                     <Button
                       variant="ghost"
                       nativeButton={false}
@@ -298,7 +301,7 @@ function OwnerPage() {
                       render={
                         <Link to="/$owner" params={{ owner }} search={{ section: item.key }} />
                       }
-                      className="h-14 w-full justify-between rounded-none px-4 font-normal"
+                      className="h-14 w-full justify-between rounded-none px-4 font-normal hover:bg-muted/50"
                     >
                       <span className="flex items-center gap-3.5 text-sm font-medium">
                         <IconTile name={item.icon} tone={item.tone} />
@@ -306,7 +309,7 @@ function OwnerPage() {
                       </span>
                       <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
                         {item.count !== undefined && <span>{item.count}</span>}
-                        <Icon name="chevron-right" className="size-4" />
+                        <Icon name="chevron-right" className="size-4 text-muted-foreground/70" />
                       </span>
                     </Button>
                   </div>

@@ -30,21 +30,21 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
           }
           className={
             mobile
-              ? 'group h-14 w-full flex-col gap-1 rounded-xl text-[11px] font-medium text-muted-foreground hover:bg-transparent data-[status=active]:bg-transparent data-[status=active]:text-foreground'
+              ? 'group h-13 w-full flex-col gap-0.5 rounded-xl text-[10px] font-medium text-muted-foreground hover:bg-transparent data-[status=active]:bg-transparent data-[status=active]:text-foreground'
               : 'h-10 w-full justify-start gap-2.5 px-3 text-muted-foreground data-[status=active]:bg-accent data-[status=active]:text-accent-foreground'
           }
         >
           {mobile ? (
             <>
-              <span className="inline-flex h-7 w-14 items-center justify-center rounded-full transition-colors group-data-[status=active]:bg-primary/15 group-data-[status=active]:text-primary">
+              <span className="inline-flex h-7 w-14 items-center justify-center rounded-full transition-colors duration-150 group-data-[status=active]:bg-primary/18 group-data-[status=active]:text-primary">
                 <Icon name={icon} className="size-4.5" />
               </span>
-              <span>{label}</span>
+              <span className="whitespace-nowrap">{label}</span>
             </>
           ) : (
             <>
               <Icon name={icon} className="size-4" />
-              <span>{label}</span>
+              <span className="whitespace-nowrap">{label}</span>
             </>
           )}
         </Button>
@@ -82,14 +82,14 @@ export function AppShell({
       <div
         className={
           authenticated
-            ? 'min-w-0 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:pb-0'
+            ? 'min-w-0 pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] md:pb-0'
             : 'min-w-0'
         }
       >
         {children}
       </div>
       {authenticated && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-3 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))] backdrop-blur md:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 px-2 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md md:hidden">
           <Navigation mobile />
         </div>
       )}
@@ -114,14 +114,14 @@ export function PageLayout({
 
   return (
     <section className="min-w-0 bg-background text-foreground">
-      <header className="sticky top-0 z-30 border-b border-border bg-background/95 px-4 py-3 backdrop-blur sm:px-6">
+      <header className="sticky top-0 z-30 border-b border-border bg-background/90 px-4 py-2.5 backdrop-blur-md sm:px-6">
         <nav
           aria-label="頁面路徑"
-          className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 text-sm"
+          className="mx-auto flex min-h-7 max-w-5xl items-center gap-2 overflow-x-auto text-sm whitespace-nowrap"
         >
           <Link
             to="/"
-            className="font-medium text-muted-foreground transition-colors hover:text-foreground"
+            className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             首頁
           </Link>
@@ -152,12 +152,12 @@ export function PageLayout({
           })}
         </nav>
       </header>
-      <div className="mx-auto grid max-w-5xl min-w-0 gap-5 p-4 sm:p-6">
+      <div className="mx-auto grid max-w-5xl min-w-0 gap-4 px-4 py-4 sm:gap-5 sm:p-6">
         {loading && <p className="text-sm text-muted-foreground">載入中…</p>}
         {error && (
           <p
             role="alert"
-            className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+            className="border-y border-destructive/40 py-2.5 text-sm text-destructive"
           >
             {error}
           </p>

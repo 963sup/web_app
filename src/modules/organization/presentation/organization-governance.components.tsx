@@ -207,12 +207,15 @@ export function OrganizationDirectory({
       )}
 
       {organizations.length > 0 ? (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
           <ItemGroup className="gap-0">
             {organizations.map((o, idx) => (
               <div key={o.org}>
-                {idx > 0 && <Separator />}
-                <Item render={<Link to="/$owner" params={{ owner: o.org }} />} className="min-h-14">
+                {idx > 0 && <Separator className="ml-16" />}
+                <Item
+                  render={<Link to="/$owner" params={{ owner: o.org }} />}
+                  className="min-h-14 rounded-none px-4"
+                >
                   <IconTile name="building" tone="amber" />
                   <ItemContent>
                     <ItemTitle>{o.org}</ItemTitle>
@@ -220,7 +223,7 @@ export function OrganizationDirectory({
                       /{o.org} · {roleLabels[o.role] ?? o.role}
                     </ItemDescription>
                   </ItemContent>
-                  <Icon name="chevron-right" className="text-muted-foreground" />
+                  <Icon name="chevron-right" className="text-muted-foreground/70" />
                 </Item>
               </div>
             ))}
@@ -228,7 +231,7 @@ export function OrganizationDirectory({
         </div>
       ) : (
         !loading && (
-          <p className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             尚未加入任何組織。可點擊上方「新增組織」建立，或查看「收到的邀請」。
           </p>
         )
@@ -296,133 +299,131 @@ export function OrganizationMembersPanel({
 
   return (
     <fieldset disabled={busy} className="grid min-w-0 gap-4">
-      <section className="grid min-w-0 gap-4 rounded-xl border border-border bg-card p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">
-            {view === 'members' ? '已加入成員' : '已送出邀請'}
-          </h2>
-          {canAdmin && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => void run(view === 'sent' ? 'members' : 'sent')}
-            >
-              {view === 'sent' ? '查看已加入成員' : '查看已送出邀請'}
-            </Button>
-          )}
-        </div>
-
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">
+          {view === 'members' ? '已加入成員' : '已送出邀請'}
+        </h2>
         {canAdmin && (
-          <form
-            className="grid gap-2 sm:grid-cols-[1fr_auto]"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const form = e.currentTarget
-              const target = field(new FormData(form), 'target')
-              if (!target) return
-              void run('sent', { op: 'invite', org, target }).then(() => form.reset())
-            }}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void run(view === 'sent' ? 'members' : 'sent')}
           >
-            <Input name="target" required placeholder="邀請對象的 @代號 或帳號 ID" />
-            <Button type="submit">邀請成員</Button>
-          </form>
+            {view === 'sent' ? '查看已加入成員' : '查看已送出邀請'}
+          </Button>
         )}
+      </div>
 
-        {view === 'members' ? (
-          members.length > 0 ? (
-            <div className="grid gap-2">
-              {members.map((m) => (
-                <div
-                  key={m.userId}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background/60 px-3 py-2.5 text-sm"
-                >
-                  <span className="min-w-0 break-all">
-                    {m.label ?? m.userId} ·{' '}
-                    <span className="text-muted-foreground">{roleLabels[m.role] ?? m.role}</span>
-                  </span>
-                  {canAdmin && (
-                    <div className="flex flex-wrap gap-1.5">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                          confirmAction(m.role === 'owner' ? 'member' : 'owner', m.userId)
-                        }
-                      >
-                        {m.role === 'owner' ? '降為成員' : '升為擁有者'}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => confirmAction('remove', m.userId)}
-                      >
-                        移除
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            !busy && <p className="text-sm text-muted-foreground">目前沒有成員資料。</p>
-          )
-        ) : sent.length > 0 ? (
-          <div className="grid gap-2">
-            {sent.map((invite) => (
+      {canAdmin && (
+        <form
+          className="grid gap-2 sm:grid-cols-[1fr_auto]"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const form = e.currentTarget
+            const target = field(new FormData(form), 'target')
+            if (!target) return
+            void run('sent', { op: 'invite', org, target }).then(() => form.reset())
+          }}
+        >
+          <Input name="target" required placeholder="邀請對象的 @代號 或帳號 ID" />
+          <Button type="submit">邀請成員</Button>
+        </form>
+      )}
+
+      {view === 'members' ? (
+        members.length > 0 ? (
+          <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+            {members.map((m) => (
               <div
-                key={invite.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background/60 px-3 py-2.5 text-sm"
+                key={m.userId}
+                className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
               >
                 <span className="min-w-0 break-all">
-                  {invite.label ?? invite.target ?? invite.id} · {formatInviteStatus(invite)}
+                  {m.label ?? m.userId} ·{' '}
+                  <span className="text-muted-foreground">{roleLabels[m.role] ?? m.role}</span>
                 </span>
-                {invite.status === 'pending' && invite.expires > Date.now() && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="destructive"
-                    onClick={() => confirmAction('revoke', invite.target ?? '', invite.id)}
-                  >
-                    撤銷
-                  </Button>
+                {canAdmin && (
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        confirmAction(m.role === 'owner' ? 'member' : 'owner', m.userId)
+                      }
+                    >
+                      {m.role === 'owner' ? '降為成員' : '升為擁有者'}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => confirmAction('remove', m.userId)}
+                    >
+                      移除
+                    </Button>
+                  </div>
                 )}
               </div>
             ))}
           </div>
         ) : (
-          !busy && <p className="text-sm text-muted-foreground">目前沒有已送出的邀請。</p>
-        )}
+          !busy && <p className="text-sm text-muted-foreground">目前沒有成員資料。</p>
+        )
+      ) : sent.length > 0 ? (
+        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+          {sent.map((invite) => (
+            <div
+              key={invite.id}
+              className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
+            >
+              <span className="min-w-0 break-all">
+                {invite.label ?? invite.target ?? invite.id} · {formatInviteStatus(invite)}
+              </span>
+              {invite.status === 'pending' && invite.expires > Date.now() && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => confirmAction('revoke', invite.target ?? '', invite.id)}
+                >
+                  撤銷
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        !busy && <p className="text-sm text-muted-foreground">目前沒有已送出的邀請。</p>
+      )}
 
-        {hasMore && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              const cursor =
-                view === 'members'
-                  ? lastMember
-                    ? org + '_' + lastMember.userId
-                    : ''
-                  : lastInvite
-                    ? org + '_' + (lastInvite.target ?? lastInvite.id)
-                    : ''
-              if (cursor) void run(view, undefined, cursor)
-            }}
-          >
-            載入更多
-          </Button>
-        )}
+      {hasMore && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            const cursor =
+              view === 'members'
+                ? lastMember
+                  ? org + '_' + lastMember.userId
+                  : ''
+                : lastInvite
+                  ? org + '_' + (lastInvite.target ?? lastInvite.id)
+                  : ''
+            if (cursor) void run(view, undefined, cursor)
+          }}
+        >
+          載入更多
+        </Button>
+      )}
 
-        {(busy || note) && (
-          <p role="status" className="text-xs text-muted-foreground">
-            {busy ? '處理中…' : note}
-          </p>
-        )}
-      </section>
+      {(busy || note) && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {busy ? '處理中…' : note}
+        </p>
+      )}
     </fieldset>
   )
 }

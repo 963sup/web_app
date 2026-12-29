@@ -26,7 +26,10 @@ export function IdentityProfile({
   organizations = [],
   enterprises = [],
   personalRepos = [],
-  personalProjectCount = 0,
+  personalProjectCount,
+  personalRepoCount,
+  organizationCount,
+  enterpriseCount,
   children,
 }: {
   selfSlug: string
@@ -36,6 +39,9 @@ export function IdentityProfile({
   enterprises?: Array<string>
   personalRepos?: Array<ProfileRepo>
   personalProjectCount?: number
+  personalRepoCount?: number
+  organizationCount?: number
+  enterpriseCount?: number
   children?: ReactNode
 }) {
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -43,14 +49,15 @@ export function IdentityProfile({
   const spacePath = handle ? '/' + handle : '尚未設定個人代號'
 
   return (
-    <div className="grid gap-6">
-      <header className="flex items-center justify-between gap-3">
+    <div className="grid gap-5">
+      <header className="flex min-h-11 items-center justify-between gap-2">
         <Button
           variant="ghost"
           size="icon"
           nativeButton={false}
           role="link"
           aria-label="返回工作區"
+          className="size-11"
           render={<Link to="/" />}
         >
           <Icon name="arrow-left" className="size-5" />
@@ -61,6 +68,7 @@ export function IdentityProfile({
           nativeButton={false}
           role="link"
           aria-label="安全性設定"
+          className="size-11 text-muted-foreground hover:text-foreground"
           render={<Link to="/profile/security" />}
         >
           <Icon name="settings" className="size-5" />
@@ -187,18 +195,19 @@ export function IdentityProfile({
       </div>
 
       {personalRepos.length > 0 && (
-        <section aria-label="個人儲存庫精選" className="grid gap-2.5">
-          <div className="flex items-center justify-between px-1">
+        <section aria-label="個人儲存庫精選" className="grid gap-2">
+          <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-foreground">個人儲存庫</h2>
             <Link
               to="/$owner"
               params={{ owner: selfSlug }}
+              search={{ section: 'repos' }}
               className="text-xs text-muted-foreground hover:text-foreground hover:underline"
             >
               全部 →
             </Link>
           </div>
-          <div className="flex snap-x gap-3 overflow-x-auto pb-1">
+          <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
             {personalRepos.map((repo) => (
               <Link
                 key={repo.owner + '/' + repo.name}
@@ -206,9 +215,12 @@ export function IdentityProfile({
                 params={{ owner: repo.owner, repo: repo.name }}
                 className="w-64 shrink-0 snap-start"
               >
-                <Card size="sm" className="h-full transition-colors hover:bg-muted/40">
+                <Card
+                  size="sm"
+                  className="h-full border border-border/80 bg-card/70 transition-colors hover:bg-muted/50"
+                >
                   <CardHeader>
-                    <CardDescription>{repo.owner}</CardDescription>
+                    <CardDescription className="truncate">{repo.owner}</CardDescription>
                     <CardTitle className="truncate">{repo.name}</CardTitle>
                     <CardDescription>
                       {repo.permission === 'admin'
@@ -225,69 +237,87 @@ export function IdentityProfile({
         </section>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
         <ItemGroup className="gap-0">
-          <Item render={<Link to="/$owner" params={{ owner: selfSlug }} />} className="min-h-14">
+          <Item
+            render={
+              <Link to="/$owner" params={{ owner: selfSlug }} search={{ section: 'repos' }} />
+            }
+            className="min-h-14 rounded-none px-4"
+          >
             <IconTile name="book" tone="zinc" />
             <ItemContent>
               <ItemTitle>個人儲存庫</ItemTitle>
               <ItemDescription>{spacePath}</ItemDescription>
             </ItemContent>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {personalRepos.length}
-            </span>
-            <Icon name="chevron-right" className="text-muted-foreground" />
+            {personalRepoCount !== undefined && (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {personalRepoCount}
+              </span>
+            )}
+            <Icon name="chevron-right" className="text-muted-foreground/70" />
           </Item>
-          <Separator />
-          <Item render={<Link to="/$owner" params={{ owner: selfSlug }} />} className="min-h-14">
+          <Separator className="ml-16" />
+          <Item
+            render={
+              <Link to="/$owner" params={{ owner: selfSlug }} search={{ section: 'projects' }} />
+            }
+            className="min-h-14 rounded-none px-4"
+          >
             <IconTile name="folder" tone="slate" />
             <ItemContent>
               <ItemTitle>個人專案</ItemTitle>
               <ItemDescription>{spacePath}</ItemDescription>
             </ItemContent>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {personalProjectCount}
-            </span>
-            <Icon name="chevron-right" className="text-muted-foreground" />
+            {personalProjectCount !== undefined && (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {personalProjectCount}
+              </span>
+            )}
+            <Icon name="chevron-right" className="text-muted-foreground/70" />
           </Item>
-          <Separator />
-          <Item render={<Link to="/organizations" />} className="min-h-14">
+          <Separator className="ml-16" />
+          <Item render={<Link to="/organizations" />} className="min-h-14 rounded-none px-4">
             <IconTile name="building" tone="amber" />
             <ItemContent>
               <ItemTitle>組織</ItemTitle>
               <ItemDescription>組織列表</ItemDescription>
             </ItemContent>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {organizations.length}
-            </span>
-            <Icon name="chevron-right" className="text-muted-foreground" />
+            {organizationCount !== undefined && (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {organizationCount}
+              </span>
+            )}
+            <Icon name="chevron-right" className="text-muted-foreground/70" />
           </Item>
-          <Separator />
-          <Item render={<Link to="/enterprises" />} className="min-h-14">
+          <Separator className="ml-16" />
+          <Item render={<Link to="/enterprises" />} className="min-h-14 rounded-none px-4">
             <IconTile name="globe" tone="blue" />
             <ItemContent>
               <ItemTitle>企業</ItemTitle>
               <ItemDescription>企業列表</ItemDescription>
             </ItemContent>
-            <span className="text-xs text-muted-foreground tabular-nums">{enterprises.length}</span>
-            <Icon name="chevron-right" className="text-muted-foreground" />
+            {enterpriseCount !== undefined && (
+              <span className="text-xs text-muted-foreground tabular-nums">{enterpriseCount}</span>
+            )}
+            <Icon name="chevron-right" className="text-muted-foreground/70" />
           </Item>
-          <Separator />
-          <Item render={<Link to="/profile/security" />} className="min-h-14">
+          <Separator className="ml-16" />
+          <Item render={<Link to="/profile/security" />} className="min-h-14 rounded-none px-4">
             <IconTile name="settings" tone="blue" />
             <ItemContent>
               <ItemTitle>帳號安全</ItemTitle>
               <ItemDescription>登入方式、裝置、登出</ItemDescription>
             </ItemContent>
-            <Icon name="chevron-right" className="text-muted-foreground" />
+            <Icon name="chevron-right" className="text-muted-foreground/70" />
           </Item>
-          <Separator />
-          <Item render={<Link to="/notifications" />} className="min-h-14">
+          <Separator className="ml-16" />
+          <Item render={<Link to="/notifications" />} className="min-h-14 rounded-none px-4">
             <IconTile name="bell" tone="violet" />
             <ItemContent>
               <ItemTitle>通知設定</ItemTitle>
             </ItemContent>
-            <Icon name="chevron-right" className="text-muted-foreground" />
+            <Icon name="chevron-right" className="text-muted-foreground/70" />
           </Item>
         </ItemGroup>
       </div>

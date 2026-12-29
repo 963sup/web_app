@@ -101,45 +101,52 @@ export function OrganizationTeamDetail({
           </Button>
         </form>
       )}
-      <div className="grid gap-2">
-        {(data?.roster ?? []).map((m) => (
-          <div
-            key={m.userId}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm"
-          >
-            <span>
-              {m.label} · <span className="text-muted-foreground">{m.role}</span>
-            </span>
-            {(data?.isOwner || (data?.canManage && m.role === 'member')) && (
-              <div className="flex gap-2 text-xs">
-                {data.isOwner && (
+      {data?.roster.length ? (
+        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+          {data.roster.map((m) => (
+            <div
+              key={m.userId}
+              className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
+            >
+              <span>
+                {m.label} ·{' '}
+                <span className="text-muted-foreground">
+                  {m.role === 'maintainer' ? '維護者' : '成員'}
+                </span>
+              </span>
+              {(data.isOwner || (data.canManage && m.role === 'member')) && (
+                <div className="flex gap-2">
+                  {data.isOwner && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        void act(m.role === 'maintainer' ? 'demote' : 'promote', m.userId)
+                      }
+                    >
+                      {m.role === 'maintainer' ? '降為成員' : '升為維護者'}
+                    </Button>
+                  )}
                   <Button
                     type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="text-destructive hover:text-destructive"
                     disabled={busy}
-                    onClick={() =>
-                      void act(m.role === 'maintainer' ? 'demote' : 'promote', m.userId)
-                    }
-                    className="rounded border border-border px-2 py-1 hover:bg-muted"
+                    onClick={() => void act('drop', m.userId)}
                   >
-                    {m.role === 'maintainer' ? '降為成員' : '升為維護者'}
+                    移出
                   </Button>
-                )}
-                <Button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void act('drop', m.userId)}
-                  className="rounded border border-border px-2 py-1 text-rose-300 hover:bg-muted"
-                >
-                  移出
-                </Button>
-              </div>
-            )}
-          </div>
-        ))}
-        {data && !data.roster.length && (
-          <p className="text-sm text-muted-foreground">尚無直接成員。</p>
-        )}
-      </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        data && <p className="text-sm text-muted-foreground">尚無直接成員。</p>
+      )}
     </>
   )
 }
@@ -158,25 +165,33 @@ export function OrganizationOwnerTeamsSection({
   onCreate: (payload: { team: string; parent: string }) => void
 }) {
   return (
-    <section className="grid gap-3 rounded-xl border border-border bg-card p-4">
-      <h2 className="font-semibold">團隊 Teams</h2>
-      <div className="flex flex-wrap gap-2">
-        {teams.map((t) => (
-          <Link
-            key={t.team}
-            to="/orgs/$org/teams/$team"
-            params={{ org, team: t.team }}
-            className="rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-sky-300 hover:border-slate-500"
-          >
-            {t.parent ? `${t.parent} → ${t.team}` : t.team}
-            {t.role ? ` · ${t.role}` : ''}
-          </Link>
-        ))}
-        {!teams.length && <p className="text-sm text-muted-foreground">尚無團隊。</p>}
-      </div>
+    <section className="grid gap-4">
+      {teams.length > 0 ? (
+        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+          {teams.map((t) => (
+            <Link
+              key={t.team}
+              to="/orgs/$org/teams/$team"
+              params={{ org, team: t.team }}
+              className="flex min-h-13 items-center justify-between gap-2 px-4 py-2.5 text-sm transition-colors hover:bg-muted/50"
+            >
+              <span className="font-medium text-foreground">
+                {t.parent ? `${t.parent} → ${t.team}` : t.team}
+              </span>
+              {t.role && (
+                <span className="text-xs text-muted-foreground">
+                  {t.role === 'maintainer' ? '維護者' : '成員'}
+                </span>
+              )}
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">尚無團隊。</p>
+      )}
       {canAdmin && (
         <form
-          className="flex flex-wrap gap-2 pt-2"
+          className="flex flex-wrap gap-2"
           onSubmit={(e) => {
             e.preventDefault()
             const form = e.currentTarget
@@ -190,8 +205,8 @@ export function OrganizationOwnerTeamsSection({
           <Input
             name="team"
             required
-            placeholder="新團隊 slug（如 platform）"
-            className="min-w-40 flex-1 rounded border border-border bg-background px-3 py-1.5 text-sm"
+            placeholder="新團隊代號（如 platform）"
+            className="min-w-40 flex-1"
           />
           <NativeSelect name="parent" aria-label="上層團隊" className="min-w-36 flex-1">
             <NativeSelectOption value="">無（頂層）</NativeSelectOption>
@@ -201,11 +216,7 @@ export function OrganizationOwnerTeamsSection({
               </NativeSelectOption>
             ))}
           </NativeSelect>
-          <Button
-            type="submit"
-            disabled={busy}
-            className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
-          >
+          <Button type="submit" disabled={busy}>
             建立團隊
           </Button>
         </form>

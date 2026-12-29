@@ -120,32 +120,38 @@ export function IssuesDetail({
             <span className="font-mono text-muted-foreground">#{current.number}</span>{' '}
             {current.title}
           </h2>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <span
               className={
                 current.state === 'open'
-                  ? 'rounded bg-emerald-900/60 px-2 py-0.5 text-emerald-300'
-                  : 'rounded bg-muted px-2 py-0.5 text-foreground'
+                  ? 'font-medium text-emerald-400'
+                  : 'font-medium text-muted-foreground'
               }
             >
-              {current.state}
+              {current.state === 'open' ? '開啟中' : '已關閉'}
               {current.stateReason ? ` (${current.stateReason})` : ''}
             </span>
+            <span aria-hidden="true">·</span>
             <span>{current.authorLabel}</span>
             {data.milestone && (
-              <span className="rounded border border-sky-800 bg-sky-950/60 px-2 py-0.5 text-sky-300">
-                里程碑 #{data.milestone.number} {data.milestone.title}
-              </span>
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-foreground">
+                  里程碑 #{data.milestone.number} {data.milestone.title}
+                </span>
+              </>
             )}
-            {current.labels.map((label) => (
-              <span key={label} className="rounded bg-muted px-2 py-0.5 text-foreground">
-                {label}
-              </span>
-            ))}
+            {current.labels.length > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-foreground">{current.labels.join(' · ')}</span>
+              </>
+            )}
+            <span aria-hidden="true">·</span>
             <Link
               to="/$owner/$repo/issues"
               params={{ owner, repo }}
-              className="text-sky-300 hover:underline"
+              className="text-primary hover:underline"
             >
               ← 返回議題列表
             </Link>
@@ -157,14 +163,17 @@ export function IssuesDetail({
             <>
               <Button
                 type="button"
+                size="sm"
+                variant="outline"
                 disabled={busy}
                 onClick={() => setEditing((v) => !v)}
-                className="rounded border border-border bg-card px-3 py-1.5 text-sm hover:bg-muted"
               >
                 {editing ? '取消編輯' : '編輯'}
               </Button>
               <Button
                 type="button"
+                size="sm"
+                variant="outline"
                 disabled={busy}
                 onClick={() =>
                   void act({
@@ -173,7 +182,6 @@ export function IssuesDetail({
                     reason: current.state === 'open' ? 'completed' : 'reopened',
                   })
                 }
-                className="rounded border border-border bg-card px-3 py-1.5 text-sm hover:bg-muted"
               >
                 {current.state === 'open' ? '關閉議題' : '重新開啟'}
               </Button>
@@ -183,22 +191,21 @@ export function IssuesDetail({
       </div>
 
       {/* Phase 1: Assignees & Milestone compact bar */}
-      <div className="grid gap-3 rounded-xl border border-border bg-card/60 p-3 text-xs md:grid-cols-2">
+      <div className="grid gap-3 border-y border-border py-3 text-xs md:grid-cols-2">
         <div className="grid gap-1.5">
           <span className="font-medium text-foreground">指派人</span>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {(current.assigneeEntries ?? []).map((entry) => (
-              <span
-                key={entry.id}
-                className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 text-foreground"
-              >
-                {entry.label}
+              <span key={entry.id} className="inline-flex items-center gap-1 text-foreground">
+                <span>{entry.label}</span>
                 {data.canWrite && (
                   <Button
                     type="button"
+                    size="sm"
+                    variant="ghost"
                     disabled={busy}
+                    className="h-5 px-1 text-muted-foreground hover:text-destructive"
                     onClick={() => void act({ action: 'unassign', assignee: entry.id })}
-                    className="text-muted-foreground hover:text-rose-300"
                   >
                     ×
                   </Button>
@@ -465,18 +472,21 @@ export function IssuesDetail({
       {note && <p className="text-sm text-amber-300">{note}</p>}
 
       <section className="grid gap-3">
-        <h3 className="text-sm font-semibold text-foreground">討論 ({data.comments.length})</h3>
-        {data.comments.map((c) => (
-          <div
-            key={c.id}
-            className="grid gap-1 rounded-xl border border-border bg-card/70 p-3 text-sm"
-          >
-            <div className="text-xs text-muted-foreground">
-              {c.authorLabel} · {new Date(c.createdAt).toLocaleString('zh-TW')}
-            </div>
-            <MarkdownContent content={c.body} />
+        <h3 className="text-sm font-semibold text-foreground tabular-nums">
+          留言 ({data.comments.length})
+        </h3>
+        {data.comments.length > 0 && (
+          <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+            {data.comments.map((c) => (
+              <div key={c.id} className="grid gap-1.5 px-4 py-3 text-sm">
+                <div className="text-xs text-muted-foreground tabular-nums">
+                  {c.authorLabel} · {new Date(c.createdAt).toLocaleString('zh-TW')}
+                </div>
+                <MarkdownContent content={c.body} />
+              </div>
+            ))}
           </div>
-        ))}
+        )}
         {data.canComment && (
           <form
             className="grid gap-2 rounded-xl border border-border bg-card p-4"

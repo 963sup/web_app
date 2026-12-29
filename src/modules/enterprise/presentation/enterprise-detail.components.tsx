@@ -172,21 +172,21 @@ export function EnterpriseDirectory({
       )}
 
       {enterprises.length > 0 ? (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
           <ItemGroup className="gap-0">
             {enterprises.map((slug, idx) => (
               <div key={slug}>
-                {idx > 0 && <Separator />}
+                {idx > 0 && <Separator className="ml-16" />}
                 <Item
                   render={<Link to="/enterprises/$enterprise" params={{ enterprise: slug }} />}
-                  className="min-h-14"
+                  className="min-h-14 rounded-none px-4"
                 >
                   <IconTile name="globe" tone="blue" />
                   <ItemContent>
                     <ItemTitle>{slug}</ItemTitle>
                     <ItemDescription>/enterprises/{slug}</ItemDescription>
                   </ItemContent>
-                  <Icon name="chevron-right" className="text-muted-foreground" />
+                  <Icon name="chevron-right" className="text-muted-foreground/70" />
                 </Item>
               </div>
             ))}
@@ -206,24 +206,19 @@ export function EnterpriseDirectory({
 /** GitHub-style enterprise overview & drill-down panels for `/enterprises/$enterprise`. */
 export function EnterpriseDetail({
   slug,
+  section = null,
   data,
   onMutate,
   onLoadRoster,
   onLoadCandidates,
 }: {
   slug: string
+  section?: EnterpriseSection | null
   data: EnterpriseDetailView
   onMutate: (payload: Record<string, string>) => Promise<void>
   onLoadRoster: (team: string) => Promise<Array<EnterpriseRosterMember>>
   onLoadCandidates: (team: string, org: string) => Promise<Array<EnterpriseTeamCandidate>>
 }) {
-  const [active, setActive] = useState<{ slug: string; section: EnterpriseSection | null }>({
-    slug,
-    section: null,
-  })
-  const section = active.slug === slug ? active.section : null
-  const openSection = (next: EnterpriseSection | null) => setActive({ slug, section: next })
-
   const [team, setTeam] = useState('')
   const [roster, setRoster] = useState<Array<EnterpriseRosterMember>>([])
   const [memberOrg, setMemberOrg] = useState('')
@@ -321,16 +316,16 @@ export function EnterpriseDetail({
   return (
     <fieldset disabled={busy} className="grid min-w-0 gap-5">
       {section ? (
-        <header className="flex items-center gap-2 border-b border-border pb-3">
+        <header className="flex items-center gap-1.5 border-b border-border pb-3">
           <Button
-            type="button"
             variant="ghost"
             size="icon"
+            nativeButton={false}
+            role="link"
             aria-label="返回企業總覽"
-            onClick={() => {
-              openSection(null)
-              setError('')
-            }}
+            className="size-11"
+            render={<Link to="/enterprises/$enterprise" params={{ enterprise: slug }} />}
+            onClick={() => setError('')}
           >
             <Icon name="arrow-left" className="size-5" />
           </Button>
@@ -360,16 +355,23 @@ export function EnterpriseDetail({
       {section === null && (
         <section
           aria-label="企業功能"
-          className="overflow-hidden rounded-xl border border-border bg-card"
+          className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border"
         >
           {menuRows.map((item, idx) => (
             <div key={item.key}>
-              {idx > 0 && <Separator />}
+              {idx > 0 && <Separator className="ml-16" />}
               <Button
-                type="button"
                 variant="ghost"
-                className="h-14 w-full justify-between rounded-none px-4 font-normal"
-                onClick={() => openSection(item.key)}
+                nativeButton={false}
+                role="link"
+                render={
+                  <Link
+                    to="/enterprises/$enterprise"
+                    params={{ enterprise: slug }}
+                    search={{ section: item.key }}
+                  />
+                }
+                className="h-14 w-full justify-between rounded-none px-4 font-normal hover:bg-muted/50"
               >
                 <span className="flex items-center gap-3.5 text-sm font-medium">
                   <IconTile name={item.icon} tone={item.tone} />
@@ -380,7 +382,7 @@ export function EnterpriseDetail({
                 </span>
                 <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
                   <span>{item.count}</span>
-                  <Icon name="chevron-right" className="size-4" />
+                  <Icon name="chevron-right" className="size-4 text-muted-foreground/70" />
                 </span>
               </Button>
             </div>
@@ -391,16 +393,16 @@ export function EnterpriseDetail({
       {section === 'repos' && (
         <section className="grid gap-3">
           {internalRepos.length > 0 ? (
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
               <ItemGroup className="gap-0">
                 {internalRepos.map((repo, idx) => (
                   <div key={repo.owner + '/' + repo.name}>
-                    {idx > 0 && <Separator />}
+                    {idx > 0 && <Separator className="ml-16" />}
                     <Item
                       render={
                         <Link to="/$owner/$repo" params={{ owner: repo.owner, repo: repo.name }} />
                       }
-                      className="min-h-14"
+                      className="min-h-14 rounded-none px-4"
                     >
                       <IconTile name="book" tone="zinc" />
                       <ItemContent>
@@ -411,14 +413,14 @@ export function EnterpriseDetail({
                           {repo.description || '企業內共用儲存庫 · 唯讀'}
                         </ItemDescription>
                       </ItemContent>
-                      <Icon name="chevron-right" className="text-muted-foreground" />
+                      <Icon name="chevron-right" className="text-muted-foreground/70" />
                     </Item>
                   </div>
                 ))}
               </ItemGroup>
             </div>
           ) : (
-            <p className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               目前沒有可檢視的企業內部儲存庫。當所屬組織將儲存庫可見度切換為「企業內可見」時，所屬組織成員即可在此瀏覽。
             </p>
           )}
@@ -426,57 +428,58 @@ export function EnterpriseDetail({
       )}
 
       {section === 'orgs' && (
-        <section className="grid gap-3 rounded-xl border border-border bg-card p-4">
-          <div className="grid gap-2">
-            {data.links.map((l) => (
-              <div
-                key={l.org}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm"
-              >
-                <Link
-                  to="/$owner"
-                  params={{ owner: l.org }}
-                  className="font-medium text-foreground hover:underline"
+        <section className="grid gap-3">
+          {data.links.length > 0 ? (
+            <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+              {data.links.map((l) => (
+                <div
+                  key={l.org}
+                  className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
                 >
-                  /{l.org}
-                  <span className="ml-2 text-xs font-normal text-muted-foreground">
-                    {l.active ? '已歸屬' : '待核准'}
-                  </span>
-                </Link>
-                <div className="flex items-center gap-2">
-                  {data.admin && !l.active && l.id && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => void act({ action: 'approve', org: l.org, id: l.id ?? '' })}
-                    >
-                      核准歸屬
-                    </Button>
-                  )}
-                  {(data.admin || !l.active) && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => void act({ action: 'detach', org: l.org, id: l.id ?? '' })}
-                    >
-                      {l.active ? '解除歸屬' : '取消申請'}
-                    </Button>
-                  )}
+                  <Link
+                    to="/$owner"
+                    params={{ owner: l.org }}
+                    className="font-medium text-foreground hover:underline"
+                  >
+                    /{l.org}
+                    <span className="ml-2 text-xs font-normal text-muted-foreground">
+                      · {l.active ? '已歸屬' : '待核准'}
+                    </span>
+                  </Link>
+                  <div className="flex items-center gap-2">
+                    {data.admin && !l.active && l.id && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => void act({ action: 'approve', org: l.org, id: l.id ?? '' })}
+                      >
+                        核准歸屬
+                      </Button>
+                    )}
+                    {(data.admin || !l.active) && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void act({ action: 'detach', org: l.org, id: l.id ?? '' })}
+                      >
+                        {l.active ? '解除歸屬' : '取消申請'}
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
-            {!data.links.length && (
-              <p className="text-sm text-muted-foreground">
-                尚無關聯組織。請由組織擁有者於「企業 → 申請組織歸屬」送出申請。
-              </p>
-            )}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              尚無關聯組織。請由組織擁有者於「企業 → 申請組織歸屬」送出申請。
+            </p>
+          )}
         </section>
       )}
 
       {section === 'teams' && (
-        <section className="grid gap-3 rounded-xl border border-border bg-card p-4">
+        <section className="grid gap-4">
           {data.admin && (
             <form
               className="grid gap-2 sm:grid-cols-[1fr_auto]"
@@ -511,8 +514,8 @@ export function EnterpriseDetail({
           </div>
 
           {team && (
-            <div className="grid gap-3 rounded-lg border border-border bg-background/60 p-3 text-sm">
-              <strong className="font-medium">
+            <div className="grid gap-3 border-t border-border pt-4 text-sm">
+              <strong className="font-semibold tabular-nums">
                 {team} · 團隊成員（{roster.length}）
               </strong>
 
@@ -567,31 +570,34 @@ export function EnterpriseDetail({
                 </form>
               )}
 
-              <div className="grid gap-1.5">
-                {roster.map((m) => (
-                  <div
-                    key={m.org + ':' + m.user}
-                    className="flex items-center justify-between gap-2 rounded border border-border px-3 py-1.5"
-                  >
-                    <span className="text-sm">
-                      {m.org} · {m.label ?? m.user}
-                    </span>
-                    {data.admin && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                          void act({ action: 'drop', team, org: m.org, target: m.user }, team)
-                        }
-                      >
-                        移出
-                      </Button>
-                    )}
-                  </div>
-                ))}
-                {!roster.length && <p className="text-xs text-muted-foreground">尚無成員。</p>}
-              </div>
+              {roster.length > 0 ? (
+                <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+                  {roster.map((m) => (
+                    <div
+                      key={m.org + ':' + m.user}
+                      className="flex min-h-12 items-center justify-between gap-2 px-4 py-2"
+                    >
+                      <span className="text-sm">
+                        {m.org} · {m.label ?? m.user}
+                      </span>
+                      {data.admin && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            void act({ action: 'drop', team, org: m.org, target: m.user }, team)
+                          }
+                        >
+                          移出
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">尚無成員。</p>
+              )}
             </div>
           )}
         </section>

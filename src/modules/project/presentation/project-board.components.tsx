@@ -97,14 +97,15 @@ export function ProjectBoard({
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
+          <h1 className="flex flex-wrap items-baseline gap-2 text-2xl font-bold tracking-tight">
             <span>
-              #{data.project.number} {data.project.title}
+              <span className="font-mono text-lg text-muted-foreground tabular-nums">
+                #{data.project.number}
+              </span>{' '}
+              {data.project.title}
             </span>
             {data.project.closed && (
-              <span className="rounded bg-muted px-2 py-0.5 text-xs font-normal text-foreground">
-                已關閉
-              </span>
+              <span className="text-xs font-normal text-muted-foreground">· 已關閉</span>
             )}
           </h1>
           {data.project.description && (
@@ -112,26 +113,22 @@ export function ProjectBoard({
           )}
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex rounded border border-border text-xs">
+          <div className="flex items-center gap-1 rounded-lg bg-muted/60 p-1 text-xs">
             <Button
               type="button"
+              size="sm"
+              variant={viewMode === 'board' ? 'default' : 'ghost'}
+              className="h-7 whitespace-nowrap"
               onClick={() => setViewMode('board')}
-              className={
-                viewMode === 'board'
-                  ? 'bg-secondary px-2.5 py-1 text-foreground'
-                  : 'px-2.5 py-1 text-muted-foreground hover:text-foreground'
-              }
             >
               看板
             </Button>
             <Button
               type="button"
+              size="sm"
+              variant={viewMode === 'table' ? 'default' : 'ghost'}
+              className="h-7 whitespace-nowrap"
               onClick={() => setViewMode('table')}
-              className={
-                viewMode === 'table'
-                  ? 'bg-secondary px-2.5 py-1 text-foreground'
-                  : 'px-2.5 py-1 text-muted-foreground hover:text-foreground'
-              }
             >
               表格
             </Button>
@@ -139,6 +136,8 @@ export function ProjectBoard({
           {data.canWrite && (
             <Button
               type="button"
+              size="sm"
+              variant="outline"
               disabled={busy}
               onClick={() =>
                 void mutate({
@@ -146,7 +145,6 @@ export function ProjectBoard({
                   state: data.project.closed ? 'open' : 'closed',
                 })
               }
-              className="rounded border border-border bg-card px-3 py-1.5 text-xs hover:bg-muted"
             >
               {data.project.closed ? '重新開啟專案' : '關閉專案'}
             </Button>
@@ -520,16 +518,15 @@ export function ProjectBoard({
                       </span>
                     )}
                     {!item.redacted && data.fields.length > 0 && (
-                      <div className="flex flex-wrap gap-1 text-xs text-muted-foreground">
-                        {data.fields.map((field) => {
-                          if (!Object.hasOwn(item.fieldValues, field.id)) return null
-                          return (
-                            <span key={field.id} className="rounded bg-muted px-1.5 py-0.5">
-                              {field.name}: {formatFieldDisplay(field, item.fieldValues[field.id])}
-                            </span>
+                      <p className="text-xs text-muted-foreground">
+                        {data.fields
+                          .filter((field) => Object.hasOwn(item.fieldValues, field.id))
+                          .map(
+                            (field) =>
+                              `${field.name}: ${formatFieldDisplay(field, item.fieldValues[field.id])}`,
                           )
-                        })}
-                      </div>
+                          .join(' · ')}
+                      </p>
                     )}
                     {data.canWrite && (
                       <div className="flex flex-wrap gap-1.5 text-xs">
@@ -538,8 +535,11 @@ export function ProjectBoard({
                           .map((target) => (
                             <Button
                               type="button"
+                              size="sm"
+                              variant="outline"
                               key={target.key}
                               disabled={busy}
+                              className="h-7 px-2 text-xs"
                               onClick={() =>
                                 void mutate({
                                   action: 'moveItem',
@@ -547,16 +547,17 @@ export function ProjectBoard({
                                   status: target.key,
                                 })
                               }
-                              className="rounded bg-muted px-2 py-1 hover:bg-secondary"
                             >
                               → {target.label.split(' ')[0]}
                             </Button>
                           ))}
                         <Button
                           type="button"
+                          size="sm"
+                          variant="ghost"
                           disabled={busy}
+                          className="h-7 px-2 text-xs text-destructive hover:text-destructive"
                           onClick={() => void mutate({ action: 'removeItem', itemId: item.id })}
-                          className="rounded bg-muted px-2 py-1 text-rose-300 hover:bg-secondary"
                         >
                           移除
                         </Button>

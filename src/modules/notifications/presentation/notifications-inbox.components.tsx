@@ -105,9 +105,11 @@ export function NotificationsInbox({
       </div>
 
       {prefs && (
-        <details className="rounded-xl border border-border bg-card p-3 text-xs">
-          <summary className="cursor-pointer font-medium text-foreground">通知偏好</summary>
-          <div className="mt-3 flex flex-wrap gap-3">
+        <details className="border-y border-border py-2.5 text-xs">
+          <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground">
+            通知偏好
+          </summary>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2.5">
             {(
               [
                 ['webEnabled', '站內收件匣'],
@@ -135,64 +137,82 @@ export function NotificationsInbox({
         </details>
       )}
 
-      {note && <p className="text-xs text-destructive">{note}</p>}
+      {note && (
+        <p role="alert" className="text-xs text-destructive">
+          {note}
+        </p>
+      )}
 
-      <div className="grid gap-2">
-        {inbox.items.map((item) => (
-          <div
-            key={item.id}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm"
-          >
-            <div className="grid gap-0.5">
-              <Link
-                to={
-                  item.threadKind === 'issue'
-                    ? '/$owner/$repo/issues/$number'
-                    : '/$owner/$repo/discussions/$number'
-                }
-                params={{
-                  owner: item.ownerHandle,
-                  repo: item.repoName,
-                  number: String(item.threadNumber),
-                }}
-                className={
-                  item.unread
-                    ? 'font-semibold text-foreground hover:underline'
-                    : 'text-foreground hover:underline'
-                }
-              >
-                {item.ownerHandle}/{item.repoName}#{item.threadNumber} · {item.title}
-              </Link>
-              <span className="text-xs text-muted-foreground">
-                {item.reason} · {item.summary}
-              </span>
+      {inbox.items.length > 0 ? (
+        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+          {inbox.items.map((item) => (
+            <div
+              key={item.id}
+              className="flex min-h-15 flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
+            >
+              <div className="grid min-w-0 flex-1 gap-0.5">
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={
+                      item.unread
+                        ? 'size-2 shrink-0 rounded-full bg-primary'
+                        : 'size-2 shrink-0 rounded-full bg-transparent'
+                    }
+                  />
+                  <Link
+                    to={
+                      item.threadKind === 'issue'
+                        ? '/$owner/$repo/issues/$number'
+                        : '/$owner/$repo/discussions/$number'
+                    }
+                    params={{
+                      owner: item.ownerHandle,
+                      repo: item.repoName,
+                      number: String(item.threadNumber),
+                    }}
+                    className={
+                      item.unread
+                        ? 'min-w-0 truncate font-semibold text-foreground hover:underline'
+                        : 'min-w-0 truncate text-muted-foreground hover:text-foreground hover:underline'
+                    }
+                  >
+                    {item.title}
+                  </Link>
+                </div>
+                <span className="truncate pl-4 text-xs text-muted-foreground">
+                  {item.ownerHandle}/{item.repoName}#{item.threadNumber} · {item.reason} ·{' '}
+                  {item.summary}
+                </span>
+              </div>
+              <div className="flex shrink-0 gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() =>
+                    void act({ action: item.unread ? 'markRead' : 'markUnread', id: item.id })
+                  }
+                >
+                  {item.unread ? '已讀' : '標為未讀'}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => void act({ action: 'markDone', id: item.id })}
+                >
+                  完成
+                </Button>
+              </div>
             </div>
-            <div className="flex gap-1.5">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() =>
-                  void act({ action: item.unread ? 'markRead' : 'markUnread', id: item.id })
-                }
-              >
-                {item.unread ? '已讀' : '標為未讀'}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={busy}
-                onClick={() => void act({ action: 'markDone', id: item.id })}
-              >
-                完成
-              </Button>
-            </div>
-          </div>
-        ))}
-        {!inbox.items.length && <p className="text-sm text-muted-foreground">目前沒有通知。</p>}
-      </div>
+          ))}
+        </div>
+      ) : (
+        <p className="py-6 text-center text-sm text-muted-foreground">目前沒有通知。</p>
+      )}
     </div>
   )
 }

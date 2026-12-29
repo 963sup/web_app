@@ -12,13 +12,13 @@ function RepoLayout() {
         { label: repo, to: '/' + owner + '/' + repo },
       ]}
     >
-      <header className="grid gap-3 border-b border-border pb-4">
+      <header className="grid gap-2 border-b border-border">
         <h1 className="text-2xl font-semibold tracking-tight">
           {owner}/{repo}
         </h1>
         <nav
           aria-label="儲存庫導覽"
-          className="flex items-center gap-1 overflow-x-auto rounded-lg bg-muted/60 p-1 text-sm"
+          className="-mx-4 flex items-center gap-1 overflow-x-auto px-4 text-sm sm:mx-0 sm:px-0"
         >
           <Link
             to="/$owner/$repo"
@@ -26,11 +26,11 @@ function RepoLayout() {
             activeOptions={{ exact: true }}
             activeProps={{
               className:
-                'shrink-0 whitespace-nowrap rounded-md bg-background px-3 py-1.5 font-medium text-foreground shadow-xs',
+                'shrink-0 whitespace-nowrap border-b-2 border-primary px-3 py-2.5 font-medium text-foreground',
             }}
             inactiveProps={{
               className:
-                'shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-muted-foreground transition-colors hover:text-foreground',
+                'shrink-0 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-muted-foreground transition-colors hover:text-foreground',
             }}
           >
             總覽
@@ -40,11 +40,11 @@ function RepoLayout() {
             params={{ owner, repo }}
             activeProps={{
               className:
-                'shrink-0 whitespace-nowrap rounded-md bg-background px-3 py-1.5 font-medium text-foreground shadow-xs',
+                'shrink-0 whitespace-nowrap border-b-2 border-primary px-3 py-2.5 font-medium text-foreground',
             }}
             inactiveProps={{
               className:
-                'shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-muted-foreground transition-colors hover:text-foreground',
+                'shrink-0 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-muted-foreground transition-colors hover:text-foreground',
             }}
           >
             議題
@@ -54,11 +54,11 @@ function RepoLayout() {
             params={{ owner, repo }}
             activeProps={{
               className:
-                'shrink-0 whitespace-nowrap rounded-md bg-background px-3 py-1.5 font-medium text-foreground shadow-xs',
+                'shrink-0 whitespace-nowrap border-b-2 border-primary px-3 py-2.5 font-medium text-foreground',
             }}
             inactiveProps={{
               className:
-                'shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-muted-foreground transition-colors hover:text-foreground',
+                'shrink-0 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-muted-foreground transition-colors hover:text-foreground',
             }}
           >
             討論
@@ -68,11 +68,11 @@ function RepoLayout() {
             params={{ owner, repo }}
             activeProps={{
               className:
-                'shrink-0 whitespace-nowrap rounded-md bg-background px-3 py-1.5 font-medium text-foreground shadow-xs',
+                'shrink-0 whitespace-nowrap border-b-2 border-primary px-3 py-2.5 font-medium text-foreground',
             }}
             inactiveProps={{
               className:
-                'shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-muted-foreground transition-colors hover:text-foreground',
+                'shrink-0 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-muted-foreground transition-colors hover:text-foreground',
             }}
           >
             專案

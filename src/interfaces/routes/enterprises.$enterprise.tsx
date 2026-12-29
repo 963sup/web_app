@@ -9,10 +9,22 @@ import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useWorkspace } from './-workspace'
 
-export const Route = createFileRoute('/enterprises/$enterprise')({ component: EnterprisePage })
+type EnterpriseSection = 'repos' | 'orgs' | 'teams'
+const validSections = new Set<EnterpriseSection>(['repos', 'orgs', 'teams'])
+
+export const Route = createFileRoute('/enterprises/$enterprise')({
+  validateSearch: (search: Record<string, unknown>): { section?: EnterpriseSection } => {
+    const value = typeof search.section === 'string' ? search.section : undefined
+    return value && validSections.has(value as EnterpriseSection)
+      ? { section: value as EnterpriseSection }
+      : {}
+  },
+  component: EnterprisePage,
+})
 
 function EnterprisePage() {
   const { enterprise } = Route.useParams()
+  const { section = null } = Route.useSearch()
   const { data, loading, error, reload } = useWorkspace<EnterpriseDetailView>(
     'enterprise:' + enterprise,
     () => callWorkspace<EnterpriseDetailView>({ op: 'enterprise', enterprise, action: 'details' }),
@@ -27,6 +39,7 @@ function EnterprisePage() {
       {data && (
         <EnterpriseDetail
           slug={enterprise}
+          section={section}
           data={data}
           onMutate={async (payload) => {
             await callWorkspace({ op: 'enterprise', enterprise, ...payload })
