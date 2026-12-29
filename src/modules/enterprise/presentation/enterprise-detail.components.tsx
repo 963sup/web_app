@@ -1,3 +1,4 @@
+import { formatRelativeAge } from '@/interfaces/shadcn/format'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
 import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
@@ -6,7 +7,7 @@ import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/inte
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Separator } from '@/interfaces/shadcn/separator'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 type EnterpriseInternalRepo = {
   owner: string
@@ -14,23 +15,54 @@ type EnterpriseInternalRepo = {
   description: string
 }
 
+type EnterpriseOwnerView = {
+  user: string
+  label: string
+}
+
+export type EnterpriseAuditEntry = {
+  id: string
+  actorLabel: string
+  action: string
+  outcome: 'allowed' | 'denied'
+  targetKind: string
+  targetId: string
+  occurredAtMs: number
+  summary: Readonly<Record<string, string | number | boolean | null>>
+}
+
 export type EnterpriseDetailView = {
   name: string
   admin: boolean
   links: Array<{ org: string; active: boolean; id: string | null }>
   teams: Array<string>
+  owners?: Array<EnterpriseOwnerView>
   internalRepos?: Array<EnterpriseInternalRepo>
 }
 
 export type EnterpriseRosterMember = { org: string; user: string; label?: string }
 export type EnterpriseTeamCandidate = { user: string; label: string }
 
-type EnterpriseSection = 'repos' | 'orgs' | 'teams'
+export type EnterpriseSection = 'repos' | 'orgs' | 'teams' | 'owners' | 'audit'
 
 const sectionTitles: Record<EnterpriseSection, string> = {
   repos: '內部儲存庫',
   orgs: '所屬組織',
   teams: '企業團隊',
+  owners: '企業擁有者',
+  audit: '稽核紀錄',
+}
+
+const auditActionLabels: Record<string, string> = {
+  'enterprise.create': '建立企業',
+  'enterprise.org-requested': '申請組織歸屬',
+  'enterprise.org-approved': '核准組織歸屬',
+  'enterprise.org-detached': '解除組織歸屬',
+  'enterprise.team-created': '建立企業團隊',
+  'enterprise.team-member-added': '加入企業團隊成員',
+  'enterprise.team-member-removed': '移出企業團隊成員',
+  'enterprise.owner-added': '新增企業擁有者',
+  'enterprise.owner-removed': '移除企業擁有者',
 }
 
 function formValue(form: HTMLFormElement, key: string) {
@@ -211,6 +243,7 @@ export function EnterpriseDetail({
   onMutate,
   onLoadRoster,
   onLoadCandidates,
+  onLoadAudit,
 }: {
   slug: string
   section?: EnterpriseSection | null
@@ -218,17 +251,54 @@ export function EnterpriseDetail({
   onMutate: (payload: Record<string, string>) => Promise<void>
   onLoadRoster: (team: string) => Promise<Array<EnterpriseRosterMember>>
   onLoadCandidates: (team: string, org: string) => Promise<Array<EnterpriseTeamCandidate>>
+  onLoadAudit: () => Promise<Array<EnterpriseAuditEntry>>
 }) {
   const [team, setTeam] = useState('')
   const [roster, setRoster] = useState<Array<EnterpriseRosterMember>>([])
   const [memberOrg, setMemberOrg] = useState('')
   const [candidates, setCandidates] = useState<Array<EnterpriseTeamCandidate>>([])
+  const [auditEntries, setAuditEntries] = useState<Array<EnterpriseAuditEntry> | null>(null)
+  const [auditLoading, setAuditLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   const internalRepos = Array.isArray(data.internalRepos) ? data.internalRepos : []
+  const owners = Array.isArray(data.owners) ? data.owners : []
   const activeOrgs = data.links.filter((l) => l.active)
   const pendingCount = data.links.length - activeOrgs.length
+
+  async function refreshAudit() {
+    if (!data.admin) return
+    setAuditLoading(true)
+    setError('')
+    try {
+      setAuditEntries(await onLoadAudit())
+    } catch {
+      setError('無法載入稽核紀錄。')
+    } finally {
+      setAuditLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (section !== 'audit' || !data.admin) return
+    let active = true
+    setAuditLoading(true)
+    setError('')
+    void onLoadAudit()
+      .then((entries) => {
+        if (active) setAuditEntries(entries)
+      })
+      .catch(() => {
+        if (active) setError('無法載入稽核紀錄。')
+      })
+      .finally(() => {
+        if (active) setAuditLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [section, data.admin, slug])
 
   async function selectTeam(nextTeam: string) {
     setBusy(true)
@@ -287,7 +357,7 @@ export function EnterpriseDetail({
     hint?: string
     icon: IconName
     tone: IconTone
-    count: number
+    count?: number
   }> = [
     {
       key: 'repos',
@@ -311,6 +381,23 @@ export function EnterpriseDetail({
       tone: 'blue',
       count: data.teams.length,
     },
+    ...(data.admin
+      ? [
+          {
+            key: 'owners' as const,
+            label: '企業擁有者',
+            icon: 'lock' as const,
+            tone: 'violet' as const,
+            count: owners.length,
+          },
+          {
+            key: 'audit' as const,
+            label: '稽核紀錄',
+            icon: 'receipt' as const,
+            tone: 'slate' as const,
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -381,7 +468,7 @@ export function EnterpriseDetail({
                   )}
                 </span>
                 <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                  <span>{item.count}</span>
+                  {item.count !== undefined && <span>{item.count}</span>}
                   <Icon name="chevron-right" className="size-4 text-muted-foreground/70" />
                 </span>
               </Button>
@@ -599,6 +686,111 @@ export function EnterpriseDetail({
                 <p className="text-xs text-muted-foreground">尚無成員。</p>
               )}
             </div>
+          )}
+        </section>
+      )}
+
+      {section === 'owners' && (
+        <section className="grid gap-4">
+          {data.admin ? (
+            <>
+              <form
+                className="grid gap-2 sm:grid-cols-[1fr_auto]"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const form = e.currentTarget
+                  const target = formValue(form, 'target')
+                  if (!target) return
+                  void act({ action: 'addOwner', target }).then(() => form.reset())
+                }}
+              >
+                <Input name="target" required placeholder="輸入帳號 @handle 或帳號 ID 新增擁有者" />
+                <Button type="submit" size="sm">
+                  新增擁有者
+                </Button>
+              </form>
+
+              {owners.length > 0 ? (
+                <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+                  {owners.map((owner) => (
+                    <div
+                      key={owner.user}
+                      className="flex min-h-12 items-center justify-between gap-2 px-4 py-2"
+                    >
+                      <span className="text-sm font-medium">{owner.label}</span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={owners.length <= 1}
+                        onClick={() => void act({ action: 'removeOwner', target: owner.user })}
+                      >
+                        移除
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">尚無擁有者資料。</p>
+              )}
+              {owners.length <= 1 && (
+                <p className="text-xs text-muted-foreground">
+                  企業至少須保留一名擁有者，新增其他擁有者後才能移除目前擁有者。
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">只有企業擁有者可管理擁有者名單。</p>
+          )}
+        </section>
+      )}
+
+      {section === 'audit' && (
+        <section className="grid gap-3">
+          {data.admin ? (
+            <>
+              <div className="flex items-center justify-end">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={auditLoading}
+                  onClick={() => void refreshAudit()}
+                >
+                  <Icon name="refresh-cw" className="size-3.5" />
+                  重新整理
+                </Button>
+              </div>
+              {auditEntries && auditEntries.length > 0 ? (
+                <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+                  {auditEntries.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
+                    >
+                      <div className="grid min-w-0 gap-0.5">
+                        <span className="font-medium">
+                          {auditActionLabels[entry.action] ?? entry.action}
+                        </span>
+                        <span className="truncate text-xs text-muted-foreground">
+                          {entry.actorLabel} · {entry.targetId}
+                          {entry.summary.org ? ` · /${String(entry.summary.org)}` : ''}
+                        </span>
+                      </div>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {formatRelativeAge(entry.occurredAtMs)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                !auditLoading && (
+                  <p className="text-sm text-muted-foreground">目前尚無任何企業治理稽核紀錄。</p>
+                )
+              )}
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">只有企業擁有者可檢視稽核紀錄。</p>
           )}
         </section>
       )}

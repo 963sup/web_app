@@ -15,7 +15,8 @@ import {
   evaluateSlidingWindow,
   rateLimitKey,
 } from '../../src/platform/execution/rate-limit.server'
-import { auditSink } from '../../src/infrastructure/firebase/audit.server'
+import { auditReader, auditSink } from '../../src/infrastructure/firebase/audit.server'
+import { resolveGovernanceAuditAction } from '../../src/interfaces/web/governance.server'
 import { idempotencyStore } from '../../src/infrastructure/firebase/idempotency.server'
 import { outboxStore, outboxWriter } from '../../src/infrastructure/firebase/outbox.server'
 import { rateLimitStore } from '../../src/infrastructure/firebase/rate-limit.server'
@@ -391,4 +392,75 @@ test('firebase infrastructure adapters enforce create-only audit and valid docum
   expect(setCalls.at(-1)?.col).toBe('rateLimits')
   expect(typeof outboxStore(fakeDb as never).claimDue).toBe('function')
   expect(typeof firebaseOutbox).toBe('function')
+})
+
+test('governance audit allowlist fails closed on read-only actions and maps semantic mutations', () => {
+  expect(resolveGovernanceAuditAction('enterprise', 'roster')).toBeNull()
+  expect(resolveGovernanceAuditAction('enterprise', 'affiliationCandidates')).toBeNull()
+  expect(resolveGovernanceAuditAction('enterprise', 'teamCandidates')).toBeNull()
+  expect(resolveGovernanceAuditAction('enterprise', 'details')).toBeNull()
+  expect(resolveGovernanceAuditAction('enterprise', 'mine')).toBeNull()
+  expect(resolveGovernanceAuditAction('repository', 'grantChoices')).toBeNull()
+  expect(resolveGovernanceAuditAction('repository', 'access')).toBeNull()
+  expect(resolveGovernanceAuditAction('repository', 'list')).toBeNull()
+  expect(resolveGovernanceAuditAction('team', 'roster')).toBeNull()
+  expect(resolveGovernanceAuditAction('team', 'candidates')).toBeNull()
+  expect(resolveGovernanceAuditAction('members', undefined)).toBeNull()
+  expect(resolveGovernanceAuditAction('enterprise', 'addOwner')).toBe('enterprise.owner-added')
+  expect(resolveGovernanceAuditAction('enterprise', 'removeOwner')).toBe('enterprise.owner-removed')
+  expect(resolveGovernanceAuditAction('enterprise', 'approve')).toBe('enterprise.org-approved')
+  expect(resolveGovernanceAuditAction('repository', 'visibility')).toBe(
+    'repository.visibility-changed',
+  )
+  expect(resolveGovernanceAuditAction('invite', undefined)).toBe('organization.member-invited')
+  expect(resolveGovernanceAuditAction('team', 'promote')).toBe('organization.team-member-promoted')
+})
+
+test('auditReader enforces bounded limits, safe scope IDs, and skips malformed entries', async () => {
+  let capturedLimit = 0
+  const validDoc = {
+    id: 'aud-1',
+    data: () => ({
+      id: 'aud-1',
+      requestId: 'req-1',
+      actorId: 'u-1',
+      channel: 'web',
+      scope: { kind: 'enterprise', id: 'acme' },
+      action: 'enterprise.owner-added',
+      outcome: 'allowed',
+      target: { kind: 'enterprise', id: 'acme' },
+      occurredAtMs: 1234,
+      summary: { org: 'ops', nested: { ignore: true } },
+    }),
+  }
+  const badDoc = {
+    id: 'aud-bad',
+    data: () => ({ action: 'missing-fields' }),
+  }
+  const fakeQuery = {
+    where: () => fakeQuery,
+    orderBy: () => fakeQuery,
+    limit: (n: number) => {
+      capturedLimit = n
+      return fakeQuery
+    },
+    get: () => Promise.resolve({ docs: [validDoc, badDoc] }),
+  }
+  const fakeDb = { collection: () => fakeQuery }
+
+  const entries = await auditReader(fakeDb as never).list({
+    scopeKind: 'enterprise',
+    scopeId: 'acme',
+    limit: 500,
+  })
+  expect(capturedLimit).toBe(50)
+  expect(entries).toHaveLength(1)
+  expect(entries[0]).toMatchObject({
+    id: 'aud-1',
+    action: 'enterprise.owner-added',
+    summary: { org: 'ops' },
+  })
+  await expect(
+    auditReader(fakeDb as never).list({ scopeKind: 'enterprise', scopeId: 'bad/id' }),
+  ).rejects.toThrow('Invalid audit doc ID')
 })

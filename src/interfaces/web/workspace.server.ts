@@ -12,7 +12,10 @@ import { handleDiscussionsWorkspace } from '../../modules/discussions/adapters/d
 import type { DiscussionActivityEvent } from '../../modules/discussions/domain/discussions-discussion-activity.events'
 import { handleEnterpriseWorkspace } from '../../modules/enterprise/adapters/enterprise-workspace.inbound'
 import { enterprise } from '../../modules/enterprise/application/enterprise-enterprise.commands'
-import { scopeQuery } from '../../modules/enterprise/application/enterprise-scope.queries'
+import {
+  canManageEnterprise,
+  scopeQuery,
+} from '../../modules/enterprise/application/enterprise-scope.queries'
 import { isEligibleAccount } from '../../modules/identity/application/identity-account.services'
 import {
   claimUserHandle,
@@ -45,6 +48,7 @@ import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.
 import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
 import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
 import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
+import { auditReader } from '../../infrastructure/firebase/audit.server'
 import { outboxWriter } from '../../infrastructure/firebase/outbox.server'
 import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
 import { sessions as sessionStore } from '../../infrastructure/firebase/session.server'
@@ -64,6 +68,7 @@ async function withWorkspaceStores<T>(
     social: ReturnType<typeof socialStore>,
     achievements: ReturnType<typeof achievementStore>,
     outbox: ReturnType<typeof outboxWriter>,
+    audit: ReturnType<typeof auditReader>,
   ) => Promise<T>,
 ) {
   return firebaseTransaction((db, tx) =>
@@ -81,8 +86,131 @@ async function withWorkspaceStores<T>(
       socialStore(db, tx),
       achievementStore(db, tx),
       outboxWriter(db, tx),
+      auditReader(db, tx),
     ),
   )
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function narrowRepos(raw: unknown): Array<{ owner: string; name: string; permission: string }> {
+  if (!Array.isArray(raw)) throw Error('Invalid repository projection')
+  return raw.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.owner !== 'string' ||
+      typeof item.name !== 'string' ||
+      typeof item.permission !== 'string'
+    ) {
+      throw Error('Invalid repository projection')
+    }
+    return { owner: item.owner, name: item.name, permission: item.permission }
+  })
+}
+
+function narrowProjects(
+  raw: unknown,
+): Array<{ number: number; title: string; description: string; closed: boolean }> {
+  if (!isRecord(raw) || !Array.isArray(raw.projects)) throw Error('Invalid project projection')
+  return raw.projects.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.number !== 'number' ||
+      typeof item.title !== 'string' ||
+      typeof item.closed !== 'boolean'
+    ) {
+      throw Error('Invalid project projection')
+    }
+    return {
+      number: item.number,
+      title: item.title,
+      description: typeof item.description === 'string' ? item.description : '',
+      closed: item.closed,
+    }
+  })
+}
+
+function narrowStringList(raw: unknown): Array<string> {
+  if (!Array.isArray(raw) || !raw.every((item) => typeof item === 'string')) {
+    throw Error('Invalid list projection')
+  }
+  return raw
+}
+
+function narrowUnreadCount(raw: unknown): number {
+  if (!isRecord(raw) || typeof raw.unreadCount !== 'number') {
+    throw Error('Invalid notification projection')
+  }
+  return raw.unreadCount
+}
+
+function narrowOrgMemberships(raw: unknown): Array<{ org: string; role: string }> {
+  if (!Array.isArray(raw)) throw Error('Invalid organization projection')
+  return raw.map((item) => {
+    if (!isRecord(item) || typeof item.org !== 'string' || typeof item.role !== 'string') {
+      throw Error('Invalid organization projection')
+    }
+    return { org: item.org, role: item.role }
+  })
+}
+
+function narrowTeams(
+  raw: unknown,
+): Array<{ team: string; parent: string; role: string | null; owner: boolean }> {
+  if (!Array.isArray(raw)) throw Error('Invalid team projection')
+  return raw.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.team !== 'string' ||
+      typeof item.parent !== 'string' ||
+      (item.role !== null && typeof item.role !== 'string') ||
+      typeof item.owner !== 'boolean'
+    ) {
+      throw Error('Invalid team projection')
+    }
+    return { team: item.team, parent: item.parent, role: item.role, owner: item.owner }
+  })
+}
+
+function narrowEnterpriseDetail(raw: unknown): {
+  name: string
+  admin: boolean
+  links: Array<{ org: string; active: boolean; id: string | null }>
+  teams: Array<string>
+  owners: Array<{ user: string; label: string }>
+} {
+  if (
+    !isRecord(raw) ||
+    typeof raw.name !== 'string' ||
+    typeof raw.admin !== 'boolean' ||
+    !Array.isArray(raw.links) ||
+    !Array.isArray(raw.teams) ||
+    !raw.teams.every((team) => typeof team === 'string')
+  ) {
+    throw Error('Invalid enterprise projection')
+  }
+  const links = raw.links.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.org !== 'string' ||
+      typeof item.active !== 'boolean' ||
+      (item.id !== null && typeof item.id !== 'string')
+    ) {
+      throw Error('Invalid enterprise affiliation projection')
+    }
+    return { org: item.org, active: item.active, id: item.id }
+  })
+  const owners = Array.isArray(raw.owners)
+    ? raw.owners.flatMap((item) => {
+        if (isRecord(item) && typeof item.user === 'string' && typeof item.label === 'string') {
+          return [{ user: item.user, label: item.label }]
+        }
+        return []
+      })
+    : []
+  return { name: raw.name, admin: raw.admin, links, teams: raw.teams, owners }
 }
 
 type WorkspaceInput = {
@@ -139,8 +267,8 @@ type WorkspaceInput = {
 }
 
 export async function workspace(token: string, payload: unknown) {
-  if (!payload || typeof payload !== 'object') throw Error('Invalid operation')
-  const input = payload as WorkspaceInput
+  if (!isRecord(payload)) throw Error('Invalid operation')
+  const input: WorkspaceInput = payload
   if (typeof input.op !== 'string') throw Error('Invalid operation')
   const key = await digest(token)
   const now = Date.now()
@@ -161,6 +289,7 @@ export async function workspace(token: string, payload: unknown) {
       social,
       achievements,
       outbox,
+      audit,
     ) => {
       // Firestore may retry the callback; only the committed attempt may emit events.
       const pendingIssueEvents: Array<IssueActivityEvent> = []
@@ -202,53 +331,48 @@ export async function workspace(token: string, payload: unknown) {
 
       if (op === 'home') {
         const account = await accounts.load(accountId(actor))
-        const orgs = (await organizations.list('userId', actor, '')) as Array<{
-          org: string
-          role: string
-        }>
-        const personalRepos = (await repository(
-          repositories,
-          access,
-          actor,
-          { action: 'list', kind: 'personal', ownerId: actor },
-          eligible,
-          enterpriseScope,
-        )) as Array<{ owner: string; name: string; permission: string }>
-        const sharedRepos = (await repository(
-          repositories,
-          access,
-          actor,
-          { action: 'shared' },
-          eligible,
-          enterpriseScope,
-        )) as Array<{ owner: string; name: string; permission: string }>
-        const personalProjects = (await project(
-          projects,
-          sequence,
-          access,
-          lookupIssue,
-          actor,
-          { action: 'list', ownerKind: 'personal', ownerId: actor },
-          now,
-        )) as { projects: Array<{ number: number; title: string; closed: boolean }> }
-        const enterpriseList = (await enterprise(
-          enterprises,
-          access,
-          actor,
-          { action: 'mine' },
-          eligible,
-        )) as Array<string>
-        const unread = (await notification(
-          notifications,
-          repoAccess,
-          actor,
-          { action: 'unreadCount' },
-          now,
-        )) as { unreadCount: number }
+        const orgs = narrowOrgMemberships(await organizations.list('userId', actor, ''))
+        const personalRepos = narrowRepos(
+          await repository(
+            repositories,
+            access,
+            actor,
+            { action: 'list', kind: 'personal', ownerId: actor },
+            eligible,
+            enterpriseScope,
+          ),
+        )
+        const sharedRepos = narrowRepos(
+          await repository(
+            repositories,
+            access,
+            actor,
+            { action: 'shared' },
+            eligible,
+            enterpriseScope,
+          ),
+        )
+        const personalProjects = narrowProjects(
+          await project(
+            projects,
+            sequence,
+            access,
+            lookupIssue,
+            actor,
+            { action: 'list', ownerKind: 'personal', ownerId: actor },
+            now,
+          ),
+        ).map(({ number, title, closed }) => ({ number, title, closed }))
+        const enterpriseList = narrowStringList(
+          await enterprise(enterprises, access, actor, { action: 'mine' }, eligible),
+        )
+        const unreadCount = narrowUnreadCount(
+          await notification(notifications, repoAccess, actor, { action: 'unreadCount' }, now),
+        )
         return {
           userId: actor,
           handle: account?.handle ?? null,
-          unreadNotifications: unread.unreadCount,
+          unreadNotifications: unreadCount,
           organizations: orgs,
           personalRepos: personalRepos.map((r) => ({
             owner: account?.handle ?? actor,
@@ -265,7 +389,7 @@ export async function workspace(token: string, payload: unknown) {
               return { owner: id, name: r.name, permission: r.permission }
             }),
           ),
-          personalProjects: personalProjects.projects,
+          personalProjects,
           enterprises: enterpriseList,
         }
       }
@@ -274,68 +398,69 @@ export async function workspace(token: string, payload: unknown) {
         const resolved = await directory.resolveOwner(input.owner)
         if (resolved.kind === 'personal') {
           const isSelf = resolved.targetId === actor
-          const repos = (await repository(
-            repositories,
-            access,
-            actor,
-            { action: 'list', kind: 'personal', ownerId: resolved.targetId },
-            eligible,
-            enterpriseScope,
-          )) as Array<{ owner: string; name: string; permission: string }>
+          const repos = narrowRepos(
+            await repository(
+              repositories,
+              access,
+              actor,
+              { action: 'list', kind: 'personal', ownerId: resolved.targetId },
+              eligible,
+              enterpriseScope,
+            ),
+          )
           const proj = isSelf
-            ? ((await project(
-                projects,
-                sequence,
-                access,
-                lookupIssue,
-                actor,
-                { action: 'list', ownerKind: 'personal', ownerId: resolved.targetId },
-                now,
-              )) as {
-                projects: Array<{
-                  number: number
-                  title: string
-                  description: string
-                  closed: boolean
-                }>
-              })
-            : { projects: [] }
+            ? narrowProjects(
+                await project(
+                  projects,
+                  sequence,
+                  access,
+                  lookupIssue,
+                  actor,
+                  { action: 'list', ownerKind: 'personal', ownerId: resolved.targetId },
+                  now,
+                ),
+              )
+            : []
           return {
             kind: 'user' as const,
             handle: resolved.slug,
             isSelf,
             repos: repos.map((r) => ({ name: r.name, permission: r.permission })),
-            projects: proj.projects,
+            projects: proj,
           }
         }
         const orgRecord = await organizations.load(login(resolved.targetId))
         const role = await access.role(resolved.targetId, actor)
         if (!orgRecord || !role) throw Error('Denied')
-        const repos = (await repository(
-          repositories,
-          access,
-          actor,
-          { action: 'list', kind: 'organization', ownerId: resolved.targetId },
-          eligible,
-          enterpriseScope,
-        )) as Array<{ owner: string; name: string; permission: string }>
-        const teams = (await govern(
-          organizations,
-          actor,
-          { op: 'team', org: resolved.targetId, action: 'list' },
-          eligible,
-        )) as Array<{ team: string; parent: string; role: string | null; owner: boolean }>
-        const proj = (await project(
-          projects,
-          sequence,
-          access,
-          lookupIssue,
-          actor,
-          { action: 'list', ownerKind: 'organization', ownerId: resolved.targetId },
-          now,
-        )) as {
-          projects: Array<{ number: number; title: string; description: string; closed: boolean }>
-        }
+        const repos = narrowRepos(
+          await repository(
+            repositories,
+            access,
+            actor,
+            { action: 'list', kind: 'organization', ownerId: resolved.targetId },
+            eligible,
+            enterpriseScope,
+          ),
+        )
+        const teams = narrowTeams(
+          await govern(
+            organizations,
+            actor,
+            { op: 'team', org: resolved.targetId, action: 'list' },
+            eligible,
+          ),
+        )
+        const proj = narrowProjects(
+          await project(
+            projects,
+            sequence,
+            access,
+            lookupIssue,
+            actor,
+            { action: 'list', ownerKind: 'organization', ownerId: resolved.targetId },
+            now,
+          ),
+        )
         let memberCount = 0
         let memberCursor = ''
         for (;;) {
@@ -353,7 +478,7 @@ export async function workspace(token: string, payload: unknown) {
           memberCount,
           repos: repos.map((r) => ({ name: r.name, permission: r.permission })),
           teams,
-          projects: proj.projects,
+          projects: proj,
         }
       }
 
@@ -478,18 +603,36 @@ export async function workspace(token: string, payload: unknown) {
       }
 
       if (op === 'enterprise') {
+        if (input.action === 'audit' && typeof input.enterprise === 'string') {
+          const enterpriseSlug = input.enterprise.trim().toLowerCase()
+          if (!(await canManageEnterprise(enterprises, actor, enterpriseSlug))) {
+            throw Error('Denied')
+          }
+          const entries = await audit.list({
+            scopeKind: 'enterprise',
+            scopeId: enterpriseSlug,
+            limit: input.limit,
+          })
+          return Promise.all(
+            entries.map(async (entry) => ({
+              id: entry.id,
+              actorLabel: entry.actorId ? await directory.displayUser(entry.actorId) : 'system',
+              action: entry.action,
+              outcome: entry.outcome,
+              targetKind: entry.target.kind,
+              targetId: entry.target.id,
+              occurredAtMs: entry.occurredAtMs,
+              summary: entry.summary,
+            })),
+          )
+        }
         const enterpriseResult = await handleEnterpriseWorkspace(
           { enterprises, access, eligible, directory },
           actor,
           input,
         )
         if (input.action === 'details' && typeof input.enterprise === 'string') {
-          const detail = enterpriseResult as {
-            name: string
-            admin: boolean
-            links: Array<{ org: string; active: boolean; id: string | null }>
-            teams: Array<string>
-          }
+          const detail = narrowEnterpriseDetail(enterpriseResult)
           const enterpriseSlug = input.enterprise.trim().toLowerCase()
           const allLinks = await enterprises.links(enterpriseSlug)
           const activeLinks = allLinks.filter((l) => l.active)

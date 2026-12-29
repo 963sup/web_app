@@ -7,6 +7,7 @@ import type {
 export type GroupStore = {
   get: (slug: string) => Promise<Enterprise | undefined>
   create: (group: Enterprise) => void
+  updateOwners: (slug: string, owners: ReadonlyArray<string>) => void
   owned: (user: string) => Promise<Array<string>>
   link: (org: string) => Promise<OrganizationAffiliation | undefined>
   links: (slug: string) => Promise<Array<OrganizationAffiliation>>

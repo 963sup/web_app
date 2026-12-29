@@ -45,3 +45,13 @@ export type AuditInput = Readonly<{
 export type AuditSink = {
   append: (entry: AuditEntry) => void
 }
+
+export type AuditQuery = Readonly<{
+  scopeKind: 'enterprise' | 'organization'
+  scopeId: string
+  limit?: number
+}>
+
+export type AuditReader = {
+  list: (query: AuditQuery) => Promise<Array<AuditEntry>>
+}

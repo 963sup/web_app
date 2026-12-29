@@ -1,4 +1,5 @@
-import { manage, salaryBandOperation, workforceOperation } from './governance.server'
+import { manage } from './governance.server'
+import { salaryBandOperation, workforceOperation } from './operations.server'
 import { flushNotificationOutbox } from './notifications.server'
 import { workspace } from './workspace.server'
 import { current, enforceRateLimit, exchange, logout } from './identity.server'

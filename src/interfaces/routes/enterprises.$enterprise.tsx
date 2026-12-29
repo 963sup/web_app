@@ -1,16 +1,17 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { EnterpriseDetail } from '../../modules/enterprise/presentation/enterprise-detail.components'
 import type {
+  EnterpriseAuditEntry,
   EnterpriseDetailView,
   EnterpriseRosterMember,
+  EnterpriseSection,
   EnterpriseTeamCandidate,
 } from '../../modules/enterprise/presentation/enterprise-detail.components'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useWorkspace } from './-workspace'
 
-type EnterpriseSection = 'repos' | 'orgs' | 'teams'
-const validSections = new Set<EnterpriseSection>(['repos', 'orgs', 'teams'])
+const validSections = new Set<EnterpriseSection>(['repos', 'orgs', 'teams', 'owners', 'audit'])
 
 export const Route = createFileRoute('/enterprises/$enterprise')({
   validateSearch: (search: Record<string, unknown>): { section?: EnterpriseSection } => {
@@ -42,7 +43,10 @@ function EnterprisePage() {
           section={section}
           data={data}
           onMutate={async (payload) => {
-            await callWorkspace({ op: 'enterprise', enterprise, ...payload })
+            await postIdentity({
+              action: 'manage',
+              operation: { op: 'enterprise', enterprise, ...payload },
+            })
             reload()
           }}
           onLoadRoster={(team) =>
@@ -63,6 +67,13 @@ function EnterprisePage() {
                 team,
                 org,
               },
+            })
+          }
+          onLoadAudit={() =>
+            callWorkspace<Array<EnterpriseAuditEntry>>({
+              op: 'enterprise',
+              enterprise,
+              action: 'audit',
             })
           }
         />

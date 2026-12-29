@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest'
 import {
+  addEnterpriseOwner,
   approve,
+  isEnterpriseOwner,
+  removeEnterpriseOwner,
   slug,
   validSeat,
 } from '../../src/modules/enterprise/domain/enterprise-enterprise.aggregates'
@@ -36,7 +39,7 @@ test('external resource management checks remain with Enterprise', async () => {
   const repo = {
     get: (key: string) =>
       Promise.resolve(
-        key === 'group' ? { slug: slug(key), name: 'Group', owner: 'alice' } : undefined,
+        key === 'group' ? { slug: slug(key), name: 'Group', owners: ['alice'] } : undefined,
       ),
     team: (_key: string, team: string) => Promise.resolve(team === 'team'),
   }
@@ -51,4 +54,14 @@ test('external resource management checks remain with Enterprise', async () => {
   await expect(requireManagedEnterprise(repo, 'alice', 'group', 'missing')).rejects.toThrow(
     'Not found',
   )
+})
+
+test('multi-owner enterprise rejects duplicates and prevents removing the last owner', () => {
+  expect(isEnterpriseOwner({ owners: ['alice', 'bob'] }, 'bob')).toBe(true)
+  expect(isEnterpriseOwner({ owners: ['alice', 'bob'] }, 'carol')).toBe(false)
+  expect(addEnterpriseOwner(['alice'], 'bob')).toEqual(['alice', 'bob'])
+  expect(() => addEnterpriseOwner(['alice'], 'alice')).toThrow('Already owner')
+  expect(removeEnterpriseOwner(['alice', 'bob'], 'alice')).toEqual(['bob'])
+  expect(() => removeEnterpriseOwner(['alice'], 'alice')).toThrow('Last owner')
+  expect(() => removeEnterpriseOwner(['alice', 'bob'], 'carol')).toThrow('Last owner')
 })

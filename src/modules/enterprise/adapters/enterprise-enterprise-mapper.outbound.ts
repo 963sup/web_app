@@ -6,13 +6,17 @@ export function enterpriseRecord(id: string, r: Row) {
   invariant(
     r.slug === id &&
       slug(id) === id &&
-      typeof r.owner === 'string' &&
+      Array.isArray(r.owners) &&
+      r.owners.length > 0 &&
+      r.owners.every((owner) => typeof owner === 'string') &&
       typeof r.name === 'string' &&
       r.name.trim() === r.name &&
       r.name.length > 0 &&
       r.name.length <= 100,
   )
-  return { slug: slug(id), name: r.name, owner: uuidV4(r.owner) }
+  const owners = r.owners.map((owner) => uuidV4(owner))
+  invariant(new Set(owners).size === owners.length)
+  return { slug: slug(id), name: r.name, owners }
 }
 export function affiliation(id: string, r: Row) {
   invariant(

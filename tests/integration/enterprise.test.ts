@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { exchange } from '../../src/interfaces/web/identity.server'
 import { manage } from '../../src/interfaces/web/governance.server'
+import { workspace } from '../../src/interfaces/web/workspace.server'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('enterprise isolation, approval, teams, withdrawal and re-affiliation', async () => {
@@ -147,6 +148,22 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     await link(a.token, org)
     await expect(repo(b.token, 'view')).rejects.toThrow()
     expect(await repo(b.token, 'list')).toEqual([])
+    await expect(ent(a.token, 'removeOwner', org, '', a.userId)).rejects.toThrow('Last owner')
+    await ent(a.token, 'addOwner', org, '', b.userId)
+    await expect(ent(a.token, 'addOwner', org, '', b.userId)).rejects.toThrow('Already owner')
+    await expect(
+      workspace(b.token, { op: 'enterprise', enterprise: group, action: 'audit' }),
+    ).resolves.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ action: 'enterprise.owner-added', outcome: 'allowed' }),
+      ]),
+    )
+    await expect(
+      workspace(c.token, { op: 'enterprise', enterprise: group, action: 'audit' }),
+    ).rejects.toThrow('Denied')
+    await ent(b.token, 'removeOwner', org, '', a.userId)
+    await expect(ent(a.token, 'createTeam')).rejects.toThrow('Denied')
+    await expect(ent(b.token, 'removeOwner', org, '', b.userId)).rejects.toThrow('Last owner')
   } finally {
     for (const scope of [org, other, foreign]) {
       await db.collection('affiliations').doc(scope).delete()

@@ -36,7 +36,10 @@ function EnterprisesBody({ account }: { account: LoginAccount }) {
       enterprises={enterprises}
       loading={home.loading}
       onMutate={async (payload) => {
-        await callWorkspace({ op: 'enterprise', ...payload })
+        await postIdentity({
+          action: 'manage',
+          operation: { op: 'enterprise', ...payload },
+        })
         home.reload()
       }}
       onLoadOrgCandidates={() =>

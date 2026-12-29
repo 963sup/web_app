@@ -1,4 +1,11 @@
-import { approve, slug, teamId } from '../domain/enterprise-enterprise.aggregates'
+import {
+  addEnterpriseOwner,
+  approve,
+  isEnterpriseOwner,
+  removeEnterpriseOwner,
+  slug,
+  teamId,
+} from '../domain/enterprise-enterprise.aggregates'
 import { affiliations, hasActiveEnterpriseMembership, live } from './enterprise-scope.queries'
 import type { GroupStore } from '../domain/enterprise-enterprise.repositories'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
@@ -31,11 +38,11 @@ export async function enterprise(
   if (action === 'create') {
     const name = input.name?.trim()
     if (group || !name || name.length > 100) throw Error('Invalid enterprise')
-    repo.create({ slug: key, name, owner: actor })
+    repo.create({ slug: key, name, owners: [actor] })
     return { slug: key }
   }
   if (!group) throw Error('Denied')
-  const admin = group.owner === actor
+  const admin = isEnterpriseOwner(group, actor)
   const org = input.org ? access.scope(input.org) : ''
   if (action === 'details') {
     const links = await repo.links(key)
@@ -48,7 +55,13 @@ export async function enterprise(
         visible.push({ org: l.org, active: l.active, id: owner ? l.id : null })
     }
     if (!admin && !visible.length) throw Error('Denied')
-    return { name: group.name, admin, links: visible, teams: member ? await repo.teams(key) : [] }
+    return {
+      name: group.name,
+      admin,
+      links: visible,
+      teams: member ? await repo.teams(key) : [],
+      owners: admin ? group.owners : [],
+    }
   }
   if (action === 'request' || action === 'approve' || action === 'detach') {
     if (!org) throw Error('Missing organization')
@@ -83,6 +96,18 @@ export async function enterprise(
     return { org }
   }
   if (!admin) throw Error('Denied')
+  if (action === 'addOwner' || action === 'removeOwner') {
+    if (typeof target !== 'string' || !/^[-a-f0-9]{36}$/.test(target)) throw Error('Invalid target')
+    if (action === 'addOwner') {
+      if (!(await eligible(target))) throw Error('Denied')
+      const next = addEnterpriseOwner(group.owners, target)
+      repo.updateOwners(key, next)
+      return { owners: next }
+    }
+    const next = removeEnterpriseOwner(group.owners, target)
+    repo.updateOwners(key, next)
+    return { owners: next }
+  }
   const team = teamId(input.team ?? '')
   const exists = await repo.team(key, team)
   if (action === 'createTeam' && !exists) {

@@ -1,4 +1,4 @@
-import { issueContribution } from '../../src/interfaces/web/governance.server'
+import { issueContribution } from '../../src/interfaces/web/operations.server'
 import { expect, test } from 'vitest'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 import { withWalletOperations } from '../../src/modules/operations/infrastructure/operations-wallet.di'

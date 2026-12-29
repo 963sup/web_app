@@ -1,4 +1,9 @@
-import { slug, teamId, validSeat } from '../domain/enterprise-enterprise.aggregates'
+import {
+  isEnterpriseOwner,
+  slug,
+  teamId,
+  validSeat,
+} from '../domain/enterprise-enterprise.aggregates'
 import type { EnterpriseTeamMembership } from '../domain/enterprise-enterprise.aggregates'
 import type { GroupStore } from '../domain/enterprise-enterprise.repositories'
 import type { EnterpriseScope } from '../ports/enterprise-scope.ports'
@@ -61,7 +66,7 @@ export async function canReadEnterprise(
 ) {
   const group = await repo.get(key)
   if (!group) return false
-  if (group.owner === actor) return true
+  if (isEnterpriseOwner(group, actor)) return true
   const mine = await access.organizations(actor)
   if (!mine.length) return false
   return hasActiveEnterpriseMembership(await repo.links(key), mine)
@@ -73,7 +78,8 @@ export async function canManageEnterprise(
   actor: string,
   key: string,
 ) {
-  return (await repo.get(key))?.owner === actor
+  const group = await repo.get(key)
+  return Boolean(group && isEnterpriseOwner(group, actor))
 }
 
 export async function requireManagedEnterprise(
@@ -86,7 +92,7 @@ export async function requireManagedEnterprise(
   const team = rawTeam === undefined ? undefined : teamId(rawTeam)
   const group = await repo.get(key)
   if (!group) throw Error('Not found')
-  if (group.owner !== actor) throw Error('ADMIN_REQUIRED')
+  if (!isEnterpriseOwner(group, actor)) throw Error('ADMIN_REQUIRED')
   if (team !== undefined && !(await repo.team(key, team))) throw Error('Not found')
   return { key, team }
 }

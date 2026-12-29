@@ -1,11 +1,7 @@
 import { expect, test } from 'vitest'
 import { current, exchange } from '../../src/interfaces/web/identity.server'
-import {
-  changeStatus,
-  manage,
-  salaryBandOperation,
-  workforceOperation,
-} from '../../src/interfaces/web/governance.server'
+import { changeStatus, manage } from '../../src/interfaces/web/governance.server'
+import { salaryBandOperation, workforceOperation } from '../../src/interfaces/web/operations.server'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('transactional membership and account lifecycle', async () => {

@@ -25,7 +25,7 @@ export async function handleEnterpriseWorkspace(
   const { enterprises, access, eligible, directory } = deps
   const action = typeof input.action === 'string' ? input.action : ''
   const target =
-    action === 'add' || action === 'drop'
+    action === 'add' || action === 'drop' || action === 'addOwner' || action === 'removeOwner'
       ? await directory.resolveUserTarget(input.target)
       : input.target
   const result = await enterprise(
@@ -50,6 +50,22 @@ export async function handleEnterpriseWorkspace(
         label: await directory.displayUser(row.user),
       })),
     )
+  }
+  if (
+    action === 'details' &&
+    typeof result === 'object' &&
+    'admin' in result &&
+    'owners' in result &&
+    result.admin === true &&
+    Array.isArray(result.owners)
+  ) {
+    const owners = await Promise.all(
+      result.owners.map(async (user) => ({
+        user,
+        label: await directory.displayUser(user),
+      })),
+    )
+    return { ...result, owners }
   }
   return result
 }

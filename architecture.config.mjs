@@ -228,20 +228,6 @@ export const serverScopes = {
     'src/platform/session/store.port.ts',
   ],
   'src/interfaces/web/governance.server.ts': [
-    'src/modules/operations/adapters/operations-salary-band-version.outbound.ts',
-    'src/modules/operations/application/operations-salary-band-version.services.ts',
-    'src/modules/operations/adapters/operations-attendance.outbound.ts',
-    'src/modules/operations/application/operations-attendance.services.ts',
-    'src/modules/collaboration/application/collaboration-repository.queries.ts',
-    'src/modules/operations/adapters/operations-compensation.outbound.ts',
-    'src/modules/operations/adapters/operations-settlement.outbound.ts',
-    'src/modules/operations/application/operations-compensation.services.ts',
-    'src/modules/operations/application/operations-settlement.services.ts',
-    'src/modules/operations/adapters/operations-salary-band.outbound.ts',
-    'src/modules/operations/application/operations-salary-band.commands.ts',
-    'src/modules/operations/adapters/operations-wallet.outbound.ts',
-    'src/modules/operations/application/operations-wallet.services.ts',
-    'src/modules/operations/domain/operations-issuance.policies.ts',
     'src/infrastructure/firebase/audit.server.ts',
     'src/infrastructure/firebase/runtime.server.ts',
     'src/infrastructure/firebase/session.server.ts',
@@ -267,9 +253,40 @@ export const serverScopes = {
     'src/platform/session/principal.server.ts',
     'src/platform/session/session.server.ts',
   ],
+  'src/interfaces/web/operations.server.ts': [
+    'src/infrastructure/firebase/audit.server.ts',
+    'src/infrastructure/firebase/runtime.server.ts',
+    'src/infrastructure/firebase/session.server.ts',
+    'src/modules/collaboration/adapters/collaboration-catalog.outbound.ts',
+    'src/modules/collaboration/application/collaboration-repository.queries.ts',
+    'src/modules/enterprise/adapters/enterprise-enterprise.outbound.ts',
+    'src/modules/enterprise/application/enterprise-scope.queries.ts',
+    'src/modules/identity/adapters/identity-account.outbound.ts',
+    'src/modules/identity/application/identity-account.services.ts',
+    'src/modules/operations/adapters/operations-attendance.outbound.ts',
+    'src/modules/operations/adapters/operations-compensation.outbound.ts',
+    'src/modules/operations/adapters/operations-salary-band-version.outbound.ts',
+    'src/modules/operations/adapters/operations-salary-band.outbound.ts',
+    'src/modules/operations/adapters/operations-settlement.outbound.ts',
+    'src/modules/operations/adapters/operations-wallet.outbound.ts',
+    'src/modules/operations/application/operations-attendance.services.ts',
+    'src/modules/operations/application/operations-compensation.services.ts',
+    'src/modules/operations/application/operations-salary-band-version.services.ts',
+    'src/modules/operations/application/operations-salary-band.commands.ts',
+    'src/modules/operations/application/operations-settlement.services.ts',
+    'src/modules/operations/application/operations-wallet.services.ts',
+    'src/modules/operations/domain/operations-issuance.policies.ts',
+    'src/modules/organization/adapters/organization-organization.outbound.ts',
+    'src/modules/organization/application/organization-access.queries.ts',
+    'src/platform/audit/record.server.ts',
+    'src/platform/audit/sink.contract.ts',
+    'src/platform/session/principal.server.ts',
+    'src/platform/session/session.server.ts',
+  ],
   'src/interfaces/web/workspace.server.ts': [
     'src/interfaces/web/activity.server.ts',
     'src/interfaces/web/notifications.server.ts',
+    'src/infrastructure/firebase/audit.server.ts',
     'src/infrastructure/firebase/outbox.server.ts',
     'src/infrastructure/firebase/runtime.server.ts',
     'src/infrastructure/firebase/sequence.server.ts',
@@ -373,7 +390,7 @@ export const serverScopes = {
 }
 
 export const trustedServerPattern =
-  '(?:web/(?:provider|notifications|identity|session|governance|workspace|activity)|messaging/bot(?:-account)?|(?:line|telegram)/webhook/[^/]+)[.]server[.]ts'
+  '(?:web/(?:provider|notifications|identity|session|governance|operations|workspace|activity)|messaging/bot(?:-account)?|(?:line|telegram)/webhook/[^/]+)[.]server[.]ts'
 const wiringPattern =
   '(?:' + trustedServerPattern + '|(?:web|line/mini-app|telegram/mini-app)/[^/]+[.]client[.]ts)'
 

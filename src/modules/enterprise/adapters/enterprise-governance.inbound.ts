@@ -2,6 +2,7 @@ import type { UserDirectoryPort } from '../../identity/ports/identity-directory.
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 import { enterprise } from '../application/enterprise-enterprise.commands'
 import type { EnterpriseInput } from '../application/enterprise-enterprise.commands'
+import { canManageEnterprise } from '../application/enterprise-scope.queries'
 
 async function resolveOptionalHandle(directory: UserDirectoryPort, raw?: string) {
   if (typeof raw !== 'string') return raw
@@ -34,11 +35,10 @@ export async function handleEnterpriseGovernance(
   if (input.action === 'teamCandidates') {
     const key = input.enterprise ?? ''
     const org = deps.access.scope(input.org ?? '')
-    const group = await deps.enterprises.get(key)
+    const isOwner = await canManageEnterprise(deps.enterprises, actor, key)
     const link = await deps.enterprises.link(org)
     if (
-      !group ||
-      group.owner !== actor ||
+      !isOwner ||
       !link?.active ||
       link.enterprise !== key ||
       !(await deps.enterprises.team(key, input.team ?? ''))
@@ -67,7 +67,10 @@ export async function handleEnterpriseGovernance(
     ).filter((member) => member !== null)
   }
   const target =
-    input.action === 'add' || input.action === 'drop'
+    input.action === 'add' ||
+    input.action === 'drop' ||
+    input.action === 'addOwner' ||
+    input.action === 'removeOwner'
       ? await resolveOptionalHandle(deps.directory, input.target)
       : input.target
   return enterprise(deps.enterprises, deps.access, actor, { ...input, target }, deps.eligible)

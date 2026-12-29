@@ -20,8 +20,11 @@ export function groups(db: Database, tx: Transaction): GroupStore {
     create(group) {
       tx.create(records.doc(group.slug), group)
     },
+    updateOwners(slug, owners) {
+      tx.update(records.doc(slug), { owners: [...owners] })
+    },
     async owned(user) {
-      return (await tx.get(records.where('owner', '==', user))).docs.map(
+      return (await tx.get(records.where('owners', 'array-contains', user))).docs.map(
         (d) => requiredSnapshot(d, enterpriseRecord).slug,
       )
     },

@@ -17,6 +17,7 @@
 
 ## Vocabulary & Invariants
 
+- An enterprise maintains one or more owners (`owners`); owners may add or remove co-owners while rejecting duplicates and preserving at least one owner.
 - An organization owner requests affiliation; an enterprise owner approves the exact pending revision (rechecking both roles in the same transaction).
 - Either the organization owner or the enterprise owner may cancel a pending request or withdraw an active affiliation revision.
 - Enterprise team seats require uninterrupted source organization membership and affiliation; mismatched revisions become logically invalid without background cleanup.
