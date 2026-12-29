@@ -10,7 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/interfaces/shadcn/table'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 
 type Post = (operation: Record<string, unknown>) => Promise<unknown>
@@ -48,7 +48,7 @@ function captureLocation() {
     },
   )
 }
-type WorkforceView = {
+export type WorkforceView = {
   activeLocationPolicy: LocationPolicy | null
   settlementRows: Array<{
     attendanceId: string
@@ -169,37 +169,24 @@ export function OperationsWorkforce({
   section,
   canAdmin,
   repositories,
+  view,
+  viewError,
+  onReload,
   post,
 }: {
   organizationId: string
   section: WorkforceSection
   canAdmin: boolean
   repositories: ReadonlyArray<{ name: string; permission: string }>
+  view: WorkforceView | null
+  viewError: boolean
+  onReload: () => void
   post: Post
 }) {
   const [policyRepo, setPolicyRepo] = useState('')
   const [policy, setPolicy] = useState<LocationPolicy | null>(null)
   const [action, setAction] = useState('')
   const [selectedGradeId, setSelectedGradeId] = useState('')
-  const [view, setView] = useState<WorkforceView | null>(null)
-  const [viewError, setViewError] = useState(false)
-  const [refresh, setRefresh] = useState(0)
-
-  useEffect(() => {
-    let alive = true
-    setView(null)
-    setViewError(false)
-    void post({ action: 'view', organizationId })
-      .then((value) => {
-        if (alive) setView(value as WorkforceView)
-      })
-      .catch(() => {
-        if (alive) setViewError(true)
-      })
-    return () => {
-      alive = false
-    }
-  }, [organizationId, refresh])
 
   const [outcome, setOutcome] = useState<
     { kind: 'idle' | 'busy' } | { kind: 'success' | 'error'; message: string }
@@ -313,7 +300,7 @@ export function OperationsWorkforce({
       setOutcome({ kind: 'success', message: config.label + '完成' })
       setAction('')
       setSelectedGradeId('')
-      setRefresh((n) => n + 1)
+      onReload()
     } catch {
       setOutcome({ kind: 'error', message: '操作失敗，請確認資料、權限及目前狀態。' })
     }
@@ -538,12 +525,7 @@ export function OperationsWorkforce({
 
       {viewError && (
         <div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setRefresh((n) => n + 1)}
-          >
+          <Button type="button" variant="outline" size="sm" onClick={onReload}>
             重新載入
           </Button>
         </div>
@@ -755,7 +737,7 @@ export function OperationsWorkforce({
                           })) as LocationPolicy,
                         )
                         setOutcome({ kind: 'success', message: '定位政策已儲存' })
-                        setRefresh((n) => n + 1)
+                        onReload()
                       } catch {
                         setOutcome({ kind: 'error', message: '定位政策儲存失敗' })
                       }

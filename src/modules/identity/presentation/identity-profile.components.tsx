@@ -39,7 +39,8 @@ export function IdentityProfile({
   children?: ReactNode
 }) {
   const [sheetOpen, setSheetOpen] = useState(false)
-  const avatarText = (handle ?? selfSlug).slice(0, 2).toUpperCase() || '我'
+  const avatarText = handle ? handle.slice(0, 2).toUpperCase() : '我'
+  const spacePath = handle ? '/' + handle : '尚未設定個人代號'
 
   return (
     <div className="grid gap-6">
@@ -104,7 +105,7 @@ export function IdentityProfile({
                     <AvatarFallback>{avatarText}</AvatarFallback>
                   </Avatar>
                   <ItemContent>
-                    <ItemTitle>{handle ? '@' + handle : selfSlug}</ItemTitle>
+                    <ItemTitle>{handle ? '@' + handle : '我的帳號'}</ItemTitle>
                     <ItemDescription>個人空間</ItemDescription>
                   </ItemContent>
                   <Icon name="check" className="size-4 text-primary" />
@@ -180,7 +181,7 @@ export function IdentityProfile({
               ))}
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">個人空間 /{selfSlug}</p>
+            <p className="text-xs text-muted-foreground">{spacePath}</p>
           )}
         </div>
       </div>
@@ -209,7 +210,13 @@ export function IdentityProfile({
                   <CardHeader>
                     <CardDescription>{repo.owner}</CardDescription>
                     <CardTitle className="truncate">{repo.name}</CardTitle>
-                    <CardDescription>{repo.permission}</CardDescription>
+                    <CardDescription>
+                      {repo.permission === 'admin'
+                        ? '管理'
+                        : repo.permission === 'write'
+                          ? '寫入'
+                          : '讀取'}
+                    </CardDescription>
                   </CardHeader>
                 </Card>
               </Link>
@@ -224,7 +231,7 @@ export function IdentityProfile({
             <IconTile name="book" tone="zinc" />
             <ItemContent>
               <ItemTitle>個人儲存庫</ItemTitle>
-              <ItemDescription>/{selfSlug}</ItemDescription>
+              <ItemDescription>{spacePath}</ItemDescription>
             </ItemContent>
             <span className="text-xs text-muted-foreground tabular-nums">
               {personalRepos.length}
@@ -236,7 +243,7 @@ export function IdentityProfile({
             <IconTile name="folder" tone="slate" />
             <ItemContent>
               <ItemTitle>個人專案</ItemTitle>
-              <ItemDescription>/{selfSlug}</ItemDescription>
+              <ItemDescription>{spacePath}</ItemDescription>
             </ItemContent>
             <span className="text-xs text-muted-foreground tabular-nums">
               {personalProjectCount}

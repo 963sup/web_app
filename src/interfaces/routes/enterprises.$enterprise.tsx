@@ -5,7 +5,7 @@ import type {
   EnterpriseRosterMember,
   EnterpriseTeamCandidate,
 } from '../../modules/enterprise/presentation/enterprise-detail.components'
-import { callWorkspace } from '../web/workspace-api'
+import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useWorkspace } from './-workspace'
 
@@ -36,12 +36,15 @@ function EnterprisePage() {
             })
           }
           onLoadCandidates={(team, org) =>
-            callWorkspace<Array<EnterpriseTeamCandidate>>({
-              op: 'enterprise',
-              enterprise,
-              action: 'teamCandidates',
-              team,
-              org,
+            postIdentity<Array<EnterpriseTeamCandidate>>({
+              action: 'manage',
+              operation: {
+                op: 'enterprise',
+                enterprise,
+                action: 'teamCandidates',
+                team,
+                org,
+              },
             })
           }
         />

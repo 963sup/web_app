@@ -1,9 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { IdentityHandleForm } from '../../modules/identity/presentation/identity-handle.components'
 import { Login } from '../../modules/identity/presentation/identity-login.components'
+import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
 import { IdentityProfile } from '../../modules/identity/presentation/identity-profile.components'
-import { loginProof, sendIdentity } from '../web/identity-login'
-import { callWorkspace, postIdentity } from '../web/workspace-api'
+import { loginProof, peekIdentitySession, sendIdentity } from '../web/identity-login'
+import { callWorkspace } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 
 type ProfileHomeSummary = {
@@ -19,23 +20,21 @@ function Profile() {
   return (
     <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-5 sm:px-6 sm:py-6">
       <Login
+        initialAccount={peekIdentitySession()}
         loginProof={loginProof}
         send={sendIdentity}
-        panel={(userId) => <ProfileBody key={userId} userId={userId} />}
+        panel={(account) => <ProfileBody key={account.userId} account={account} />}
       />
     </main>
   )
 }
 
-function ProfileBody({ userId }: { userId: string }) {
-  const account = useWorkspace<{ handle?: string; providers: Array<string> }>('profile', () =>
-    postIdentity({ action: 'current' }),
-  )
-  const home = useWorkspace<ProfileHomeSummary>('profile-home:' + userId, () =>
+function ProfileBody({ account }: { account: LoginAccount }) {
+  const home = useWorkspace<ProfileHomeSummary>('home:' + account.userId, () =>
     callWorkspace<ProfileHomeSummary>({ op: 'home' }),
   )
 
-  const handle = account.data?.handle ?? null
+  const handle = account.handle ?? null
   const organizations = Array.isArray(home.data?.organizations) ? home.data.organizations : []
   const personalRepos = Array.isArray(home.data?.personalRepos) ? home.data.personalRepos : []
   const personalProjects = Array.isArray(home.data?.personalProjects)
@@ -45,9 +44,9 @@ function ProfileBody({ userId }: { userId: string }) {
 
   return (
     <IdentityProfile
-      selfSlug={handle ?? userId}
+      selfSlug={handle ?? account.userId}
       handle={handle}
-      providers={account.data?.providers ?? []}
+      providers={account.providers}
       organizations={organizations}
       enterprises={enterprises}
       personalRepos={personalRepos}
@@ -63,7 +62,7 @@ function ProfileBody({ userId }: { userId: string }) {
                 op: 'claimHandle',
                 handle: nextHandle,
               })
-              account.reload()
+              window.dispatchEvent(new Event('identity-session-changed'))
               home.reload()
               return result
             }}

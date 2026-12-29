@@ -47,5 +47,22 @@ export async function handleOrganizationGovernance(
     cleanup()
     return result
   }
-  return govern(deps.organizations, actor, resolvedInput, deps.eligible)
+  const result = await govern(deps.organizations, actor, resolvedInput, deps.eligible)
+  if (resolvedInput.op === 'members' && Array.isArray(result)) {
+    return Promise.all(
+      (result as Array<{ userId: string }>).map(async (row) => ({
+        ...row,
+        label: await deps.directory.displayUser(row.userId),
+      })),
+    )
+  }
+  if (resolvedInput.op === 'sent' && Array.isArray(result)) {
+    return Promise.all(
+      (result as Array<{ target: string }>).map(async (row) => ({
+        ...row,
+        label: await deps.directory.displayUser(row.target),
+      })),
+    )
+  }
+  return result
 }

@@ -11,7 +11,7 @@ export type EnterpriseDetailView = {
   teams: Array<string>
 }
 
-export type EnterpriseRosterMember = { org: string; user: string }
+export type EnterpriseRosterMember = { org: string; user: string; label?: string }
 export type EnterpriseTeamCandidate = { user: string; label: string }
 
 function formValue(form: HTMLFormElement, key: string) {
@@ -270,8 +270,8 @@ export function EnterpriseDetail({
                   key={m.org + ':' + m.user}
                   className="flex items-center justify-between gap-2 rounded border border-border px-3 py-1.5"
                 >
-                  <span className="font-mono text-xs">
-                    {m.org} · {m.user}
+                  <span className="text-sm">
+                    {m.org} · {m.label ?? m.user}
                   </span>
                   {data.admin && (
                     <Button

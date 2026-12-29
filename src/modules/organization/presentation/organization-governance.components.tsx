@@ -17,6 +17,7 @@ type Tab = keyof typeof tabs
 type Row = {
   org: string
   userId: string
+  label?: string
   role: string
   id?: string
   target?: string
@@ -195,7 +196,7 @@ export function OrganizationGovernancePanel({
               })
             }}
           >
-            <Input name="target" required placeholder="對方的帳號 ID" />
+            <Input name="target" required placeholder="對方的 @代號 或帳號 ID" />
             <Button type="submit">邀請成員</Button>
           </form>
         )}
@@ -237,8 +238,9 @@ export function OrganizationGovernancePanel({
                 )}
                 {tab === 'members' && (
                   <>
-                    <span className="min-w-0 break-all font-mono text-xs">
-                      {r.userId} · {r.role}
+                    <span className="min-w-0 break-all text-sm">
+                      {r.label ?? r.userId} ·{' '}
+                      <span className="text-muted-foreground">{r.role}</span>
                     </span>
                     {owner && (
                       <div className="flex flex-wrap gap-1.5">
@@ -265,7 +267,7 @@ export function OrganizationGovernancePanel({
                 {(tab === 'sent' || tab === 'inbox') && (
                   <>
                     <span className="min-w-0 break-all">
-                      {tab === 'sent' ? r.target : r.org} ·{' '}
+                      {tab === 'sent' ? (r.label ?? r.target) : r.org} ·{' '}
                       {r.status === 'pending' && r.expires <= Date.now() ? '已到期' : r.status}
                     </span>
                     {r.status === 'pending' &&

@@ -3,7 +3,7 @@ import { Icon } from '@/interfaces/shadcn/icon'
 import { Link, useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { postIdentity } from '../web/workspace-api'
+import { clearIdentityCache, peekIdentitySession, sendIdentity } from '../web/identity-login'
 
 const destinations = [
   { to: '/', label: '首頁', icon: 'home' },
@@ -56,11 +56,12 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const [authenticated, setAuthenticated] = useState(false)
+  const [authenticated, setAuthenticated] = useState(() => !!peekIdentitySession()?.userId)
   useEffect(() => {
     let alive = true
-    const refresh = () => {
-      void postIdentity<{ userId: string } | null>({ action: 'current' })
+    const refresh = (clear = false) => {
+      if (clear) clearIdentityCache()
+      void sendIdentity('current')
         .then((account) => {
           if (alive) setAuthenticated(!!account?.userId)
         })
@@ -69,10 +70,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         })
     }
     refresh()
-    window.addEventListener('identity-session-changed', refresh)
+    const onChanged = () => refresh(true)
+    window.addEventListener('identity-session-changed', onChanged)
     return () => {
       alive = false
-      window.removeEventListener('identity-session-changed', refresh)
+      window.removeEventListener('identity-session-changed', onChanged)
     }
   }, [])
   return (

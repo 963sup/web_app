@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { CollaborationOwnerReposSection } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import type { OwnerRepoItem } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import { OperationsWorkforce } from '../../modules/operations/presentation/operations-workforce.components'
+import type { WorkforceView } from '../../modules/operations/presentation/operations-workforce.components'
 import { OrganizationOwnerTeamsSection } from '../../modules/organization/presentation/organization-team-detail.components'
 import type { OwnerTeamItem } from '../../modules/organization/presentation/organization-team-detail.components'
 import { ProjectOwnerSection } from '../../modules/project/presentation/project-list.components'
@@ -33,10 +34,19 @@ type OwnerView =
 
 export const Route = createFileRoute('/$owner/')({ component: OwnerPage })
 
+const isUuid = (value: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+
 function OwnerPage() {
   const { owner } = Route.useParams()
   const { data, loading, error, reload } = useWorkspace<OwnerView>('owner:' + owner, () =>
     callWorkspace<OwnerView>({ op: 'owner', owner }),
+  )
+  const orgSlug = data?.kind === 'organization' ? data.org : ''
+  const workforce = useWorkspace<WorkforceView>(
+    'workforce:' + orgSlug,
+    () => callWorkspace<WorkforceView>({ action: 'view', organizationId: orgSlug }, 'workforce'),
+    !!orgSlug,
   )
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
@@ -55,6 +65,7 @@ function OwnerPage() {
   }
 
   const slug = data ? (data.kind === 'user' ? data.handle : data.org) : owner
+  const displaySlug = isUuid(slug) ? '我的帳號' : slug
   const canCreate = data ? (data.kind === 'user' ? data.isSelf : data.canAdmin) : false
   const canCreateProject = data ? (data.kind === 'user' ? data.isSelf : true) : false
   const postWorkforce = (operation: Record<string, unknown>) =>
@@ -62,7 +73,7 @@ function OwnerPage() {
 
   return (
     <PageLayout
-      crumbs={[{ label: data?.kind === 'organization' ? '組織' : '個人' }, { label: slug }]}
+      crumbs={[{ label: data?.kind === 'organization' ? '組織' : '個人' }, { label: displaySlug }]}
       loading={loading}
       error={error}
     >
@@ -70,7 +81,11 @@ function OwnerPage() {
         <>
           <header className="grid gap-1 border-b border-border pb-4">
             <h1 className="text-2xl font-semibold tracking-tight">
-              {data.kind === 'organization' ? data.name : '@' + data.handle}
+              {data.kind === 'organization'
+                ? data.name
+                : isUuid(data.handle)
+                  ? '我的個人空間'
+                  : '@' + data.handle}
             </h1>
             <p className="text-xs text-muted-foreground tabular-nums">
               {data.kind === 'organization'
@@ -112,11 +127,13 @@ function OwnerPage() {
 
               <TabsContent value="attendance">
                 <OperationsWorkforce
-                  key={data.org + ':attendance'}
                   organizationId={data.org}
                   section="attendance"
                   canAdmin={data.canAdmin}
                   repositories={data.repos}
+                  view={workforce.data}
+                  viewError={!!workforce.error}
+                  onReload={workforce.reload}
                   post={postWorkforce}
                 />
               </TabsContent>
@@ -125,33 +142,39 @@ function OwnerPage() {
                 <>
                   <TabsContent value="salaryBand">
                     <OperationsWorkforce
-                      key={data.org + ':salaryBand'}
                       organizationId={data.org}
                       section="salaryBand"
                       canAdmin={data.canAdmin}
                       repositories={data.repos}
+                      view={workforce.data}
+                      viewError={!!workforce.error}
+                      onReload={workforce.reload}
                       post={postWorkforce}
                     />
                   </TabsContent>
 
                   <TabsContent value="compensation">
                     <OperationsWorkforce
-                      key={data.org + ':compensation'}
                       organizationId={data.org}
                       section="compensation"
                       canAdmin={data.canAdmin}
                       repositories={data.repos}
+                      view={workforce.data}
+                      viewError={!!workforce.error}
+                      onReload={workforce.reload}
                       post={postWorkforce}
                     />
                   </TabsContent>
 
                   <TabsContent value="settlement">
                     <OperationsWorkforce
-                      key={data.org + ':settlement'}
                       organizationId={data.org}
                       section="settlement"
                       canAdmin={data.canAdmin}
                       repositories={data.repos}
+                      view={workforce.data}
+                      viewError={!!workforce.error}
+                      onReload={workforce.reload}
                       post={postWorkforce}
                     />
                   </TabsContent>

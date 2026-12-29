@@ -32,25 +32,35 @@ export type LoginProofLoader = (
   used?: ReadonlySet<string>,
 ) => Promise<LoginProofResult>
 
-type Account = { userId: string; providers: Array<LoginProvider> }
+export type LoginAccount = {
+  userId: string
+  handle?: string | null
+  providers: Array<LoginProvider>
+}
 
 export function Login({
   panel,
   security = false,
+  initialAccount,
   loginProof,
   send,
 }: {
-  panel: (userId: string) => ReactNode
+  panel: (account: LoginAccount) => ReactNode
   security?: boolean
+  initialAccount?: LoginAccount | null
   loginProof: LoginProofLoader
-  send: (action: string, provider?: LoginProvider, credential?: string) => Promise<Account | null>
+  send: (
+    action: string,
+    provider?: LoginProvider,
+    credential?: string,
+  ) => Promise<LoginAccount | null>
 }) {
-  const [account, setAccount] = useState<Account | null>(null)
-  const [busy, setBusy] = useState(true)
+  const [account, setAccount] = useState<LoginAccount | null>(initialAccount ?? null)
+  const [busy, setBusy] = useState(initialAccount === undefined)
   const [message, setMessage] = useState('')
   const usedProofs = useRef<Set<string>>(new Set())
 
-  async function complete(provider: LoginProvider, currentAccount: Account | null) {
+  async function complete(provider: LoginProvider, currentAccount: LoginAccount | null) {
     const proof = await loginProof(provider, usedProofs.current)
     if (provider === 'line') {
       const params = new URLSearchParams(location.search)
@@ -96,8 +106,17 @@ export function Login({
       .finally(() => {
         if (alive) setBusy(false)
       })
+    const onSessionChanged = () => {
+      void send('current')
+        .then((value) => {
+          if (alive) setAccount(value)
+        })
+        .catch(() => {})
+    }
+    window.addEventListener('identity-session-changed', onSessionChanged)
     return () => {
       alive = false
+      window.removeEventListener('identity-session-changed', onSessionChanged)
     }
   }, [])
 
@@ -131,7 +150,7 @@ export function Login({
           : 'mx-auto flex min-h-[78dvh] w-full max-w-sm flex-col justify-between py-8'
       }
     >
-      {account && panel(account.userId)}
+      {account && panel(account)}
       {busy && !account ? (
         <p role="status" className="my-auto text-center text-sm text-muted-foreground">
           確認登入狀態中…

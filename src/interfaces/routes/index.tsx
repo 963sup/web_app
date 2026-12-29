@@ -8,8 +8,9 @@ import { Separator } from '@/interfaces/shadcn/separator'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Login } from '../../modules/identity/presentation/identity-login.components'
+import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
 import { OrganizationGovernancePanel } from '../../modules/organization/presentation/organization-governance.components'
-import { loginProof, sendIdentity } from '../web/identity-login'
+import { loginProof, peekIdentitySession, sendIdentity } from '../web/identity-login'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 
@@ -46,6 +47,12 @@ const domainLabels: Record<DomainKey, string> = {
   repository: '儲存庫',
   organization: '組織',
   enterprise: '企業',
+}
+
+const permissionLabels: Record<string, string> = {
+  admin: '管理',
+  write: '寫入',
+  read: '讀取',
 }
 
 function formValue(form: HTMLFormElement, name: string) {
@@ -87,7 +94,7 @@ function RepoLinks({
             <ItemTitle>
               {r.owner}/{r.name}
             </ItemTitle>
-            <ItemDescription>{r.permission}</ItemDescription>
+            <ItemDescription>{permissionLabels[r.permission] ?? r.permission}</ItemDescription>
           </ItemContent>
           <Icon name="chevron-right" className="text-muted-foreground" />
         </Item>
@@ -100,16 +107,18 @@ function Home() {
   return (
     <main className="mx-auto grid w-full max-w-5xl min-w-0 gap-6 px-4 py-5 text-foreground sm:px-6 sm:py-6">
       <Login
+        initialAccount={peekIdentitySession()}
         loginProof={loginProof}
         send={sendIdentity}
-        panel={(userId) => <WorkspaceHub key={userId} userId={userId} />}
+        panel={(account) => <WorkspaceHub key={account.userId} account={account} />}
       />
     </main>
   )
 }
 
-function WorkspaceHub({ userId }: { userId: string }) {
-  const { data, reload } = useWorkspace<HomeSummary>('home:' + userId, () =>
+function WorkspaceHub({ account }: { account: LoginAccount }) {
+  const { userId } = account
+  const { data, loading, reload } = useWorkspace<HomeSummary>('home:' + userId, () =>
     callWorkspace<HomeSummary>({ op: 'home' }),
   )
   const organizations = Array.isArray(data?.organizations) ? data.organizations : []
@@ -118,8 +127,9 @@ function WorkspaceHub({ userId }: { userId: string }) {
   const personalProjects = Array.isArray(data?.personalProjects) ? data.personalProjects : []
   const enterprises = Array.isArray(data?.enterprises) ? data.enterprises : []
   const allRepos = [...personalRepos, ...sharedRepos]
-  const selfSlug = data?.handle ?? userId
-  const avatarText = (data?.handle ?? userId).slice(0, 2).toUpperCase()
+  const handle = data?.handle ?? account.handle ?? null
+  const selfSlug = handle ?? userId
+  const avatarText = handle ? handle.slice(0, 2).toUpperCase() : '我'
 
   const [section, setSection] = useState<DomainKey | null>(null)
   const [busy, setBusy] = useState(false)
@@ -138,6 +148,7 @@ function WorkspaceHub({ userId }: { userId: string }) {
     }
   }
 
+  const ready = !loading && data !== null
   const workItems: ReadonlyArray<{
     key: DomainKey
     label: string
@@ -152,18 +163,32 @@ function WorkspaceHub({ userId }: { userId: string }) {
       label: '專案',
       icon: 'folder',
       tone: 'slate',
-      count: personalProjects.length,
+      count: ready ? personalProjects.length : undefined,
     },
-    { key: 'repository', label: '儲存庫', icon: 'book', tone: 'zinc', count: allRepos.length },
+    {
+      key: 'repository',
+      label: '儲存庫',
+      icon: 'book',
+      tone: 'zinc',
+      count: ready ? allRepos.length : undefined,
+    },
     {
       key: 'organization',
       label: '組織',
       icon: 'building',
       tone: 'amber',
-      count: organizations.length,
+      count: ready ? organizations.length : undefined,
     },
-    { key: 'enterprise', label: '企業', icon: 'globe', tone: 'blue', count: enterprises.length },
+    {
+      key: 'enterprise',
+      label: '企業',
+      icon: 'globe',
+      tone: 'blue',
+      count: ready ? enterprises.length : undefined,
+    },
   ]
+
+  const hasQuickLinks = organizations.length > 0 || allRepos.length > 0
 
   return (
     <div className="grid min-w-0 gap-5">
@@ -206,7 +231,13 @@ function WorkspaceHub({ userId }: { userId: string }) {
       )}
 
       {section === null && (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start">
+        <div
+          className={
+            hasQuickLinks
+              ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start'
+              : 'grid gap-6'
+          }
+        >
           <section aria-label="我的工作" className="grid gap-2">
             <h2 className="px-1 text-sm font-semibold text-foreground">我的工作</h2>
             <div className="overflow-hidden rounded-xl border border-border bg-card">
@@ -233,9 +264,9 @@ function WorkspaceHub({ userId }: { userId: string }) {
             </div>
           </section>
 
-          <section aria-label="快速進入" className="grid gap-3">
-            <h2 className="px-1 text-sm font-semibold text-foreground">快速進入</h2>
-            {organizations.length > 0 || allRepos.length > 0 ? (
+          {hasQuickLinks && (
+            <section aria-label="快速進入" className="grid gap-3">
+              <h2 className="px-1 text-sm font-semibold text-foreground">快速進入</h2>
               <div className="grid gap-3">
                 {organizations.length > 0 && (
                   <ItemGroup className="gap-1.5">
@@ -250,7 +281,7 @@ function WorkspaceHub({ userId }: { userId: string }) {
                         <ItemContent>
                           <ItemTitle>/{o.org}</ItemTitle>
                           <ItemDescription>
-                            {o.role === 'owner' ? '擁有者' : '成員'} · 出勤・薪資帶・團隊
+                            {o.role === 'owner' ? '擁有者' : '成員'}
                           </ItemDescription>
                         </ItemContent>
                         <Icon name="chevron-right" className="text-muted-foreground" />
@@ -260,32 +291,8 @@ function WorkspaceHub({ userId }: { userId: string }) {
                 )}
                 {allRepos.length > 0 && <RepoLinks repos={allRepos} />}
               </div>
-            ) : (
-              <div className="grid gap-3 rounded-xl border border-border bg-card p-4">
-                <p className="text-sm text-muted-foreground">
-                  建立組織或儲存庫，即可快速存取出勤、薪資帶與協作工作。
-                </p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-10 w-full"
-                    onClick={() => setSection('organization')}
-                  >
-                    前往組織
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-10 w-full"
-                    onClick={() => setSection('repository')}
-                  >
-                    前往儲存庫
-                  </Button>
-                </div>
-              </div>
-            )}
-          </section>
+            </section>
+          )}
         </div>
       )}
 
@@ -295,7 +302,7 @@ function WorkspaceHub({ userId }: { userId: string }) {
             <RepoLinks repos={allRepos} target={section} />
           ) : (
             <p className="text-sm text-muted-foreground">
-              尚無儲存庫，請先在「儲存庫」建立後檢視{domainLabels[section]}。
+              尚無儲存庫，請先於「儲存庫」建立後檢視{domainLabels[section]}。
             </p>
           )}
         </section>
@@ -304,7 +311,7 @@ function WorkspaceHub({ userId }: { userId: string }) {
       {section === 'projects' && (
         <section className="grid gap-3">
           <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">個人與組織專案統一於各所屬空間管理</p>
+            <p className="text-sm text-muted-foreground">個人與組織專案於各所屬空間管理</p>
             <Link
               to="/$owner"
               params={{ owner: selfSlug }}
@@ -388,7 +395,7 @@ function WorkspaceHub({ userId }: { userId: string }) {
                   <IconTile name="globe" tone="blue" />
                   <ItemContent>
                     <ItemTitle>/enterprises/{ent}</ItemTitle>
-                    <ItemDescription>企業總覽、關聯組織與企業團隊</ItemDescription>
+                    <ItemDescription>企業總覽</ItemDescription>
                   </ItemContent>
                   <Icon name="chevron-right" className="text-muted-foreground" />
                 </Item>

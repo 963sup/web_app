@@ -28,7 +28,7 @@ export async function handleEnterpriseWorkspace(
     action === 'add' || action === 'drop'
       ? await directory.resolveUserTarget(input.target)
       : input.target
-  return enterprise(
+  const result = await enterprise(
     enterprises,
     access,
     actor,
@@ -43,4 +43,13 @@ export async function handleEnterpriseWorkspace(
     },
     eligible,
   )
+  if (action === 'roster' && Array.isArray(result)) {
+    return Promise.all(
+      (result as Array<{ org: string; user: string }>).map(async (row) => ({
+        ...row,
+        label: await directory.displayUser(row.user),
+      })),
+    )
+  }
+  return result
 }
