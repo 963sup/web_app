@@ -12,6 +12,14 @@ export type EnterpriseWorkspaceInput = {
   id?: string
 }
 
+const readOnlyEnterpriseActions = new Set([
+  'mine',
+  'details',
+  'roster',
+  'affiliationCandidates',
+  'teamCandidates',
+])
+
 export async function handleEnterpriseWorkspace(
   deps: {
     enterprises: Parameters<typeof enterprise>[0]
@@ -24,10 +32,7 @@ export async function handleEnterpriseWorkspace(
 ) {
   const { enterprises, access, eligible, directory } = deps
   const action = typeof input.action === 'string' ? input.action : ''
-  const target =
-    action === 'add' || action === 'drop' || action === 'addOwner' || action === 'removeOwner'
-      ? await directory.resolveUserTarget(input.target)
-      : input.target
+  if (!readOnlyEnterpriseActions.has(action)) throw Error('Denied')
   const result = await enterprise(
     enterprises,
     access,
@@ -38,7 +43,6 @@ export async function handleEnterpriseWorkspace(
       name: input.name,
       org: input.org,
       team: input.team,
-      target,
       id: input.id,
     },
     eligible,

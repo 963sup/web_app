@@ -152,14 +152,24 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     await ent(a.token, 'addOwner', org, '', b.userId)
     await expect(ent(a.token, 'addOwner', org, '', b.userId)).rejects.toThrow('Already owner')
     await expect(
-      workspace(b.token, { op: 'enterprise', enterprise: group, action: 'audit' }),
+      workspace(b.token, { op: 'audit', scopeKind: 'enterprise', scopeId: group }),
     ).resolves.toEqual(
       expect.arrayContaining([
         expect.objectContaining({ action: 'enterprise.owner-added', outcome: 'allowed' }),
       ]),
     )
     await expect(
-      workspace(c.token, { op: 'enterprise', enterprise: group, action: 'audit' }),
+      workspace(c.token, { op: 'audit', scopeKind: 'enterprise', scopeId: group }),
+    ).rejects.toThrow('Denied')
+    await expect(
+      workspace(a.token, { op: 'audit', scopeKind: 'organization', scopeId: org }),
+    ).resolves.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ action: 'organization.create', outcome: 'allowed' }),
+      ]),
+    )
+    await expect(
+      workspace(c.token, { op: 'audit', scopeKind: 'organization', scopeId: org }),
     ).rejects.toThrow('Denied')
     await ent(b.token, 'removeOwner', org, '', a.userId)
     await expect(ent(a.token, 'createTeam')).rejects.toThrow('Denied')

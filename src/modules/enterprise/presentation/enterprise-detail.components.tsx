@@ -31,6 +31,12 @@ export type EnterpriseAuditEntry = {
   summary: Readonly<Record<string, string | number | boolean | null>>
 }
 
+type EnterprisePolicyView = {
+  allowInternalRepositories: boolean
+  allowOutsideCollaborators: boolean
+  maxBasePermission: 'none' | 'read' | 'write'
+}
+
 export type EnterpriseDetailView = {
   name: string
   admin: boolean
@@ -38,18 +44,20 @@ export type EnterpriseDetailView = {
   teams: Array<string>
   owners?: Array<EnterpriseOwnerView>
   internalRepos?: Array<EnterpriseInternalRepo>
+  policy?: EnterprisePolicyView
 }
 
 export type EnterpriseRosterMember = { org: string; user: string; label?: string }
 export type EnterpriseTeamCandidate = { user: string; label: string }
 
-export type EnterpriseSection = 'repos' | 'orgs' | 'teams' | 'owners' | 'audit'
+export type EnterpriseSection = 'repos' | 'orgs' | 'teams' | 'owners' | 'policies' | 'audit'
 
 const sectionTitles: Record<EnterpriseSection, string> = {
   repos: '內部儲存庫',
   orgs: '所屬組織',
   teams: '企業團隊',
   owners: '企業擁有者',
+  policies: '治理政策',
   audit: '稽核紀錄',
 }
 
@@ -63,6 +71,7 @@ const auditActionLabels: Record<string, string> = {
   'enterprise.team-member-removed': '移出企業團隊成員',
   'enterprise.owner-added': '新增企業擁有者',
   'enterprise.owner-removed': '移除企業擁有者',
+  'enterprise.policy-updated': '更新企業治理政策',
 }
 
 function formValue(form: HTMLFormElement, key: string) {
@@ -248,7 +257,7 @@ export function EnterpriseDetail({
   slug: string
   section?: EnterpriseSection | null
   data: EnterpriseDetailView
-  onMutate: (payload: Record<string, string>) => Promise<void>
+  onMutate: (payload: Record<string, string | boolean>) => Promise<void>
   onLoadRoster: (team: string) => Promise<Array<EnterpriseRosterMember>>
   onLoadCandidates: (team: string, org: string) => Promise<Array<EnterpriseTeamCandidate>>
   onLoadAudit: () => Promise<Array<EnterpriseAuditEntry>>
@@ -259,6 +268,7 @@ export function EnterpriseDetail({
   const [candidates, setCandidates] = useState<Array<EnterpriseTeamCandidate>>([])
   const [auditEntries, setAuditEntries] = useState<Array<EnterpriseAuditEntry> | null>(null)
   const [auditLoading, setAuditLoading] = useState(false)
+  const [pendingDetach, setPendingDetach] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -329,14 +339,10 @@ export function EnterpriseDetail({
     }
   }
 
-  async function act(payload: Record<string, string>, reloadTeam?: string) {
-    if (
-      payload.action === 'detach' &&
-      !window.confirm('確定取消申請或解除歸屬？既有企業授權將失效。')
-    )
-      return
+  async function act(payload: Record<string, string | boolean>, reloadTeam?: string) {
     setBusy(true)
     setError('')
+    setPendingDetach(null)
     try {
       await onMutate(payload)
       if (reloadTeam) {
@@ -389,6 +395,12 @@ export function EnterpriseDetail({
             icon: 'lock' as const,
             tone: 'violet' as const,
             count: owners.length,
+          },
+          {
+            key: 'policies' as const,
+            label: '治理政策',
+            icon: 'settings' as const,
+            tone: 'amber' as const,
           },
           {
             key: 'audit' as const,
@@ -543,16 +555,38 @@ export function EnterpriseDetail({
                         核准歸屬
                       </Button>
                     )}
-                    {(data.admin || !l.active) && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void act({ action: 'detach', org: l.org, id: l.id ?? '' })}
-                      >
-                        {l.active ? '解除歸屬' : '取消申請'}
-                      </Button>
-                    )}
+                    {(data.admin || !l.active) &&
+                      (pendingDetach === l.org ? (
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="destructive"
+                            onClick={() =>
+                              void act({ action: 'detach', org: l.org, id: l.id ?? '' })
+                            }
+                          >
+                            {l.active ? '確認解除' : '確認取消'}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setPendingDetach(null)}
+                          >
+                            返回
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setPendingDetach(l.org)}
+                        >
+                          {l.active ? '解除歸屬' : '取消申請'}
+                        </Button>
+                      ))}
                   </div>
                 </div>
               ))}
@@ -741,6 +775,87 @@ export function EnterpriseDetail({
             </>
           ) : (
             <p className="text-sm text-muted-foreground">只有企業擁有者可管理擁有者名單。</p>
+          )}
+        </section>
+      )}
+
+      {section === 'policies' && (
+        <section className="grid gap-4">
+          {data.admin ? (
+            <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+                <div className="grid gap-0.5">
+                  <span className="font-medium">允許企業內可見儲存庫</span>
+                  <span className="text-xs text-muted-foreground">
+                    關閉後立即停用內部儲存庫建立與跨組織唯讀存取。
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={data.policy?.allowInternalRepositories !== false ? 'outline' : 'default'}
+                  disabled={busy}
+                  onClick={() =>
+                    void act({
+                      action: 'policy',
+                      allowInternalRepositories: data.policy?.allowInternalRepositories === false,
+                    })
+                  }
+                >
+                  {data.policy?.allowInternalRepositories !== false
+                    ? '已允許（停用）'
+                    : '已停用（允許）'}
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+                <div className="grid gap-0.5">
+                  <span className="font-medium">允許外部協作者</span>
+                  <span className="text-xs text-muted-foreground">
+                    關閉後組織儲存庫不得授予非成員直接存取權。
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={data.policy?.allowOutsideCollaborators !== false ? 'outline' : 'default'}
+                  disabled={busy}
+                  onClick={() =>
+                    void act({
+                      action: 'policy',
+                      allowOutsideCollaborators: data.policy?.allowOutsideCollaborators === false,
+                    })
+                  }
+                >
+                  {data.policy?.allowOutsideCollaborators !== false
+                    ? '已允許（停用）'
+                    : '已停用（允許）'}
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+                <div className="grid gap-0.5">
+                  <span className="font-medium">組織預設儲存庫權限上限</span>
+                  <span className="text-xs text-muted-foreground">
+                    下屬組織的預設成員權限將受此上限約束。
+                  </span>
+                </div>
+                <NativeSelect
+                  value={data.policy?.maxBasePermission ?? 'write'}
+                  disabled={busy}
+                  onChange={(event) =>
+                    void act({
+                      action: 'policy',
+                      maxBasePermission: event.target.value,
+                    })
+                  }
+                >
+                  <NativeSelectOption value="none">無預設權限</NativeSelectOption>
+                  <NativeSelectOption value="read">唯讀上限</NativeSelectOption>
+                  <NativeSelectOption value="write">寫入上限</NativeSelectOption>
+                </NativeSelect>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">只有企業擁有者可修改治理政策。</p>
           )}
         </section>
       )}

@@ -1,6 +1,6 @@
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { CollaborationRepositoryOverview } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import type { RepoDetailView } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import {
@@ -8,7 +8,7 @@ import {
   NotificationWatchersList,
 } from '../../modules/notifications/presentation/notifications-inbox.components'
 import type { WatchersView } from '../../modules/notifications/presentation/notifications-inbox.components'
-import { callWorkspace } from '../web/workspace-api'
+import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 
 type RepoSection = 'settings' | 'watchers'
@@ -24,6 +24,7 @@ export const Route = createFileRoute('/$owner/$repo/')({
 function RepoIndexPage() {
   const { owner, repo } = Route.useParams()
   const { section = null } = Route.useSearch()
+  const router = useRouter()
   const { data, loading, error, reload } = useWorkspace<RepoDetailView>(
     'repo:' + owner + ':' + repo,
     () => callWorkspace<RepoDetailView>({ op: 'repo', owner, repo }),
@@ -108,7 +109,23 @@ function RepoIndexPage() {
         />
       }
       onMutate={async (payload) => {
-        await callWorkspace({ op: 'repoAction', owner, repo, ...payload })
+        await postIdentity({
+          action: 'manage',
+          operation: {
+            op: 'repository',
+            kind: data.ownerKind,
+            ownerId: data.ownerHandle,
+            name: data.name,
+            ...payload,
+          },
+        })
+        if (payload.action === 'transfer' && typeof payload.targetOwnerId === 'string') {
+          await router.navigate({
+            to: '/$owner/$repo',
+            params: { owner: payload.targetOwnerId, repo: data.name },
+          })
+          return
+        }
         reload()
       }}
     />

@@ -4,11 +4,6 @@ import type { OrganizationAccess } from '../../organization/ports/organization-a
 import { repository } from '../application/collaboration-repository.commands'
 import type { RepositoryInput } from '../application/collaboration-repository.commands'
 
-async function resolveOptionalHandle(directory: UserDirectoryPort, raw?: string) {
-  if (typeof raw !== 'string') return raw
-  return raw.trim().startsWith('@') ? directory.resolveUserTarget(raw) : raw
-}
-
 export async function handleCollaborationGovernance(
   deps: {
     repositories: Parameters<typeof repository>[0]
@@ -23,15 +18,38 @@ export async function handleCollaborationGovernance(
   input: RepositoryInput,
 ) {
   if (input.action === 'grantChoices') return repositoryGrantChoices(deps, actor, input)
+  const rawOwnerId = input.ownerId
+  const ownerId =
+    input.kind === 'personal' &&
+    typeof rawOwnerId === 'string' &&
+    !/^[a-f0-9-]{36}$/.test(rawOwnerId)
+      ? await (async () => {
+          const resolved = await deps.directory.resolveOwner(rawOwnerId)
+          if (resolved.kind !== 'personal') throw Error('Denied')
+          return resolved.targetId
+        })()
+      : rawOwnerId
   const target =
     input.action === 'grant' || input.action === 'revoke'
-      ? await resolveOptionalHandle(deps.directory, input.target)
+      ? await deps.directory.resolveUserTarget(input.target)
       : input.target
+  const rawTargetOwnerId = input.targetOwnerId
+  const targetOwnerId =
+    input.action === 'transfer' &&
+    input.targetKind === 'personal' &&
+    typeof rawTargetOwnerId === 'string' &&
+    !/^[a-f0-9-]{36}$/.test(rawTargetOwnerId)
+      ? await (async () => {
+          const resolved = await deps.directory.resolveOwner(rawTargetOwnerId)
+          if (resolved.kind !== 'personal') throw Error('Denied')
+          return resolved.targetId
+        })()
+      : rawTargetOwnerId
   return repository(
     deps.repositories,
     deps.access,
     actor,
-    { ...input, target },
+    { ...input, ownerId, target, targetOwnerId },
     deps.eligible,
     deps.enterpriseScope,
   )

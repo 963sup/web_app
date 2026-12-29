@@ -6,13 +6,9 @@ import { repository } from '../application/collaboration-repository.commands'
 import type { view } from '../application/collaboration-repository.queries'
 
 export type CollaborationWorkspaceInput = {
-  op: 'repo' | 'repoAction'
+  op: 'repo'
   owner?: string
   repo?: string
-  action?: string
-  target?: string
-  level?: string
-  description?: string
 }
 
 export async function handleCollaborationWorkspace(
@@ -31,83 +27,62 @@ export async function handleCollaborationWorkspace(
   const { repositories, access, enterpriseScope, eligible, directory } = deps
   const resolved = await directory.resolveOwner(input.owner)
 
-  if (input.op === 'repo') {
-    const detail = (await repository(
-      repositories,
-      access,
-      actor,
-      { action: 'view', kind: resolved.kind, ownerId: resolved.targetId, name: input.repo },
-      eligible,
-      enterpriseScope,
-    )) as Awaited<ReturnType<typeof view>>
-    const rawGrants =
-      detail.permission === 'admin'
-        ? ((await repository(
-            repositories,
-            access,
-            actor,
-            {
-              action: 'access',
-              kind: resolved.kind,
-              ownerId: resolved.targetId,
-              name: input.repo,
-            },
-            eligible,
-            enterpriseScope,
-          )) as Array<{ type: string; target: string; level: string }>)
-        : []
-    const grants = await Promise.all(
-      rawGrants.map(async (g) => ({
-        ...g,
-        label:
-          g.type === 'user' || g.type === 'outside'
-            ? await directory.displayUser(g.target)
-            : g.target,
-      })),
-    )
-    return {
-      repositoryId: detail.repositoryId,
-      ownerId: resolved.targetId,
-      ownerHandle: resolved.slug,
-      ownerKind: resolved.kind,
-      name: detail.name,
-      description: detail.description,
-      permission: detail.permission,
-      affiliated: detail.affiliated,
-      visibility: detail.visibility,
-      grants,
-      grantChoices:
-        detail.permission === 'admin'
-          ? await repositoryGrantChoices(deps, actor, {
-              kind: resolved.kind,
-              ownerId: resolved.targetId,
-              name: input.repo,
-            })
-          : { teams: [], enterpriseTeams: [] },
-      canWrite: detail.permission === 'write' || detail.permission === 'admin',
-      canAdmin: detail.permission === 'admin',
-    }
-  }
-
-  const action = typeof input.action === 'string' ? input.action : ''
-  const target =
-    action === 'grant' || action === 'revoke'
-      ? await directory.resolveUserTarget(input.target)
-      : input.target
-  return repository(
+  const detail = (await repository(
     repositories,
     access,
     actor,
-    {
-      action,
-      kind: resolved.kind,
-      ownerId: resolved.targetId,
-      name: input.repo,
-      target,
-      level: input.level,
-      description: input.description,
-    },
+    { action: 'view', kind: resolved.kind, ownerId: resolved.targetId, name: input.repo },
     eligible,
     enterpriseScope,
+  )) as Awaited<ReturnType<typeof view>>
+  const rawGrants =
+    detail.permission === 'admin'
+      ? ((await repository(
+          repositories,
+          access,
+          actor,
+          {
+            action: 'access',
+            kind: resolved.kind,
+            ownerId: resolved.targetId,
+            name: input.repo,
+          },
+          eligible,
+          enterpriseScope,
+        )) as Array<{ type: string; target: string; level: string }>)
+      : []
+  const grants = await Promise.all(
+    rawGrants.map(async (g) => ({
+      ...g,
+      label:
+        g.type === 'user' || g.type === 'outside'
+          ? await directory.displayUser(g.target)
+          : g.target,
+    })),
   )
+  return {
+    repositoryId: detail.repositoryId,
+    ownerId: resolved.targetId,
+    ownerHandle: resolved.slug,
+    ownerKind: resolved.kind,
+    name: detail.name,
+    description: detail.description,
+    permission: detail.permission,
+    affiliated: detail.affiliated,
+    archived: detail.archived,
+    visibility: detail.visibility,
+    allowInternalRepositories: detail.allowInternalRepositories,
+    allowOutsideCollaborators: detail.allowOutsideCollaborators,
+    grants,
+    grantChoices:
+      detail.permission === 'admin'
+        ? await repositoryGrantChoices(deps, actor, {
+            kind: resolved.kind,
+            ownerId: resolved.targetId,
+            name: input.repo,
+          })
+        : { teams: [], enterpriseTeams: [] },
+    canWrite: !detail.archived && (detail.permission === 'write' || detail.permission === 'admin'),
+    canAdmin: detail.permission === 'admin',
+  }
 }

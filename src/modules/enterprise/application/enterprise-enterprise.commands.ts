@@ -1,7 +1,10 @@
 import {
+  DEFAULT_ENTERPRISE_POLICY,
   addEnterpriseOwner,
   approve,
+  isBasePermissionLevel,
   isEnterpriseOwner,
+  normalizeEnterprisePolicy,
   removeEnterpriseOwner,
   slug,
   teamId,
@@ -18,6 +21,9 @@ export type EnterpriseInput = {
   team?: string
   target?: string
   id?: string
+  allowInternalRepositories?: boolean
+  allowOutsideCollaborators?: boolean
+  maxBasePermission?: string
 }
 export async function enterprise(
   repo: GroupStore,
@@ -38,7 +44,7 @@ export async function enterprise(
   if (action === 'create') {
     const name = input.name?.trim()
     if (group || !name || name.length > 100) throw Error('Invalid enterprise')
-    repo.create({ slug: key, name, owners: [actor] })
+    repo.create({ slug: key, name, owners: [actor], policy: DEFAULT_ENTERPRISE_POLICY })
     return { slug: key }
   }
   if (!group) throw Error('Denied')
@@ -61,6 +67,7 @@ export async function enterprise(
       links: visible,
       teams: member ? await repo.teams(key) : [],
       owners: admin ? group.owners : [],
+      policy: normalizeEnterprisePolicy(group.policy),
     }
   }
   if (action === 'request' || action === 'approve' || action === 'detach') {
@@ -96,6 +103,25 @@ export async function enterprise(
     return { org }
   }
   if (!admin) throw Error('Denied')
+  if (action === 'policy') {
+    const current = normalizeEnterprisePolicy(group.policy)
+    if (input.maxBasePermission !== undefined && !isBasePermissionLevel(input.maxBasePermission)) {
+      throw Error('Invalid policy')
+    }
+    const nextPolicy = normalizeEnterprisePolicy({
+      allowInternalRepositories:
+        typeof input.allowInternalRepositories === 'boolean'
+          ? input.allowInternalRepositories
+          : current.allowInternalRepositories,
+      allowOutsideCollaborators:
+        typeof input.allowOutsideCollaborators === 'boolean'
+          ? input.allowOutsideCollaborators
+          : current.allowOutsideCollaborators,
+      maxBasePermission: input.maxBasePermission ?? current.maxBasePermission,
+    })
+    repo.updatePolicy(key, nextPolicy)
+    return { policy: nextPolicy }
+  }
   if (action === 'addOwner' || action === 'removeOwner') {
     if (typeof target !== 'string' || !/^[-a-f0-9]{36}$/.test(target)) throw Error('Invalid target')
     if (action === 'addOwner') {
@@ -105,6 +131,14 @@ export async function enterprise(
       return { owners: next }
     }
     const next = removeEnterpriseOwner(group.owners, target)
+    let hasActiveOwner = false
+    for (const owner of next) {
+      if (await eligible(owner)) {
+        hasActiveOwner = true
+        break
+      }
+    }
+    if (!hasActiveOwner) throw Error('Last owner')
     repo.updateOwners(key, next)
     return { owners: next }
   }

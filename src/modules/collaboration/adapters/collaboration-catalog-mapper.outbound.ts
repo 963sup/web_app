@@ -28,12 +28,14 @@ export function restoreRepository(id: string, row: Record<string, unknown>): Rep
     row.internal === undefined ||
       (typeof row.internal === 'string' && owner.startsWith('organization:')),
   )
+  invariant(row.archived === undefined || typeof row.archived === 'boolean')
   return {
     owner,
     name,
     repositoryId: repositoryId(rid),
     description: row.description,
     visibility: visibility(row.internal),
+    archived: row.archived === true,
   }
 }
 export function restoreGrant(id: string, row: Record<string, unknown>): Grant {

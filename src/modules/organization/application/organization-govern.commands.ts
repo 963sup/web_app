@@ -2,7 +2,7 @@ import { uuidV4 } from '../../../shared/primitives/values'
 import { manageTeam } from './organization-team.commands'
 import type { TeamInput } from './organization-team.commands'
 import { directory } from './organization-directory.queries'
-import { create } from '../domain/organization-organization.aggregates'
+import { create, setBasePermission } from '../domain/organization-organization.aggregates'
 import { login } from '../domain/organization-login.value-objects'
 import { transition } from '../domain/organization-membership.aggregates'
 import { respond } from '../domain/organization-invitation.aggregates'
@@ -50,6 +50,10 @@ export async function govern(
   if (!self) throw Error('Denied')
   if (op === 'team') return manageTeam(repo, self, input, eligible)
   if (self.role !== 'owner') throw Error('Denied')
+  if (op === 'basePermission') {
+    repo.save(setBasePermission(record, target))
+    return { org, basePermission: target }
+  }
   uuidV4(target)
   const member = await repo.member(org, target)
   if (op === 'invite' || op === 'revoke') {
@@ -68,6 +72,22 @@ export async function govern(
   if (!member || (op !== 'owner' && op !== 'member' && op !== 'remove')) throw Error('Denied')
   if (op === 'owner' && !(await eligible(target))) throw Error('Denied')
   const owners = transition(self.role, member.role, op, record.owners)
+  if (member.role === 'owner' && (op === 'member' || op === 'remove')) {
+    let hasOtherActiveOwner = false
+    let memberCursor = ''
+    for (;;) {
+      const page = await repo.list('org', org, memberCursor)
+      for (const entry of page) {
+        if (entry.userId !== target && entry.role === 'owner' && (await eligible(entry.userId))) {
+          hasOtherActiveOwner = true
+          break
+        }
+      }
+      if (hasOtherActiveOwner || page.length < 25) break
+      memberCursor = org + '_' + page[24].userId
+    }
+    if (!hasOtherActiveOwner) throw Error('Last owner')
+  }
   if (op === 'remove') {
     const teams = repo.teams(org)
     for (const entry of await teams.assignments(target)) teams.drop(entry.team, target)

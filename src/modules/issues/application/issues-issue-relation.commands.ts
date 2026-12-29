@@ -109,7 +109,8 @@ export async function issueRelation(
   const ownerHandle = input.ownerHandle ?? ownerId
   const repoName = input.name ?? ''
   const repo = await repoAccess(kind, ownerId, repoName)
-  const canWrite = canIssueRelation(repo.permission)
+  const archived = Boolean(repo.archived)
+  const canWrite = !archived && canIssueRelation(repo.permission)
   const num = issueNumber(input.number)
   const current = await store.byNumber(repo.repositoryId, num)
   if (!current) throw Error('Not found')
@@ -151,6 +152,7 @@ export async function issueRelation(
     }
   }
 
+  if (archived) throw Error('Repository archived')
   if (!canWrite) throw Error('Denied')
 
   const targetKind = input.targetKind === 'organization' ? 'organization' : 'personal'
@@ -159,6 +161,7 @@ export async function issueRelation(
   const targetRepoName = input.targetRepo ?? repoName
   const targetNum = issueNumber(input.targetNumber)
   const targetRepo = await repoAccess(targetKind, targetOwnerId, targetRepoName)
+  if (targetRepo.archived) throw Error('Repository archived')
   const targetIssue = await store.byNumber(targetRepo.repositoryId, targetNum)
   if (!targetIssue) throw Error('Target issue not found')
 

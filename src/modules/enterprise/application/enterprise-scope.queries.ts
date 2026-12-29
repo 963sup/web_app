@@ -1,5 +1,6 @@
 import {
   isEnterpriseOwner,
+  normalizeEnterprisePolicy,
   slug,
   teamId,
   validSeat,
@@ -31,6 +32,7 @@ export function scopeQuery(repo: GroupStore, access: OrganizationAccess): Enterp
     async resolve(org, actor) {
       const link = await repo.link(org)
       if (!link?.active) return null
+      const group = await repo.get(link.enterprise)
       const member =
         Boolean(await access.role(org, actor)) ||
         (await affiliations(repo, access, actor)).some(
@@ -41,7 +43,12 @@ export function scopeQuery(repo: GroupStore, access: OrganizationAccess): Enterp
         for (const seat of await repo.seats(link.enterprise, 'user', actor)) {
           if (await live(repo, access, link.enterprise, seat)) teams.push(seat.team)
         }
-      return { link: link.id, member, teams }
+      return {
+        link: link.id,
+        member,
+        teams,
+        policy: normalizeEnterprisePolicy(group?.policy),
+      }
     },
     async team(org, name) {
       const link = await repo.link(org)

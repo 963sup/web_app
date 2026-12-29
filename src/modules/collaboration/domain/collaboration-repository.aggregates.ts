@@ -11,6 +11,7 @@ export type Repository = {
   name: string
   description: string
   visibility: Visibility
+  archived?: boolean
 }
 export type Grant = { owner: string; name: string; subject: SubjectKey; level: Level }
 export function createRepository(owner: string, name: string, id: string): Repository {
@@ -20,6 +21,7 @@ export function createRepository(owner: string, name: string, id: string): Repos
     name: repositoryName(name),
     description: '',
     visibility: { kind: 'private' },
+    archived: false,
   }
 }
 export function permission(admin: boolean, levels: ReadonlyArray<Level>) {
@@ -27,11 +29,36 @@ export function permission(admin: boolean, levels: ReadonlyArray<Level>) {
   if (levels.includes('write')) return 'write'
   return levels.includes('read') ? 'read' : null
 }
+export function assertNotArchived(record: Pick<Repository, 'archived'>) {
+  if (record.archived) throw Error('Repository archived')
+}
+export function archiveRepository(record: Repository): Repository {
+  if (record.archived) throw Error('Repository archived')
+  return { ...record, archived: true }
+}
+export function unarchiveRepository(record: Repository): Repository {
+  if (!record.archived) throw Error('Repository not archived')
+  return { ...record, archived: false }
+}
+export function transferRepository(
+  record: Repository,
+  nextOwner: string,
+  nextVisibility: Visibility,
+): Repository {
+  assertNotArchived(record)
+  if (record.owner === nextOwner) throw Error('Same owner')
+  return {
+    ...record,
+    owner: nextOwner,
+    visibility: nextVisibility,
+  }
+}
 export function edit(
   record: Repository,
   level: ReturnType<typeof permission>,
   description?: string,
 ) {
+  assertNotArchived(record)
   if (
     (level !== 'admin' && level !== 'write') ||
     typeof description !== 'string' ||
@@ -45,6 +72,7 @@ export function internalRead(
   internal: string | undefined,
   link: string | undefined,
   member: boolean,
+  allowInternal = true,
 ) {
-  return Boolean(internal && internal === link && member)
+  return Boolean(allowInternal && internal && internal === link && member)
 }

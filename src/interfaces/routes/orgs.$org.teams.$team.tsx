@@ -1,7 +1,7 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { OrganizationTeamDetail } from '../../modules/organization/presentation/organization-team-detail.components'
 import type { TeamView } from '../../modules/organization/presentation/organization-team-detail.components'
-import { callWorkspace } from '../web/workspace-api'
+import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useWorkspace } from './-workspace'
 
@@ -25,7 +25,10 @@ function TeamPage() {
         team={team}
         data={data}
         onMutate={async (action, target) => {
-          await callWorkspace({ op: 'team', org, team, action, target })
+          await postIdentity({
+            action: 'manage',
+            operation: { op: 'team', org, team, action, target },
+          })
           if (action === 'delete') {
             await router.navigate({ to: '/$owner', params: { owner: org } })
             return

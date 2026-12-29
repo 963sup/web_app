@@ -40,12 +40,16 @@ const ENTERPRISE_AUDIT_EVENTS: Readonly<Record<string, string>> = {
   drop: 'enterprise.team-member-removed',
   addOwner: 'enterprise.owner-added',
   removeOwner: 'enterprise.owner-removed',
+  policy: 'enterprise.policy-updated',
 }
 
 const REPOSITORY_AUDIT_EVENTS: Readonly<Record<string, string>> = {
   create: 'repository.create',
   edit: 'repository.edit',
   visibility: 'repository.visibility-changed',
+  archive: 'repository.archived',
+  unarchive: 'repository.unarchived',
+  transfer: 'repository.transferred',
   grant: 'repository.access-granted',
   revoke: 'repository.access-revoked',
   team: 'repository.team-granted',
@@ -63,6 +67,7 @@ const ORGANIZATION_AUDIT_EVENTS: Readonly<Record<string, string>> = {
   owner: 'organization.member-promoted',
   member: 'organization.member-demoted',
   remove: 'organization.member-removed',
+  basePermission: 'organization.base-permission-changed',
 }
 
 const ORGANIZATION_TEAM_AUDIT_EVENTS: Readonly<Record<string, string>> = {
@@ -151,13 +156,47 @@ async function withGovernanceStores<T>(
 export async function changeStatus(userId: string, status: 'active' | 'suspended') {
   const now = Date.now()
   await firebaseTransaction(async (db, tx) => {
-    await changeAccountStatus(
-      accountStore(db, tx),
-      sessionPort(sessions(db, tx)),
-      userId,
-      status,
-      now,
-    )
+    const accounts = accountStore(db, tx)
+    if (status === 'suspended') {
+      const eligible = (id: string) => isEligibleAccount(accounts, id)
+      const enterprises = groups(db, tx)
+      for (const entSlug of await enterprises.owned(userId)) {
+        const group = await enterprises.get(entSlug)
+        if (!group) continue
+        let otherActive = false
+        for (const owner of group.owners) {
+          if (owner !== userId && (await eligible(owner))) {
+            otherActive = true
+            break
+          }
+        }
+        if (!otherActive) throw Error('Last active owner')
+      }
+      const organizations = registry(db, tx)
+      const access = accessQuery(organizations)
+      for (const orgSlug of await access.organizations(userId)) {
+        if ((await access.role(orgSlug, userId)) !== 'owner') continue
+        let otherActive = false
+        let cursor = ''
+        for (;;) {
+          const page = await organizations.list('org', orgSlug, cursor)
+          for (const member of page) {
+            if (
+              member.userId !== userId &&
+              member.role === 'owner' &&
+              (await eligible(member.userId))
+            ) {
+              otherActive = true
+              break
+            }
+          }
+          if (otherActive || page.length < 25) break
+          cursor = orgSlug + '_' + page[24].userId
+        }
+        if (!otherActive) throw Error('Last active owner')
+      }
+    }
+    await changeAccountStatus(accounts, sessionPort(sessions(db, tx)), userId, status, now)
     recordAudit(
       auditSink(db, tx),
       { requestId: crypto.randomUUID(), principal: null },
@@ -320,13 +359,16 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
           const summary: Record<string, AuditSummaryValue> = {}
           const levelSeg = safeSummarySegment(input.level)
           if (levelSeg) summary.level = levelSeg
+          const targetOwnerSeg = safeSummarySegment(input.targetOwnerId)
+          if (rawAction === 'transfer' && targetOwnerSeg) summary.to = targetOwnerSeg
+          const sourceScope = repositoryAuditScope(input, actor)
           recordAudit(
             audit,
             request,
             {
               id: crypto.randomUUID(),
               channel: 'web',
-              scope: repositoryAuditScope(input, actor),
+              scope: sourceScope,
               action: auditAction,
               outcome: 'allowed',
               target: { kind: 'repository', id: repoName },
@@ -334,6 +376,28 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
             },
             now,
           )
+          if (rawAction === 'transfer' && input.targetKind === 'organization') {
+            const targetScope = scopeFromOrg(input.targetOwnerId)
+            if (
+              targetScope.kind === 'organization' &&
+              (sourceScope.kind !== 'organization' || sourceScope.id !== targetScope.id)
+            ) {
+              recordAudit(
+                audit,
+                request,
+                {
+                  id: crypto.randomUUID(),
+                  channel: 'web',
+                  scope: targetScope,
+                  action: auditAction,
+                  outcome: 'allowed',
+                  target: { kind: 'repository', id: repoName },
+                  summary: Object.keys(summary).length > 0 ? summary : undefined,
+                },
+                now,
+              )
+            }
+          }
         }
         return result
       }

@@ -4,26 +4,17 @@ export const draftContexts = []
 // Only activated business contexts belong here. See ARCHITECTURE.md.
 export const contexts = {
   operations: {
-    purpose: 'Own contribution assets, salary bands, attendance and operational documents',
+    purpose: 'Own contribution assets, salary bands and attendance',
     owns: [
       'wallet',
       'transaction',
       'salary-band',
       'attendance',
-      'document',
       'job-grade',
       'compensation',
       'settlement',
     ],
-    decides: [
-      'issuance',
-      'transfer',
-      'salary-band',
-      'attendance',
-      'document',
-      'compensation',
-      'settlement',
-    ],
+    decides: ['issuance', 'transfer', 'salary-band', 'attendance', 'compensation', 'settlement'],
     consumes: ['organization/access.ports'],
   },
   collaboration: {

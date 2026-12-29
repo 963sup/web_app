@@ -26,6 +26,9 @@ export type RepoDetailView = {
   permission: 'read' | 'write' | 'admin'
   visibility: 'internal' | 'private'
   affiliated: boolean
+  archived?: boolean
+  allowInternalRepositories?: boolean
+  allowOutsideCollaborators?: boolean
   grantChoices: { teams: Array<string>; enterpriseTeams: Array<string> }
   grants: Array<{ type: string; target: string; label: string; level: string }>
   canWrite: boolean
@@ -69,17 +72,26 @@ export function CollaborationRepositoryOverview({
 }) {
   const [createOpen, setCreateOpen] = useState(false)
   const [grantType, setGrantType] = useState('grant')
+  const [pendingArchive, setPendingArchive] = useState(false)
+  const [pendingTransfer, setPendingTransfer] = useState<{
+    targetKind: 'personal' | 'organization'
+    targetOwnerId: string
+  } | null>(null)
+  const [transferKind, setTransferKind] = useState<'personal' | 'organization'>('organization')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
+  const isArchived = Boolean(data.archived)
   const canManage = data.canWrite || data.canAdmin
 
   async function act(payload: Record<string, string | number | undefined>) {
     setBusy(true)
     setNote('')
+    setPendingArchive(false)
+    setPendingTransfer(null)
     try {
       await onMutate(payload)
     } catch {
-      setNote('操作失敗，請確認對象 @handle 或權限設定。')
+      setNote('操作失敗，請確認狀態、政策限制、對象 @handle 或權限設定。')
     } finally {
       setBusy(false)
     }
@@ -118,28 +130,43 @@ export function CollaborationRepositoryOverview({
         )}
 
         <section className="grid gap-3 border-b border-border pb-5">
+          {isArchived && (
+            <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-foreground">
+              此儲存庫已封存（唯讀）。解除封存後方可編輯簡介、異動授權或移轉擁有權。
+            </p>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
             <span>
               權限：{permissionLabels[data.permission] ?? data.permission} · 可見度：
               {data.visibility === 'internal' ? '企業內可見' : '私有'}
+              {isArchived ? ' · 已封存' : ''}
             </span>
-            {data.canAdmin && data.ownerKind === 'organization' && data.affiliated && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() =>
-                  void act({
-                    action: 'visibility',
-                    target: data.visibility === 'internal' ? 'private' : 'internal',
-                  })
-                }
-              >
-                切換為{data.visibility === 'internal' ? '私有' : '企業內可見'}
-              </Button>
-            )}
+            {data.canAdmin &&
+              !isArchived &&
+              data.ownerKind === 'organization' &&
+              data.affiliated &&
+              (data.allowInternalRepositories !== false || data.visibility === 'internal') && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() =>
+                    void act({
+                      action: 'visibility',
+                      target: data.visibility === 'internal' ? 'private' : 'internal',
+                    })
+                  }
+                >
+                  切換為{data.visibility === 'internal' ? '私有' : '企業內可見'}
+                </Button>
+              )}
           </div>
+          {data.ownerKind === 'organization' &&
+            data.affiliated &&
+            data.allowInternalRepositories === false && (
+              <p className="text-xs text-muted-foreground">企業政策目前停用企業內可見儲存庫。</p>
+            )}
           {data.canWrite && (
             <form
               className="flex gap-2"
@@ -161,9 +188,12 @@ export function CollaborationRepositoryOverview({
           )}
         </section>
 
-        {data.canAdmin && (
-          <section className="grid gap-3">
+        {data.canAdmin && !isArchived && (
+          <section className="grid gap-3 border-b border-border pb-5">
             <h2 className="text-sm font-semibold">協作權限授權</h2>
+            {data.ownerKind === 'organization' && data.allowOutsideCollaborators === false && (
+              <p className="text-xs text-muted-foreground">企業政策目前禁止授權外部協作者。</p>
+            )}
             {data.grants.length > 0 ? (
               <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 text-sm sm:mx-0 sm:rounded-xl sm:border">
                 {data.grants.map((g) => (
@@ -262,6 +292,126 @@ export function CollaborationRepositoryOverview({
                 授權
               </Button>
             </form>
+          </section>
+        )}
+
+        {data.canAdmin && (
+          <section className="grid gap-4">
+            <h2 className="text-sm font-semibold">生命週期與危險操作</h2>
+            {!isArchived && (
+              <div className="grid gap-2">
+                <p className="text-xs text-muted-foreground">
+                  移轉擁有權會保留議題、討論與追蹤通知，並清除不相容的舊團隊授權。
+                </p>
+                <form
+                  className="flex flex-wrap gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    const targetOwnerId = formValue(e.currentTarget, 'targetOwnerId')
+                    if (!targetOwnerId) return
+                    setPendingTransfer({ targetKind: transferKind, targetOwnerId })
+                  }}
+                >
+                  <NativeSelect
+                    value={transferKind}
+                    onChange={(event) =>
+                      setTransferKind(
+                        event.target.value === 'personal' ? 'personal' : 'organization',
+                      )
+                    }
+                  >
+                    <NativeSelectOption value="organization">組織</NativeSelectOption>
+                    <NativeSelectOption value="personal">個人</NativeSelectOption>
+                  </NativeSelect>
+                  <Input
+                    name="targetOwnerId"
+                    required
+                    placeholder={transferKind === 'organization' ? '目標組織代號' : '目標 @handle'}
+                    className="min-w-0 flex-1"
+                  />
+                  <Button type="submit" size="sm" variant="outline" disabled={busy}>
+                    移轉
+                  </Button>
+                </form>
+                {pendingTransfer && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span>
+                      確認移轉至 {pendingTransfer.targetKind === 'organization' ? '/' : '@'}
+                      {pendingTransfer.targetOwnerId}？
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      disabled={busy}
+                      onClick={() =>
+                        void act({
+                          action: 'transfer',
+                          targetKind: pendingTransfer.targetKind,
+                          targetOwnerId: pendingTransfer.targetOwnerId,
+                        })
+                      }
+                    >
+                      確認移轉
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => setPendingTransfer(null)}
+                    >
+                      取消
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+              <div className="grid gap-0.5">
+                <span className="text-sm font-medium">
+                  {isArchived ? '解除封存儲存庫' : '封存儲存庫'}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {isArchived
+                    ? '恢復寫入、授權與議題討論功能。'
+                    : '轉為唯讀狀態，封鎖新增與修改操作。'}
+                </span>
+              </div>
+              {pendingArchive ? (
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={isArchived ? 'default' : 'destructive'}
+                    disabled={busy}
+                    onClick={() => void act({ action: isArchived ? 'unarchive' : 'archive' })}
+                  >
+                    {isArchived ? '確認解除封存' : '確認封存'}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => setPendingArchive(false)}
+                  >
+                    取消
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setPendingArchive(true)}
+                >
+                  {isArchived ? '解除封存' : '封存'}
+                </Button>
+              )}
+            </div>
           </section>
         )}
       </div>
@@ -438,6 +588,12 @@ export function CollaborationRepositoryOverview({
             <Icon name={data.visibility === 'internal' ? 'globe' : 'lock'} className="size-3.5" />
             <span>{data.visibility === 'internal' ? '企業內可見' : '私有'}</span>
           </span>
+          {isArchived && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-medium text-amber-600 dark:text-amber-400">已封存</span>
+            </>
+          )}
           <span aria-hidden="true">·</span>
           <span>權限：{permissionLabels[data.permission] ?? data.permission}</span>
           <span aria-hidden="true">·</span>

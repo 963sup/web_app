@@ -9,6 +9,7 @@ export type AnyRepositoryAccess = (
   owner: string
   name: string
   permission: 'read' | 'write' | 'admin'
+  archived?: boolean
 }>
 
 export type RepositoryAssigneeEligibility = (

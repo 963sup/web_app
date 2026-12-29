@@ -11,10 +11,6 @@ import {
   clockOut,
   transferAttendance,
 } from '../../src/modules/operations/domain/operations-attendance.aggregates'
-import {
-  createDocument,
-  reviseDocument,
-} from '../../src/modules/operations/domain/operations-document.aggregates'
 
 describe('operations domain baseline', () => {
   it('validates contribution and salary ranges', () => {
@@ -57,13 +53,5 @@ describe('operations domain baseline', () => {
     expect(() => clockOut(a, 9)).toThrow()
     expect(() => clockOut(c, 40)).toThrow()
     expect(() => transferAttendance(a, 's1', 'r2', 20)).toThrow()
-  })
-  it('creates immutable document revisions and rejects stale versions', () => {
-    const d = createDocument('d', 'title', { kind: 'repository', id: 'r' }, 'first', 'u', 10)
-    const next = reviseDocument(d, 1, 'second', 'u', 20)
-    expect(d.currentRevision.content).toBe('first')
-    expect(next.currentRevision.version).toBe(2)
-    expect(() => reviseDocument(next, 1, 'stale', 'u', 30)).toThrow()
-    expect(() => reviseDocument({ ...next, archived: true }, 2, 'blocked', 'u', 30)).toThrow()
   })
 })

@@ -5,4 +5,5 @@ export type OrganizationAccess = {
   role: (org: string, user: string) => Promise<'owner' | 'member' | null>
   teams: (org: string, user: string) => Promise<Array<string>>
   team: (org: string, slug: string) => Promise<string | null>
+  basePermission?: (org: string) => Promise<'none' | 'read' | 'write'>
 }

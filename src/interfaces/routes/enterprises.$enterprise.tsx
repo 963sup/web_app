@@ -11,7 +11,14 @@ import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useWorkspace } from './-workspace'
 
-const validSections = new Set<EnterpriseSection>(['repos', 'orgs', 'teams', 'owners', 'audit'])
+const validSections = new Set<EnterpriseSection>([
+  'repos',
+  'orgs',
+  'teams',
+  'owners',
+  'policies',
+  'audit',
+])
 
 export const Route = createFileRoute('/enterprises/$enterprise')({
   validateSearch: (search: Record<string, unknown>): { section?: EnterpriseSection } => {
@@ -71,9 +78,9 @@ function EnterprisePage() {
           }
           onLoadAudit={() =>
             callWorkspace<Array<EnterpriseAuditEntry>>({
-              op: 'enterprise',
-              enterprise,
-              action: 'audit',
+              op: 'audit',
+              scopeKind: 'enterprise',
+              scopeId: enterprise,
             })
           }
         />

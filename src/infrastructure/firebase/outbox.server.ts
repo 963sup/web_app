@@ -55,6 +55,8 @@ export function outboxWriter(db: Database, tx: Transaction): OutboxWriter {
   }
 }
 
+const defaultLeaseMs = 30_000
+
 export function outboxStore(db: Database): OutboxStore {
   const events = db.collection('outboxEvents')
   return {
@@ -62,13 +64,22 @@ export function outboxStore(db: Database): OutboxStore {
       void events.doc(safeDocId(event.id)).create(event)
     },
     async claimDue(nowMs, limit) {
-      const snap = await events
-        .where('status', '==', 'pending')
-        .where('availableAtMs', '<=', nowMs)
-        .orderBy('availableAtMs', 'asc')
-        .limit(limit)
-        .get()
-      return snap.docs.map((doc) => restoreEvent(doc.id, doc.data()))
+      return db.runTransaction(async (tx) => {
+        const snap = await tx.get(
+          events
+            .where('status', '==', 'pending')
+            .where('availableAtMs', '<=', nowMs)
+            .orderBy('availableAtMs', 'asc')
+            .limit(limit),
+        )
+        const claimed: Array<OutboxEvent> = []
+        for (const doc of snap.docs) {
+          const event = restoreEvent(doc.id, doc.data())
+          tx.update(doc.ref, { availableAtMs: nowMs + defaultLeaseMs })
+          claimed.push(event)
+        }
+        return claimed
+      })
     },
     async markDelivered(id, deliveredAtMs) {
       await events.doc(safeDocId(id)).update({

@@ -10,6 +10,17 @@ import { internalRead, permission } from '../domain/collaboration-repository.agg
 import type { Catalog } from '../domain/collaboration-repository.repositories'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 
+type BasePermission = 'none' | 'read' | 'write'
+const defaultPolicy = {
+  allowInternalRepositories: true,
+  allowOutsideCollaborators: true,
+  maxBasePermission: 'write' as BasePermission,
+}
+const permRank: Readonly<Record<BasePermission, number>> = { none: 0, read: 1, write: 2 }
+function capPermission(base: BasePermission, max: BasePermission): BasePermission {
+  return permRank[base] <= permRank[max] ? base : max
+}
+
 export async function authority(
   access: OrganizationAccess,
   actor: string,
@@ -25,6 +36,12 @@ export async function authority(
     for (const team of await access.teams(scope, actor))
       subjects.add(encodeSubject({ kind: 'team', org: scope, team }))
   const affiliation = organization ? await enterprise.resolve(scope, actor) : null
+  const policy = affiliation?.policy ?? defaultPolicy
+  const rawBase: BasePermission =
+    organization && access.basePermission ? await access.basePermission(scope) : 'none'
+  const basePermission: BasePermission = affiliation
+    ? capPermission(rawBase, policy.maxBasePermission)
+    : rawBase
   if (affiliation?.member)
     for (const team of affiliation.teams)
       subjects.add(encodeSubject({ kind: 'enterprise', affiliation: affiliation.link, team }))
@@ -35,6 +52,8 @@ export async function authority(
     organization,
     link: affiliation?.link,
     insider: affiliation?.member ?? false,
+    basePermission,
+    policy,
   }
 }
 export async function view(
@@ -49,19 +68,23 @@ export async function view(
     record.visibility.kind === 'internal' ? record.visibility.affiliationId : undefined
   const paths = rights.admin ? [] : await repo.matching(owner, name, [...rights.subjects])
   const levels = paths.map((g) => g.level)
-  if (internalRead(internal, rights.link, rights.insider)) levels.push('read')
+  if (rights.member && rights.basePermission !== 'none') levels.push(rights.basePermission)
+  if (internalRead(internal, rights.link, rights.insider, rights.policy.allowInternalRepositories))
+    levels.push('read')
   const level = permission(rights.admin, levels)
   if (!level) throw Error('Denied')
   const direct = paths.some((g) => decodeSubject(g.subject).kind === 'user')
   const relationship = rights.admin
     ? 'owner'
-    : !paths.length
-      ? 'internal'
-      : !direct
+    : direct
+      ? rights.organization && !rights.member
+        ? 'outside'
+        : 'collaborator'
+      : paths.length > 0
         ? 'team'
-        : rights.organization && !rights.member
-          ? 'outside'
-          : 'collaborator'
+        : rights.member && rights.basePermission !== 'none'
+          ? 'member'
+          : 'internal'
   return {
     owner,
     name,
@@ -70,7 +93,12 @@ export async function view(
     permission: level,
     relationship,
     affiliated: Boolean(rights.link),
-    visibility: internalRead(internal, rights.link, true) ? 'internal' : 'private',
+    archived: Boolean(record.archived),
+    visibility: internalRead(internal, rights.link, true, rights.policy.allowInternalRepositories)
+      ? 'internal'
+      : 'private',
+    allowInternalRepositories: rights.policy.allowInternalRepositories,
+    allowOutsideCollaborators: rights.policy.allowOutsideCollaborators,
   } as const
 }
 export async function directory(
@@ -81,9 +109,12 @@ export async function directory(
   if (rights.admin)
     return (await repo.owned(owner)).map((r) => ({ owner, name: r.name, permission: 'admin' }))
   const levels = new Map<string, Array<'read' | 'write'>>()
-  if (rights.link && rights.insider)
+  if (rights.member && rights.basePermission !== 'none')
+    for (const record of await repo.owned(owner)) levels.set(record.name, [rights.basePermission])
+  if (rights.link && rights.insider && rights.policy.allowInternalRepositories)
     for (const record of await repo.internal(rights.link))
-      if (record.owner === owner) levels.set(record.name, ['read'])
+      if (record.owner === owner)
+        levels.set(record.name, [...(levels.get(record.name) ?? []), 'read'])
   for (const subject of rights.subjects) {
     for (const g of await repo.assigned(subject, owner)) {
       levels.set(g.name, [...(levels.get(g.name) ?? []), g.level])
@@ -107,6 +138,7 @@ export function anyRepositoryAccess(
       owner: result.owner,
       name: result.name,
       permission: result.permission,
+      archived: result.archived,
     }
   }
 }

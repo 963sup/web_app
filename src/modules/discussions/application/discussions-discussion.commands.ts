@@ -43,7 +43,8 @@ export async function discussion(
   const ownerId = input.ownerId ?? ''
   const ownerHandle = input.ownerHandle ?? ownerId
   const repo = await repoAccess(kind, ownerId, input.name ?? '')
-  const canModerate = repo.permission === 'write' || repo.permission === 'admin'
+  const archived = Boolean(repo.archived)
+  const canModerate = !archived && (repo.permission === 'write' || repo.permission === 'admin')
   const { action } = input
 
   if (action === 'list') {
@@ -52,6 +53,7 @@ export async function discussion(
     return {
       repositoryId: repo.repositoryId,
       canModerate,
+      archived,
       items: items.map((item) => ({
         id: item.id,
         number: item.number,
@@ -67,6 +69,7 @@ export async function discussion(
   }
 
   if (action === 'create') {
+    if (archived) throw Error('Repository archived')
     if (input.category === 'announcements' && !canModerate) throw Error('Denied')
     const num = await sequence.next('repo:' + repo.repositoryId + ':discussion')
     const created = startDiscussion(
@@ -110,11 +113,13 @@ export async function discussion(
       discussion: existing,
       comments,
       canModerate,
-      canEdit: canModerate || existing.author === actor,
-      canComment: !existing.locked || canModerate,
+      canEdit: !archived && (canModerate || existing.author === actor),
+      canComment: !archived && (!existing.locked || canModerate),
+      archived,
     }
   }
 
+  if (archived) throw Error('Repository archived')
   if (action === 'comment') {
     if (existing.locked && !canModerate) throw Error('Locked')
     const existingComments = await store.comments(existing.id)

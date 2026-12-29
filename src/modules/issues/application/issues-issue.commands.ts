@@ -84,7 +84,8 @@ export async function issue(
   const ownerHandle = input.ownerHandle ?? ownerId
   const repoName = input.name ?? ''
   const repo = await repoAccess(kind, ownerId, repoName)
-  const canWrite = repo.permission === 'write' || repo.permission === 'admin'
+  const archived = Boolean(repo.archived)
+  const canWrite = !archived && (repo.permission === 'write' || repo.permission === 'admin')
   const { action } = input
 
   if (action === 'list') {
@@ -97,6 +98,7 @@ export async function issue(
     return {
       repositoryId: repo.repositoryId,
       canWrite,
+      archived,
       items: items.map((item) => {
         const ms = item.milestoneNumber !== null ? milestoneMap.get(item.milestoneNumber) : null
         return {
@@ -118,6 +120,7 @@ export async function issue(
   }
 
   if (action === 'create') {
+    if (archived) throw Error('Repository archived')
     if (!canWrite) throw Error('Denied')
     const verifiedAssignees = input.assignees?.length
       ? await verifyAssignees(hooks?.assigneeEligible, kind, ownerId, repoName, input.assignees)
@@ -178,10 +181,12 @@ export async function issue(
       milestone: milestone ?? null,
       comments,
       canWrite,
-      canComment: true,
+      canComment: !archived,
+      archived,
     }
   }
 
+  if (archived) throw Error('Repository archived')
   if (action === 'comment') {
     const existingComments = await store.comments(existing.id)
     const created = createComment(crypto.randomUUID(), existing.id, actor, input.body, now)

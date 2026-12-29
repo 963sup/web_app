@@ -3,6 +3,7 @@ import { Button } from '@/interfaces/shadcn/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/interfaces/shadcn/card'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
 import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
+import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Separator } from '@/interfaces/shadcn/separator'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
@@ -14,7 +15,11 @@ import { CollaborationOwnerReposSection } from '../../modules/collaboration/pres
 import type { OwnerRepoItem } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import { OperationsWorkforce } from '../../modules/operations/presentation/operations-workforce.components'
 import type { WorkforceView } from '../../modules/operations/presentation/operations-workforce.components'
-import { OrganizationMembersPanel } from '../../modules/organization/presentation/organization-governance.components'
+import {
+  OrganizationAuditPanel,
+  OrganizationMembersPanel,
+} from '../../modules/organization/presentation/organization-governance.components'
+import type { OrganizationAuditEntry } from '../../modules/organization/presentation/organization-governance.components'
 import { OrganizationOwnerTeamsSection } from '../../modules/organization/presentation/organization-team-detail.components'
 import type { OwnerTeamItem } from '../../modules/organization/presentation/organization-team-detail.components'
 import { ProjectOwnerSection } from '../../modules/project/presentation/project-list.components'
@@ -53,6 +58,7 @@ type OwnerView =
       name: string
       role: string
       canAdmin: boolean
+      basePermission?: 'none' | 'read' | 'write'
       memberCount?: number
       repos: Array<OwnerRepoItem>
       teams: Array<OwnerTeamItem>
@@ -70,6 +76,7 @@ type OwnerSection =
   | 'salaryBand'
   | 'compensation'
   | 'settlement'
+  | 'audit'
 
 const sectionTitles: Record<OwnerSection, string> = {
   repos: '儲存庫',
@@ -82,6 +89,7 @@ const sectionTitles: Record<OwnerSection, string> = {
   salaryBand: '薪資帶',
   compensation: '薪酬',
   settlement: '結算',
+  audit: '稽核紀錄',
 }
 
 const validSections = new Set<OwnerSection>([
@@ -95,6 +103,7 @@ const validSections = new Set<OwnerSection>([
   'salaryBand',
   'compensation',
   'settlement',
+  'audit',
 ])
 
 const permissionLabels: Record<string, string> = {
@@ -197,6 +206,20 @@ function OwnerPage() {
     }
   }
 
+  async function runGovernance(operation: Record<string, string | number>) {
+    setBusy(true)
+    setNote('')
+    try {
+      await manageIdentity(operation)
+      reload()
+      invalidateWorkspace('home')
+    } catch {
+      setNote('操作失敗，請確認名稱格式及存取權限。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function toggleFollow(target: string, nextFollow: boolean) {
     setFollowBusy(target)
     setNote('')
@@ -247,6 +270,7 @@ function OwnerPage() {
                 { key: 'salaryBand', label: '薪資帶', icon: 'layers', tone: 'amber' },
                 { key: 'compensation', label: '薪酬', icon: 'wallet', tone: 'blue' },
                 { key: 'settlement', label: '結算', icon: 'receipt', tone: 'slate' },
+                { key: 'audit', label: '稽核紀錄', icon: 'receipt', tone: 'slate' },
               ] as const)
             : []),
         ]
@@ -454,7 +478,13 @@ function OwnerPage() {
               canCreate={canCreate}
               busy={busy}
               onCreate={(repo) =>
-                void run({ op: 'repoAction', owner: slug, action: 'create', repo })
+                void runGovernance({
+                  op: 'repository',
+                  kind: data.kind === 'organization' ? 'organization' : 'personal',
+                  ownerId: data.kind === 'organization' ? data.org : slug,
+                  name: repo,
+                  action: 'create',
+                })
               }
             />
           )}
@@ -479,21 +509,61 @@ function OwnerPage() {
               canAdmin={data.canAdmin}
               busy={busy}
               onCreate={({ team, parent }) =>
-                void run({ op: 'team', org: data.org, action: 'create', team, parent })
+                void runGovernance({
+                  op: 'team',
+                  org: data.org,
+                  action: 'create',
+                  team,
+                  ...(parent ? { parent } : {}),
+                })
               }
             />
           )}
 
           {data.kind === 'organization' && section === 'members' && (
-            <OrganizationMembersPanel
-              org={data.org}
-              canAdmin={data.canAdmin}
-              onMutated={() => {
-                reload()
-                invalidateWorkspace('home')
-              }}
-              post={manageIdentity}
-            />
+            <div className="grid min-w-0 gap-5">
+              {data.canAdmin && (
+                <section
+                  aria-label="儲存庫預設權限"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-4 py-3"
+                >
+                  <div className="grid gap-0.5">
+                    <h2 className="text-sm font-medium">成員預設儲存庫權限</h2>
+                    <p className="text-xs text-muted-foreground">
+                      套用於組織內所有有效成員；若隸屬企業，實際上限受企業政策約束。
+                    </p>
+                  </div>
+                  <NativeSelect
+                    aria-label="成員預設儲存庫權限"
+                    value={data.basePermission ?? 'none'}
+                    disabled={busy}
+                    onChange={(event) => {
+                      const next = event.target.value
+                      if (next === 'none' || next === 'read' || next === 'write') {
+                        void runGovernance({
+                          op: 'basePermission',
+                          org: data.org,
+                          target: next,
+                        })
+                      }
+                    }}
+                  >
+                    <NativeSelectOption value="none">無預設權限</NativeSelectOption>
+                    <NativeSelectOption value="read">讀取</NativeSelectOption>
+                    <NativeSelectOption value="write">寫入</NativeSelectOption>
+                  </NativeSelect>
+                </section>
+              )}
+              <OrganizationMembersPanel
+                org={data.org}
+                canAdmin={data.canAdmin}
+                onMutated={() => {
+                  reload()
+                  invalidateWorkspace('home')
+                }}
+                post={manageIdentity}
+              />
+            </div>
           )}
 
           {data.kind === 'organization' && isWorkforceSection(section) && (
@@ -506,6 +576,19 @@ function OwnerPage() {
               viewError={!!workforce.error}
               onReload={workforce.reload}
               post={postWorkforce}
+            />
+          )}
+          {data.kind === 'organization' && section === 'audit' && (
+            <OrganizationAuditPanel
+              org={data.org}
+              canAdmin={data.canAdmin}
+              onLoad={() =>
+                callWorkspace<Array<OrganizationAuditEntry>>({
+                  op: 'audit',
+                  scopeKind: 'organization',
+                  scopeId: data.org,
+                })
+              }
             />
           )}
         </div>

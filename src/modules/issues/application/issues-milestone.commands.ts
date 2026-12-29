@@ -30,7 +30,8 @@ export async function milestone(
 ) {
   const kind = input.kind === 'organization' ? 'organization' : 'personal'
   const repo = await repoAccess(kind, input.ownerId ?? '', input.name ?? '')
-  const canWrite = canMilestone(repo.permission)
+  const archived = Boolean(repo.archived)
+  const canWrite = !archived && canMilestone(repo.permission)
   const { action } = input
 
   if (action === 'list') {
@@ -64,6 +65,7 @@ export async function milestone(
     }
   }
 
+  if (archived) throw Error('Repository archived')
   if (!canWrite) throw Error('Denied')
 
   if (action === 'create') {

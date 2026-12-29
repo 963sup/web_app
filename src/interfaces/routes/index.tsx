@@ -22,7 +22,7 @@ import type { RepoLinkItem } from '../../modules/collaboration/presentation/coll
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
 import { loginProof, sendIdentity } from '../web/identity-login'
-import { callWorkspace } from '../web/workspace-api'
+import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 
 type OrgEntry = { org: string; role: string }
@@ -88,11 +88,11 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
 
-  async function mutate(op: Record<string, string>) {
+  async function mutate(operation: Record<string, string>) {
     setBusy(true)
     setNote('')
     try {
-      await callWorkspace(op)
+      await postIdentity({ action: 'manage', operation })
       reload()
     } catch {
       setNote('無法完成操作，請確認代號格式與權限。')
@@ -411,7 +411,13 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
           <CollaborationPersonalRepoForm
             busy={busy}
             onCreate={(repo) =>
-              void mutate({ op: 'repoAction', owner: selfSlug, action: 'create', repo })
+              void mutate({
+                op: 'repository',
+                kind: 'personal',
+                ownerId: account.userId,
+                name: repo,
+                action: 'create',
+              })
             }
           />
           {allRepos.length > 0 ? (

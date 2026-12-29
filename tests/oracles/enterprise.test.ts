@@ -1,12 +1,18 @@
 import { expect, test } from 'vitest'
 import {
+  DEFAULT_ENTERPRISE_POLICY,
   addEnterpriseOwner,
   approve,
+  capBasePermission,
   isEnterpriseOwner,
+  normalizeEnterprisePolicy,
+  planEnterpriseOwnersMigration,
   removeEnterpriseOwner,
   slug,
   validSeat,
 } from '../../src/modules/enterprise/domain/enterprise-enterprise.aggregates'
+import { enterprise } from '../../src/modules/enterprise/application/enterprise-enterprise.commands'
+import type { GroupStore } from '../../src/modules/enterprise/domain/enterprise-enterprise.repositories'
 import {
   canManageEnterprise,
   requireManagedEnterprise,
@@ -33,6 +39,7 @@ test('internal is scoped to a live affiliation, never a missing or recycled scop
   expect(internalRead('one', 'one', false)).toBe(false)
   expect(internalRead('one', 'two', true)).toBe(false)
   expect(internalRead(undefined, undefined, true)).toBe(false)
+  expect(internalRead('one', 'one', true, false)).toBe(false)
 })
 
 test('external resource management checks remain with Enterprise', async () => {
@@ -64,4 +71,83 @@ test('multi-owner enterprise rejects duplicates and prevents removing the last o
   expect(removeEnterpriseOwner(['alice', 'bob'], 'alice')).toEqual(['bob'])
   expect(() => removeEnterpriseOwner(['alice'], 'alice')).toThrow('Last owner')
   expect(() => removeEnterpriseOwner(['alice', 'bob'], 'carol')).toThrow('Last owner')
+})
+
+test('legacy enterprise owner migration is idempotent and provides rollback metadata', () => {
+  const legacyId = '11111111-1111-4111-8111-111111111111'
+  expect(planEnterpriseOwnersMigration({ slug: 'acme', owner: legacyId })).toEqual({
+    next: [legacyId],
+    rollbackOwner: legacyId,
+  })
+  expect(planEnterpriseOwnersMigration({ slug: 'acme', owners: [legacyId] })).toBeNull()
+  expect(() => planEnterpriseOwnersMigration({ slug: 'acme' })).toThrow()
+  expect(() => planEnterpriseOwnersMigration({ slug: 'acme', owner: ' ' })).toThrow()
+})
+
+test('enterprise policy normalization and base permission ceiling enforce strict defaults', () => {
+  expect(normalizeEnterprisePolicy(undefined)).toEqual(DEFAULT_ENTERPRISE_POLICY)
+  expect(
+    normalizeEnterprisePolicy({
+      allowInternalRepositories: false,
+      allowOutsideCollaborators: false,
+      maxBasePermission: 'invalid',
+    }),
+  ).toEqual({
+    allowInternalRepositories: false,
+    allowOutsideCollaborators: false,
+    maxBasePermission: 'write',
+  })
+  expect(capBasePermission('write', 'read')).toBe('read')
+  expect(capBasePermission('read', 'none')).toBe('none')
+  expect(capBasePermission('none', 'write')).toBe('none')
+  expect(capBasePermission('read', 'write')).toBe('read')
+})
+
+test('removing an enterprise owner is blocked when all remaining owners are suspended', async () => {
+  const alice = '11111111-1111-4111-8111-111111111111'
+  const bob = '22222222-2222-4222-8222-222222222222'
+  let updatedOwners: ReadonlyArray<string> | null = null
+  const repo: GroupStore = {
+    get: () =>
+      Promise.resolve({
+        slug: slug('acme'),
+        name: 'Acme',
+        owners: [alice, bob],
+        policy: DEFAULT_ENTERPRISE_POLICY,
+      }),
+    owned: () => Promise.resolve([]),
+    create: () => {},
+    updateOwners: (_slug, owners) => {
+      updatedOwners = owners
+    },
+    updatePolicy: () => {},
+    link: () => Promise.resolve(undefined),
+    links: () => Promise.resolve([]),
+    save: () => {},
+    detach: () => {},
+    team: () => Promise.resolve(false),
+    teams: () => Promise.resolve([]),
+    createTeam: () => {},
+    seats: () => Promise.resolve([]),
+    assign: () => {},
+    drop: () => {},
+  }
+  const access = {
+    scope: (id: string) => id,
+    organizations: () => Promise.resolve([]),
+    role: () => Promise.resolve(null),
+    membership: () => Promise.resolve(null),
+    team: () => Promise.resolve(null),
+    teams: () => Promise.resolve([]),
+  }
+  await expect(
+    enterprise(
+      repo,
+      access,
+      alice,
+      { enterprise: 'acme', action: 'removeOwner', target: alice },
+      (id) => Promise.resolve(id === alice),
+    ),
+  ).rejects.toThrow('Last owner')
+  expect(updatedOwners).toBeNull()
 })

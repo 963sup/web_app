@@ -94,36 +94,126 @@ export function enqueueCommittedActivity(
   return count
 }
 
-function parseIssueEvent(payload: string): IssueActivityEvent {
+const issueEventTypes = new Set<IssueActivityEvent['type']>([
+  'issues.created',
+  'issues.commented',
+  'issues.state-changed',
+  'issues.assigned',
+  'issues.relation-changed',
+])
+
+const discussionEventTypes = new Set<DiscussionActivityEvent['type']>([
+  'discussions.created',
+  'discussions.commented',
+  'discussions.answered',
+])
+
+function isStringArray(value: unknown): value is Array<string> {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+}
+
+function isIssueState(value: unknown): value is 'open' | 'closed' {
+  return value === 'open' || value === 'closed'
+}
+
+function isOwnerKind(value: unknown): value is 'personal' | 'organization' {
+  return value === 'personal' || value === 'organization'
+}
+
+function parseJsonRecord(payload: string, label: string): Record<string, unknown> {
   const parsed: unknown = JSON.parse(payload)
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('Invalid issue activity payload')
+    throw new Error('Invalid ' + label)
   }
-  const event = parsed as Partial<IssueActivityEvent>
+  return Object.fromEntries(Object.entries(parsed))
+}
+
+function parseIssueEvent(payload: string): IssueActivityEvent {
+  const row = parseJsonRecord(payload, 'issue activity payload')
+  const type = row.type
   if (
-    typeof event.eventId !== 'string' ||
-    typeof event.repositoryId !== 'string' ||
-    typeof event.type !== 'string'
+    typeof row.eventId !== 'string' ||
+    typeof type !== 'string' ||
+    !issueEventTypes.has(type as IssueActivityEvent['type']) ||
+    typeof row.repositoryId !== 'string' ||
+    !isOwnerKind(row.ownerKind) ||
+    typeof row.ownerId !== 'string' ||
+    typeof row.ownerHandle !== 'string' ||
+    typeof row.repoName !== 'string' ||
+    typeof row.issueNumber !== 'number' ||
+    typeof row.title !== 'string' ||
+    typeof row.actor !== 'string' ||
+    !isStringArray(row.assignees) ||
+    !isStringArray(row.mentionedAccountIds) ||
+    !isStringArray(row.participantIds) ||
+    typeof row.summary !== 'string' ||
+    typeof row.occurredAt !== 'number' ||
+    (row.previousState !== undefined && !isIssueState(row.previousState)) ||
+    (row.issueState !== undefined && !isIssueState(row.issueState)) ||
+    (row.issueCreatedAt !== undefined && typeof row.issueCreatedAt !== 'number')
   ) {
     throw new Error('Invalid issue activity payload')
   }
-  return parsed as IssueActivityEvent
+  return {
+    eventId: row.eventId,
+    type: type as IssueActivityEvent['type'],
+    repositoryId: row.repositoryId as IssueActivityEvent['repositoryId'],
+    ownerKind: row.ownerKind,
+    ownerId: row.ownerId,
+    ownerHandle: row.ownerHandle,
+    repoName: row.repoName,
+    issueNumber: row.issueNumber,
+    title: row.title,
+    actor: row.actor,
+    assignees: row.assignees,
+    mentionedAccountIds: row.mentionedAccountIds,
+    participantIds: row.participantIds,
+    summary: row.summary,
+    occurredAt: row.occurredAt,
+    ...(row.previousState !== undefined ? { previousState: row.previousState } : {}),
+    ...(row.issueState !== undefined ? { issueState: row.issueState } : {}),
+    ...(row.issueCreatedAt !== undefined ? { issueCreatedAt: row.issueCreatedAt } : {}),
+  }
 }
 
 function parseDiscussionEvent(payload: string): DiscussionActivityEvent {
-  const parsed: unknown = JSON.parse(payload)
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('Invalid discussion activity payload')
-  }
-  const event = parsed as Partial<DiscussionActivityEvent>
+  const row = parseJsonRecord(payload, 'discussion activity payload')
+  const type = row.type
   if (
-    typeof event.eventId !== 'string' ||
-    typeof event.repositoryId !== 'string' ||
-    typeof event.type !== 'string'
+    typeof row.eventId !== 'string' ||
+    typeof type !== 'string' ||
+    !discussionEventTypes.has(type as DiscussionActivityEvent['type']) ||
+    typeof row.repositoryId !== 'string' ||
+    !isOwnerKind(row.ownerKind) ||
+    typeof row.ownerId !== 'string' ||
+    typeof row.ownerHandle !== 'string' ||
+    typeof row.repoName !== 'string' ||
+    typeof row.discussionNumber !== 'number' ||
+    typeof row.title !== 'string' ||
+    typeof row.actor !== 'string' ||
+    !isStringArray(row.mentionedAccountIds) ||
+    !isStringArray(row.participantIds) ||
+    typeof row.summary !== 'string' ||
+    typeof row.occurredAt !== 'number'
   ) {
     throw new Error('Invalid discussion activity payload')
   }
-  return parsed as DiscussionActivityEvent
+  return {
+    eventId: row.eventId,
+    type: type as DiscussionActivityEvent['type'],
+    repositoryId: row.repositoryId as DiscussionActivityEvent['repositoryId'],
+    ownerKind: row.ownerKind,
+    ownerId: row.ownerId,
+    ownerHandle: row.ownerHandle,
+    repoName: row.repoName,
+    discussionNumber: row.discussionNumber,
+    title: row.title,
+    actor: row.actor,
+    mentionedAccountIds: row.mentionedAccountIds,
+    participantIds: row.participantIds,
+    summary: row.summary,
+    occurredAt: row.occurredAt,
+  }
 }
 
 async function runNotificationFanout(

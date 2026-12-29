@@ -1,5 +1,5 @@
 import { canonicalSlug, invariant, uuidV4 } from '../../../shared/primitives/values'
-import { slug, teamId } from '../domain/enterprise-enterprise.aggregates'
+import { normalizeEnterprisePolicy, slug, teamId } from '../domain/enterprise-enterprise.aggregates'
 
 type Row = Record<string, unknown>
 export function enterpriseRecord(id: string, r: Row) {
@@ -16,7 +16,7 @@ export function enterpriseRecord(id: string, r: Row) {
   )
   const owners = r.owners.map((owner) => uuidV4(owner))
   invariant(new Set(owners).size === owners.length)
-  return { slug: slug(id), name: r.name, owners }
+  return { slug: slug(id), name: r.name, owners, policy: normalizeEnterprisePolicy(r.policy) }
 }
 export function affiliation(id: string, r: Row) {
   invariant(

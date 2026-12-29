@@ -2,6 +2,12 @@ import { expect, test } from 'vitest'
 import { login } from '../../src/modules/organization/domain/organization-login.value-objects'
 import { transition } from '../../src/modules/organization/domain/organization-membership.aggregates'
 import { respond } from '../../src/modules/organization/domain/organization-invitation.aggregates'
+import {
+  create as createOrg,
+  setBasePermission,
+} from '../../src/modules/organization/domain/organization-organization.aggregates'
+import { govern } from '../../src/modules/organization/application/organization-govern.commands'
+import type { Registry } from '../../src/modules/organization/domain/organization-organization.repositories'
 
 test('canonical namespace and owner conservation', () => {
   expect(login('Team-1')).toBe('team-1')
@@ -21,4 +27,46 @@ test('only named recipient before expiry, terminal states cannot grant again', (
   expect(() => respond(invite, 'b', 99, 'accept')).toThrow()
   for (const status of ['declined', 'revoked'] as const)
     expect(() => respond({ ...invite, status }, 'a', 99, 'accept')).toThrow()
+})
+
+test('organization basePermission accepts only none, read, or write', () => {
+  const org = createOrg(login('acme'), 'Acme')
+  expect(org.basePermission).toBe('none')
+  expect(setBasePermission(org, 'read').basePermission).toBe('read')
+  expect(setBasePermission(org, 'write').basePermission).toBe('write')
+  expect(() => setBasePermission(org, 'admin')).toThrow('Invalid base permission')
+})
+
+test('organization blocks removing the sole active owner when co-owner is suspended', async () => {
+  const alice = '11111111-1111-4111-8111-111111111111'
+  const bob = '22222222-2222-4222-8222-222222222222'
+  const org = login('acme')
+  const record = { ...createOrg(org, 'Acme'), owners: 2 }
+  const members = [
+    { org, userId: alice, revision: 'r1', role: 'owner' as const },
+    { org, userId: bob, revision: 'r2', role: 'owner' as const },
+  ]
+  const repo: Registry = {
+    load: () => Promise.resolve(record),
+    save: () => {},
+    handleTaken: () => Promise.resolve(true),
+    claimHandle: () => {},
+    member: (_org, userId) => Promise.resolve(members.find((m) => m.userId === userId)),
+    join: () => {},
+    remove: () => {
+      throw Error('should not remove')
+    },
+    invitation: () => Promise.resolve(undefined),
+    invites: () => Promise.resolve([]),
+    send: () => {},
+    list: () => Promise.resolve(members),
+    teams: () => {
+      throw Error('should not touch teams')
+    },
+  }
+  await expect(
+    govern(repo, alice, { op: 'remove', org: 'acme', target: alice }, (id) =>
+      Promise.resolve(id === alice),
+    ),
+  ).rejects.toThrow('Last owner')
 })

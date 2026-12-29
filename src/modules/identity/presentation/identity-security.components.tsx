@@ -15,12 +15,14 @@ type SecurityRow = {
 export function AccountSecurityPanel({ userId, post }: { userId: string; post: SecurityPost }) {
   const [tab, setTab] = useState<'methods' | 'sessions'>('methods')
   const [rows, setRows] = useState<Array<SecurityRow>>([])
+  const [pendingConfirm, setPendingConfirm] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
 
   async function run(view: 'methods' | 'sessions', change?: Record<string, string>) {
     setBusy(true)
     setNote('')
+    setPendingConfirm(null)
     try {
       if (change) {
         const result = await post(change)
@@ -45,11 +47,6 @@ export function AccountSecurityPanel({ userId, post }: { userId: string; post: S
   }, [])
 
   function act(op: 'logoutAll' | 'end' | 'unlink', r?: SecurityRow) {
-    if (
-      (op === 'unlink' || op === 'logoutAll') &&
-      !window.confirm('確認執行這項操作？解除綁定會登出所有裝置。')
-    )
-      return
     void run(tab, { op, org: '', id: r?.id ?? '', target: '' })
   }
 
@@ -70,11 +67,36 @@ export function AccountSecurityPanel({ userId, post }: { userId: string; post: S
             </Button>
           ))}
         </nav>
-        {tab === 'sessions' && (
-          <Button type="button" size="sm" variant="destructive" onClick={() => act('logoutAll')}>
-            登出所有裝置
-          </Button>
-        )}
+        {tab === 'sessions' &&
+          (pendingConfirm === 'logoutAll' ? (
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                onClick={() => act('logoutAll')}
+              >
+                確認登出全部
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setPendingConfirm(null)}
+              >
+                取消
+              </Button>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              onClick={() => setPendingConfirm('logoutAll')}
+            >
+              登出所有裝置
+            </Button>
+          ))}
       </div>
 
       {tab === 'methods' && (
@@ -85,44 +107,68 @@ export function AccountSecurityPanel({ userId, post }: { userId: string; post: S
 
       {rows.length > 0 ? (
         <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-          {rows.map((r) => (
-            <div
-              key={r.id ?? r.provider + String(r.boundAt)}
-              className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
-            >
-              {tab === 'sessions' ? (
-                <>
-                  <span className="text-xs tabular-nums">
-                    {r.current ? '目前裝置' : '其他工作階段'} ·{' '}
-                    {new Date(r.issued).toLocaleString()}
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="destructive"
-                    onClick={() => act('end', r)}
-                  >
-                    登出此裝置
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <span className="text-xs tabular-nums">
-                    {r.provider} · {new Date(r.boundAt).toLocaleString()}
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="destructive"
-                    disabled={rows.length === 1}
-                    onClick={() => act('unlink', r)}
-                  >
-                    解除綁定
-                  </Button>
-                </>
-              )}
-            </div>
-          ))}
+          {rows.map((r) => {
+            const unlinkKey = 'unlink:' + (r.id ?? r.provider)
+            return (
+              <div
+                key={r.id ?? r.provider + String(r.boundAt)}
+                className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
+              >
+                {tab === 'sessions' ? (
+                  <>
+                    <span className="text-xs tabular-nums">
+                      {r.current ? '目前裝置' : '其他工作階段'} ·{' '}
+                      {new Date(r.issued).toLocaleString()}
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => act('end', r)}
+                    >
+                      登出此裝置
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-xs tabular-nums">
+                      {r.provider} · {new Date(r.boundAt).toLocaleString()}
+                    </span>
+                    {pendingConfirm === unlinkKey ? (
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => act('unlink', r)}
+                        >
+                          確認解除並登出
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setPendingConfirm(null)}
+                        >
+                          取消
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        disabled={rows.length === 1}
+                        onClick={() => setPendingConfirm(unlinkKey)}
+                      >
+                        解除綁定
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
+            )
+          })}
         </div>
       ) : (
         !busy && <p className="text-sm text-muted-foreground">目前沒有資料。</p>

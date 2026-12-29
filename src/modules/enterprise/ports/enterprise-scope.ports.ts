@@ -1,7 +1,14 @@
+import type { EnterprisePolicy } from '../domain/enterprise-enterprise.aggregates'
+
 export type EnterpriseScope = {
   resolve: (
     org: string,
     actor: string,
-  ) => Promise<{ link: string; member: boolean; teams: Array<string> } | null>
+  ) => Promise<{
+    link: string
+    member: boolean
+    teams: Array<string>
+    policy?: EnterprisePolicy
+  } | null>
   team: (org: string, name: string) => Promise<string | null>
 }

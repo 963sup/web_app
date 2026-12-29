@@ -35,6 +35,9 @@ export function catalog(db: Database, tx: Transaction): Catalog {
         visibility.kind === 'internal' ? { ...data, internal: visibility.affiliationId } : data,
       )
     },
+    delete(owner, name) {
+      tx.delete(records.doc(id(owner, name)))
+    },
     async matching(owner, name, subjects) {
       const snapshots = await tx.getAll(...subjects.map((subject) => grant(owner, name, subject)))
       return snapshots.filter((d) => d.exists).map((d) => requiredSnapshot(d, restoreGrant))

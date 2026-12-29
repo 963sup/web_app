@@ -26,6 +26,9 @@ export function accessQuery(repo: Registry): OrganizationAccess {
     async team(org, slug) {
       return (await repo.teams(org).find(teamSlug(slug)))?.team ?? null
     },
+    async basePermission(org) {
+      return (await repo.load(login(org)))?.basePermission ?? 'none'
+    },
     async teams(org, user) {
       const store = repo.teams(org)
       const names = new Set<string>()

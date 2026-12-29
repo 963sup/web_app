@@ -120,8 +120,10 @@ export async function salaryBandOperation(token: string, input: unknown) {
 
 // Authenticated operations use the existing organization authority and a single transaction.
 export async function workforceOperation(token: string, input: unknown) {
-  if (!input || typeof input !== 'object') throw Error('Invalid operation')
-  const row = input as Record<string, unknown>
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw Error('Invalid operation')
+  }
+  const row: Record<string, unknown> = Object.fromEntries(Object.entries(input))
   function str(name: string) {
     const value = row[name]
     if (typeof value !== 'string' || !value.trim() || value.length > 2000)

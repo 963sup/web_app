@@ -180,6 +180,11 @@ function narrowEnterpriseDetail(raw: unknown): {
   links: Array<{ org: string; active: boolean; id: string | null }>
   teams: Array<string>
   owners: Array<{ user: string; label: string }>
+  policy: {
+    allowInternalRepositories: boolean
+    allowOutsideCollaborators: boolean
+    maxBasePermission: 'none' | 'read' | 'write'
+  }
 } {
   if (
     !isRecord(raw) ||
@@ -210,7 +215,25 @@ function narrowEnterpriseDetail(raw: unknown): {
         return []
       })
     : []
-  return { name: raw.name, admin: raw.admin, links, teams: raw.teams, owners }
+  const rawPolicy = isRecord(raw.policy) ? raw.policy : {}
+  const maxBasePermission: 'none' | 'read' | 'write' =
+    rawPolicy.maxBasePermission === 'none' ||
+    rawPolicy.maxBasePermission === 'read' ||
+    rawPolicy.maxBasePermission === 'write'
+      ? rawPolicy.maxBasePermission
+      : 'write'
+  const policy = {
+    allowInternalRepositories:
+      typeof rawPolicy.allowInternalRepositories === 'boolean'
+        ? rawPolicy.allowInternalRepositories
+        : true,
+    allowOutsideCollaborators:
+      typeof rawPolicy.allowOutsideCollaborators === 'boolean'
+        ? rawPolicy.allowOutsideCollaborators
+        : true,
+    maxBasePermission,
+  }
+  return { name: raw.name, admin: raw.admin, links, teams: raw.teams, owners, policy }
 }
 
 type WorkspaceInput = {
@@ -264,6 +287,8 @@ type WorkspaceInput = {
   preferences?: NotificationPreferencePatch
   threadKind?: string
   threadNumber?: number | string
+  scopeKind?: unknown
+  scopeId?: unknown
 }
 
 export async function workspace(token: string, payload: unknown) {
@@ -475,6 +500,7 @@ export async function workspace(token: string, payload: unknown) {
           name: orgRecord.name,
           role,
           canAdmin: role === 'owner',
+          basePermission: orgRecord.basePermission ?? 'none',
           memberCount,
           repos: repos.map((r) => ({ name: r.name, permission: r.permission })),
           teams,
@@ -482,7 +508,7 @@ export async function workspace(token: string, payload: unknown) {
         }
       }
 
-      if (op === 'repo' || op === 'repoAction') {
+      if (op === 'repo') {
         const repoResult = await handleCollaborationWorkspace(
           {
             repositories,
@@ -500,7 +526,7 @@ export async function workspace(token: string, payload: unknown) {
           actor,
           { ...input, op },
         )
-        if (op === 'repo' && 'ownerId' in repoResult) {
+        if ('ownerId' in repoResult) {
           const { repositoryId, ownerId, ...publicRepo } = repoResult
           const canViewProjects =
             publicRepo.ownerKind === 'personal'
@@ -602,30 +628,45 @@ export async function workspace(token: string, payload: unknown) {
         return handleAchievementsWorkspace({ achievements, directory }, { ...input, op })
       }
 
-      if (op === 'enterprise') {
-        if (input.action === 'audit' && typeof input.enterprise === 'string') {
-          const enterpriseSlug = input.enterprise.trim().toLowerCase()
-          if (!(await canManageEnterprise(enterprises, actor, enterpriseSlug))) {
+      if (op === 'audit') {
+        const scopeKind = input.scopeKind
+        if (
+          (scopeKind !== 'enterprise' && scopeKind !== 'organization') ||
+          typeof input.scopeId !== 'string'
+        ) {
+          throw Error('Invalid audit scope')
+        }
+        const scopeId = input.scopeId.trim().toLowerCase()
+        if (!scopeId) throw Error('Invalid audit scope')
+        if (scopeKind === 'enterprise') {
+          if (!(await canManageEnterprise(enterprises, actor, scopeId))) {
             throw Error('Denied')
           }
-          const entries = await audit.list({
-            scopeKind: 'enterprise',
-            scopeId: enterpriseSlug,
-            limit: input.limit,
-          })
-          return Promise.all(
-            entries.map(async (entry) => ({
-              id: entry.id,
-              actorLabel: entry.actorId ? await directory.displayUser(entry.actorId) : 'system',
-              action: entry.action,
-              outcome: entry.outcome,
-              targetKind: entry.target.kind,
-              targetId: entry.target.id,
-              occurredAtMs: entry.occurredAtMs,
-              summary: entry.summary,
-            })),
-          )
+        } else {
+          if ((await access.role(scopeId, actor)) !== 'owner') {
+            throw Error('Denied')
+          }
         }
+        const entries = await audit.list({
+          scopeKind,
+          scopeId,
+          limit: input.limit,
+        })
+        return Promise.all(
+          entries.map(async (entry) => ({
+            id: entry.id,
+            actorLabel: entry.actorId ? await directory.displayUser(entry.actorId) : 'system',
+            action: entry.action,
+            outcome: entry.outcome,
+            targetKind: entry.target.kind,
+            targetId: entry.target.id,
+            occurredAtMs: entry.occurredAtMs,
+            summary: entry.summary,
+          })),
+        )
+      }
+
+      if (op === 'enterprise') {
         const enterpriseResult = await handleEnterpriseWorkspace(
           { enterprises, access, eligible, directory },
           actor,

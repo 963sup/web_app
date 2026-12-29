@@ -1,6 +1,6 @@
 import { invariant, timestamp, uuidV4 } from '../../../shared/primitives/values'
 import { login, teamSlug } from '../domain/organization-login.value-objects'
-import { create } from '../domain/organization-organization.aggregates'
+import { create, isBaseRepositoryPermission } from '../domain/organization-organization.aggregates'
 import type { Membership } from '../domain/organization-membership.aggregates'
 import type { Invitation } from '../domain/organization-invitation.aggregates'
 import type { Assignment } from '../domain/organization-team.aggregates'
@@ -13,9 +13,14 @@ export function organization(id: string, r: Row) {
       typeof r.name === 'string' &&
       typeof r.owners === 'number' &&
       Number.isSafeInteger(r.owners) &&
-      r.owners > 0,
+      r.owners > 0 &&
+      (r.basePermission === undefined || isBaseRepositoryPermission(r.basePermission)),
   )
-  return { ...create(login(id), r.name), owners: r.owners }
+  return {
+    ...create(login(id), r.name),
+    owners: r.owners,
+    basePermission: isBaseRepositoryPermission(r.basePermission) ? r.basePermission : 'none',
+  }
 }
 function scope(id: string, org: unknown, user: unknown) {
   invariant(
