@@ -212,7 +212,7 @@ export function OrganizationDirectory({
           <ItemGroup className="gap-0">
             {organizations.map((o, idx) => (
               <div key={o.org}>
-                {idx > 0 && <Separator className="ml-16" />}
+                {idx > 0 && <Separator inset />}
                 <Item
                   render={<Link to="/$owner" params={{ owner: o.org }} />}
                   className="min-h-14 rounded-none px-4"

@@ -44,6 +44,7 @@ export type Notification = Readonly<{
   actor: string
   sourceEventId: string
   readAt: number | null
+  saved?: boolean
   doneAt: number | null
   createdAt: number
   updatedAt: number
@@ -167,6 +168,7 @@ export function upsertNotificationFromActivity(
     notification: {
       ...fresh,
       id: existing.id,
+      saved: existing.saved ?? false,
       createdAt: existing.createdAt,
       updatedAt,
       readAt: null,
@@ -204,10 +206,15 @@ export function markNotificationDone(notification: Notification, now: number): N
     ...notification,
     readAt: notification.readAt ?? at,
     doneAt: at,
+    saved: false,
     updatedAt: Math.max(notification.updatedAt, at),
   }
 }
 
+export function setSaved(item: Notification, saved: boolean): Notification {
+  if (item.doneAt !== null) throw Error('Cannot save completed notification')
+  return { ...item, saved }
+}
 export function restoreNotification(key: string, row: Record<string, unknown>): Notification {
   const {
     id,
@@ -258,6 +265,7 @@ export function restoreNotification(key: string, row: Record<string, unknown>): 
   invariant(key === expectedKey)
   invariant(threadKey === notificationThreadKey(kind, repoId, num))
   const parsedReadAt = readAt === null ? null : timestamp(readAt)
+  invariant(row.saved === undefined || typeof row.saved === 'boolean')
   const parsedDoneAt = doneAt === null ? null : timestamp(doneAt)
   if (parsedDoneAt !== null) invariant(parsedReadAt !== null)
   return {
@@ -278,6 +286,7 @@ export function restoreNotification(key: string, row: Record<string, unknown>): 
     sourceEventId: cleanLabel(sourceEventId, 'source event ID', 160),
     readAt: parsedReadAt,
     doneAt: parsedDoneAt,
+    saved: row.saved === true,
     createdAt: timestamp(createdAt),
     updatedAt: timestamp(updatedAt),
   }

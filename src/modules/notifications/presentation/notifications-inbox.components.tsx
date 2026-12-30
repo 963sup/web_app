@@ -1,3 +1,4 @@
+import { Input } from '@/interfaces/shadcn/input'
 import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
 import { Button } from '@/interfaces/shadcn/button'
 import { Checkbox } from '@/interfaces/shadcn/checkbox'
@@ -18,12 +19,14 @@ type InboxItem = {
   title: string
   summary: string
   unread: boolean
+  saved: boolean
   done: boolean
   updatedAt: number
   deepLinkPath: string
 }
 
 export type InboxView = {
+  hasMore: boolean
   unreadCount: number
   items: Array<InboxItem>
 }
@@ -54,17 +57,20 @@ export type WatchersView = {
   }>
 }
 
+export type InboxFilter = 'unread' | 'all' | 'saved' | 'done'
 export function NotificationsInbox({
   inbox,
   prefs,
-  unreadOnly,
+  filter,
+  term,
   onFilterChange,
   onMutate,
 }: {
   inbox: InboxView
   prefs: PreferenceView | null
-  unreadOnly: boolean
-  onFilterChange: (unreadOnly: boolean) => void
+  filter: InboxFilter
+  term: string
+  onFilterChange: (filter: InboxFilter, term?: string) => void
   onMutate: (payload: Record<string, unknown>) => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
@@ -85,26 +91,56 @@ export function NotificationsInbox({
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1 rounded-lg bg-muted/60 p-1">
-          <Button
-            type="button"
-            size="sm"
-            variant={unreadOnly ? 'default' : 'ghost'}
-            className="tabular-nums"
-            onClick={() => onFilterChange(true)}
-          >
-            未讀 ({inbox.unreadCount})
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={!unreadOnly ? 'default' : 'ghost'}
-            onClick={() => onFilterChange(false)}
-          >
-            全部
-          </Button>
+        <div className="flex w-full gap-1 rounded-xl bg-muted p-1">
+          {(['unread', 'all', 'saved', 'done'] as const).map((v) => (
+            <Button
+              key={v}
+              type="button"
+              variant={filter === v ? 'default' : 'ghost'}
+              aria-pressed={filter === v}
+              className="min-h-10 min-w-0 flex-1 px-1 text-xs"
+              onClick={() => onFilterChange(v)}
+            >
+              {v === 'unread'
+                ? '未讀 ' + inbox.unreadCount
+                : v === 'all'
+                  ? '待處理'
+                  : v === 'saved'
+                    ? '稍後處理'
+                    : '已完成'}
+            </Button>
+          ))}
         </div>
-        {inbox.unreadCount > 0 && (
+        <form
+          role="search"
+          className="flex w-full items-center gap-2 rounded-xl border bg-muted/40 pl-3 pr-1"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const value = new FormData(e.currentTarget).get('term')
+            if (typeof value === 'string') onFilterChange(filter, value.trim())
+          }}
+        >
+          <Icon name="search" className="size-4" />
+          <Input
+            key={term}
+            name="term"
+            type="search"
+            aria-label="搜尋通知"
+            placeholder="搜尋通知或儲存庫"
+            defaultValue={term}
+            maxLength={80}
+            className="h-11 min-w-0 flex-1 bg-transparent"
+          />
+          <Button variant="ghost" type="submit">
+            搜尋
+          </Button>
+        </form>
+        {term && (
+          <Button variant="ghost" onClick={() => onFilterChange(filter, '')}>
+            清除搜尋
+          </Button>
+        )}
+        {!term && (filter === 'unread' || filter === 'all') && inbox.unreadCount > 0 && (
           <Button
             type="button"
             size="sm"
@@ -163,7 +199,7 @@ export function NotificationsInbox({
               key={item.id}
               className="flex min-h-15 flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
             >
-              <div className="grid min-w-0 flex-1 gap-0.5">
+              <div className="grid min-w-0 flex-1 basis-full gap-1 sm:basis-0">
                 <div className="flex items-center gap-2">
                   <span
                     aria-hidden="true"
@@ -194,32 +230,45 @@ export function NotificationsInbox({
                   </Link>
                 </div>
                 <span className="truncate pl-4 text-xs text-muted-foreground">
-                  {item.ownerHandle}/{item.repoName}#{item.threadNumber} · {item.reason} ·{' '}
-                  {item.summary}
+                  {formatUserLabel(item.ownerHandle)}/{item.repoName}#{item.threadNumber} ·{' '}
+                  {item.reason} · {item.summary}
                 </span>
               </div>
-              <div className="flex shrink-0 gap-1">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() =>
-                    void act({ action: item.unread ? 'markRead' : 'markUnread', id: item.id })
-                  }
-                >
-                  {item.unread ? '已讀' : '標為未讀'}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => void act({ action: 'markDone', id: item.id })}
-                >
-                  完成
-                </Button>
-              </div>
+              {!item.done && (
+                <div className="ml-auto flex flex-wrap justify-end gap-1 [&_button]:min-h-11">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() =>
+                      void act({ action: item.saved ? 'unsave' : 'save', id: item.id })
+                    }
+                  >
+                    {item.saved ? '取消稍後處理' : '稍後處理'}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() =>
+                      void act({ action: item.unread ? 'markRead' : 'markUnread', id: item.id })
+                    }
+                  >
+                    {item.unread ? '已讀' : '標為未讀'}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => void act({ action: 'markDone', id: item.id })}
+                  >
+                    完成
+                  </Button>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -277,7 +326,7 @@ export function NotificationWatchersList({ items }: { items: WatchersView['items
     >
       {items.map((item, idx) => (
         <div key={item.accountId}>
-          {idx > 0 && <Separator className="ml-16" />}
+          {idx > 0 && <Separator inset />}
           <Link
             to="/$owner"
             params={{ owner: item.handle }}

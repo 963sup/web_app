@@ -451,6 +451,34 @@ describe('Notifications oracle', () => {
       notification(store, access, otherUser, { action: 'markRead', id: notifId }, 2000),
     ).rejects.toThrow('Not found')
 
+    await expect(
+      notification(store, access, otherUser, { action: 'save', id: notifId }, 2000),
+    ).rejects.toThrow('Not found')
+    await expect(
+      notification(
+        store,
+        () => Promise.reject(Error('Denied')),
+        recipient,
+        { action: 'save', id: notifId },
+        2000,
+      ),
+    ).rejects.toThrow('Denied')
+    await notification(store, access, recipient, { action: 'save', id: notifId }, 2000)
+    await expect(
+      notification(store, access, recipient, { action: 'list', view: 'saved' }, 2000),
+    ).resolves.toMatchObject({ items: [{ id: notifId, saved: true }] })
+    await expect(
+      notification(
+        store,
+        access,
+        recipient,
+        { action: 'list', view: 'saved', page: 2, limit: 1 },
+        2000,
+      ),
+    ).resolves.toMatchObject({ items: [], hasMore: false })
+    await expect(
+      notification(store, access, recipient, { action: 'list', page: 0 }, 2000),
+    ).rejects.toThrow('Invalid page')
     // Mark read -> unread -> done -> unread (rejected!)
     await notification(store, access, recipient, { action: 'markRead', id: notifId }, 2001)
     await notification(store, access, recipient, { action: 'markUnread', id: notifId }, 2002)
@@ -460,6 +488,15 @@ describe('Notifications oracle', () => {
       notification(store, access, recipient, { action: 'markUnread', id: notifId }, 2004),
     ).rejects.toThrow('Cannot mark done notification as unread')
 
+    await expect(
+      notification(store, access, recipient, { action: 'list', view: 'saved' }, 2004),
+    ).resolves.toMatchObject({ items: [] })
+    await expect(
+      notification(store, access, recipient, { action: 'list', view: 'done' }, 2004),
+    ).resolves.toMatchObject({ items: [{ id: notifId, done: true }] })
+    await expect(
+      notification(store, access, recipient, { action: 'save', id: notifId }, 2004),
+    ).rejects.toThrow('Cannot save completed notification')
     // New activity on the same thread coalesces & reopens the done notification with same ID
     const reopened = await handleIssueActivity(
       store,

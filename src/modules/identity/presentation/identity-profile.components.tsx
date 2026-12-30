@@ -261,7 +261,7 @@ export function IdentityProfile({
             )}
             <Icon name="chevron-right" className="text-muted-foreground/70" />
           </Item>
-          <Separator className="ml-16" />
+          <Separator inset />
           <Item
             render={
               <Link to="/$owner" params={{ owner: selfSlug }} search={{ section: 'projects' }} />
@@ -280,7 +280,7 @@ export function IdentityProfile({
             )}
             <Icon name="chevron-right" className="text-muted-foreground/70" />
           </Item>
-          <Separator className="ml-16" />
+          <Separator inset />
           <Item render={<Link to="/organizations" />} className="min-h-14 rounded-none px-4">
             <IconTile name="building" tone="amber" />
             <ItemContent>
@@ -294,7 +294,7 @@ export function IdentityProfile({
             )}
             <Icon name="chevron-right" className="text-muted-foreground/70" />
           </Item>
-          <Separator className="ml-16" />
+          <Separator inset />
           <Item render={<Link to="/enterprises" />} className="min-h-14 rounded-none px-4">
             <IconTile name="globe" tone="blue" />
             <ItemContent>
@@ -306,7 +306,7 @@ export function IdentityProfile({
             )}
             <Icon name="chevron-right" className="text-muted-foreground/70" />
           </Item>
-          <Separator className="ml-16" />
+          <Separator inset />
           <Item render={<Link to="/profile/security" />} className="min-h-14 rounded-none px-4">
             <IconTile name="settings" tone="blue" />
             <ItemContent>
@@ -315,7 +315,7 @@ export function IdentityProfile({
             </ItemContent>
             <Icon name="chevron-right" className="text-muted-foreground/70" />
           </Item>
-          <Separator className="ml-16" />
+          <Separator inset />
           <Item render={<Link to="/notifications" />} className="min-h-14 rounded-none px-4">
             <IconTile name="bell" tone="violet" />
             <ItemContent>

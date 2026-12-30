@@ -217,7 +217,7 @@ export function EnterpriseDirectory({
           <ItemGroup className="gap-0">
             {enterprises.map((slug, idx) => (
               <div key={slug}>
-                {idx > 0 && <Separator className="ml-16" />}
+                {idx > 0 && <Separator inset />}
                 <Item
                   render={<Link to="/enterprises/$enterprise" params={{ enterprise: slug }} />}
                   className="min-h-14 rounded-none px-4"
@@ -458,7 +458,7 @@ export function EnterpriseDetail({
         >
           {menuRows.map((item, idx) => (
             <div key={item.key}>
-              {idx > 0 && <Separator className="ml-16" />}
+              {idx > 0 && <Separator inset />}
               <Button
                 variant="ghost"
                 nativeButton={false}
@@ -496,7 +496,7 @@ export function EnterpriseDetail({
               <ItemGroup className="gap-0">
                 {internalRepos.map((repo, idx) => (
                   <div key={repo.owner + '/' + repo.name}>
-                    {idx > 0 && <Separator className="ml-16" />}
+                    {idx > 0 && <Separator inset />}
                     <Item
                       render={
                         <Link to="/$owner/$repo" params={{ owner: repo.owner, repo: repo.name }} />

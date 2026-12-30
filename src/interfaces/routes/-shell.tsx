@@ -5,8 +5,8 @@ import type { ReactNode } from 'react'
 
 const destinations = [
   { to: '/', label: '首頁', icon: 'home' },
-  { to: '/notifications', label: '通知', icon: 'bell' },
-  { to: '/ai', label: 'AI 助手', icon: 'message-square' },
+  { to: '/notifications', label: '收件匣', icon: 'bell' },
+  { to: '/explore', label: '探索', icon: 'globe' },
   { to: '/profile', label: '我的', icon: 'user' },
 ] as const
 
@@ -25,13 +25,13 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
           render={
             <Link
               to={to}
-              activeOptions={{ exact: true }}
+              activeOptions={{ exact: true, includeSearch: false }}
               activeProps={{ 'aria-current': 'page' }}
             />
           }
           className={
             mobile
-              ? 'group h-13 w-full flex-col gap-0.5 rounded-xl text-[10px] font-medium text-muted-foreground hover:bg-transparent data-[status=active]:bg-transparent data-[status=active]:text-foreground'
+              ? 'group h-13 w-full flex-col gap-0.5 rounded-xl text-xs font-medium text-muted-foreground hover:bg-transparent data-[status=active]:bg-transparent data-[status=active]:text-foreground'
               : 'h-10 w-full justify-start gap-2.5 px-3 text-muted-foreground data-[status=active]:bg-accent data-[status=active]:text-accent-foreground'
           }
         >
@@ -98,6 +98,27 @@ export function AppShell({
   )
 }
 
+export function Tools({ topic }: { topic?: string }) {
+  return (
+    <div className="flex shrink-0 items-center">
+      <Link
+        to="/explore"
+        aria-label="全域搜尋"
+        className="grid size-11 place-items-center rounded-full hover:bg-muted"
+      >
+        <Icon name="search" className="size-5" />
+      </Link>
+      <Link
+        to="/ai"
+        search={{ topic }}
+        aria-label="AI 助手"
+        className="grid size-11 place-items-center rounded-full text-primary hover:bg-muted"
+      >
+        <Icon name="message-square" className="size-5" />
+      </Link>
+    </div>
+  )
+}
 type Crumb = { label: string; to?: string }
 
 export function PageLayout({
@@ -118,39 +139,53 @@ export function PageLayout({
       <header className="sticky top-0 z-30 border-b border-border bg-background/90 px-4 py-2.5 backdrop-blur-md sm:px-6">
         <nav
           aria-label="頁面路徑"
-          className="mx-auto flex min-h-7 max-w-5xl items-center gap-2 overflow-x-auto text-sm whitespace-nowrap"
+          className="mx-auto flex min-h-7 max-w-5xl items-center gap-2 text-sm whitespace-nowrap"
         >
-          <Link
-            to="/"
-            className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            首頁
-          </Link>
-          {crumbs.map((c, i) => {
-            const safeHref = c.to && c.to.startsWith('/') && !c.to.startsWith('//') ? c.to : null
-            return (
-              <span key={c.label + i} className="flex items-center gap-2">
-                <span aria-hidden="true" className="text-muted-foreground/60">
-                  /
+          <div className="flex flex-1 items-center gap-2 overflow-x-auto">
+            <Link
+              to="/"
+              className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              首頁
+            </Link>
+            {crumbs.map((c, i) => {
+              const safeHref = c.to && c.to.startsWith('/') && !c.to.startsWith('//') ? c.to : null
+              return (
+                <span key={c.label + i} className="flex items-center gap-2">
+                  <span aria-hidden="true" className="text-muted-foreground/60">
+                    /
+                  </span>
+                  {safeHref ? (
+                    <a
+                      href={safeHref}
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)
+                          return
+                        e.preventDefault()
+                        void router.navigate({ href: safeHref })
+                      }}
+                      className="text-muted-foreground transition-colors hover:text-foreground hover:underline"
+                    >
+                      {c.label}
+                    </a>
+                  ) : (
+                    <span className="font-medium text-foreground">{c.label}</span>
+                  )}
                 </span>
-                {safeHref ? (
-                  <a
-                    href={safeHref}
-                    onClick={(e) => {
-                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
-                      e.preventDefault()
-                      void router.navigate({ href: safeHref })
-                    }}
-                    className="text-muted-foreground transition-colors hover:text-foreground hover:underline"
-                  >
-                    {c.label}
-                  </a>
-                ) : (
-                  <span className="font-medium text-foreground">{c.label}</span>
-                )}
-              </span>
-            )
-          })}
+              )
+            })}
+          </div>
+          <Tools
+            topic={
+              router.state.location.pathname.includes('/issues')
+                ? '議題分析'
+                : router.state.location.pathname.includes('/discussions')
+                  ? '討論摘要'
+                  : router.state.location.pathname === '/notifications'
+                    ? '整理通知'
+                    : '工作規劃'
+            }
+          />
         </nav>
       </header>
       <div className="mx-auto grid max-w-5xl min-w-0 gap-4 px-4 py-4 sm:gap-5 sm:p-6">

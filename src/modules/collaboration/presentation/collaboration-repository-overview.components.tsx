@@ -617,7 +617,7 @@ export function CollaborationRepositoryOverview({
       >
         {menuRows.map((item, idx) => (
           <div key={item.key}>
-            {idx > 0 && <Separator className="ml-16" />}
+            {idx > 0 && <Separator inset />}
             <Button
               variant="ghost"
               nativeButton={false}
@@ -730,7 +730,7 @@ export function CollaborationRepoLinks({ repos }: { repos: ReadonlyArray<RepoLin
     <>
       {repos.map((r, idx) => (
         <div key={r.owner + '/' + r.name}>
-          {idx > 0 && <Separator className="ml-16" />}
+          {idx > 0 && <Separator inset />}
           <Item
             size="sm"
             className="min-h-14 rounded-none px-4"

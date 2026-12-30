@@ -19,7 +19,7 @@ import {
   CollaborationPersonalRepoForm,
   CollaborationRepoLinks,
 } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
-import type { RepoLinkItem } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
+
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
 import type {
@@ -34,17 +34,8 @@ import { loginProof, sendIdentity } from '../web/identity-login'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 
-type OrgEntry = { org: string; role: string }
-
-type HomeSummary = {
-  userId: string
-  handle: string | null
-  organizations: Array<OrgEntry>
-  personalRepos: Array<RepoLinkItem>
-  sharedRepos: Array<RepoLinkItem>
-  personalProjects: Array<{ number: number; title: string; closed: boolean }>
-  enterprises: Array<string>
-}
+import type { HomeSummary } from './-workspace'
+import { Tools } from './-shell'
 
 type DomainKey = 'issues' | 'discussions' | 'projects' | 'repository'
 
@@ -352,7 +343,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
 
   return (
     <div className="grid min-w-0 gap-5">
-      <header className="flex min-h-11 items-center justify-between gap-2">
+      <header className="sticky top-0 z-30 flex bg-background/95 backdrop-blur min-h-11 items-center justify-between gap-2">
         {section ? (
           <div className="flex items-center gap-1.5">
             <Button
@@ -374,6 +365,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
         )}
 
         <div className="flex items-center gap-0.5">
+          {!section && <Tools topic="我的工作" />}
           <Button
             type="button"
             variant="ghost"
@@ -497,7 +489,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
             <div className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
               {workItems.map((item, idx) => (
                 <div key={item.key}>
-                  {idx > 0 && <Separator className="ml-16" />}
+                  {idx > 0 && <Separator inset />}
                   <Button
                     variant="ghost"
                     nativeButton={false}
@@ -509,7 +501,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
                         <Link to="/" search={{ section: item.key as DomainKey }} />
                       )
                     }
-                    className="h-14 w-full justify-between rounded-none px-4 font-normal hover:bg-muted/50"
+                    className="h-12 w-full justify-between rounded-none px-4 font-normal hover:bg-muted/50"
                   >
                     <span className="flex items-center gap-3.5 text-sm font-medium">
                       <IconTile name={item.icon} tone={item.tone} />
@@ -523,6 +515,33 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
                 </div>
               ))}
             </div>
+            {data && data.unreadNotifications > 0 && (
+              <Link
+                to="/notifications"
+                className="mt-2 flex min-h-11 items-center gap-2 rounded-lg bg-primary/10 px-3 text-sm font-medium"
+              >
+                <Icon name="bell" className="size-4" />
+                {data.unreadNotifications} 則未讀通知
+              </Link>
+            )}
+            <div className="mt-3 grid grid-cols-2 gap-2 text-sm font-medium">
+              <Link
+                className="flex min-h-12 items-center gap-2 rounded-xl border px-3 hover:bg-muted"
+                to="/"
+                search={{ section: 'issues', scope: 'assigned', state: 'open' }}
+              >
+                <Icon name="circle-dot" className="size-4 text-emerald-600" />
+                指派給我
+              </Link>
+              <Link
+                className="flex min-h-12 items-center gap-2 rounded-xl border px-3 hover:bg-muted"
+                to="/notifications"
+                search={{ filter: 'saved' }}
+              >
+                <Icon name="clock" className="size-4 text-amber-600" />
+                稍後處理
+              </Link>
+            </div>
           </section>
 
           {hasQuickLinks && (
@@ -532,7 +551,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
                 <ItemGroup className="gap-0">
                   {organizations.map((o, idx) => (
                     <div key={o.org}>
-                      {idx > 0 && <Separator className="ml-16" />}
+                      {idx > 0 && <Separator inset />}
                       <Item
                         size="sm"
                         className="min-h-14 rounded-none px-4"
@@ -549,9 +568,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
                       </Item>
                     </div>
                   ))}
-                  {organizations.length > 0 && allRepos.length > 0 && (
-                    <Separator className="ml-16" />
-                  )}
+                  {organizations.length > 0 && allRepos.length > 0 && <Separator inset />}
                   {allRepos.length > 0 && <CollaborationRepoLinks repos={allRepos} />}
                 </ItemGroup>
               </div>
@@ -595,7 +612,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
               <ItemGroup className="gap-0">
                 {personalProjects.map((p, idx) => (
                   <div key={p.number}>
-                    {idx > 0 && <Separator className="ml-16" />}
+                    {idx > 0 && <Separator inset />}
                     <Item
                       size="sm"
                       className="min-h-14 rounded-none px-4"

@@ -13,6 +13,7 @@ import { SocialStatsRow } from '../../modules/social/presentation/social-follow.
 import { socialSummaryQueryOptions } from '../../modules/social/presentation/social-follow.query-options'
 import { loginProof, sendIdentity } from '../web/identity-login'
 import { callWorkspace } from '../web/workspace-api'
+import { Tools } from './-shell'
 import { useWorkspace } from './-workspace'
 
 type ProfileHomeSummary = {
@@ -27,6 +28,10 @@ export const Route = createFileRoute('/profile/')({ component: Profile })
 function Profile() {
   return (
     <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-5 sm:px-6 sm:py-6">
+      <div className="flex items-center justify-between">
+        <span className="text-xl font-semibold">我的</span>
+        <Tools topic="個人設定" />
+      </div>
       <Login
         loginProof={loginProof}
         send={sendIdentity}

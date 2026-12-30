@@ -53,3 +53,16 @@ export function useInvalidateWorkspace() {
     [queryClient],
   )
 }
+
+type OrgEntry = { org: string; role: string }
+
+export type HomeSummary = {
+  unreadNotifications: number
+  userId: string
+  handle: string | null
+  organizations: Array<OrgEntry>
+  personalRepos: Array<{ owner: string; name: string; permission: string }>
+  sharedRepos: Array<{ owner: string; name: string; permission: string }>
+  personalProjects: Array<{ number: number; title: string; closed: boolean }>
+  enterprises: Array<string>
+}

@@ -5,6 +5,7 @@ import {
   markNotificationDone,
   markNotificationRead,
   markNotificationUnread,
+  setSaved,
 } from '../domain/notifications-notification.aggregates'
 import type { Notification } from '../domain/notifications-notification.aggregates'
 import {
@@ -27,6 +28,9 @@ export type NotificationInput = {
   recipientId?: string
   repositoryId?: string
   unreadOnly?: boolean
+  page?: number
+  view?: string
+  term?: string
   includeDone?: boolean
   limit?: number
   preferences?: NotificationPreferencePatch
@@ -94,23 +98,38 @@ export async function notification(
 
   if (action === 'list') {
     const limit = parseLimit(input.limit)
+    const page = input.page ?? 1
+    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(page * limit))
+      throw Error('Invalid page')
     const all = await store.listForRecipient(actorId)
     const accessible = await filterAccessibleNotifications(all, repoAccess)
     const unreadCount = accessible.filter(
       (item) => item.doneAt === null && item.readAt === null,
     ).length
+    const term = input.term?.trim().toLowerCase()
+    if (term && term.length > 80) throw Error('Invalid search')
     const filtered = accessible
       .filter((item) => {
+        if (
+          term &&
+          ![item.title, item.summary, item.reason, item.ownerHandle + '/' + item.repoName].some(
+            (value) => value.toLowerCase().includes(term),
+          )
+        )
+          return false
+        if (input.view === 'done') return item.doneAt !== null
+        if (input.view === 'saved' && (!item.saved || item.doneAt !== null)) return false
         if (!input.includeDone && item.doneAt !== null) return false
         if (input.unreadOnly && item.readAt !== null) return false
         return true
       })
-      .sort((a, b) => b.updatedAt - a.updatedAt)
-      .slice(0, limit)
+      .sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id))
     return {
       unreadCount,
-      items: filtered.map((item) => ({
+      hasMore: filtered.length > page * limit,
+      items: filtered.slice((page - 1) * limit, page * limit).map((item) => ({
         id: item.id,
+        saved: item.saved ?? false,
         reason: item.reason,
         threadKey: item.threadKey,
         threadKind: item.threadKind,
@@ -152,11 +171,24 @@ export async function notification(
     return { updated }
   }
 
-  if (action === 'markRead' || action === 'markUnread' || action === 'markDone') {
+  if (
+    action === 'save' ||
+    action === 'unsave' ||
+    action === 'markRead' ||
+    action === 'markUnread' ||
+    action === 'markDone'
+  ) {
     if (!input.id) throw Error('Invalid notification ID')
     const existing = await store.byId(actorId, uuidV4(input.id))
     if (!existing) throw Error('Not found')
     if (!canNotification(actorId, existing.recipientId)) throw Error('Denied')
+    if (action === 'save' || action === 'unsave') {
+      if (!(await filterAccessibleNotifications([existing], repoAccess)).length)
+        throw Error('Denied')
+      const updated = setSaved(existing, action === 'save')
+      store.saveNotification(updated)
+      return { id: updated.id, saved: updated.saved }
+    }
     const next =
       action === 'markRead'
         ? markNotificationRead(existing, now)

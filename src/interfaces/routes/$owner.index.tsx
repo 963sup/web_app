@@ -427,7 +427,7 @@ function OwnerPage() {
               >
                 {menuRows.map((item, idx) => (
                   <div key={item.key}>
-                    {idx > 0 && <Separator className="ml-16" />}
+                    {idx > 0 && <Separator inset />}
                     <Button
                       variant="ghost"
                       nativeButton={false}

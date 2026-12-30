@@ -288,6 +288,9 @@ type WorkspaceInput = {
   durationDays?: number | string
   repositoryId?: string
   unreadOnly?: boolean
+  page?: number
+  view?: string
+  term?: string
   includeDone?: boolean
   limit?: number
   preferences?: NotificationPreferencePatch

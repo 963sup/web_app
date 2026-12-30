@@ -89,7 +89,7 @@ export function SocialFollowList({
     >
       {items.map((item, idx) => (
         <div key={item.accountId}>
-          {idx > 0 && <Separator className="ml-16" />}
+          {idx > 0 && <Separator inset />}
           <div className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5">
             <Link
               to="/$owner"

@@ -4,7 +4,11 @@ import { Suspense, lazy, useState } from 'react'
 import { Button } from '../shadcn/button'
 import { Textarea } from '../shadcn/textarea'
 
-export const Route = createFileRoute('/ai')({ component: Assistant })
+export const Route = createFileRoute('/ai')({
+  validateSearch: (s: Record<string, unknown>): { topic?: string } =>
+    typeof s.topic === 'string' && s.topic.trim() ? { topic: s.topic.trim().slice(0, 80) } : {},
+  component: Assistant,
+})
 const Panel =
   import.meta.env.DEV && import.meta.env.VITE_AI_DEVTOOLS === 'true'
     ? lazy(async () => {
@@ -15,7 +19,8 @@ const Panel =
     : null
 const connection = fetchServerSentEvents('/api/ai')
 function Assistant() {
-  const [text, setText] = useState('')
+  const { topic } = Route.useSearch()
+  const [text, setText] = useState(topic ? '請協助整理「' + topic + '」的下一步：' : '')
   const { sendMessage, messages, isLoading, error } = useChat({ connection, threadId: 'assistant' })
   return (
     <main className="mx-auto grid max-w-2xl gap-5 p-6">
