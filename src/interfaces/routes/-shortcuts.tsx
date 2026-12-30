@@ -10,6 +10,8 @@ type Library = {
   pins: Array<Place>
   recent: Array<Place>
   toggle: (place: Place) => void
+  synchronize: () => Promise<void>
+  state: string
   clear: () => void
 }
 const Context = createContext<Library | null>(null)
@@ -75,18 +77,54 @@ function read(key: string): Array<Place> {
     return []
   }
 }
-export function Shortcuts({ user, children }: { user: string; children: ReactNode }) {
+export function Shortcuts({
+  user,
+  children,
+  sync,
+}: {
+  user: string
+  children: ReactNode
+  sync: (pins: Array<string>, removed: Array<string>) => Promise<{ pins: Array<string> }>
+}) {
   const key = 'workspace:pins:' + user
   const { pathname, searchStr } = useLocation()
   const current = place(pathname, searchStr)
   const [pins, setPins] = useState(() => read(key))
   const [recent, setRecent] = useState<Array<Place>>([])
+  const [state, setState] = useState('')
+  async function synchronize() {
+    setState('同步中…')
+    try {
+      const local = pins.map((p) => p.href)
+      const previous = read(key + ':last').map((x) => x.href)
+      const removed = previous.filter((x) => !local.includes(x))
+      const result = await sync(
+        local.filter((x) => !previous.includes(x)),
+        removed,
+      )
+      const merged = result.pins.map((v) => {
+        const url = new URL(v, location.origin)
+        const entry = place(url.pathname, url.search)
+        if (url.origin !== location.origin || !entry) throw Error('Invalid shortcut')
+        return entry
+      })
+      const raw = JSON.stringify(merged.map((x) => x.href))
+      localStorage.setItem(key, raw)
+      localStorage.setItem(key + ':last', raw)
+      setPins(merged)
+      setState('收藏已同步')
+    } catch {
+      setState('同步失敗，請檢查連線及收藏總數（最多 20 筆）。')
+    }
+  }
   const [warning, warn] = useState(false)
   useEffect(() => {
     const next = place(pathname, searchStr)
     if (next) setRecent((prev) => [next, ...prev.filter((x) => x.href !== next.href)].slice(0, 8))
   }, [pathname, searchStr])
   function toggle(entry: Place) {
+    if (state === '同步中…') return
+    setState('')
     const next = pins.some((x) => x.href === entry.href)
       ? pins.filter((x) => x.href !== entry.href)
       : [entry, ...pins].slice(0, 20)
@@ -99,7 +137,9 @@ export function Shortcuts({ user, children }: { user: string; children: ReactNod
     }
   }
   return (
-    <Context.Provider value={{ pins, recent, current, toggle, clear: () => setRecent([]) }}>
+    <Context.Provider
+      value={{ pins, recent, current, toggle, synchronize, state, clear: () => setRecent([]) }}
+    >
       {warning && <p role="status">無法寫入此裝置，收藏僅保留至本次使用結束。</p>}
       {children}
     </Context.Provider>
@@ -134,6 +174,21 @@ export function QuickAccess() {
   const { pins, recent, toggle, clear } = library
   return (
     <>
+      <details className="min-w-0 text-sm">
+        <summary className="cursor-pointer py-3 font-medium">跨裝置同步收藏</summary>
+        <p className="text-muted-foreground">
+          手動合併此帳號的收藏與搜尋條件，並同步上次合併後移除的項目。最近瀏覽不會上傳。
+        </p>
+        <Button
+          className="my-2"
+          variant="outline"
+          disabled={library.state === '同步中…'}
+          onClick={() => void library.synchronize()}
+        >
+          立即同步
+        </Button>
+        <p role="status">{library.state}</p>
+      </details>
       {[pins, recent].map(
         (entries, i) =>
           entries.length > 0 && (

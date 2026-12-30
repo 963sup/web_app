@@ -15,13 +15,10 @@ import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 export const Route = createFileRoute('/notifications')({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { filter?: InboxFilter; term?: string; page?: number } => ({
-    page:
-      typeof s.page === 'number' &&
-      Number.isSafeInteger(s.page) &&
-      s.page > 1 &&
-      s.page <= Number.MAX_SAFE_INTEGER / 100
-        ? s.page
+  ): { filter?: InboxFilter; term?: string; cursor?: string } => ({
+    cursor:
+      typeof s.cursor === 'string' && /^\d{1,16}:[a-f0-9-]{36}$/.test(s.cursor)
+        ? s.cursor
         : undefined,
     filter:
       s.filter === 'all' || s.filter === 'saved' || s.filter === 'done' ? s.filter : undefined,
@@ -32,18 +29,18 @@ export const Route = createFileRoute('/notifications')({
 function NotificationsPage() {
   const session = useQuery(identitySessionQueryOptions(() => sendIdentity('current')))
   const user = session.data?.userId
-  const { page = 1, filter = 'unread', term = '' } = Route.useSearch()
+  const { cursor, filter = 'unread', term = '' } = Route.useSearch()
   const navigate = useNavigate({ from: '/notifications' })
   const client = useQueryClient()
   const invalidate = useInvalidateWorkspace()
   const inbox = useWorkspace<InboxView>(
-    'inbox:' + user + ':' + page + ':' + filter + ':' + encodeURIComponent(term),
+    'inbox:' + user + ':' + (cursor ?? '') + ':' + filter + ':' + encodeURIComponent(term),
     () =>
       callWorkspace({
         op: 'notification',
         action: 'list',
         view: filter,
-        page,
+        cursor,
         term,
         unreadOnly: filter === 'unread',
       }),
@@ -67,7 +64,7 @@ function NotificationsPage() {
     <PageLayout crumbs={[{ label: '收件匣' }]} loading={inbox.loading} error={inbox.error}>
       {inbox.data && (
         <NotificationsInbox
-          key={JSON.stringify([user, filter, term, page])}
+          key={JSON.stringify([user, filter, term, cursor])}
           inbox={inbox.data}
           prefs={prefs.data}
           filter={filter}
@@ -85,16 +82,19 @@ function NotificationsPage() {
           }}
         />
       )}
-      {inbox.data && (page > 1 || inbox.data.hasMore) && (
+      {inbox.data && (cursor || inbox.data.nextCursor) && (
         <nav aria-label="收件匣分頁" className="flex items-center justify-between text-sm">
-          {page > 1 && (
-            <Link className="p-3" to="/notifications" search={{ filter, term, page: page - 1 }}>
-              上一頁
+          {cursor && (
+            <Link className="p-3" to="/notifications" search={{ filter, term }}>
+              返回第一頁
             </Link>
           )}
-          <span>第 {page} 頁</span>
-          {inbox.data.hasMore && (
-            <Link className="p-3" to="/notifications" search={{ filter, term, page: page + 1 }}>
+          {inbox.data.nextCursor && (
+            <Link
+              className="p-3"
+              to="/notifications"
+              search={{ filter, term, cursor: inbox.data.nextCursor }}
+            >
               下一頁
             </Link>
           )}

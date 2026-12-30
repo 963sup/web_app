@@ -4,6 +4,7 @@ import { Shortcuts } from './-shortcuts'
 import { useEffect, useState } from 'react'
 import { identitySessionQueryOptions } from '../../modules/identity/presentation/identity-session.query-options'
 import { sendIdentity } from '../web/identity-login'
+import { callWorkspace } from '../web/workspace-api'
 import { AppShell } from './-shell'
 import { createWorkspaceQueryClient } from './-workspace'
 import '../styles/globals.css'
@@ -43,7 +44,13 @@ function SessionShell() {
   return (
     <AppShell authenticated={Boolean(session.data?.userId)}>
       {session.data?.userId ? (
-        <Shortcuts key={session.data.userId} user={session.data.userId}>
+        <Shortcuts
+          sync={(pins, removed) =>
+            callWorkspace<{ pins: Array<string> }>({ op: 'syncPins', pins, removed })
+          }
+          key={session.data.userId}
+          user={session.data.userId}
+        >
           <Outlet />
         </Shortcuts>
       ) : (

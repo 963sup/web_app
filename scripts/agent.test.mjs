@@ -33,3 +33,10 @@ await test('shared code uses static and unit gates, config selects all gates', (
   )
   assert.match(agent('plan', 'package.json').stdout, /Gates: check firebase:exec test:e2e/)
 })
+await test('focus resolves declarations and selects the matching contract', () => {
+  const result = agent('focus', 'notification')
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /Native AST declarations: .*notifications-notification.commands.ts/)
+  assert.match(result.stdout, /Focused suites: .*notifications.test.ts/)
+  assert.match(result.stdout, /Intent brief: @tanstack\/oracles#oracles-explore/)
+})

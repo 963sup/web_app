@@ -1,1 +1,17 @@
-{"title":"開發環境已就緒"}
+{
+  "title": "開發環境已就緒",
+  "ai_inbox": "通知摘要",
+  "ai_issues": "議題整理",
+  "ai_tasks": "任務拆解",
+  "ai_risk": "專案風險",
+  "ai_approval": "審批輔助",
+  "ai_search": "跨資源搜尋",
+  "ai_project": "負責人或組織代號#專案編號",
+  "ai_enterprise": "企業代號",
+  "ai_goal": "任務目標",
+  "ai_query": "搜尋關鍵字",
+  "ai_local": "本機整理 · 不呼叫模型",
+  "ai_preview": "產生草稿",
+  "ai_review": "草稿已填入下方。檢查並移除敏感資訊，再決定是否送出。",
+  "ai_denied": "無法產生草稿，請檢查輸入與存取權限。"
+}

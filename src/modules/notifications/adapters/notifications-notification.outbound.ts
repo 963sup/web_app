@@ -14,10 +14,22 @@ export function notificationStore(db: Database, tx: Transaction): NotificationSt
   const preferences = db.collection('notificationPreferences')
 
   return {
-    async listForRecipient(recipientId) {
-      return (await tx.get(notifications.where('recipientId', '==', recipientId))).docs.map((doc) =>
+    async scan(recipientId, after, limit) {
+      const q = notifications
+        .where('recipientId', '==', recipientId)
+        .orderBy('updatedAt', 'desc')
+        .orderBy('id', 'asc')
+        .limit(limit)
+      return (await tx.get(after ? q.startAfter(after.time, after.id) : q)).docs.map((doc) =>
         requiredSnapshot(doc, restoreNotification),
       )
+    },
+    async unreadForRecipient(recipientId) {
+      return (
+        await tx.get(
+          notifications.where('recipientId', '==', recipientId).where('readAt', '==', null),
+        )
+      ).docs.map((doc) => requiredSnapshot(doc, restoreNotification))
     },
     async byId(recipientId, id) {
       const snap = await tx.get(

@@ -35,7 +35,21 @@ function memoryNotifications(): NotificationStore {
   const preferences = new Map<string, NotificationPreference>()
 
   return {
-    listForRecipient(recipientId) {
+    scan(recipientId, after, limit) {
+      return Promise.resolve(
+        [...notifications.values()]
+          .filter(
+            (n) =>
+              n.recipientId === recipientId &&
+              (!after ||
+                n.updatedAt < after.time ||
+                (n.updatedAt === after.time && n.id > after.id)),
+          )
+          .sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id))
+          .slice(0, limit),
+      )
+    },
+    unreadForRecipient(recipientId) {
       return Promise.resolve(
         [...notifications.values()].filter((n) => n.recipientId === recipientId),
       )
@@ -472,13 +486,13 @@ describe('Notifications oracle', () => {
         store,
         access,
         recipient,
-        { action: 'list', view: 'saved', page: 2, limit: 1 },
+        { action: 'list', view: 'saved', cursor: '0:' + notifId, limit: 1 },
         2000,
       ),
     ).resolves.toMatchObject({ items: [], hasMore: false })
     await expect(
-      notification(store, access, recipient, { action: 'list', page: 0 }, 2000),
-    ).rejects.toThrow('Invalid page')
+      notification(store, access, recipient, { action: 'list', cursor: 'bad' }, 2000),
+    ).rejects.toThrow('Invalid cursor')
     await expect(
       notification(
         store,

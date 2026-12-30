@@ -1,5 +1,5 @@
 import { handle } from '../../../shared/primitives/handle'
-import { claimHandle, register } from '../domain/identity-account.aggregates'
+import { claimHandle, register, validatedPins } from '../domain/identity-account.aggregates'
 import type { Identity } from '../domain/identity-external-identity.value-objects'
 import type { HandleDirectoryStore } from './identity-directory.services'
 import type { OrganizationLookupPort } from '../ports/identity-directory.ports'
@@ -215,4 +215,21 @@ export async function loadAuthorizedAccountView(
     return view !== null
   })
   return request ? view : null
+}
+
+export async function syncPins(
+  accounts: Pick<AccountLifecycleStore, 'load' | 'save'>,
+  actor: string,
+  local: unknown,
+  removed: unknown,
+) {
+  const account = await accounts.load(accountId(actor))
+  if (!account || !currentAccount(account, actor)) throw Error('Denied')
+  const deleted = new Set(validatedPins(removed))
+  const pins = [...new Set([...validatedPins(local), ...(account.pins ?? [])])].filter(
+    (x) => !deleted.has(x),
+  )
+  if (pins.length > 20) throw Error('Too many shortcuts')
+  accounts.save({ ...account, pins })
+  return { pins }
 }

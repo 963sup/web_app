@@ -1,1 +1,17 @@
-{"title":"Development environment ready"}
+{
+  "title": "Development environment ready",
+  "ai_inbox": "Inbox summary",
+  "ai_issues": "Issue triage",
+  "ai_tasks": "Break down tasks",
+  "ai_risk": "Project risks",
+  "ai_approval": "Review requests",
+  "ai_search": "Search workspace",
+  "ai_project": "Owner or org handle#project number",
+  "ai_enterprise": "Enterprise slug",
+  "ai_goal": "Task goal",
+  "ai_query": "Search terms",
+  "ai_local": "Local preview · No model call",
+  "ai_preview": "Draft prompt",
+  "ai_review": "Review the draft below and remove sensitive information before sending.",
+  "ai_denied": "Check your input and access permissions."
+}

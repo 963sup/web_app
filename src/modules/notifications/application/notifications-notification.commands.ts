@@ -29,7 +29,7 @@ export type NotificationInput = {
   repositoryId?: string
   unreadOnly?: boolean
   ids?: Array<string>
-  page?: number
+  cursor?: unknown
   view?: string
   term?: string
   includeDone?: boolean
@@ -48,8 +48,8 @@ function parseLimit(raw?: number): number {
 async function filterAccessibleNotifications(
   items: ReadonlyArray<Notification>,
   repoAccess: AnyRepositoryAccess,
+  accessCache = new Map<string, Promise<boolean>>(),
 ): Promise<Array<Notification>> {
-  const accessCache = new Map<string, Promise<boolean>>()
   const visible: Array<Notification> = []
   for (const item of items) {
     const cacheKey =
@@ -99,18 +99,38 @@ export async function notification(
 
   if (action === 'list') {
     const limit = parseLimit(input.limit)
-    const page = input.page ?? 1
-    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(page * limit))
-      throw Error('Invalid page')
-    const all = await store.listForRecipient(actorId)
-    const accessible = await filterAccessibleNotifications(all, repoAccess)
+    const raw = input.cursor
+    if (raw !== undefined && (typeof raw !== 'string' || !/^\d{1,16}:[a-f0-9-]{36}$/.test(raw)))
+      throw Error('Invalid cursor')
+    let after =
+      typeof raw === 'string'
+        ? { time: Number(raw.split(':')[0]), id: uuidV4(raw.split(':')[1]) }
+        : undefined
+    if (after && !Number.isSafeInteger(after.time)) throw Error('Invalid cursor')
+    const grants = new Map<string, Promise<boolean>>()
+    const accessible = await filterAccessibleNotifications(
+      await store.unreadForRecipient(actorId),
+      repoAccess,
+      grants,
+    )
     const unreadCount = accessible.filter(
       (item) => item.doneAt === null && item.readAt === null,
     ).length
     const term = input.term?.trim().toLowerCase()
     if (term && term.length > 80) throw Error('Invalid search')
-    const filtered = accessible
-      .filter((item) => {
+    const filtered: Array<Notification> = []
+    const size = Math.max(25, limit + 1)
+    const unread = input.unreadOnly
+      ? accessible
+          .filter(
+            (x) =>
+              !after || x.updatedAt < after.time || (x.updatedAt === after.time && x.id > after.id),
+          )
+          .sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id))
+      : null
+    for (;;) {
+      const batch = unread ?? (await store.scan(actorId, after, size))
+      const matching = batch.filter((item) => {
         if (
           term &&
           ![item.title, item.summary, item.reason, item.ownerHandle + '/' + item.repoName].some(
@@ -124,11 +144,17 @@ export async function notification(
         if (input.unreadOnly && item.readAt !== null) return false
         return true
       })
-      .sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id))
+      filtered.push(...(await filterAccessibleNotifications(matching, repoAccess, grants)))
+      if (unread || filtered.length > limit || batch.length < size) break
+      const last = batch[batch.length - 1]
+      after = { time: last.updatedAt, id: last.id }
+    }
+    const last = filtered[limit - 1]
     return {
       unreadCount,
-      hasMore: filtered.length > page * limit,
-      items: filtered.slice((page - 1) * limit, page * limit).map((item) => ({
+      hasMore: filtered.length > limit,
+      nextCursor: filtered.length > limit ? String(last.updatedAt) + ':' + last.id : null,
+      items: filtered.slice(0, limit).map((item) => ({
         id: item.id,
         saved: item.saved ?? false,
         reason: item.reason,
@@ -152,7 +178,7 @@ export async function notification(
   }
 
   if (action === 'unreadCount') {
-    const all = await store.listForRecipient(actorId)
+    const all = await store.unreadForRecipient(actorId)
     const activeUnread = all.filter((item) => item.doneAt === null && item.readAt === null)
     const accessible = await filterAccessibleNotifications(activeUnread, repoAccess)
     return { unreadCount: accessible.length }
@@ -161,7 +187,7 @@ export async function notification(
   if (action === 'markAllRead') {
     const scopeRepoId =
       input.repositoryId !== undefined ? repositoryId(input.repositoryId) : undefined
-    const all = await store.listForRecipient(actorId)
+    const all = await store.unreadForRecipient(actorId)
     let updated = 0
     for (const item of await filterAccessibleNotifications(all, repoAccess)) {
       if (item.doneAt !== null || item.readAt !== null) continue

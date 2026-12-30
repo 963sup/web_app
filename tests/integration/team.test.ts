@@ -26,6 +26,14 @@ test('team hierarchy, scoped authority and departure', async () => {
   try {
     const team = (token: string, op: string, slug: string, parent = '', target = b.userId) =>
       manage(token, { op: 'team', action: op, org, team: slug, parent, target })
+    const pins = (token: string, local: Array<string>, removed: Array<string> = []) =>
+      workspace(token, { op: 'syncPins', pins: local, removed })
+    await expect(pins(a.token, ['/explore?q=demo'])).resolves.toEqual({ pins: ['/explore?q=demo'] })
+    await expect(pins(b.token, [])).resolves.toEqual({ pins: [] })
+    await expect(pins(a.token, [])).resolves.toEqual({ pins: ['/explore?q=demo'] })
+    await expect(pins(a.token, ['//external'])).rejects.toThrow()
+    await expect(pins(a.token, ['/explore?token=private'])).rejects.toThrow()
+    await expect(pins(a.token, [], ['/explore?q=demo'])).resolves.toEqual({ pins: [] })
     await run(a.token, 'create')
     await manage(a.token, { op: 'create', org: other, name: 'Other' })
     await manage(a.token, { op: 'team', org: other, action: 'create', team: 'foreign' })

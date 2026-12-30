@@ -21,6 +21,7 @@ import {
 import {
   isEligibleAccount,
   loadCurrentAccountView,
+  syncPins,
 } from '../../modules/identity/application/identity-account.services'
 import {
   claimUserHandle,
@@ -291,8 +292,9 @@ type WorkspaceInput = {
   durationDays?: number | string
   repositoryId?: string
   unreadOnly?: boolean
+  pins?: unknown
+  removed?: unknown
   ids?: Array<string>
-  page?: number
   view?: string
   term?: string
   includeDone?: boolean
@@ -372,6 +374,7 @@ export async function workspace(token: string, payload: unknown) {
 
       const op = input.op
 
+      if (op === 'syncPins') return syncPins(accounts, actor, input.pins, input.removed)
       if (op === 'claimHandle') {
         return claimUserHandle(accounts, lookupOrg, actor, input.handle)
       }

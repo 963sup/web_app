@@ -26,7 +26,7 @@ type InboxItem = {
 }
 
 export type InboxView = {
-  hasMore: boolean
+  nextCursor: string | null
   unreadCount: number
   items: Array<InboxItem>
 }

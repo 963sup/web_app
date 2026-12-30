@@ -4,7 +4,12 @@ import type { NotificationPreference } from './notifications-notification-prefer
 import type { ThreadSubscription } from './notifications-subscription.aggregates'
 
 export type NotificationStore = {
-  listForRecipient: (recipientId: string) => Promise<Array<Notification>>
+  scan: (
+    recipientId: string,
+    after: { time: number; id: string } | undefined,
+    limit: number,
+  ) => Promise<Array<Notification>>
+  unreadForRecipient: (recipientId: string) => Promise<Array<Notification>>
   byId: (recipientId: string, id: string) => Promise<Notification | undefined>
   byThread: (
     recipientId: string,

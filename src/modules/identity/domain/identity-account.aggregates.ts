@@ -12,6 +12,7 @@ export type Account = Readonly<{
   status: 'active' | 'suspended'
   registeredAt: number
   bindings: ReadonlyArray<ReturnType<typeof binding>>
+  pins?: ReadonlyArray<string>
   handle?: Handle
 }>
 export function register(id: Id, identity: Identity, now: number): Account {
@@ -35,6 +36,38 @@ export function unbind(account: Account, actor: Id, identity: Identity): Account
   return { ...account, bindings }
 }
 
+export function validatedPins(value: unknown): Array<string> {
+  if (!Array.isArray(value) || value.length > 20) throw Error('Invalid shortcuts')
+  return [
+    ...new Set(
+      value.map((v: unknown) => {
+        if (
+          typeof v !== 'string' ||
+          v.length > 1024 ||
+          !/^\/[A-Za-z0-9._/-]*(?:\?[a-zA-Z0-9_&=+.%~-]+)?$/.test(v) ||
+          v.includes('//') ||
+          v.includes('..') ||
+          v.startsWith('/api/') ||
+          v === '/ai' ||
+          v.startsWith('/ai?') ||
+          v === '/' ||
+          (v.includes('?') &&
+            v
+              .split('?')[1]
+              .split('&')
+              .some(
+                (pair) =>
+                  !/^(q|term|filter|section|search|scope|state|repository|label|sort|category|author|assignee|answered|locked)=/.test(
+                    pair,
+                  ),
+              ))
+        )
+          throw Error('Invalid shortcut')
+        return v
+      }),
+    ),
+  ]
+}
 export function restoreAccount(id: string, row: Record<string, unknown>): Account {
   const { status, registeredAt, bindings, handle: rawHandle } = row
   invariant(
@@ -48,6 +81,7 @@ export function restoreAccount(id: string, row: Record<string, unknown>): Accoun
   const seen = new Set<string>()
   const restored: Account = {
     id: accountId(id),
+    ...(row.pins === undefined ? {} : { pins: validatedPins(row.pins) }),
     registeredAt: timestamp(registeredAt),
     status,
     bindings: bindings.map((item: unknown) => {

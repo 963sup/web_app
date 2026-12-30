@@ -266,13 +266,17 @@ export function PageLayout({
           <Pin />
           <Tools
             topic={
-              router.state.location.pathname.includes('/issues')
-                ? '議題分析'
-                : router.state.location.pathname.includes('/discussions')
-                  ? '討論摘要'
-                  : router.state.location.pathname === '/notifications'
-                    ? '整理通知'
-                    : '工作規劃'
+              router.state.location.pathname.includes('/projects/')
+                ? '專案風險'
+                : router.state.location.pathname.startsWith('/enterprises/')
+                  ? '企業審批'
+                  : router.state.location.pathname.includes('/issues')
+                    ? '議題分析'
+                    : router.state.location.pathname.includes('/discussions')
+                      ? '討論摘要'
+                      : router.state.location.pathname === '/notifications'
+                        ? '整理通知'
+                        : '工作規劃'
             }
           />
         </nav>

@@ -101,6 +101,29 @@ if (mode === 'focus') {
       ]),
     )
     show('Direct calls (sample):', calls)
+    const { API } = await import('typescript/sync')
+    const api = new API()
+    const declarations = []
+    try {
+      for (const path of refs.slice(0, 40)) {
+        if (!valid(path) || path.includes('/generated/')) continue
+        const lease = api.createSourceFile(path, readFileSync(path, 'utf8'))
+        try {
+          for (const statement of lease.sourceFile.statements) {
+            if (
+              statement.name?.text === symbol ||
+              statement.declarationList?.declarations.some((d) => d.name?.text === symbol)
+            )
+              declarations.push(path)
+          }
+        } finally {
+          lease.dispose()
+        }
+      }
+    } finally {
+      api.close()
+    }
+    show('Native AST declarations:', unique(declarations))
     paths.push(...refs)
     if (existsSync('graphify-out/graph.json'))
       console.log(
@@ -142,8 +165,38 @@ if (mode === 'plan' || mode === 'focus') {
   show('Targets:', targets)
   for (const doc of [...docs].sort((a, b) => a.localeCompare(b)))
     console.log(doc, createHash('sha256').update(readFileSync(doc)).digest('hex').slice(0, 12))
+  if (matches(/(ai[.]server|routes\/ai[.]|infrastructure\/ai\/|oracles\/ai[.])/))
+    packages.add('@tanstack/ai')
+  if (matches(/modules\/[^/]+\/(domain|application)\//)) packages.add('@tanstack/oracles')
+  const suites = unique(
+    targets.flatMap((p) => {
+      const name = p.match(/^(?:src\/modules\/|tests\/(?:integration|oracles)\/)([a-z-]+)/)?.[1]
+      if (!name) return []
+      return tracked.filter((x) => x.startsWith('tests/') && x.endsWith('/' + name + '.test.ts'))
+    }),
+  )
+  show('Focused suites:', suites, 6)
   if (packages.size) {
     const { skills } = JSON.parse(run('intent', ['list', '--json']))
+    if (mode === 'focus') {
+      const preferred = packages.has('@tanstack/oracles')
+        ? 'oracles-explore'
+        : packages.has('@tanstack/ai')
+          ? 'ai-core'
+          : 'react-router'
+      const skill = skills.find((s) => packages.has(s.packageName) && s.skillName === preferred)
+      if (skill && /^@tanstack\/[a-z-]+#[a-z-]+$/.test(skill.use)) {
+        const brief = run('intent', ['load', skill.use])
+        console.log(
+          'Intent brief:',
+          skill.use,
+          brief
+            .replace(/^---[\s\S]*?\n---\s*/, '')
+            .trim()
+            .slice(0, 500),
+        )
+      }
+    }
     show(
       'Intent (load only relevant IDs):',
       skills

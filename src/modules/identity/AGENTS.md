@@ -5,7 +5,7 @@ Own canonical account eligibility, external identity bindings, and `@handle` own
 
 ## Owns
 - Concepts: `account`, `identity-binding`.
-- `accounts` — `Account` aggregate roots keyed by UUID v4 `AccountId`.
+- `accounts` — `Account` aggregate roots with up to 20 owner-synced shortcuts, keyed by UUID v4 `AccountId`.
 - `identities` — unique external identity lookup index (commits atomically with `accounts`).
 - `handles` — shared unique `@handle` reservation namespace (also checked by `organization`).
 - `proofs` — single-use external proof consumption receipts (5-minute TTL).

@@ -128,3 +128,14 @@ Bot 權限一律依發言者已綁定的個人帳號即時驗證。於 LINE 或 
 - 真實推論須先確認 API 組織、贈送額度、付費餘額與自動儲值。僅在接受費用風險後於伺服器設定 WEB_APP_OPENAI_API_KEY、AI_ALLOW_EXTERNAL_CALLS=true 及正數日月預算。不要使用 VITE_ 前綴存放金鑰。變更後重啟。
 - 每人每分鐘最多 6 次。只送最後一則純文字（最多 4096 bytes），最多 512 輸出 tokens，無工具或 SDK 自動重試。全站以 UTC 日及月為單位，在 Firestore aiReservations 交易中每次預扣 5 美分，失敗也保留。每日上限 2.50 美元，每月上限 80 美元。此值是內部請求配額，不代表實際帳單，亦無法偵測其他程式使用的額度。重設模擬器會清除配額資料。
 - 離線測試可用 pnpm exec vitest run tests/oracles/ai.test.ts、pnpm firebase:exec 'pnpm exec vitest run tests/integration/ai.test.ts'、pnpm test:e2e tests/e2e/ai.spec.ts。Intent 指令為 pnpm exec intent load @tanstack/ai#ai-core。
+
+#### 情境草稿與人工審閱
+
+登入後選擇通知摘要、議題整理、任務拆解、專案風險、審批輔助或跨資源搜尋。專案使用「代號#編號」，企業歸屬審查限企業管理員。預覽會讀取授權資料，使用本機規則產生可編輯的有限樣本，不呼叫模型。送出前請移除敏感資訊。送出僅請求文字建議，核准與狀態變更仍經原業務流程。
+
+#### 同步與部署
+
+- 首頁的「跨裝置同步收藏」按一下合併目前帳號的變更。每部裝置都需手動同步，最多 20 筆。搜尋條件會隨收藏上傳，最近瀏覽只存在當前登入期間。
+- 上線前先檢查目標專案現有索引，保留其他索引，建立 firestore.indexes.json 所列的 notifications 複合索引並等候就緒，然後才發布應用程式。模擬器通過無法證明正式索引已就緒。
+- 收件匣按 updatedAt 降序與 id 升序翻頁，條件變更從第一頁開始。每次請求重新驗證存取權。未讀總數仍需讀取未讀集合，稀疏搜尋可能掃描多頁。
+- pnpm agent focus notification 會列出原生 AST 宣告、候選測試與 Intent 摘要。建置、型別檢查與瀏覽器測試依序執行，避免同時寫入翻譯產物。

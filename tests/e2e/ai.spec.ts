@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+test.use({ locale: 'zh-TW' })
+
 test('AI assistant sends a question and shows an offline response', async ({ page }) => {
   await page.route('**/api/identity', (route) =>
     route.fulfill({ json: { userId: 'demo', providers: [] } }),
@@ -25,4 +27,81 @@ test('AI assistant sends a question and shows an offline response', async ({ pag
   await page.getByLabel('你的問題').fill('測試問題')
   await page.getByRole('button', { name: '送出' }).click()
   await expect(page.getByText('模擬回覆')).toBeVisible()
+})
+
+test('six workspace drafts require review and never call the model automatically', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  let calls = 0,
+    admin = false
+  await page.route('**/api/ai', (route) => {
+    calls++
+    return route.abort()
+  })
+  await page.route('**/api/identity', (route) => {
+    const { action, operation: o } = route.request().postDataJSON()
+    if (action === 'current') return route.fulfill({ json: { userId: 'demo', providers: [] } })
+    if (o.op === 'notification')
+      return route.fulfill({
+        json: { unreadCount: 1, items: [{ title: 'Review release', reason: 'mention' }] },
+      })
+    if (o.op === 'myWork')
+      return route.fulfill({
+        json: {
+          kind: o.kind,
+          items: [{ repo: 'docs', number: 2, title: 'Release', assigneeCount: 0 }],
+        },
+      })
+    if (o.op === 'project')
+      return route.fulfill({
+        json: {
+          project: { title: 'Q1', closed: true },
+          items: [
+            { status: 'todo', title: 'Secret', redacted: true },
+            { status: 'todo', title: 'Review', redacted: false },
+          ],
+        },
+      })
+    if (o.op === 'enterprise')
+      return route.fulfill({
+        json: { admin, links: [{ org: 'studio', active: false, id: 'private-key' }] },
+      })
+    if (o.op === 'home')
+      return route.fulfill({
+        json: {
+          personalRepos: [{ name: 'release-notes' }],
+          sharedRepos: [],
+          organizations: [],
+          enterprises: [],
+          personalProjects: [],
+        },
+      })
+    return route.abort()
+  })
+  await page.goto('/ai')
+  const prompt = page.getByLabel('你的問題')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  for (const [task, q, expected] of [
+    ['通知摘要', '', 'Review release'],
+    ['議題整理', 'release', '待分派'],
+    ['任務拆解', 'launch', 'launch'],
+    ['專案風險', 'dev#1', '未完成 1'],
+    ['跨資源搜尋', 'release', 'release-notes'],
+    ['審批輔助', 'ac', 'studio'],
+  ]) {
+    await button(task).click()
+    if (q) await page.getByRole('textbox').first().fill(q)
+    if (task === '審批輔助') {
+      await button('產生草稿').click()
+      await expect(page.getByRole('status')).toContainText('無法產生')
+      await expect(prompt).not.toHaveValue(/studio/)
+      admin = true
+    }
+    await button('產生草稿').click()
+    await expect(prompt).toHaveValue(new RegExp(expected))
+    await expect(prompt).not.toHaveValue(/Secret|private-key/)
+  }
+  expect(calls).toBe(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
 })

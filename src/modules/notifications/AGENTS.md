@@ -23,7 +23,7 @@ Own user notification inbox, thread/repository subscriptions, and channel delive
 ## Invariants
 - One inbox thread notification per `(recipientId, threadKind, repositoryId, threadNumber)`; new `sourceEventId` updates reason/summary, clears `readAt`/`doneAt`, and bumps `updatedAt`.
 - Inbox mutations (`markRead`, `markUnread`, `markDone`, `markAllRead`) and preference updates are strictly scoped to the owning account (`canNotification`, `canManagePreference`).
-- Subscription reads/mutations, fan-out, inbox listing, and unread counts re-verify live repository read access via `collaboration/repository-access.ports` so revoked private repositories never leak.
+- Subscription reads/mutations, fan-out, cursor-based inbox listing (updatedAt DESC, id ASC), and unread counts re-verify live repository read access via `collaboration/repository-access.ports` so revoked private repositories never leak.
 - Precedence: `muteSelf` suppresses self-authored activity; thread `ignored` overrides mentions, assignments, and repo watches; repo `ignored` mutes unless the thread is explicitly `watching`; `participatingOnly` suppresses passive repo watches while keeping direct assignments, mentions, participation, and explicit thread watches.
 - External delivery (LINE/Telegram) queries `identity/channel-binding.ports`, requires an active account, respects channel toggles and UTC quiet hours `[quietHoursStart, quietHoursEnd)`, and enqueues deterministic idempotent `OutboxEvent` records via `platform/execution/outbox.contract`.
 

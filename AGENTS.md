@@ -18,7 +18,7 @@ Repository-wide operating contract for `web_app`, an enterprise governance, ERP 
   - `src/shared/{primitives,kernel}/` — pure values/concepts shared by `>= 2` independent direct consumers.
 
 ## Decides
-- Start with `pnpm agent focus Symbol [paths]` or `pnpm agent plan [paths]` (defaults to Git changes). Read each listed contract parent-first once per digest in this session. Treat graph hits as hints, confirm edits with native TS LSP references. Load only matching `pnpm exec intent load <id>`. Use `pnpm agent pack <files>` only for missing structural context.
+- Start with `pnpm agent focus Symbol [paths]` or `pnpm agent plan [paths]` (defaults to Git changes). Read each listed contract parent-first once per digest in this session. Treat graph hits as hints, confirm edits with native TS LSP references. Focus extracts bounded native AST declarations and one relevant Intent brief. Load only matching `pnpm exec intent load <id>`. Use `pnpm agent pack <files>` only for missing structural context.
 - **First principles & Occam's razor**: decompose to verified facts, explicit constraints, and causal invariants; separate facts from assumptions (name any missing critical variable); pick the fewest moving parts that satisfy all constraints; justify added complexity with a concrete failure mode; omit filler.
 - **Change ownership**: identify user action, mutated business facts, and rejecting authority before editing; inspect the owner's `AGENTS.md`, use case, callers, and tests first; prefer projections for display-only changes; share operations across Web/LINE/Telegram; split contexts only for independent decision authority.
 - **TanStack ecosystem gate**:

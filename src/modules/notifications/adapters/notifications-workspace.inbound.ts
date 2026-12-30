@@ -13,7 +13,7 @@ export type NotificationsWorkspaceInput = {
   repositoryId?: string
   unreadOnly?: boolean
   ids?: Array<string>
-  page?: number
+  cursor?: unknown
   view?: string
   term?: string
   includeDone?: boolean
@@ -49,7 +49,7 @@ export async function handleNotificationsWorkspace(
         unreadOnly: input.unreadOnly,
         includeDone: input.includeDone,
         view: input.view,
-        page: input.page,
+        cursor: input.cursor,
         term: input.term,
         limit: input.limit,
         preferences: input.preferences,
