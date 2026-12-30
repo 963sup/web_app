@@ -30,6 +30,7 @@ const ownerKinds = new Set<NotificationOwnerKind>(['personal', 'organization'])
 export type Notification = Readonly<{
   id: string
   recipientId: string
+  authored: boolean
   reason: NotificationReason
   threadKey: string
   threadKind: NotificationThreadKind
@@ -47,12 +48,14 @@ export type Notification = Readonly<{
   saved?: boolean
   doneAt: number | null
   createdAt: number
+  activityAt: number
   updatedAt: number
 }>
 
 export type NotificationActivityInput = Readonly<{
   id: string
   recipientId: string
+  authored?: boolean
   reason: NotificationReason
   threadKind: NotificationThreadKind
   repositoryId: RepositoryId
@@ -135,6 +138,8 @@ function createNotification(input: NotificationActivityInput): Notification {
     id: uuidV4(input.id),
     recipientId: uuidV4(input.recipientId),
     reason: cleanReason(input.reason),
+    authored: input.authored === true,
+    activityAt: occurred,
     threadKey: notificationThreadKey(kind, repoId, num),
     threadKind: kind,
     repositoryId: repoId,
@@ -265,6 +270,8 @@ export function restoreNotification(key: string, row: Record<string, unknown>): 
   invariant(key === expectedKey)
   invariant(threadKey === notificationThreadKey(kind, repoId, num))
   const parsedReadAt = readAt === null ? null : timestamp(readAt)
+  invariant(typeof row.authored === 'boolean')
+  invariant(typeof row.activityAt === 'number')
   invariant(row.saved === undefined || typeof row.saved === 'boolean')
   const parsedDoneAt = doneAt === null ? null : timestamp(doneAt)
   if (parsedDoneAt !== null) invariant(parsedReadAt !== null)
@@ -272,6 +279,8 @@ export function restoreNotification(key: string, row: Record<string, unknown>): 
     id: uuidV4(id),
     recipientId: uuidV4(recipientId),
     reason: cleanReason(reason),
+    authored: row.authored === true,
+    activityAt: timestamp(row.activityAt),
     threadKey,
     threadKind: kind,
     repositoryId: repoId,

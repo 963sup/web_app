@@ -12,6 +12,7 @@ export type DiscussionActivityEvent = Readonly<{
   title: string
   actor: string
   mentionedAccountIds: ReadonlyArray<string>
+  threadAuthor?: string
   participantIds: ReadonlyArray<string>
   summary: string
   occurredAt: number

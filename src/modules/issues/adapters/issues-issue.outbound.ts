@@ -1,6 +1,7 @@
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
 import { readSnapshot, requiredSnapshot } from '../../../shared/primitives/snapshot'
-import { restoreComment, restoreIssue } from '../domain/issues-issue.aggregates'
+import { uuidV4 } from '../../../shared/primitives/values'
+import { issueReaction, restoreComment, restoreIssue } from '../domain/issues-issue.aggregates'
 import {
   dependencyKey,
   restoreDependency,
@@ -11,6 +12,7 @@ import type { IssueStore } from '../domain/issues-issue.repositories'
 
 export function issueStore(db: Database, tx: Transaction): IssueStore {
   const issues = db.collection('issues')
+  const reactions = db.collection('issueReactions')
   const comments = db.collection('issueComments')
   const milestones = db.collection('milestones')
   const sublinks = db.collection('issueSublinks')
@@ -48,6 +50,32 @@ export function issueStore(db: Database, tx: Transaction): IssueStore {
     },
     save(value) {
       tx.set(issues.doc(key(value.repositoryId, value.number)), value)
+    },
+    async commentCounts(ids) {
+      const counts = new Map<string, number>()
+      for (let i = 0; i < ids.length; i += 30) {
+        const rows = await tx.get(
+          comments.where('issueId', 'in', ids.slice(i, i + 30)).select('issueId'),
+        )
+        for (const doc of rows.docs) {
+          const id = uuidV4(doc.get('issueId'))
+          counts.set(id, (counts.get(id) ?? 0) + 1)
+        }
+      }
+      return counts
+    },
+    async reactions(issueId) {
+      return (await tx.get(reactions.where('issueId', '==', issueId))).docs.map((doc) => {
+        const actor = uuidV4(doc.get('actor'))
+        const kind = issueReaction(doc.get('kind'))
+        if (doc.id !== [issueId, actor, kind].join('_')) throw Error('Invalid reaction key')
+        return { actor, kind }
+      })
+    },
+    setReaction(issueId, actor, kind, active) {
+      const ref = reactions.doc([issueId, actor, kind].join('_'))
+      if (active) tx.set(ref, { issueId, actor, kind })
+      else tx.delete(ref)
     },
     async comments(issueId) {
       return (await tx.get(comments.where('issueId', '==', issueId))).docs.map((doc) =>

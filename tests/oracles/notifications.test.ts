@@ -20,11 +20,20 @@ import {
   restoreNotification,
 } from '../../src/modules/notifications/domain/notifications-notification.aggregates'
 import type { Notification } from '../../src/modules/notifications/domain/notifications-notification.aggregates'
-import { restoreNotificationPreference } from '../../src/modules/notifications/domain/notifications-notification-preference.aggregates'
+import {
+  defaultNotificationPreference,
+  restoreNotificationPreference,
+} from '../../src/modules/notifications/domain/notifications-notification-preference.aggregates'
 import type { NotificationPreference } from '../../src/modules/notifications/domain/notifications-notification-preference.aggregates'
-import { isInQuietHours } from '../../src/modules/notifications/domain/notifications-notification.policies'
+import {
+  isInQuietHours,
+  resolveNotificationReason,
+} from '../../src/modules/notifications/domain/notifications-notification.policies'
 import type { NotificationStore } from '../../src/modules/notifications/domain/notifications-notification.repositories'
-import { restoreSubscription } from '../../src/modules/notifications/domain/notifications-subscription.aggregates'
+import {
+  restoreSubscription,
+  setThreadSubscription,
+} from '../../src/modules/notifications/domain/notifications-subscription.aggregates'
 import type { ThreadSubscription } from '../../src/modules/notifications/domain/notifications-subscription.aggregates'
 import type { OutboxEvent, OutboxWriter } from '../../src/platform/execution/outbox.contract'
 import { repositoryId } from '../../src/shared/kernel/repository-id'
@@ -549,6 +558,7 @@ describe('Notifications oracle', () => {
         actor,
         assignees: [],
         mentionedAccountIds: [],
+        threadAuthor: recipient,
         participantIds: [actor, recipient],
         summary: '關閉了議題 #3',
         occurredAt: Date.UTC(2026, 0, 16, 9, 0, 0),
@@ -566,6 +576,44 @@ describe('Notifications oracle', () => {
       Date.UTC(2026, 0, 16, 9, 5, 0),
     )) as { unreadCount: number }
     expect(count.unreadCount).toBe(1)
+    const now = Date.UTC(2026, 0, 16, 9, 5, 0)
+    const focused = () =>
+      notification(store, access, recipient, { action: 'list', view: 'focused' }, now)
+    const visible = { items: [{ id: notifId, unread: true }] }
+    await expect(focused()).resolves.toMatchObject(visible)
+    const current = await store.byId(recipient, notifId)
+    if (!current) throw Error('Missing thread')
+    const key = notificationDocKey(recipient, 'issue', repoId, 3)
+    expect(restoreNotification(key, current)).toMatchObject({
+      authored: true,
+      activityAt: current.activityAt,
+    })
+    for (const field of ['authored', 'activityAt']) {
+      expect(() => restoreNotification(key, { ...current, [field]: undefined })).toThrow()
+    }
+    store.saveNotification({ ...current, authored: false, reason: 'author' })
+    await expect(focused()).resolves.toMatchObject({ items: [] })
+    const watch = setThreadSubscription(undefined, recipient, repoId, 'issue', 3, 'watching', now)
+    store.saveSubscription(watch)
+    await expect(focused()).resolves.toMatchObject(visible)
+    await notification(
+      store,
+      access,
+      recipient,
+      { action: 'markRead', id: notifId, expectedEvent: 'previous' },
+      now,
+    )
+    await expect(focused()).resolves.toMatchObject(visible)
+    await notification(
+      store,
+      access,
+      recipient,
+      { action: 'markRead', id: notifId, expectedEvent: current.sourceEventId },
+      now,
+    )
+    await expect(focused()).resolves.toMatchObject({ items: [{ id: notifId, unread: false }] })
+    store.deleteSubscription(watch.key)
+    await expect(focused()).resolves.toMatchObject({ items: [] })
   })
 
   test('rejects corrupted persisted snapshots instead of treating them as missing', () => {
@@ -585,4 +633,51 @@ describe('Notifications oracle', () => {
       }),
     ).toThrow()
   })
+})
+
+test('repository watch preferences respect direct participation and thread overrides', async () => {
+  const actor = crypto.randomUUID(),
+    recipientId = crypto.randomUUID(),
+    repo = repositoryId(crypto.randomUUID())
+  const preference = defaultNotificationPreference(recipientId, 1)
+  const base = {
+    actor,
+    recipientId,
+    preference,
+    activityKind: 'issues.commented',
+    repositorySubscription: 'participating',
+    threadSubscription: null,
+    isAssignee: false,
+    isParticipant: false,
+    isMentioned: false,
+  } as const
+  expect(resolveNotificationReason(base)).toBeNull()
+  expect(resolveNotificationReason({ ...base, isParticipant: true })).toBe('comment')
+  expect(resolveNotificationReason({ ...base, isMentioned: true })).toBe('mention')
+  const watch = { ...base, repositorySubscription: 'watching' } as const
+  expect(resolveNotificationReason(watch)).toBe('watching')
+  expect(
+    resolveNotificationReason({ ...watch, preference: { ...preference, participatingOnly: true } }),
+  ).toBeNull()
+  expect(resolveNotificationReason({ ...watch, threadSubscription: 'ignored' })).toBeNull()
+  const mute = { ...base, repositorySubscription: 'ignored' } as const
+  expect(resolveNotificationReason({ ...mute, isMentioned: true })).toBeNull()
+  expect(resolveNotificationReason({ ...mute, threadSubscription: 'watching' })).toBe('subscribed')
+  const store = memoryNotifications()
+  const access: AnyRepositoryAccess = () =>
+    Promise.resolve({ repositoryId: repo, owner: 'dev', name: 'app', permission: 'read' })
+  const set = (state: string, now: number) =>
+    subscription(
+      store,
+      access,
+      recipientId,
+      { action: 'setRepository', state, name: 'app', ownerId: 'dev' },
+      now,
+    )
+  await set('participating', 10)
+  await set('participating', 20)
+  await expect(store.listSubscriptionsByAccount(recipientId)).resolves.toMatchObject([
+    { state: 'participating', updatedAt: 10 },
+  ])
+  await expect(set('bad', 30)).rejects.toThrow('Invalid subscription state')
 })

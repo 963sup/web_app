@@ -199,6 +199,7 @@ export async function issueRelation(
       actor,
       assignees: current.assignees,
       mentionedAccountIds: [],
+      threadAuthor: current.author,
       participantIds: [current.author],
       summary: '新增子議題 ' + targetOwnerHandle + '/' + targetRepo.name + '#' + targetIssue.number,
       occurredAt: now,
@@ -236,6 +237,7 @@ export async function issueRelation(
       actor,
       assignees: current.assignees,
       mentionedAccountIds: [],
+      threadAuthor: current.author,
       participantIds: [current.author],
       summary:
         '新增依賴：受阻於 ' + targetOwnerHandle + '/' + targetRepo.name + '#' + targetIssue.number,

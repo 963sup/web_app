@@ -29,7 +29,8 @@ export type MyWorkIssueItemDto = {
   state: 'open' | 'closed'
   authorLabel: string
   labels: ReadonlyArray<string>
-  assigneeCount: number
+  assigneeLabels: ReadonlyArray<string>
+  commentCount: number
   milestoneNumber: number | null
   createdAt: number
   updatedAt: number

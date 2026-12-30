@@ -62,7 +62,9 @@ test('six workspace drafts require review and never call the model automatically
       return route.fulfill({
         json: {
           kind: o.kind,
-          items: [{ repo: 'docs', number: 2, title: 'Release', assigneeCount: 0 }],
+          items: [
+            { repo: 'docs', number: 2, title: 'Release', assigneeLabels: [], commentCount: 0 },
+          ],
         },
       })
     if (o.op === 'project')

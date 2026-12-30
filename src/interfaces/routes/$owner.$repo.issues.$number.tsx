@@ -5,18 +5,21 @@ import type {
   IssueMilestoneOption,
   IssueRelationView,
 } from '../../modules/issues/presentation/issues-detail.components'
-import { NotificationSubscriptionButton } from '../../modules/notifications/presentation/notifications-inbox.components'
+import { ThreadSubscriptionButton } from '../../modules/notifications/presentation/notifications-inbox.components'
 import type { SubscriptionView } from '../../modules/notifications/presentation/notifications-inbox.components'
 import { callWorkspace } from '../web/workspace-api'
-import { useWorkspace } from './-workspace'
+import { useInvalidateWorkspace, useThread, useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/$owner/$repo/issues/$number')({ component: IssueDetailPage })
 
 function IssueDetailPage() {
   const { owner, repo, number } = Route.useParams()
-  const { data, loading, error, reload } = useWorkspace<IssueDetailView>(
+  const invalidate = useInvalidateWorkspace()
+  const { data, loading, error, readError, refresh } = useThread<IssueDetailView>(
     `issue:${owner}:${repo}:${number}`,
-    () => callWorkspace<IssueDetailView>({ op: 'issue', owner, repo, action: 'view', number }),
+    number,
+    () => callWorkspace({ op: 'issue', owner, repo, action: 'view', number }),
+    (view) => view.issue.number,
   )
   const issueOptions = useWorkspace<{
     items: Array<{ number: number; title: string; labels: Array<string> }>
@@ -54,37 +57,40 @@ function IssueDetailPage() {
     )
 
   return (
-    <IssuesDetail
-      owner={owner}
-      repo={repo}
-      data={data}
-      relations={relations.data}
-      issueOptions={issueOptions.data?.items ?? []}
-      milestones={milestones.data?.milestones ?? []}
-      subscriptionSlot={
-        <NotificationSubscriptionButton
-          state={sub.data?.thread ?? null}
-          onToggle={async (state) => {
-            await callWorkspace({
-              op: 'subscription',
-              owner,
-              repo,
-              number,
-              action: 'setThread',
-              threadKind: 'issue',
-              threadNumber: data.issue.number,
-              state,
-            })
-            sub.reload()
-          }}
-        />
-      }
-      onMutate={async (payload, op = 'issue') => {
-        await callWorkspace({ op, owner, repo, number, ...payload })
-        reload()
-        issueOptions.reload()
-        if (op === 'issueRelation') relations.reload()
-      }}
-    />
+    <>
+      {readError && <p role="alert">無法同步已讀狀態</p>}
+      <IssuesDetail
+        owner={owner}
+        repo={repo}
+        data={data}
+        relations={relations.data}
+        issueOptions={issueOptions.data?.items ?? []}
+        milestones={milestones.data?.milestones ?? []}
+        subscriptionSlot={
+          <ThreadSubscriptionButton
+            state={sub.data?.thread ?? null}
+            onToggle={async (state) => {
+              await callWorkspace({
+                op: 'subscription',
+                owner,
+                repo,
+                number,
+                action: 'setThread',
+                threadKind: 'issue',
+                threadNumber: data.issue.number,
+                state,
+              })
+              sub.reload()
+              invalidate('inbox')
+            }}
+          />
+        }
+        onMutate={async (payload, op = 'issue') => {
+          await callWorkspace({ op, owner, repo, number, ...payload })
+          refresh(`issues:${owner}:${repo}`, payload.action === 'react')
+          if (op === 'issueRelation') relations.reload()
+        }}
+      />
+    </>
   )
 }

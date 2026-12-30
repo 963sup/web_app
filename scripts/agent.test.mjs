@@ -40,3 +40,34 @@ await test('focus resolves declarations and selects the matching contract', () =
   assert.match(result.stdout, /Focused suites: .*notifications.test.ts/)
   assert.match(result.stdout, /Intent brief: @tanstack\/oracles#oracles-explore/)
 })
+await test('scoped refactor discovers consumers outside the text scope without editing', () => {
+  const result = agent(
+    'focus',
+    '--task=refactor',
+    'changeStatus',
+    'src/interfaces/web/governance.server.ts',
+  )
+  assert.equal(result.status, 0, result.stderr)
+  assert.doesNotMatch(result.stdout.split('\n')[0], /tests\//)
+  assert.match(result.stdout, /LSP references: .*tests\/integration\/governance.test.ts/)
+  assert.match(result.stdout, /^AGENTS.md [a-f0-9]{12}/m)
+})
+await test('policy stages load only the requested Oracle brief', () => {
+  for (const phase of ['explore', 'design', 'review', 'evaluate-review']) {
+    const result = agent('plan', '--task=' + phase, 'src/interfaces/web/governance.server.ts')
+    assert.equal(result.status, 0, result.stderr)
+    assert.ok(result.stdout.includes('Intent brief: @tanstack/oracles#oracles-' + phase))
+    assert.equal(result.stdout.match(/Intent brief:/g)?.length, 1)
+  }
+})
+await test('framework work prioritizes installed AI skills; invalid dispatch fails closed', () => {
+  const result = agent('plan', '--task=framework', 'tests/oracles/ai.test.ts')
+  assert.match(result.stdout, /Intent brief: @tanstack\/ai#ai-core/)
+  for (const args of [
+    ['plan', '--task=refactor'],
+    ['verify', '--task=review'],
+    ['focus', '--task=unknown', 'notification'],
+    ['focus', 'changeStatus', 'src/shared'],
+  ])
+    assert.equal(agent(...args).status, 1)
+})

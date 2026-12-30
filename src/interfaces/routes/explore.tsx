@@ -1,13 +1,16 @@
-import { Pin } from './-shortcuts'
+import { useQuery } from '@tanstack/react-query'
+import { handle } from '../../shared/primitives/handle'
+import { Pin, QuickAccess } from './-shortcuts'
 import { Input } from '@/interfaces/shadcn/input'
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
 import type { MyWorkFeedDto } from '../../modules/my-work/application/my-work-feed.dtos'
 import { loginProof, sendIdentity } from '../web/identity-login'
 import { callWorkspace } from '../web/workspace-api'
-import { formatUserLabel } from '../shadcn/format'
+import { formatRelativeAge, formatUserLabel } from '../shadcn/format'
 import { Icon } from '../shadcn/icon'
 import { Button } from '../shadcn/button'
 import { useWorkspace } from './-workspace'
@@ -37,22 +40,30 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
     </section>
   )
 }
-function Directory({ account }: { account: LoginAccount }) {
-  const { q = '' } = Route.useSearch()
+function resourceTarget(term: string) {
+  const path = term.startsWith(location.origin + '/') ? term.slice(location.origin.length) : term
+  const match = /^\/([a-z0-9-]{1,39})\/([-a-z0-9_.]{1,100})(?:\/issues\/([1-9]\d*))?\/?$/i.exec(
+    path,
+  )
+  if (!match) return null
+  const [, slug, repo, number] = match
+  if (repo === '.' || repo === '..' || (number && !Number.isSafeInteger(Number(number))))
+    return null
+  try {
+    const owner = handle(slug)
+    if (['profile', 'ai', 'organizations'].includes(owner)) return null
+    return { owner, repo, number }
+  } catch {
+    return null
+  }
+}
+
+function SearchHeader({ q }: { q: string }) {
   const navigate = Route.useNavigate()
-  const home = useWorkspace<HomeSummary>('home:' + account.userId, () =>
-    callWorkspace({ op: 'home' }),
-  )
-  const { data } = home
-  const matches = (name: string) => name.toLowerCase().includes(q.toLowerCase())
-  const repos = [...(data?.personalRepos ?? []), ...(data?.sharedRepos ?? [])].filter((x) =>
-    matches(formatUserLabel(x.owner) + '/' + x.name),
-  )
-  const projects = data?.personalProjects.filter((x) => matches(x.title)) ?? []
-  const orgs = data?.organizations.filter((x) => matches(x.org)) ?? []
-  const enterprises = data?.enterprises.filter(matches) ?? []
+  const [invalid, setInvalid] = useState(false)
+  const [empty, setEmpty] = useState(!q)
   return (
-    <main className="mx-auto grid max-w-5xl min-w-0 gap-6 px-4 py-5 sm:p-6">
+    <>
       <header className="sticky top-0 z-20 grid gap-3 bg-background/95 pb-3 backdrop-blur">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold tracking-tight">探索</h1>
@@ -75,7 +86,19 @@ function Directory({ account }: { account: LoginAccount }) {
             e.preventDefault()
             const value = new FormData(e.currentTarget).get('q')
             const term = typeof value === 'string' ? value.trim() : ''
-            void navigate({ search: term ? { q: term } : {} })
+            if (/^(?:[a-z][a-z0-9+.-]*:\/\/|https?:|javascript:|data:|[/\\])/i.test(term)) {
+              const target = resourceTarget(term)
+              if (!target) return setInvalid(true)
+              const { owner, repo, number } = target
+              if (number)
+                void navigate({
+                  to: '/$owner/$repo/issues/$number',
+                  params: { owner, repo, number },
+                })
+              else void navigate({ to: '/$owner/$repo', params: { owner, repo } })
+              return
+            }
+            void navigate({ search: term ? { q: term.slice(0, 80) } : {} })
           }}
         >
           <Icon name="search" className="size-4 text-muted-foreground" />
@@ -84,21 +107,93 @@ function Directory({ account }: { account: LoginAccount }) {
             type="search"
             name="q"
             aria-label="搜尋工作區"
-            placeholder="人員、團隊、儲存庫、議題…"
-            maxLength={80}
+            placeholder="搜尋或貼上本站儲存庫、議題網址"
             defaultValue={q}
+            onChange={(event) => {
+              setInvalid(false)
+              setEmpty(!event.currentTarget.value.trim())
+            }}
             className="h-12 min-w-0 flex-1 bg-transparent"
           />
           <Button type="submit" variant="ghost">
             搜尋
           </Button>
         </form>
+        {invalid && <p role="alert">僅支援本站儲存庫或議題網址。</p>}
         {q && (
           <Link className="text-sm text-primary wrap-anywhere" to="/explore">
             清除搜尋「{q}」
           </Link>
         )}
       </header>
+      {empty && <QuickAccess list="recent" />}
+    </>
+  )
+}
+type StarActivity = { user: string; owner: string; name: string; starredAt: number }
+function StarFeed({ user }: { user: string }) {
+  const feed = useQuery({
+    queryKey: ['workspace', 'starFeed', user],
+    queryFn: () => callWorkspace<{ items: Array<StarActivity> }>({ op: 'starFeed' }),
+    staleTime: 0,
+    gcTime: 0,
+    enabled: typeof window !== 'undefined',
+  })
+  return (
+    <Group title="追蹤動態">
+      {feed.isPending ? (
+        <p className={row} role="status">
+          載入動態中…
+        </p>
+      ) : feed.isError ? (
+        <p className={row} role="alert">
+          無法載入動態<Button onClick={() => void feed.refetch()}>重試</Button>
+        </p>
+      ) : feed.data.items.length === 0 ? (
+        <p className={row}>追蹤的人尚無可見的加星動態</p>
+      ) : (
+        feed.data.items.map((item) => (
+          <div
+            key={item.user + '/' + item.owner + '/' + item.name}
+            className="flex flex-wrap items-center gap-x-2 px-4 py-3 text-sm wrap-anywhere"
+          >
+            <Link className="font-semibold" to="/$owner" params={{ owner: item.user }}>
+              {formatUserLabel(item.user)}
+            </Link>
+            加星了
+            <Link
+              className="text-primary"
+              to="/$owner/$repo"
+              params={{ owner: item.owner, repo: item.name }}
+            >
+              {formatUserLabel(item.owner).replace(/^@/, '')}/{item.name}
+            </Link>
+            <span className="text-xs text-muted-foreground">
+              {formatRelativeAge(item.starredAt)}
+            </span>
+          </div>
+        ))
+      )}
+    </Group>
+  )
+}
+function Directory({ account }: { account: LoginAccount }) {
+  const { q = '' } = Route.useSearch()
+  const home = useWorkspace<HomeSummary>('home:' + account.userId, () =>
+    callWorkspace({ op: 'home' }),
+  )
+  const { data } = home
+  const matches = (name: string) => name.toLowerCase().includes(q.toLowerCase())
+  const repos = [...(data?.personalRepos ?? []), ...(data?.sharedRepos ?? [])].filter((x) =>
+    matches(formatUserLabel(x.owner) + '/' + x.name),
+  )
+  const projects = data?.personalProjects.filter((x) => matches(x.title)) ?? []
+  const orgs = data?.organizations.filter((x) => matches(x.org)) ?? []
+  const enterprises = data?.enterprises.filter(matches) ?? []
+  return (
+    <main className="mx-auto grid max-w-5xl min-w-0 gap-6 px-4 py-5 sm:p-6">
+      <SearchHeader key={q} q={q} />
+      {!q && <StarFeed user={account.userId} />}
       <div className="grid min-w-0 gap-5 md:grid-cols-2">
         {(['issues', 'discussions'] as const).map((kind) => (
           <Work key={kind} user={account.userId} kind={kind} q={q} />

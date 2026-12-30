@@ -163,6 +163,27 @@ describe('Discussions oracle', () => {
       { emitActivity: (event) => events.push(event) },
     )
 
+    const change = (actor: string, number: number, action: string, commentId: string | null) =>
+      discussion(
+        store,
+        seq,
+        accessFor(actor),
+        actor,
+        {
+          kind: 'organization',
+          ownerId: 'acme',
+          name: 'app',
+          number,
+          action,
+          commentId,
+          category: 'general',
+        },
+        1004,
+      )
+    await expect(change(maintainer, 2, 'answer', null)).rejects.toThrow('Only Q&A')
+    await expect(change(reader, 1, 'answer', crypto.randomUUID())).rejects.toThrow('Not found')
+    await expect(change(crypto.randomUUID(), 1, 'answer', null)).rejects.toThrow('Denied')
+    await expect(change(reader, 1, 'edit', null)).rejects.toThrow('Clear accepted answer')
     expect(events.map((event) => event.type)).toEqual([
       'discussions.created',
       'discussions.commented',

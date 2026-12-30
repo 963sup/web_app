@@ -34,6 +34,7 @@ type IssueWorkFilter = {
 }
 
 type IssueWorkItem = {
+  commentCount: number
   id: string
   repositoryId: RepositoryId
   number: number

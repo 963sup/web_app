@@ -4,8 +4,8 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { CollaborationRepositoryOverview } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import type { RepoDetailView } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import {
-  NotificationSubscriptionButton,
   NotificationWatchersList,
+  RepositoryWatchSettings,
 } from '../../modules/notifications/presentation/notifications-inbox.components'
 import type { WatchersView } from '../../modules/notifications/presentation/notifications-inbox.components'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
@@ -92,10 +92,9 @@ function RepoIndexPage() {
       data={data}
       section={section}
       subscriptionSlot={
-        <NotificationSubscriptionButton
+        <RepositoryWatchSettings
           state={data.subscription}
-          className="h-10 w-full justify-center gap-2 sm:w-auto sm:min-w-44"
-          onToggle={async (state) => {
+          onChange={async (state) => {
             await callWorkspace({
               op: 'subscription',
               owner,
@@ -109,6 +108,11 @@ function RepoIndexPage() {
         />
       }
       onMutate={async (payload) => {
+        if (payload.action === 'star') {
+          await callWorkspace({ op: 'star', owner, repo, active: !data.starred })
+          reload()
+          return
+        }
         await postIdentity({
           action: 'manage',
           operation: {

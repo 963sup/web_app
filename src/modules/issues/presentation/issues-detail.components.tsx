@@ -9,6 +9,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 
 export type IssueDetailView = {
+  reactions: Array<{ kind: 'thumbsUp' | 'heart'; count: number; active: boolean }>
   issue: {
     id: string
     number: number
@@ -102,7 +103,7 @@ export function IssuesDetail({
     setNote('')
     try {
       await onMutate(payload, op)
-      setEditing(false)
+      if (payload.action !== 'react') setEditing(false)
     } catch {
       setNote('操作失敗，請確認目標、權限或防環限制。')
     } finally {
@@ -158,6 +159,19 @@ export function IssuesDetail({
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          {data.reactions.map(({ kind, count, active }) => (
+            <Button
+              key={kind}
+              variant={active ? 'secondary' : 'outline'}
+              aria-pressed={active}
+              aria-label={(kind === 'heart' ? '愛心' : '讚') + ' ' + count}
+              disabled={busy || !data.canComment}
+              onClick={() => void act({ action: 'react', reaction: kind, active: !active })}
+            >
+              <span aria-hidden="true">{kind === 'heart' ? '❤️' : '👍'}</span>
+              {count}
+            </Button>
+          ))}
           {subscriptionSlot}
           {data.canWrite && (
             <>

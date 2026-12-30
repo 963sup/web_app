@@ -1,5 +1,7 @@
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback } from 'react'
+import { useLocation } from '@tanstack/react-router'
+import { callWorkspace } from '../web/workspace-api'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 const workspaceQueryRootKey = ['workspace'] as const
 
@@ -65,4 +67,45 @@ export type HomeSummary = {
   sharedRepos: Array<{ owner: string; name: string; permission: string }>
   personalProjects: Array<{ number: number; title: string; closed: boolean }>
   enterprises: Array<string>
+}
+
+export function useThread<T>(
+  key: string,
+  number: string,
+  load: () => Promise<T>,
+  getNumber: (data: T) => number,
+) {
+  const read = useLocation({ select: (l) => l.state.inboxRead })
+  const result = useWorkspace(key + (read?.event ? ':' + read.event : ''), load)
+  const loaded = !!result.data && !result.error && getNumber(result.data) === Number(number)
+  const invalidate = useInvalidateWorkspace()
+  const client = useQueryClient()
+  const sent = useRef('')
+  const [readError, setReadError] = useState(false)
+  useEffect(() => {
+    if (!read?.event || !read.id || !loaded || sent.current === read.event) return
+    sent.current = read.event
+    setReadError(false)
+    void callWorkspace({
+      op: 'notification',
+      action: 'markRead',
+      id: read.id,
+      expectedEvent: read.event,
+    })
+      .catch(() => setReadError(true))
+      .finally(() => {
+        invalidate('inbox')
+        invalidate('home')
+      })
+  }, [read, loaded, invalidate])
+
+  function refresh(list: string, detailOnly = false) {
+    invalidate(key)
+    if (!detailOnly) {
+      invalidate(list)
+      invalidate('explore')
+      void client.invalidateQueries({ queryKey: ['my-work'] })
+    }
+  }
+  return { ...result, readError, refresh }
 }

@@ -3,7 +3,19 @@ import type { Catalog } from '../domain/collaboration-repository.repositories'
 import { restoreGrant, restoreRepository } from './collaboration-catalog-mapper.outbound'
 import { readSnapshot, requiredSnapshot } from '../../../shared/primitives/snapshot'
 
-export function catalog(db: Database, tx: Transaction): Catalog {
+export function catalog(
+  db: Database,
+  tx: Transaction,
+): Catalog & {
+  starSummary: (
+    actor: string,
+    repositoryId: string,
+  ) => Promise<{ starred: boolean; starCount: number }>
+  setStar: (actor: string, repositoryId: string, active: boolean, now: number) => Promise<void>
+  starsBy: (actor: string) => Promise<Map<string, number>>
+} {
+  const stars = db.collection('repositoryStars')
+  const star = (actor: string, id: string) => stars.doc(actor + ':' + id)
   const records = db.collection('repositories')
   const grants = db.collection('repositoryGrants')
   const id = (owner: string, name: string) => owner + ':' + name
@@ -15,6 +27,36 @@ export function catalog(db: Database, tx: Transaction): Catalog {
     )
   }
   return {
+    async starSummary(actor, repositoryId) {
+      const [mine, total] = await Promise.all([
+        tx.get(star(actor, repositoryId)),
+        tx.get(stars.where('repositoryId', '==', repositoryId).count()),
+      ])
+      return { starred: mine.exists, starCount: total.data().count }
+    },
+    async setStar(actor, repositoryId, active, now) {
+      const ref = star(actor, repositoryId)
+      if (!active) tx.delete(ref)
+      else if (!(await tx.get(ref)).exists) tx.create(ref, { actor, repositoryId, starredAt: now })
+    },
+    async starsBy(actor) {
+      const times = new Map<string, number>()
+      for (const doc of (await tx.get(stars.where('actor', '==', actor))).docs) {
+        const repositoryId: unknown = doc.get('repositoryId')
+        const time: unknown = doc.get('starredAt')
+        if (
+          typeof repositoryId !== 'string' ||
+          !repositoryId ||
+          doc.id !== star(actor, repositoryId).id ||
+          typeof time !== 'number' ||
+          !Number.isSafeInteger(time) ||
+          time <= 0
+        )
+          throw Error('Invalid repository star')
+        times.set(repositoryId, time)
+      }
+      return times
+    },
     async load(owner, name) {
       return readSnapshot(await tx.get(records.doc(id(owner, name))), restoreRepository)
     },

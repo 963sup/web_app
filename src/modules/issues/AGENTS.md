@@ -6,6 +6,7 @@ Own repository-scoped numbered issues, milestones, assignees, sub-issues, depend
 ## Owns
 - Concepts: `issue`, `issue-comment`, `milestone`, `issue-relation`.
 - `issues` — keyed by `${repositoryId}_${number}`.
+- `issueReactions` — one thumbs-up or heart per issue, actor and kind. Readers may change only their own reactions on unarchived repositories.
 - `issueComments` — immutable comment records keyed by UUID v4 `id`.
 - `milestones` — repository milestone aggregates.
 - `issueSublinks` — parent/child sub-issue links.

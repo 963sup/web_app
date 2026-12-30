@@ -10,6 +10,8 @@ export default defineConfig(async ({ command, mode }) => ({
   server:
     command === 'serve' && mode === 'ai'
       ? {
+          hmr: false,
+          watch: null,
           https: {
             cert: readFileSync(process.env.DEV_TLS_CERT || ''),
             key: readFileSync(process.env.DEV_TLS_KEY || ''),

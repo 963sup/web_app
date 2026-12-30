@@ -24,7 +24,8 @@ export type IssueListView = {
     assigneeEntries: Array<{ id: string; label: string }>
     milestoneNumber: number | null
     milestoneTitle: string | null
-    createdAt: number
+    updatedAt: number
+    commentCount: number
   }>
 }
 
@@ -422,15 +423,16 @@ export function IssuesList({
                     </span>
                   </p>
                   <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {formatRelativeAge(item.createdAt)}
+                    {formatRelativeAge(item.updatedAt)}
                   </span>
                 </div>
                 <p className="truncate text-xs text-muted-foreground">
                   {[
                     item.authorLabel,
+                    `留言 ${item.commentCount}`,
                     item.milestoneTitle,
                     item.assigneeEntries.length > 0
-                      ? `指派 ${item.assigneeEntries.length} 人`
+                      ? '指派 ' + item.assigneeEntries.map((e) => e.label).join('、')
                       : null,
                     ...item.labels,
                   ]

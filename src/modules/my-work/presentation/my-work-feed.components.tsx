@@ -83,7 +83,8 @@ function IssueRow({ item }: { item: MyWorkIssueItemDto }) {
         <p className="truncate text-xs text-muted-foreground">
           {[
             item.authorLabel,
-            item.assigneeCount > 0 ? `指派 ${item.assigneeCount} 人` : null,
+            `留言 ${item.commentCount}`,
+            item.assigneeLabels.length ? '指派 ' + item.assigneeLabels.join('、') : null,
             ...item.labels,
           ]
             .filter(Boolean)

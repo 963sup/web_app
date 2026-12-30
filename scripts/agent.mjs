@@ -1,12 +1,21 @@
-import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { dirname, relative, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 
 function run(bin, args, optional = false) {
   const r = spawnSync(bin, args, { encoding: 'utf8', timeout: 20000 })
   if (r.status === 0) return r.stdout
-  if (r.status === 1 && ['rg', 'ast-grep'].includes(bin) && !r.stderr) return ''
+  if (
+    r.status === 1 &&
+    ['rg', 'ast-grep'].includes(bin) &&
+    (!r.stderr ||
+      (bin === 'ast-grep' &&
+        r.stderr.trim() ===
+          '[warn] postinstall script did not run; falling back to runtime binary resolution.\nEnable postinstall to avoid the per-invocation overhead.'))
+  )
+    return ''
   if (optional) {
     console.error(bin + ' unavailable or failed, check manually')
     return ''
@@ -19,6 +28,27 @@ const full = ['check', 'firebase:exec', 'test:e2e']
 const [mode = 'plan', ...args] = process.argv.slice(2)
 if (!['plan', 'focus', 'verify', 'full', 'pack'].includes(mode))
   throw Error('agent plan|verify [paths] / focus Symbol [paths] / pack paths / full')
+const task = args[0]?.startsWith('--task=') ? args.shift().slice(7) : 'auto'
+if (
+  ![
+    'auto',
+    'refactor',
+    'impact',
+    'explore',
+    'design',
+    'review',
+    'evaluate-review',
+    'framework',
+  ].includes(task) ||
+  (task !== 'auto' && !['plan', 'focus'].includes(mode)) ||
+  (['refactor', 'impact'].includes(task) && mode !== 'focus')
+)
+  throw Error('Invalid task or mode')
+const cache = new Map()
+function read(p) {
+  if (!cache.has(p)) cache.set(p, readFileSync(p, 'utf8'))
+  return cache.get(p)
+}
 const symbol = mode === 'focus' ? args.shift() : undefined
 const tracked = run('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'])
   .split('\0')
@@ -84,12 +114,11 @@ if (mode === 'focus') {
       '*.{ts,tsx}',
       '--',
       symbol,
-      'src',
-      'tests',
+      ...unique(args.length ? args : ['src', 'tests']),
     ]),
   )
-  show('References:', refs)
-  if (!refs.length && !paths.length) throw Error('No references')
+  show('Text hits:', refs)
+  if (!refs.length) throw Error('No references')
   if (refs.length) {
     const calls = lines(
       run('ast-grep', [
@@ -104,17 +133,24 @@ if (mode === 'focus') {
     const { API } = await import('typescript/sync')
     const api = new API()
     const declarations = []
+    const positions = []
     try {
       for (const path of refs.slice(0, 40)) {
         if (!valid(path) || path.includes('/generated/')) continue
-        const lease = api.createSourceFile(path, readFileSync(path, 'utf8'))
+        const lease = api.createSourceFile(path, read(path))
         try {
           for (const statement of lease.sourceFile.statements) {
-            if (
-              statement.name?.text === symbol ||
-              statement.declarationList?.declarations.some((d) => d.name?.text === symbol)
-            )
+            const name =
+              statement.name?.text === symbol
+                ? statement.name
+                : statement.declarationList?.declarations.find((d) => d.name?.text === symbol)?.name
+            if (name) {
               declarations.push(path)
+              const prefix = read(path)
+                .slice(0, name.end - symbol.length)
+                .split('\n')
+              positions.push({ line: prefix.length - 1, character: prefix.at(-1).length })
+            }
           }
         } finally {
           lease.dispose()
@@ -124,12 +160,36 @@ if (mode === 'focus') {
       api.close()
     }
     show('Native AST declarations:', unique(declarations))
-    paths.push(...refs)
-    if (existsSync('graphify-out/graph.json'))
-      console.log(
-        'Graph hint (may be stale):',
-        run('graphify', ['explain', symbol], true).slice(0, 450),
+    paths.splice(0, paths.length, ...refs)
+    if (task === 'refactor') {
+      if (declarations.length !== 1 || refs.length > 40)
+        throw Error('Scope to one top-level declaration')
+      const found = await consumers(declarations[0], positions[0])
+      if (!found.includes(declarations[0])) throw Error('Unresolved declaration')
+      show('LSP references:', found)
+      paths.push(...found)
+    }
+    const graph = 'graphify-out/graph.json'
+    const graphTime = existsSync(graph) ? statSync(graph).mtimeMs : 0
+    const stale =
+      !existsSync(graph) ||
+      tracked.some(
+        (p) =>
+          /^(src|tests)\/.*\.tsx?$/.test(p) &&
+          valid(p) &&
+          (!existsSync(p) || statSync(p).mtimeMs > graphTime),
       )
+    if (task === 'impact' && stale) {
+      run('graphify', ['update', '.'])
+      if (!existsSync(graph) || statSync(graph).mtimeMs <= graphTime)
+        throw Error('Graph refresh not confirmed')
+    }
+    if (task === 'impact' || !stale)
+      console.log(
+        'Graph hint:',
+        run('graphify', ['explain', symbol], task !== 'impact').slice(0, 450),
+      )
+    else console.log('Graph missing or stale: use focus --task=impact')
   }
 }
 const targets = unique([...paths, ...(mode === 'verify' || !paths.length ? changes() : [])])
@@ -146,22 +206,24 @@ if (
   )
 )
   gates.add('firebase:exec')
+if (matches(/^tests\/contracts\/|^src\/.*\.(css|json)$/)) gates.add('check')
 const plan = gates.has('check') ? full : [...gates]
 if (mode === 'plan' || mode === 'focus') {
-  const docs = new Set()
+  const docs = new Set(['AGENTS.md'])
+  const policy = ['explore', 'design', 'review', 'evaluate-review'].includes(task)
+
   const packages = new Set()
   for (const p of targets) {
     for (let d = dirname(p); d !== '.'; d = dirname(d)) {
       const doc = d + '/AGENTS.md'
-      if (tracked.includes(doc)) docs.add(doc)
+      if (tracked.includes(doc) && existsSync(doc) && valid(doc)) docs.add(doc)
     }
     if (/\.tsx?$/.test(p) && existsSync(p)) {
-      for (const m of readFileSync(p, 'utf8').matchAll(/['"](@tanstack\/[\w-]+)['"]/g))
-        packages.add(m[1])
+      for (const m of read(p).matchAll(/['"](@tanstack\/[\w-]+)['"]/g)) packages.add(m[1])
     }
   }
   if ([...packages].some((name) => name.startsWith('@tanstack/ai-'))) packages.add('@tanstack/ai')
-  if (matches(/oracles|governance|\/domain\//)) packages.add('@tanstack/oracles')
+  if (policy || matches(/oracles|governance|\/domain\//)) packages.add('@tanstack/oracles')
   show('Targets:', targets)
   for (const doc of [...docs].sort((a, b) => a.localeCompare(b)))
     console.log(doc, createHash('sha256').update(readFileSync(doc)).digest('hex').slice(0, 12))
@@ -176,25 +238,37 @@ if (mode === 'plan' || mode === 'focus') {
     }),
   )
   show('Focused suites:', suites, 6)
+  if (packages.has('@tanstack/oracles'))
+    console.log('Policy: explore → design → review → evaluate-review')
+  if (task === 'framework' && !packages.size)
+    console.log('No direct TanStack imports; check installed types before Context7')
   if (packages.size) {
     const { skills } = JSON.parse(run('intent', ['list', '--json']))
-    if (mode === 'focus') {
-      const preferred = packages.has('@tanstack/oracles')
-        ? 'oracles-explore'
-        : packages.has('@tanstack/ai')
-          ? 'ai-core'
-          : 'react-router'
-      const skill = skills.find((s) => packages.has(s.packageName) && s.skillName === preferred)
+    if (task === 'framework')
+      console.log('Installed types first; Context7 only for unresolved versioned APIs')
+    if (mode === 'focus' || policy || task === 'framework' || packages.has('@tanstack/oracles')) {
+      const preferred = policy
+        ? 'oracles-' + task
+        : task !== 'framework' && packages.has('@tanstack/oracles')
+          ? 'oracles-explore'
+          : packages.has('@tanstack/ai')
+            ? 'ai-core'
+            : 'react-router'
+      const candidates = skills.filter(
+        (s) =>
+          packages.has(s.packageName) &&
+          (task !== 'framework' || s.packageName !== '@tanstack/oracles'),
+      )
+      const skill =
+        candidates.find((s) => s.skillName === preferred) ??
+        candidates.find((s) => s.packageName === '@tanstack/' + s.skillName)
+      if (policy && skill?.skillName !== preferred) throw Error('Required Oracle skill unavailable')
       if (skill && /^@tanstack\/[a-z-]+#[a-z-]+$/.test(skill.use)) {
         const brief = run('intent', ['load', skill.use])
-        console.log(
-          'Intent brief:',
-          skill.use,
-          brief
-            .replace(/^---[\s\S]*?\n---\s*/, '')
-            .trim()
-            .slice(0, 500),
-        )
+        const summary =
+          brief.match(/^description:\s*['"]?(.+)/m)?.[1] ??
+          brief.replace(/^---[\s\S]*?\n---\s*/, '').trim()
+        console.log('Intent brief:', skill.use, summary.slice(0, 360))
       }
     }
     show(
@@ -222,5 +296,75 @@ if (mode === 'verify' || mode === 'full') {
       env: { ...process.env, AI_ALLOW_EXTERNAL_CALLS: 'false', WEB_APP_OPENAI_API_KEY: '' },
     })
     if (result.status !== 0) process.exit(result.status || 1)
+  }
+}
+
+// Read-only JSON-RPC. Resolve consumers outside the initial search scope.
+async function consumers(path, position) {
+  const server = spawn(process.execPath, ['node_modules/typescript/bin/tsc', '--lsp', '--stdio'], {
+    stdio: ['pipe', 'pipe', 'ignore'],
+  })
+  const timer = setTimeout(() => server.kill(), 30000)
+  const send = (msg) => {
+    const body = JSON.stringify({ jsonrpc: '2.0', ...msg })
+    server.stdin.write('Content-Length: ' + Buffer.byteLength(body) + '\r\n\r\n' + body)
+  }
+  const uri = pathToFileURL(resolve(path)).href
+  let buf = Buffer.alloc(0)
+  try {
+    send({
+      id: 1,
+      method: 'initialize',
+      params: {
+        processId: process.pid,
+        rootUri: pathToFileURL(process.cwd()).href,
+        capabilities: {},
+      },
+    })
+    for await (const chunk of server.stdout) {
+      buf = Buffer.concat([buf, chunk])
+      while (buf.includes('\r\n\r\n')) {
+        const start = buf.indexOf('\r\n\r\n') + 4
+        const end =
+          start + Number(/Content-Length: *(\d+)/i.exec(buf.toString('ascii', 0, start))[1])
+        if (buf.length < end) break
+        const msg = JSON.parse(buf.toString('utf8', start, end))
+        buf = buf.subarray(end)
+        if (msg.method) {
+          if (msg.id != null) send({ id: msg.id, result: null })
+          continue
+        }
+        if (msg.error) throw Error('LSP request failed')
+        if (msg.id === 1) {
+          send({ method: 'initialized', params: {} })
+          send({
+            method: 'textDocument/didOpen',
+            params: {
+              textDocument: {
+                uri,
+                languageId: path.endsWith('.tsx') ? 'typescriptreact' : 'typescript',
+                version: 1,
+                text: read(path),
+              },
+            },
+          })
+          send({
+            id: 2,
+            method: 'textDocument/references',
+            params: { textDocument: { uri }, position, context: { includeDeclaration: true } },
+          })
+        } else if (msg.id === 2 && msg.result?.length) {
+          return unique(
+            msg.result
+              .map((x) => relative(process.cwd(), fileURLToPath(x.uri)))
+              .filter((p) => tracked.includes(p) && valid(p)),
+          )
+        } else throw Error('No semantic references')
+      }
+    }
+    throw Error('LSP stopped or timed out')
+  } finally {
+    clearTimeout(timer)
+    server.kill()
   }
 }

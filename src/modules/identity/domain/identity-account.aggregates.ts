@@ -119,6 +119,9 @@ export function publicProfile(input: unknown) {
       throw Error('Invalid profile')
     return v.trim()
   }
+  const statusEmoji = row.statusEmoji === undefined ? '' : field('statusEmoji', 8)
+  const statusMessage = row.statusMessage === undefined ? '' : field('statusMessage', 80)
+  if (!['', '🎯', '🌴', '🏠', '🤒'].includes(statusEmoji)) throw Error('Invalid status')
   const avatar = field('avatar', 8)
   if (!['', '🌿', '🌊', '🌙', '🦊', '🚀', '⛰️'].includes(avatar)) throw Error('Invalid avatar')
   const website = field('website', 200)
@@ -128,6 +131,7 @@ export function publicProfile(input: unknown) {
       throw Error('Invalid website')
   }
   return {
+    ...(statusEmoji || statusMessage ? { statusEmoji, statusMessage } : {}),
     avatar,
     displayName: field('displayName', 60),
     bio: field('bio', 160),
@@ -150,10 +154,14 @@ export function changePins(account: Account, actor: string, action: unknown, tar
     if (index < 0) return account
     pins.splice(index, 1)
   } else if (action === 'up' || action === 'down') {
-    const next = index + (action === 'up' ? -1 : 1)
+    const step = action === 'up' ? -1 : 1
+    const search = /[?&](?!section=)[a-z]+=/i
+    let next = index + step
+    while (next >= 0 && next < pins.length && search.test(pins[next]) !== search.test(href))
+      next += step
     if (index < 0 || next < 0 || next >= pins.length) throw Error('Invalid position')
-    pins.splice(index, 1)
-    pins.splice(next, 0, href)
+    pins[index] = pins[next]
+    pins[next] = href
   } else throw Error('Invalid operation')
   return { ...account, pins }
 }

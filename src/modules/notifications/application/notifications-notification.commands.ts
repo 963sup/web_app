@@ -1,3 +1,4 @@
+import { threadSubscriptionKey } from '../domain/notifications-subscription.aggregates'
 import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import { repositoryId } from '../../../shared/kernel/repository-id'
 import { uuidV4 } from '../../../shared/primitives/values'
@@ -24,6 +25,7 @@ import { canManagePreference } from '../domain/notifications-subscription.polici
 
 export type NotificationInput = {
   action?: string
+  expectedEvent?: string
   id?: string
   recipientId?: string
   repositoryId?: string
@@ -118,6 +120,13 @@ export async function notification(
     ).length
     const term = input.term?.trim().toLowerCase()
     if (term && term.length > 80) throw Error('Invalid search')
+    const watched = new Set(
+      input.view === 'focused'
+        ? (await store.listSubscriptionsByAccount(actorId))
+            .filter((x) => x.scope === 'thread' && x.state === 'watching')
+            .map((x) => x.key)
+        : [],
+    )
     const filtered: Array<Notification> = []
     const size = Math.max(25, limit + 1)
     const unread = input.unreadOnly
@@ -138,6 +147,24 @@ export async function notification(
           )
         )
           return false
+        if (
+          input.view === 'focused' &&
+          (item.doneAt !== null ||
+            (item.reason !== 'assign' &&
+              item.reason !== 'mention' &&
+              !item.authored &&
+              !watched.has(
+                threadSubscriptionKey(
+                  actorId,
+                  item.threadKind,
+                  item.repositoryId,
+                  item.threadNumber,
+                ),
+              )) ||
+            item.activityAt < now - 30 * 86400000 ||
+            item.activityAt > now)
+        )
+          return false
         if (input.view === 'done') return item.doneAt !== null
         if (input.view === 'saved' && (!item.saved || item.doneAt !== null)) return false
         if (!input.includeDone && item.doneAt !== null) return false
@@ -156,6 +183,7 @@ export async function notification(
       nextCursor: filtered.length > limit ? String(last.updatedAt) + ':' + last.id : null,
       items: filtered.slice(0, limit).map((item) => ({
         id: item.id,
+        sourceEventId: item.sourceEventId,
         saved: item.saved ?? false,
         reason: item.reason,
         threadKey: item.threadKey,
@@ -223,6 +251,15 @@ export async function notification(
     })
     if ((await filterAccessibleNotifications(items, repoAccess)).length !== items.length)
       throw Error('Denied')
+    if (
+      action === 'markRead' &&
+      input.expectedEvent !== undefined &&
+      (items.length !== 1 ||
+        items[0].sourceEventId !== input.expectedEvent ||
+        items[0].readAt !== null ||
+        items[0].doneAt !== null)
+    )
+      return { updated: 0 }
     const changes = items.map((item) => {
       if (action === 'save' || action === 'unsave') return setSaved(item, action === 'save')
       if (action === 'markRead') return markNotificationRead(item, now)

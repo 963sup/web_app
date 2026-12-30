@@ -163,7 +163,7 @@ async function prepare(task: Task, query: string) {
         '未結議題（最多六筆）',
         ...data.items.map(
           (x) =>
-            (x.assigneeCount ? '已指派' : '待分派') +
+            (x.assigneeLabels.length ? '已指派' : '待分派') +
             ' · ' +
             x.repo +
             ' #' +

@@ -16,6 +16,8 @@ export type IssuesWorkspaceInput = {
   description?: string
   labels?: string
   state?: string
+  reaction?: string
+  active?: boolean
   reason?: string
   assignee?: string
   assignees?: ReadonlyArray<string>
@@ -144,6 +146,8 @@ export async function handleIssuesWorkspace(
       body: input.body,
       labels: input.labels,
       state: input.state,
+      reaction: input.reaction,
+      active: input.active,
       reason: input.reason,
       assignee: resolvedAssignee,
       assignees: resolvedAssignees,

@@ -90,11 +90,13 @@ export function issueWorkQuery(store: IssueStore): IssueWorkQuery {
     const offset = filter.cursor ? Number.parseInt(filter.cursor, 10) : 0
     const safeOffset = Number.isSafeInteger(offset) && offset > 0 ? offset : 0
     const page = matched.slice(safeOffset, safeOffset + limit)
+    const counts = await store.commentCounts(page.map((item) => item.id))
     const nextCursor = safeOffset + limit < matched.length ? String(safeOffset + limit) : null
 
     return {
       items: page.map((item) => ({
         id: item.id,
+        commentCount: counts.get(item.id) ?? 0,
         repositoryId: item.repositoryId,
         number: item.number,
         title: item.title,

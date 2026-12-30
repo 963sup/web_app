@@ -9,6 +9,7 @@ export type NotificationsWorkspaceInput = {
   owner?: string
   repo?: string
   action?: string
+  expectedEvent?: string
   id?: string
   repositoryId?: string
   unreadOnly?: boolean
@@ -44,6 +45,7 @@ export async function handleNotificationsWorkspace(
       {
         action: input.action,
         id: input.id,
+        expectedEvent: input.expectedEvent,
         ids: input.ids,
         repositoryId: input.repositoryId,
         unreadOnly: input.unreadOnly,

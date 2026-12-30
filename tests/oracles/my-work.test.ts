@@ -23,6 +23,11 @@ const repoSecret = repositoryId('55555555-5555-4555-8555-555555555555')
 function makeIssueStore(items: Array<Issue>) {
   const calls = { list: 0, listByRepositories: 0, listByAuthor: 0, listByAssignee: 0 }
   const store: IssueStore = {
+    commentCounts: (ids) => Promise.resolve(new Map(ids.map((id) => [id, 3]))),
+    reactions: () => Promise.resolve([]),
+    setReaction: () => {
+      throw Error('Unexpected write')
+    },
     list: (repoId) => {
       calls.list += 1
       return Promise.resolve(items.filter((i) => i.repositoryId === repoId))
@@ -185,6 +190,7 @@ describe('My Work cross-repository aggregation oracle', () => {
     expect(calls.listByRepositories).toBe(1)
     expect(openPage.items).toHaveLength(1)
     expect(openPage.items[0]).toMatchObject({
+      commentCount: 3,
       owner: 'acme',
       repo: 'core',
       number: 2,

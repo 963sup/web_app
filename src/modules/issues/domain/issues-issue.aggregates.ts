@@ -2,6 +2,12 @@ import { repositoryId } from '../../../shared/kernel/repository-id'
 import { canonicalSlug, invariant, timestamp, uuidV4 } from '../../../shared/primitives/values'
 import type { RepositoryId } from '../../../shared/kernel/repository-id'
 
+export type IssueReaction = 'thumbsUp' | 'heart'
+export function issueReaction(value: unknown): IssueReaction {
+  if (value !== 'thumbsUp' && value !== 'heart') throw Error('Invalid reaction')
+  return value
+}
+
 type IssueState = 'open' | 'closed'
 type StateReason = 'completed' | 'not_planned' | null
 

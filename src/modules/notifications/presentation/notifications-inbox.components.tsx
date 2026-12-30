@@ -1,3 +1,4 @@
+import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Input } from '@/interfaces/shadcn/input'
 import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
 import { Button } from '@/interfaces/shadcn/button'
@@ -8,7 +9,13 @@ import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { formatUserLabel, userInitials } from '@/interfaces/shadcn/format'
 
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    inboxRead?: { id: string; event: string }
+  }
+}
 type InboxItem = {
+  sourceEventId: string
   id: string
   reason: string
   threadKind: 'issue' | 'discussion'
@@ -46,7 +53,7 @@ export type WatchersView = {
   }>
 }
 
-export type InboxFilter = 'unread' | 'all' | 'saved' | 'done'
+export type InboxFilter = 'focused' | 'unread' | 'all' | 'saved' | 'done'
 export function NotificationsInbox({
   inbox,
   filter,
@@ -138,7 +145,7 @@ export function NotificationsInbox({
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex w-full gap-1 rounded-xl bg-muted p-1">
-          {(['unread', 'all', 'saved', 'done'] as const).map((v) => (
+          {(['focused', 'unread', 'all', 'saved', 'done'] as const).map((v) => (
             <Button
               key={v}
               type="button"
@@ -147,16 +154,23 @@ export function NotificationsInbox({
               className="min-h-10 min-w-0 flex-1 px-1 text-xs"
               onClick={() => onFilterChange(v)}
             >
-              {v === 'unread'
-                ? '未讀 ' + inbox.unreadCount
-                : v === 'all'
-                  ? '待處理'
-                  : v === 'saved'
-                    ? '稍後處理'
-                    : '已完成'}
+              {v === 'focused'
+                ? '焦點'
+                : v === 'unread'
+                  ? '未讀 ' + inbox.unreadCount
+                  : v === 'all'
+                    ? '待處理'
+                    : v === 'saved'
+                      ? '稍後處理'
+                      : '已完成'}
             </Button>
           ))}
         </div>
+        {filter === 'focused' && (
+          <p className="text-xs text-muted-foreground">
+            近 30 天我建立、被指派、被提及或主動訂閱的討論串
+          </p>
+        )}
         <form
           role="search"
           className="flex w-full items-center gap-2 rounded-xl border bg-muted/40 pl-3 pr-1"
@@ -332,6 +346,9 @@ export function NotificationsInbox({
                         ? '/$owner/$repo/issues/$number'
                         : '/$owner/$repo/discussions/$number'
                     }
+                    state={
+                      item.unread ? { inboxRead: { id: item.id, event: item.sourceEventId } } : {}
+                    }
                     params={{
                       owner: item.ownerHandle,
                       repo: item.repoName,
@@ -396,14 +413,55 @@ export function NotificationsInbox({
   )
 }
 
-export function NotificationSubscriptionButton({
+export function RepositoryWatchSettings({
+  state,
+  onChange,
+}: {
+  state: SubscriptionState
+  onChange: (state: NonNullable<SubscriptionState>) => Promise<void>
+}) {
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  return (
+    <div className="grid gap-1">
+      <NativeSelect
+        className="w-full sm:w-48 [&_select]:h-11"
+        aria-label="儲存庫通知"
+        disabled={busy}
+        value={state ?? 'participating'}
+        onChange={async (event) => {
+          const next = event.currentTarget.value
+          if (next !== 'watching' && next !== 'participating' && next !== 'ignored') return
+          setBusy(true)
+          setFailed(false)
+          try {
+            await onChange(next)
+          } catch {
+            setFailed(true)
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        <NativeSelectOption value="participating">參與及提及</NativeSelectOption>
+        <NativeSelectOption value="watching">追蹤活動</NativeSelectOption>
+        <NativeSelectOption value="ignored">忽略通知</NativeSelectOption>
+      </NativeSelect>
+      {failed && (
+        <p role="alert" className="text-sm text-destructive">
+          無法更新儲存庫通知，請重試。
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function ThreadSubscriptionButton({
   state,
   onToggle,
-  className,
 }: {
   state: SubscriptionState
   onToggle: (nextState: 'watching' | 'ignored') => Promise<void>
-  className?: string
 }) {
   const [busy, setBusy] = useState(false)
 
@@ -413,7 +471,6 @@ export function NotificationSubscriptionButton({
       size="sm"
       variant={state === 'watching' ? 'secondary' : 'outline'}
       disabled={busy}
-      className={className}
       onClick={async () => {
         setBusy(true)
         try {

@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { DiscussionsDetail } from '../../modules/discussions/presentation/discussions-detail.components'
 import type { DiscussionDetailView } from '../../modules/discussions/presentation/discussions-detail.components'
 import { callWorkspace } from '../web/workspace-api'
-import { useWorkspace } from './-workspace'
+import { useThread } from './-workspace'
 
 export const Route = createFileRoute('/$owner/$repo/discussions/$number')({
   component: DiscussionDetailPage,
@@ -10,8 +10,9 @@ export const Route = createFileRoute('/$owner/$repo/discussions/$number')({
 
 function DiscussionDetailPage() {
   const { owner, repo, number } = Route.useParams()
-  const { data, loading, error, reload } = useWorkspace<DiscussionDetailView>(
+  const { data, loading, error, readError, refresh } = useThread<DiscussionDetailView>(
     'discussion:' + owner + ':' + repo + ':' + number,
+    number,
     () =>
       callWorkspace<DiscussionDetailView>({
         op: 'discussion',
@@ -20,6 +21,7 @@ function DiscussionDetailPage() {
         action: 'view',
         number: Number(number),
       }),
+    (view) => view.discussion.number,
   )
 
   if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
@@ -31,20 +33,23 @@ function DiscussionDetailPage() {
     )
 
   return (
-    <DiscussionsDetail
-      owner={owner}
-      repo={repo}
-      data={data}
-      onMutate={async (payload) => {
-        await callWorkspace({
-          op: 'discussion',
-          owner,
-          repo,
-          number: Number(number),
-          ...payload,
-        })
-        reload()
-      }}
-    />
+    <>
+      {readError && <p role="alert">無法同步已讀狀態</p>}
+      <DiscussionsDetail
+        owner={owner}
+        repo={repo}
+        data={data}
+        onMutate={async (payload) => {
+          await callWorkspace({
+            op: 'discussion',
+            owner,
+            repo,
+            number: Number(number),
+            ...payload,
+          })
+          refresh(`discussions:${owner}:${repo}`)
+        }}
+      />
+    </>
   )
 }

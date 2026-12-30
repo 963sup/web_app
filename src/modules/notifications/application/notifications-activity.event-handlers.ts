@@ -60,6 +60,7 @@ type NormalizedActivity = Readonly<{
   actor: string
   assignees: ReadonlySet<string>
   mentionedAccountIds: ReadonlySet<string>
+  threadAuthor?: string
   participantIds: ReadonlySet<string>
   summary: string
   occurredAt: number
@@ -203,6 +204,7 @@ async function processNormalizedActivity(
 
     const { notification: next, changed } = upsertNotificationFromActivity(existing, {
       id: existing?.id ?? crypto.randomUUID(),
+      authored: activity.threadAuthor === recipientId,
       recipientId,
       reason,
       threadKind: activity.threadKind,
@@ -282,6 +284,7 @@ export async function handleIssueActivity(
       actor: event.actor,
       assignees: new Set(event.assignees),
       mentionedAccountIds: new Set(event.mentionedAccountIds),
+      threadAuthor: event.threadAuthor,
       participantIds: new Set(event.participantIds),
       summary: event.summary,
       occurredAt: event.occurredAt,
@@ -313,6 +316,7 @@ export async function handleDiscussionActivity(
       actor: event.actor,
       assignees: new Set(),
       mentionedAccountIds: new Set(event.mentionedAccountIds),
+      threadAuthor: event.threadAuthor,
       participantIds: new Set(event.participantIds),
       summary: event.summary,
       occurredAt: event.occurredAt,

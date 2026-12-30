@@ -84,9 +84,11 @@ export function editDiscussion(
   body: string | undefined,
   now: number,
 ): Discussion {
+  const next = category !== undefined ? cleanCategory(category) : discussion.category
+  if (discussion.answerCommentId && next !== 'qna') throw Error('Clear accepted answer first')
   return {
     ...discussion,
-    category: category !== undefined ? cleanCategory(category) : discussion.category,
+    category: next,
     title: title !== undefined ? cleanTitle(title) : discussion.title,
     body: body !== undefined ? cleanBody(body) : discussion.body,
     updatedAt: timestamp(now),
@@ -106,6 +108,7 @@ export function setDiscussionAnswer(
   commentId: string | null,
   now: number,
 ): Discussion {
+  if (discussion.category !== 'qna') throw Error('Only Q&A accepts answers')
   return {
     ...discussion,
     answerCommentId: commentId ? uuidV4(commentId) : null,

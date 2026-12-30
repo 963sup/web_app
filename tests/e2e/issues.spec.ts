@@ -19,7 +19,9 @@ test('issue creation is progressive and reuses existing labels', async ({ page }
               state: 'open',
               labels: ['bug'],
               authorLabel: 'demo',
-              assigneeEntries: [],
+              assigneeEntries: [{ id: 'u', label: 'Mina' }],
+              commentCount: 2,
+              updatedAt: 12,
               milestoneNumber: null,
               milestoneTitle: null,
               createdAt: 1,
@@ -36,10 +38,128 @@ test('issue creation is progressive and reuses existing labels', async ({ page }
   })
   await page.goto('/studio/plan/issues')
   await expect(page.getByRole('link', { name: /Existing issue/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Existing issue/ })).toContainText(
+    '留言 2 · 指派 Mina',
+  )
   await expect(page.getByPlaceholder(/新增議題標題/)).toHaveCount(0)
   await page.getByRole('button', { name: '新增議題', exact: true }).click()
   await page.getByPlaceholder(/新增議題標題/).fill('New issue')
   await page.getByRole('button', { name: 'bug', exact: true }).click()
   await page.getByRole('button', { name: '建立議題', exact: true }).click()
   await expect(page.getByPlaceholder(/新增議題標題/)).toHaveCount(0)
+})
+
+test('focused inbox opens the issue, replies and returns to the same filter', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  const reactions = [
+    { kind: 'thumbsUp', count: 0, active: false },
+    { kind: 'heart', count: 1, active: false },
+  ]
+  let unread = true,
+    reply = '',
+    denied = true
+  const issue = {
+    id: 'i',
+    number: 4,
+    title: 'Fix release',
+    body: 'Details',
+    state: 'open',
+    labels: [],
+    assignees: [],
+    assigneeEntries: [],
+    author: 'dev',
+    authorLabel: 'dev',
+    createdAt: 1,
+    milestoneNumber: null,
+  }
+  await page.route('**/api/identity', (route) => {
+    const { action, operation: o } = route.request().postDataJSON()
+    const send = (json: unknown) => route.fulfill({ json })
+    if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
+    if (o?.op === 'pins') return send({ pins: [] })
+    if (o?.op === 'notification') {
+      if (o.action === 'markRead' && o.id === 'n' && o.expectedEvent === 'current') {
+        unread = false
+        return send({ unread })
+      }
+      if (o.action === 'list')
+        return send({
+          unreadCount: Number(unread),
+          items: [
+            {
+              id: 'n',
+              sourceEventId: 'current',
+              threadKind: 'issue',
+              threadNumber: 4,
+              ownerHandle: 'dev',
+              repoName: 'studio',
+              title: issue.title,
+              reason: 'mention',
+              unread,
+              done: false,
+              saved: false,
+            },
+          ],
+        })
+    }
+    if (o?.op === 'issue' && o.action === 'react') {
+      const vote = reactions.find((v) => v.kind === o.reaction)
+      if (!vote) return route.abort()
+      if (vote.active !== o.active) vote.count += o.active ? 1 : -1
+      vote.active = o.active
+      return send({})
+    }
+    if (o?.op === 'issue' && o.action === 'comment') {
+      reply = o.body
+      return send({})
+    }
+    if (o?.op === 'issue' && o.action === 'view' && denied)
+      return route.fulfill({ status: 403, json: { error: 'Denied' } })
+    if (o?.op === 'issue' && o.action === 'view')
+      return send({
+        issue,
+        reactions,
+        canComment: true,
+        canWrite: false,
+        milestone: null,
+        comments: reply
+          ? [{ id: 'c', author: 'demo', authorLabel: 'demo', body: reply, createdAt: 2 }]
+          : [],
+      })
+    if (o?.op === 'issue' && o.action === 'list')
+      return send({
+        repositoryId: 'repo',
+        canWrite: false,
+        items: [{ ...issue, commentCount: reply ? 1 : 0, updatedAt: 2, milestoneTitle: null }],
+      })
+    if (o?.op === 'issueRelation')
+      return send({ canWrite: false, parent: null, blockedBy: [], blocking: [], subIssues: [] })
+    return send({ items: [], milestones: [] })
+  })
+  await page.goto('/notifications?filter=focused&term=release')
+  await page.getByRole('link', { name: issue.title }).click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('button', { name: '未讀 1' })).toBeVisible()
+  denied = false
+  await page.getByRole('link', { name: issue.title }).click()
+  const vote = (name: string) => page.getByRole('button', { name, exact: true })
+  await vote('讚 0').click()
+  await expect(vote('讚 1')).toHaveAttribute('aria-pressed', 'true')
+  await vote('愛心 1').click()
+  await expect(vote('愛心 2')).toHaveAttribute('aria-pressed', 'true')
+  await vote('讚 1').click()
+  await expect(vote('讚 0')).toHaveAttribute('aria-pressed', 'false')
+  await page.getByPlaceholder(/新增留言/).fill('Ready for review')
+  await page.getByRole('button', { name: '送出留言' }).click()
+  await expect(page.getByText('Ready for review', { exact: true })).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('button', { name: '焦點' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('searchbox')).toHaveValue('release')
+  await expect(page.getByRole('button', { name: '標為未讀' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '未讀 0' })).toBeVisible()
+  await page.getByRole('link', { name: issue.title }).click()
+  await expect(vote('愛心 2')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('link', { name: /返回議題列表/ }).click()
+  await expect(page.getByRole('link', { name: /Fix release/ })).toContainText('留言 1')
 })

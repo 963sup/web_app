@@ -1,5 +1,5 @@
 import type { RepositoryId } from '../../../shared/kernel/repository-id'
-import type { Issue, IssueComment } from './issues-issue.aggregates'
+import type { Issue, IssueComment, IssueReaction } from './issues-issue.aggregates'
 import type { IssueDependency, IssueSublink } from './issues-issue-relation.entities'
 import type { Milestone } from './issues-milestone.aggregates'
 
@@ -10,6 +10,9 @@ export type IssueStore = {
   listByAssignee: (assigneeId: string) => Promise<Array<Issue>>
   byNumber: (repositoryId: RepositoryId, number: number) => Promise<Issue | undefined>
   save: (issue: Issue) => void
+  commentCounts: (ids: ReadonlyArray<string>) => Promise<Map<string, number>>
+  reactions: (issueId: string) => Promise<Array<{ actor: string; kind: IssueReaction }>>
+  setReaction: (issueId: string, actor: string, kind: IssueReaction, active: boolean) => void
   comments: (issueId: string) => Promise<Array<IssueComment>>
   addComment: (comment: IssueComment) => void
   listMilestones: (repositoryId: RepositoryId) => Promise<Array<Milestone>>

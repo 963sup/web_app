@@ -262,6 +262,8 @@ type WorkspaceInput = {
   description?: string
   labels?: string
   state?: string
+  reaction?: string
+  active?: boolean
   reason?: string
   number?: number | string
   target?: string
@@ -269,6 +271,7 @@ type WorkspaceInput = {
   parent?: string
   itemId?: string
   status?: string
+  expectedEvent?: string
   id?: string
   issueOwner?: string
   issueRepo?: string
@@ -599,6 +602,65 @@ export async function workspace(token: string, payload: unknown) {
         }
       }
 
+      if (op === 'star') {
+        if (typeof input.active !== 'boolean' || !input.repo) throw Error('Invalid star')
+        const owner = await directory.resolveOwner(input.owner)
+        const { repositoryId } = await repoAccess(owner.kind, owner.targetId, input.repo)
+        await repositories.setStar(actor, repositoryId, input.active, now)
+        return { starred: input.active }
+      }
+      if (op === 'starFeed') {
+        const follows = await social.listFollowing(actor)
+        if (!follows.length) return { items: [] }
+        const visible = await accessibleRepositories(repositories, access, actor, enterpriseScope)()
+        if (!visible.length) return { items: [] }
+        const byId = new Map(visible.map((repo) => [String(repo.repositoryId), repo]))
+        const activities = await Promise.all(
+          follows.map(async ({ followeeId }) => {
+            const user = await accounts.load(accountId(followeeId))
+            if (user?.status !== 'active') return []
+            const rows = []
+            for (const [id, starredAt] of await repositories.starsBy(followeeId)) {
+              const repo = byId.get(id)
+              if (repo && starredAt) rows.push({ user: user.handle ?? followeeId, repo, starredAt })
+            }
+            return rows
+          }),
+        )
+        const recent = activities
+          .flat()
+          .sort((a, b) => b.starredAt - a.starredAt)
+          .slice(0, 20)
+        const items = await Promise.all(
+          recent.map(async ({ user, repo, starredAt }) => ({
+            user,
+            starredAt,
+            name: repo.name,
+            owner:
+              repo.ownerKind === 'personal'
+                ? ((await accounts.load(accountId(repo.ownerId)))?.handle ?? repo.ownerId)
+                : repo.ownerId,
+          })),
+        )
+        return { items }
+      }
+      if (op === 'stars') {
+        const ids = await repositories.starsBy(actor)
+        if (!ids.size) return []
+        const visible = await accessibleRepositories(repositories, access, actor, enterpriseScope)()
+        return Promise.all(
+          visible
+            .filter((item) => ids.has(item.repositoryId))
+            .map(async ({ ownerKind, ownerId, name, permission }) => ({
+              owner:
+                ownerKind === 'personal'
+                  ? ((await accounts.load(accountId(ownerId)))?.handle ?? ownerId)
+                  : ownerId,
+              name,
+              permission,
+            })),
+        )
+      }
       if (op === 'repo') {
         const repoResult = await handleCollaborationWorkspace(
           {
@@ -631,6 +693,7 @@ export async function workspace(token: string, payload: unknown) {
           ])
           return {
             ...publicRepo,
+            ...(await repositories.starSummary(actor, repositoryId)),
             subscription: repoSubs.find((item) => item.accountId === actor)?.state ?? null,
             counts: {
               issues: issueItems.filter((item) => item.state === 'open').length,

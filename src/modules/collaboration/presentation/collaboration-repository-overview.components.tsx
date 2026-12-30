@@ -25,6 +25,8 @@ export type RepoDetailView = {
   grants: Array<{ type: string; target: string; label: string; level: string }>
   canWrite: boolean
   canAdmin: boolean
+  starred: boolean
+  starCount: number
   subscription: 'watching' | 'participating' | 'ignored' | null
   counts: { issues: number; discussions: number; projects?: number; watchers: number }
 }
@@ -495,6 +497,15 @@ export function CollaborationRepositoryOverview({
           </Link>
         </div>
 
+        <Button
+          variant="outline"
+          aria-pressed={data.starred}
+          disabled={busy}
+          onClick={() => act({ action: 'star' })}
+        >
+          {data.starred ? '★ 取消加星' : '☆ 加星'} {data.starCount}
+        </Button>
+        {note && <p role="alert">{note}</p>}
         {subscriptionSlot && <div className="pt-1">{subscriptionSlot}</div>}
       </section>
 

@@ -92,7 +92,7 @@ export async function subscription(
     const key = repositorySubscriptionKey(actorId, repo.repositoryId)
     const existing = await store.getSubscription(key)
     const next = setRepositorySubscription(existing, actorId, repo.repositoryId, input.state, now)
-    store.saveSubscription(next)
+    if (existing?.state !== next.state) store.saveSubscription(next)
     return {
       key: next.key,
       scope: next.scope,

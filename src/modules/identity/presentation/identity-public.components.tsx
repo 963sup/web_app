@@ -1,3 +1,4 @@
+import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { Textarea } from '@/interfaces/shadcn/textarea'
@@ -6,6 +7,8 @@ import { useState } from 'react'
 
 export type PublicProfile = {
   displayName: string
+  statusEmoji?: string
+  statusMessage?: string
   bio: string
   avatar: string
   company: string
@@ -14,9 +17,13 @@ export type PublicProfile = {
 }
 
 export function PublicDetails({ profile: p }: { profile?: PublicProfile }) {
-  if (!p || !(p.bio || p.company || p.location || p.website)) return null
+  if (!p || !(p.statusEmoji || p.statusMessage || p.bio || p.company || p.location || p.website))
+    return null
   return (
     <div className="grid min-w-0 gap-1 text-sm wrap-anywhere">
+      {(p.statusEmoji || p.statusMessage) && (
+        <p>{[p.statusEmoji, p.statusMessage].filter(Boolean).join(' ')}</p>
+      )}
       {p.bio && <p className="whitespace-pre-line">{p.bio}</p>}
       {(p.company || p.location) && (
         <p className="text-muted-foreground">
@@ -44,6 +51,8 @@ export function PublicEditor({
   profile?: PublicProfile
   onSave: (profile: PublicProfile) => Promise<void>
 }) {
+  const [statusEmoji, setEmoji] = useState(profile?.statusEmoji ?? '')
+  const [statusMessage, setMessage] = useState(profile?.statusMessage ?? '')
   const [avatar, setAvatar] = useState(profile?.avatar ?? '')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
@@ -63,6 +72,8 @@ export function PublicEditor({
         try {
           await onSave({
             avatar,
+            statusEmoji,
+            statusMessage: statusMessage.trim(),
             displayName: get('displayName'),
             bio: get('bio'),
             company: get('company'),
@@ -78,6 +89,36 @@ export function PublicEditor({
       }}
     >
       <fieldset className="grid gap-4" disabled={busy}>
+        <fieldset className="grid gap-2">
+          <legend>公開狀態</legend>
+          <NativeSelect
+            aria-label="狀態表情"
+            value={statusEmoji}
+            onChange={(e) => setEmoji(e.target.value)}
+          >
+            {['', '🎯', '🌴', '🏠', '🤒'].map((v) => (
+              <NativeSelectOption key={v} value={v}>
+                {v || '無表情'}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          <Input
+            aria-label="狀態訊息"
+            maxLength={80}
+            value={statusMessage}
+            onChange={(e) => setMessage(e.target.value)}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setEmoji('')
+              setMessage('')
+            }}
+          >
+            清除狀態
+          </Button>
+        </fieldset>
         <fieldset className="flex flex-wrap gap-2">
           <legend className="mb-2 text-sm font-medium">頭像</legend>
           {['', '🌿', '🌊', '🌙', '🦊', '🚀', '⛰️'].map((v, i) => (

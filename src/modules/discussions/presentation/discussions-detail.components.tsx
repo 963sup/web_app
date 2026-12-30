@@ -206,7 +206,7 @@ export function DiscussionsDetail({
                         </>
                       )}
                     </div>
-                    {data.canEdit && (
+                    {item.category === 'qna' && data.canEdit && (
                       <Button
                         type="button"
                         size="sm"

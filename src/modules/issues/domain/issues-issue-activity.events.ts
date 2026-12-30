@@ -18,6 +18,7 @@ export type IssueActivityEvent = Readonly<{
   actor: string
   assignees: ReadonlyArray<string>
   mentionedAccountIds: ReadonlyArray<string>
+  threadAuthor?: string
   participantIds: ReadonlyArray<string>
   summary: string
   occurredAt: number

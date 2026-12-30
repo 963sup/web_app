@@ -145,6 +145,7 @@ function parseIssueEvent(payload: string): IssueActivityEvent {
     typeof row.actor !== 'string' ||
     !isStringArray(row.assignees) ||
     !isStringArray(row.mentionedAccountIds) ||
+    (row.threadAuthor !== undefined && typeof row.threadAuthor !== 'string') ||
     !isStringArray(row.participantIds) ||
     typeof row.summary !== 'string' ||
     typeof row.occurredAt !== 'number' ||
@@ -167,6 +168,7 @@ function parseIssueEvent(payload: string): IssueActivityEvent {
     actor: row.actor,
     assignees: row.assignees,
     mentionedAccountIds: row.mentionedAccountIds,
+    ...(row.threadAuthor !== undefined ? { threadAuthor: row.threadAuthor } : {}),
     participantIds: row.participantIds,
     summary: row.summary,
     occurredAt: row.occurredAt,
@@ -192,6 +194,7 @@ function parseDiscussionEvent(payload: string): DiscussionActivityEvent {
     typeof row.title !== 'string' ||
     typeof row.actor !== 'string' ||
     !isStringArray(row.mentionedAccountIds) ||
+    (row.threadAuthor !== undefined && typeof row.threadAuthor !== 'string') ||
     !isStringArray(row.participantIds) ||
     typeof row.summary !== 'string' ||
     typeof row.occurredAt !== 'number'
@@ -210,6 +213,7 @@ function parseDiscussionEvent(payload: string): DiscussionActivityEvent {
     title: row.title,
     actor: row.actor,
     mentionedAccountIds: row.mentionedAccountIds,
+    ...(row.threadAuthor !== undefined ? { threadAuthor: row.threadAuthor } : {}),
     participantIds: row.participantIds,
     summary: row.summary,
     occurredAt: row.occurredAt,

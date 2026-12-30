@@ -38,6 +38,11 @@ const titles = new Map(
     orgs: '所屬組織',
     owners: '企業擁有者',
     policies: '治理政策',
+    assigned: '指派給我',
+    created: '我建立的',
+    open: '開啟中',
+    closed: '已關閉',
+    focused: '焦點',
     saved: '稍後處理',
     done: '已完成',
     all: '全部',
@@ -101,7 +106,7 @@ function place(path: string, search: string): Place | null {
   if (path === '/' && !params.has('section')) return null
   const description = destination(path)
   const details = Array.from(params, ([key, v]) =>
-    key === 'section' || key === 'filter' ? (titles.get(v) ?? v) : v,
+    ['section', 'filter', 'scope', 'state'].includes(key) ? (titles.get(v) ?? v) : v,
   )
   return {
     href: path + (params.size ? '?' + params.toString() : ''),
@@ -167,7 +172,8 @@ export function Shortcuts({
   }
   useEffect(() => {
     const next = place(pathname, searchStr)
-    if (next) setRecent((prev) => [next, ...prev.filter((x) => x.href !== next.href)].slice(0, 8))
+    if (next && next.href !== '/explore')
+      setRecent((prev) => [next, ...prev.filter((x) => x.href !== next.href)].slice(0, 8))
   }, [pathname, searchStr])
   return (
     <Context.Provider
@@ -194,11 +200,12 @@ export function Shortcuts({
     </Context.Provider>
   )
 }
+const isShortcut = (entry: Place) => /[?&](?!section=)[a-z]+=/i.test(entry.href)
 export function Pin() {
   const library = useContext(Context)
   if (!library?.current) return null
   const { current, active, change } = library
-  const label = active ? '取消收藏' : current.href.includes('?') ? '儲存搜尋條件' : '收藏此頁'
+  const label = active ? '取消收藏' : isShortcut(current) ? '儲存搜尋條件' : '收藏此頁'
   return (
     <Button
       size="icon"
@@ -216,92 +223,91 @@ export function Pin() {
     </Button>
   )
 }
-export function QuickAccess() {
+export function QuickAccess({ list = 'pins' }: { list?: 'pins' | 'recent' | 'shortcuts' }) {
   const router = useRouter()
   const library = useContext(Context)
   const [editing, edit] = useState(false)
   if (!library) return null
-  const { pins, recent, change, clear } = library
+  const { change, clear } = library
+  const shortcuts = list === 'shortcuts'
+  const entries =
+    list === 'recent'
+      ? library.recent
+      : library.pins.filter((entry) => isShortcut(entry) === shortcuts)
+  if (!entries.length) return null
+  const history = list === 'recent'
   return (
-    <>
-      {[pins, recent].map(
-        (entries, i) =>
-          entries.length > 0 && (
-            <section key={i} className="min-w-0">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold">{i ? '最近瀏覽' : '我的收藏'}</h2>
-                {i === 0 && (
-                  <Button variant="ghost" className="min-h-11" onClick={() => edit(!editing)}>
-                    {editing ? '完成' : '編輯收藏'}
-                  </Button>
-                )}
-                {i === 1 && (
-                  <Button variant="ghost" size="sm" onClick={clear}>
-                    清除紀錄
-                  </Button>
-                )}
-              </div>
-              <div className="mt-2 divide-y rounded-xl border bg-card">
-                {entries.map((entry, index) => (
-                  <div key={entry.href} className="flex items-center px-3">
-                    <a
-                      href={entry.href}
-                      onClick={(e) => {
-                        if (
-                          e.button === 0 &&
-                          !e.metaKey &&
-                          !e.shiftKey &&
-                          !e.ctrlKey &&
-                          !e.altKey
-                        ) {
-                          e.preventDefault()
-                          void router.navigate({ href: entry.href })
-                        }
-                      }}
-                      className="flex min-h-12 min-w-0 flex-1 items-center gap-2 text-sm hover:underline"
-                    >
-                      <Icon name={i ? 'clock' : 'book'} className="size-4 shrink-0" />
-                      <span className="truncate">{entry.label}</span>
-                    </a>
-                    {i === 0 && editing && (
-                      <>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="size-11"
-                          aria-label={'上移 ' + entry.label}
-                          disabled={library.disabled || index === 0}
-                          onClick={() => change(entry, 'up')}
-                        >
-                          ↑
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="size-11"
-                          aria-label={'下移 ' + entry.label}
-                          disabled={library.disabled || index === entries.length - 1}
-                          onClick={() => change(entry, 'down')}
-                        >
-                          ↓
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          disabled={library.disabled}
-                          className="min-h-11"
-                          aria-label={'移除收藏 ' + entry.label}
-                          onClick={() => change(entry, 'remove')}
-                        >
-                          移除
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </section>
-          ),
-      )}
-    </>
+    <section
+      aria-label={history ? '最近瀏覽' : shortcuts ? '捷徑' : '我的收藏'}
+      className="min-w-0"
+    >
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-semibold">
+          {history ? '最近瀏覽' : shortcuts ? '捷徑' : '我的收藏'}
+        </h2>
+        {!history && (
+          <Button variant="ghost" className="min-h-11" onClick={() => edit(!editing)}>
+            {editing ? '完成' : shortcuts ? '編輯捷徑' : '編輯收藏'}
+          </Button>
+        )}
+        {history && (
+          <Button variant="ghost" size="sm" onClick={clear}>
+            清除紀錄
+          </Button>
+        )}
+      </div>
+      <div className="mt-2 divide-y rounded-xl border bg-card">
+        {entries.map((entry, index) => (
+          <div key={entry.href} className="flex items-center px-3">
+            <a
+              href={entry.href}
+              onClick={(e) => {
+                if (e.button === 0 && !e.metaKey && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+                  e.preventDefault()
+                  void router.navigate({ href: entry.href })
+                }
+              }}
+              className="flex min-h-12 min-w-0 flex-1 items-center gap-2 text-sm hover:underline"
+            >
+              <Icon name={history ? 'clock' : 'book'} className="size-4 shrink-0" />
+              <span className="truncate">{entry.label}</span>
+            </a>
+            {!history && editing && (
+              <>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="size-11"
+                  aria-label={'上移 ' + entry.label}
+                  disabled={library.disabled || index === 0}
+                  onClick={() => change(entry, 'up')}
+                >
+                  ↑
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="size-11"
+                  aria-label={'下移 ' + entry.label}
+                  disabled={library.disabled || index === entries.length - 1}
+                  onClick={() => change(entry, 'down')}
+                >
+                  ↓
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={library.disabled}
+                  className="min-h-11"
+                  aria-label={'移除收藏 ' + entry.label}
+                  onClick={() => change(entry, 'remove')}
+                >
+                  移除
+                </Button>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
   )
 }

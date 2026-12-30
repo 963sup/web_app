@@ -39,6 +39,7 @@ function memorySequence(): SequenceStore {
 
 function memoryIssues(): IssueStore {
   const issues = new Map<string, Issue>()
+  const votes = new Map<string, { actor: string; kind: 'thumbsUp' | 'heart' }>()
   const comments: Array<IssueComment> = []
   const milestones = new Map<string, Milestone>()
   const sublinks = new Map<string, IssueSublink>()
@@ -64,6 +65,19 @@ function memoryIssues(): IssueStore {
     },
     save(record) {
       issues.set(record.id, record)
+    },
+    commentCounts: (ids) =>
+      Promise.resolve(
+        new Map(ids.map((id) => [id, comments.filter((c) => c.issueId === id).length])),
+      ),
+    reactions: (id) =>
+      Promise.resolve(
+        [...votes].filter(([key]) => key.startsWith(id + ':')).map(([, vote]) => vote),
+      ),
+    setReaction(id, actor, kind, active) {
+      const key = [id, actor, kind].join(':')
+      if (active) votes.set(key, { actor, kind })
+      else votes.delete(key)
     },
     comments(issueId) {
       return Promise.resolve(comments.filter((c) => c.issueId === issueId))

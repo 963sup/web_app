@@ -20,7 +20,9 @@ export const Route = createFileRoute('/notifications')({
         ? s.cursor
         : undefined,
     filter:
-      s.filter === 'all' || s.filter === 'saved' || s.filter === 'done' ? s.filter : undefined,
+      s.filter === 'focused' || s.filter === 'all' || s.filter === 'saved' || s.filter === 'done'
+        ? s.filter
+        : undefined,
     term: typeof s.term === 'string' && s.term.trim() ? s.term.trim().slice(0, 80) : undefined,
   }),
   component: NotificationsPage,

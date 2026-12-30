@@ -76,6 +76,14 @@ test('team hierarchy, scoped authority and departure', async () => {
     await expect(update({ website: 'javascript:bad' })).rejects.toThrow()
     await expect(update({ bio: 'a'.repeat(161) })).rejects.toThrow()
     await expect(update({ avatar: 'invalid' })).rejects.toThrow()
+    const statusFields = { statusEmoji: '🎯', statusMessage: 'Focus' }
+    await expect(update({ statusMessage: 'a'.repeat(81) })).rejects.toThrow()
+    await expect(update({ statusEmoji: 'invalid' })).rejects.toThrow()
+    await update(statusFields)
+    await expect(workspace(b.token, { op: 'owner', owner: handle })).resolves.toMatchObject({
+      profile: statusFields,
+    })
+    await expect(update({ statusEmoji: '', statusMessage: '' })).resolves.toEqual(profile)
     const view = await workspace(b.token, { op: 'owner', owner: handle })
     expect(view).toMatchObject({ profile, handle, isSelf: false })
     for (const key of ['bindings', 'providers', 'pins', 'status', 'userId'])

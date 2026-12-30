@@ -1,8 +1,20 @@
 import { expect, test } from '@playwright/test'
 
 test('outside collaborator opens a direct share with read-only controls', async ({ page }) => {
+  let starred = false
+  let watch = 'participating',
+    deny = false
   await page.route('**/api/identity', async (route) => {
     const { action, operation } = route.request().postDataJSON()
+    if (operation?.op === 'myWork') return route.fulfill({ json: { items: [] } })
+    if (operation?.op === 'starFeed')
+      return route.fulfill({
+        json: {
+          items: [{ user: 'alex', owner: 'studio', name: 'roadmap', starredAt: Date.now() }],
+        },
+      })
+    if (operation?.op === 'achievements')
+      return route.fulfill({ json: { handle: 'demo', badges: [] } })
     if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
     if (action === 'current')
       return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
@@ -18,6 +30,19 @@ test('outside collaborator opens a direct share with read-only controls', async 
           enterprises: [],
         },
       })
+    if (operation?.op === 'star') {
+      starred = operation.active
+      return route.fulfill({ json: { starred } })
+    }
+    if (operation?.op === 'stars')
+      return route.fulfill({
+        json: starred ? [{ owner: 'studio', name: 'roadmap', permission: 'read' }] : [],
+      })
+    if (operation?.op === 'subscription' && operation.action === 'setRepository') {
+      if (deny) return route.fulfill({ status: 403, json: { error: 'Denied' } })
+      watch = operation.state
+      return route.fulfill({ json: { state: watch } })
+    }
     if (operation?.op === 'repo' && operation.owner === 'studio' && operation.repo === 'roadmap')
       return route.fulfill({
         json: {
@@ -32,7 +57,9 @@ test('outside collaborator opens a direct share with read-only controls', async 
           grants: [],
           canWrite: false,
           canAdmin: false,
-          subscription: null,
+          starred,
+          starCount: Number(starred),
+          subscription: watch,
           counts: { issues: 0, discussions: 0, watchers: 0 },
         },
       })
@@ -44,6 +71,29 @@ test('outside collaborator opens a direct share with read-only controls', async 
   await expect(page.getByText('私有')).toBeVisible()
   await expect(page.getByText('權限：讀取')).toBeVisible()
   await expect(page.getByText('Milestones')).toBeVisible()
+  await page.goto('/explore')
+  const feed = page.getByRole('heading', { name: '追蹤動態' }).locator('..')
+  await expect(feed.getByRole('link', { name: '@alex' })).toHaveAttribute('href', '/alex')
+  await feed.getByRole('link', { name: 'studio/roadmap' }).click()
+  await page.getByRole('button', { name: /加星 0/ }).click()
+  await expect(page.getByRole('button', { name: /取消加星 1/ })).toBeVisible()
+  await page.goto('/profile')
+  await page.getByRole('button', { name: '我的 Stars' }).click()
+  await page.getByRole('link', { name: /studio\/roadmap/ }).click()
+  await page.getByRole('button', { name: /取消加星 1/ }).click()
+  await expect(page.getByRole('button', { name: /加星 0/ })).toBeVisible()
+  const select = page.getByRole('combobox', { name: '儲存庫通知' })
+  await expect(select).toHaveValue('participating')
+  for (const state of ['watching', 'ignored', 'participating']) {
+    await select.selectOption(state)
+    await expect(select).toHaveValue(state)
+    await page.reload()
+    await expect(select).toHaveValue(state)
+  }
+  deny = true
+  await select.selectOption('watching')
+  await expect(page.getByRole('alert')).toContainText('無法更新儲存庫通知')
+  await expect(select).toHaveValue('participating')
   await expect(page.getByRole('button', { name: '儲存' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: '協作權限授權' })).toHaveCount(0)
 })

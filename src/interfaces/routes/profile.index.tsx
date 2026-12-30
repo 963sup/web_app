@@ -1,3 +1,7 @@
+import { useState } from 'react'
+import { Button } from '@/interfaces/shadcn/button'
+import { CollaborationRepoLinks } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
+import type { RepoLinkItem } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import { useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import type { AchievementListDto } from '../../modules/achievements/application/achievements-grant.dtos'
@@ -79,6 +83,13 @@ function ProfileBody({ account }: { account: LoginAccount }) {
     : []
   const enterprises = Array.isArray(home.data?.enterprises) ? home.data.enterprises : []
 
+  const [open, setOpen] = useState(false)
+  const stars = useQuery({
+    queryKey: ['workspace', 'stars', account.userId],
+    queryFn: () => callWorkspace<Array<RepoLinkItem>>({ op: 'stars' }),
+    enabled: open,
+    staleTime: 0,
+  })
   const headerMeta =
     social.data || (achievements.data && achievements.data.badges.length > 0) ? (
       <div className="grid gap-3 px-1">
@@ -105,7 +116,24 @@ function ProfileBody({ account }: { account: LoginAccount }) {
       personalProjectCount={ready ? personalProjects.length : undefined}
       organizationCount={ready ? organizations.length : undefined}
       enterpriseCount={ready ? enterprises.length : undefined}
-      headerMeta={headerMeta}
+      headerMeta={
+        <>
+          {headerMeta}
+          <Button variant="outline" aria-expanded={open} onClick={() => setOpen(!open)}>
+            我的 Stars
+          </Button>
+          {open &&
+            (stars.isFetching ? (
+              <p>載入中…</p>
+            ) : stars.isError ? (
+              <p role="alert">無法載入 Stars</p>
+            ) : stars.data?.length ? (
+              <CollaborationRepoLinks repos={stars.data} />
+            ) : (
+              <p>尚未加星</p>
+            ))}
+        </>
+      }
       profile={home.data?.profile}
       ready={ready}
       onSave={async (profile) => {

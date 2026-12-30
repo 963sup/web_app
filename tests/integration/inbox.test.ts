@@ -13,15 +13,15 @@ test('cursor follows equal timestamps across pages and excludes inaccessible thr
   const recipient = crypto.randomUUID(),
     repo = repositoryId(crypto.randomUUID())
   const ids = Array.from({ length: 29 }, () => crypto.randomUUID()).sort()
-  const list = (cursor?: string) =>
+  const list = (cursor?: string, view?: string, now = 2000) =>
     db.runTransaction((tx) =>
       notification(
         notificationStore(db, tx),
         (_k, owner, name) =>
           Promise.resolve({ repositoryId: repo, owner, name, permission: 'read' }),
         recipient,
-        { action: 'list', limit: 2, cursor },
-        2000,
+        { action: 'list', limit: 2, cursor, view },
+        now,
       ),
     )
   try {
@@ -40,7 +40,7 @@ test('cursor follows equal timestamps across pages and excludes inaccessible thr
             threadNumber: i + 1,
             repoName: 'test',
             repositoryId: i < 26 ? repositoryId(crypto.randomUUID()) : repo,
-            reason: 'mention',
+            reason: i === 26 ? 'watching' : i === 27 ? 'assign' : 'mention',
             title: 'Visible',
             summary: 'Activity',
             sourceEventId: id,
@@ -50,6 +50,15 @@ test('cursor follows equal timestamps across pages and excludes inaccessible thr
       )
       await Promise.resolve()
     })
+    const deadline = 1000 + 30 * 24 * 60 * 60 * 1000
+    for (const now of [deadline - 1, deadline]) {
+      await expect(list(undefined, 'focused', now)).resolves.toMatchObject({
+        unreadCount: 3,
+        items: [{ id: ids[27] }, { id: ids[28] }],
+        nextCursor: null,
+      })
+    }
+    await expect(list(undefined, 'focused', deadline + 1)).resolves.toMatchObject({ items: [] })
     const cursor = '1000:' + ids[27]
     await expect(list()).resolves.toMatchObject({
       unreadCount: 3,

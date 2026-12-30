@@ -18,7 +18,10 @@ Repository-wide operating contract for `web_app`, an enterprise governance, ERP 
   - `src/shared/{primitives,kernel}/` — pure values/concepts shared by `>= 2` independent direct consumers.
 
 ## Decides
-- Start with `pnpm agent focus Symbol [paths]` or `pnpm agent plan [paths]` (defaults to Git changes). Read each listed contract parent-first once per digest in this session. Treat graph hits as hints, confirm edits with native TS LSP references. Focus extracts bounded native AST declarations and one relevant Intent brief. Load only matching `pnpm exec intent load <id>`. Use `pnpm agent pack <files>` only for missing structural context.
+- Ship the smallest end-to-end behavior. Reuse contracts, ports and UI, preserve authorization and invariants, and verify before extending.
+- Start `pnpm agent plan [paths]` (Git changes) or `pnpm agent focus Symbol [paths]` (rg → ast-grep → native AST). Read contracts parent-first once per session digest. Reuse unchanged evidence. Only fill gaps via repomix-explorer + `pnpm agent pack <files>`.
+- Insert `--task=<kind>` after plan/focus. Focus: `refactor` on one TS declaration for LSP consumers; confirm definitions, preview native rename and verify callers. `impact` refreshes stale Graphify AST hints; confirm in source, rebuild after moves/deletes.
+- Policy: explore → `design` before edits → `review` → `evaluate-review` with Oracles (rejects, races, replay). `framework`: installed types + matching Intent brief, load only missing detail via `pnpm exec intent load <id>`; Context7 only for unresolved version-specific APIs.
 - **First principles & Occam's razor**: decompose to verified facts, explicit constraints, and causal invariants; separate facts from assumptions (name any missing critical variable); pick the fewest moving parts that satisfy all constraints; justify added complexity with a concrete failure mode; omit filler.
 - **Change ownership**: identify user action, mutated business facts, and rejecting authority before editing; inspect the owner's `AGENTS.md`, use case, callers, and tests first; prefer projections for display-only changes; share operations across Web/LINE/Telegram; split contexts only for independent decision authority.
 - **TanStack ecosystem gate**:
@@ -51,7 +54,7 @@ Repository-wide operating contract for `web_app`, an enterprise governance, ERP 
 - **Drift & regressions**: boundary changes must update both accepted and rejected cases in `tests/contracts/architecture.test.mjs`; run `pnpm architecture:sync` only after reviewed cross-area changes.
 
 ## Verification
-- After edits run `pnpm agent verify` (changed scope). Before delivery run `pnpm agent full` instead for all gates. Never skip required checks on tool failure.
+- After edits run `pnpm agent verify` (boundaries → contracts, policy → Vitest/Oracles, persistence → emulators, UI/routes → Playwright). Before delivery run `pnpm agent full` instead for all gates. Never skip required checks on tool failure.
 - Install: `pnpm install --frozen-lockfile`
 - Full gate: `pnpm check` (build, typecheck, lint, format:check, `check:architecture`, Vitest, Knip)
 - Architecture & drift: `pnpm check:architecture` / `pnpm check:dependencies` / `pnpm architecture:sync`

@@ -1,3 +1,4 @@
+import { uuidV4 } from '../../../shared/primitives/values'
 import type {
   AnyRepositoryAccess,
   RepositoryAssigneeEligibility,
@@ -9,6 +10,7 @@ import {
   createComment,
   editIssue,
   issueNumber,
+  issueReaction,
   openIssue,
   setIssueAssignees,
   setIssueMilestone,
@@ -27,6 +29,8 @@ export type IssueInput = {
   body?: string
   labels?: string
   state?: string
+  reaction?: string
+  active?: boolean
   reason?: string
   assignees?: ReadonlyArray<string>
   assignee?: string
@@ -93,6 +97,7 @@ export async function issue(
       store.list(repo.repositoryId),
       store.listMilestones(repo.repositoryId),
     ])
+    const counts = await store.commentCounts(items.map((item) => item.id))
     const milestoneMap = new Map(milestones.map((m) => [m.number, m]))
     items.sort((a, b) => b.number - a.number)
     return {
@@ -103,6 +108,7 @@ export async function issue(
         const ms = item.milestoneNumber !== null ? milestoneMap.get(item.milestoneNumber) : null
         return {
           id: item.id,
+          commentCount: counts.get(item.id) ?? 0,
           number: item.number,
           title: item.title,
           state: item.state,
@@ -157,6 +163,7 @@ export async function issue(
       actor,
       assignees: created.assignees,
       mentionedAccountIds: input.mentionedAccountIds ?? [],
+      threadAuthor: actor,
       participantIds: [actor],
       summary: '建立了議題 #' + created.number,
       occurredAt: now,
@@ -169,7 +176,8 @@ export async function issue(
   if (!existing) throw Error('Not found')
 
   if (action === 'view') {
-    const [comments, milestone] = await Promise.all([
+    const [reactions, comments, milestone] = await Promise.all([
+      store.reactions(existing.id),
       store.comments(existing.id),
       existing.milestoneNumber !== null
         ? store.milestoneByNumber(repo.repositoryId, existing.milestoneNumber)
@@ -177,6 +185,11 @@ export async function issue(
     ])
     comments.sort((a, b) => a.createdAt - b.createdAt)
     return {
+      reactions: (['thumbsUp', 'heart'] as const).map((reaction) => ({
+        kind: reaction,
+        count: reactions.filter((r) => r.kind === reaction).length,
+        active: reactions.some((r) => r.kind === reaction && r.actor === actor),
+      })),
       issue: existing,
       milestone: milestone ?? null,
       comments,
@@ -187,10 +200,17 @@ export async function issue(
   }
 
   if (archived) throw Error('Repository archived')
+  if (action === 'react') {
+    const reaction = issueReaction(input.reaction)
+    if (typeof input.active !== 'boolean') throw Error('Invalid reaction state')
+    store.setReaction(existing.id, uuidV4(actor), reaction, input.active)
+    return { kind: reaction, active: input.active }
+  }
   if (action === 'comment') {
     const existingComments = await store.comments(existing.id)
     const created = createComment(crypto.randomUUID(), existing.id, actor, input.body, now)
     store.addComment(created)
+    store.save({ ...existing, updatedAt: Math.max(existing.updatedAt, created.createdAt) })
     const participants = [
       ...new Set([existing.author, ...existingComments.map((c) => c.author), actor]),
     ]
@@ -207,6 +227,7 @@ export async function issue(
       actor,
       assignees: existing.assignees,
       mentionedAccountIds: input.mentionedAccountIds ?? [],
+      threadAuthor: existing.author,
       participantIds: participants,
       summary: '在議題 #' + existing.number + ' 新增了留言',
       occurredAt: now,
@@ -240,6 +261,7 @@ export async function issue(
       actor,
       assignees: updated.assignees,
       mentionedAccountIds: [],
+      threadAuthor: existing.author,
       participantIds: participants,
       summary:
         updated.state === 'closed'
@@ -280,6 +302,7 @@ export async function issue(
         actor,
         assignees: added,
         mentionedAccountIds: [],
+        threadAuthor: existing.author,
         participantIds: [existing.author],
         summary: '將議題 #' + updated.number + ' 指派給您',
         occurredAt: now,
@@ -321,6 +344,7 @@ export async function issue(
         actor,
         assignees: added,
         mentionedAccountIds: [],
+        threadAuthor: existing.author,
         participantIds: [existing.author],
         summary: '將議題 #' + updated.number + ' 指派給您',
         occurredAt: now,
