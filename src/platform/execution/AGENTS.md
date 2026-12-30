@@ -1,25 +1,34 @@
-# Platform: Execution (`src/platform/execution`)
+# Context: Platform — Execution (`src/platform/execution`)
 
-## Role
+## Purpose
+Shared provider-neutral execution primitives: monotonic sequences, Bot replay/group slots, idempotency guards, transactional outbox, and sliding-window rate limits.
 
-Shared provider-neutral execution mechanisms across contexts: monotonic sequences (`sequence.*`), Bot state (`bot.port.ts`), idempotency/replay guards (`idempotency.*`), transactional outbox (`outbox.*`), and sliding-window rate limits (`rate-limit.*`).
-
-## Rules
-
-- `sequence.contract.ts` / `sequence.port.ts` — monotonic per-scope counters (`counters`).
+## Owns
+- `sequence.*` — monotonic per-scope counters (`counters`).
 - `bot.port.ts` — Bot replay receipts and group binding slots (`botReceipts`, `botGroups`).
-- `idempotency.contract.ts` / `idempotency.port.ts` / `idempotency.server.ts` — at-most-once execution guard using SHA-256 `(scope, actorId, requestKey)` keys and canonical intent fingerprints (`idempotencyReceipts`).
-- `outbox.contract.ts` / `outbox.port.ts` / `outbox.server.ts` — atomic transactional event enqueue + retry/exponential-backoff/dead-letter batch delivery (`outboxEvents`).
-- `rate-limit.contract.ts` / `rate-limit.port.ts` / `rate-limit.server.ts` — exact integer two-window sliding counter rate limiter with deterministic `retryAfterMs` (`rateLimits`).
-- Keep business authorization and domain state transitions with the owning business context.
+- `idempotency.*` — SHA-256 `(scope, actorId, requestKey)` at-most-once receipts and canonical intent fingerprints (`idempotencyReceipts`).
+- `outbox.*` — transactional event enqueue and exponential-backoff/dead-letter delivery (`outboxEvents`).
+- `rate-limit.*` — exact integer two-window sliding counter limiter with deterministic `retryAfterMs` (`rateLimits`).
 
-## Must Not
+## Decides
+- Replay detection, counter monotonicity, backoff/dead-letter transitions, and rate-limit window decisions.
 
-- Build generic workflow engines or hide business authorization rules inside execution helpers.
-- Import `*.port.ts` or `*.server.ts` from `src/modules/` (modules import `*.contract.ts` only via `import type`).
-- Import external SDKs or `infrastructure/`.
+## Consumes
+- `request/*.contract.ts` only.
+
+## Invariants
+- Modules import `*.contract.ts` only via `import type`; `*.port.ts` and `*.server.ts` stay internal to infrastructure and trusted wiring.
+- Business authorization and domain transitions remain in the owning module.
+
+## Rejected Transitions
+- Building generic workflow engines or embedding business authorization rules inside execution helpers.
+- Importing `*.port.ts` or `*.server.ts` from `src/modules/`.
+
+## Failure Semantics
+- Idempotency rejects conflicting intent fingerprints for the same `(scope, actorId, requestKey)`.
+- Outbox guarantees atomic transactional enqueue with at-least-once delivery, retry backoff, and terminal dead-lettering.
+- Rate limiter returns deterministic integer `retryAfterMs` on rejection.
 
 ## Verification
-
 - `pnpm check:architecture`
 - `pnpm test` (`tests/unit/platform-foundations.test.ts`, `tests/oracles/platform-foundations.test.ts`, `tests/unit/bot.test.ts`)

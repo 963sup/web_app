@@ -1,18 +1,25 @@
-# Interfaces: line/mini-app
+# Context: Interfaces — LINE Mini App (`src/interfaces/line/mini-app`)
 
-## Role
+## Purpose
+LINE Mini App client entry adapter (`*.client.ts`).
 
-Channel-specific client entry adapter.
+## Owns
+- Browser-side LINE Mini App entry wiring bridging LIFF lifecycle into app navigation/auth.
 
-## Rules
+## Decides
+- Client-side LINE Mini App initialization handoff only.
 
-- Delegate SDK operations to the matching infrastructure adapter.
-- Keep business rules in modules and compose channels in routes.
+## Consumes
+- Matching LINE client adapter in `src/infrastructure/line/`.
 
-## Must Not
+## Invariants
+- Delegate all SDK operations to `src/infrastructure/line/`.
 
-- Import server code, other channels, or module internals.
+## Rejected Transitions
+- Importing server code, other channels (`telegram/`, `web/`), or module internals.
+
+## Failure Semantics
+- LIFF initialization or token retrieval failures surface explicitly to the entry flow without falling back to unverified identity.
 
 ## Verification
-
 - `pnpm build` and `pnpm check:architecture`

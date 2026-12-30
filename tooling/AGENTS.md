@@ -1,19 +1,27 @@
-# Tooling (`tooling`)
+# Context: Tooling (`tooling`)
 
-## Role
+## Purpose
+Isolated developer-tooling workspaces whose dependency constraints conflict with or must stay separated from the main application runtime.
 
-Isolated repository developer-tooling workspaces (such as `tooling/oracle-lint`) whose dependency constraints differ from the main application runtime.
+## Owns
+- Workspace boundaries under `tooling/` (currently `tooling/oracle-lint`).
 
-## Rules
+## Decides
+- Whether a tool requires an isolated workspace with documented version constraints and rationale.
 
-- Keep tool-only dependencies completely isolated from the root application runtime (`package.json` `dependencies`).
-- Document the exact version constraint and rationale before adding any new workspace under `tooling/`.
-- Verify clean installation with `pnpm install --frozen-lockfile`.
+## Consumes
+- Root lockfile verification (`pnpm install --frozen-lockfile`) and repository target paths scanned by each tool.
 
-## Must Not
+## Invariants
+- Tool-only dependencies remain completely isolated from root `package.json` `dependencies`.
+- Every new workspace documents its exact version constraint and rationale before addition.
 
-- Place application source code or runtime helpers inside `tooling/`.
+## Rejected Transitions
+- Placing application source code or runtime helpers inside `tooling/`.
+- Promoting tool-only dependencies into the application runtime manifest.
+
+## Failure Semantics
+- Lockfile mismatch or version drift fails `pnpm install --frozen-lockfile` and CI verification.
 
 ## Verification
-
-- `pnpm check:architecture` and `pnpm check`
+- `pnpm install --frozen-lockfile`, `pnpm check:architecture`, and `pnpm check`

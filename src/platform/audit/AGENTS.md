@@ -1,23 +1,31 @@
-# Platform: Audit (`src/platform/audit`)
+# Context: Platform — Audit (`src/platform/audit`)
 
-## Role
-
+## Purpose
 Provider-neutral, append-only audit trail sink (`sink.contract.ts`, `sink.port.ts`, `record.server.ts`) written inside the owning business transaction.
 
-## Rules
+## Owns
+- Write-only `AuditSink` (`append`) contract/port and `recordAudit` validation/freezing boundary helper.
 
-- Expose write-only `AuditSink` (`append`) via `sink.contract.ts` (`import type` for contexts) and `sink.port.ts` (`import type` for `infrastructure/firebase/audit.server.ts`).
-- Use `recordAudit` at trusted server execution boundaries to validate action slugs, scope, target, and timestamps, deep-freeze the entry, and reject forbidden sensitive summary keys fail-closed.
-- Keep audit querying, retention policies, and viewer authorization inside a dedicated business context (`contexts/`), never in `platform/audit`.
+## Decides
+- Whether an audit entry has valid action slug, scope, target, timestamps, and free-of-secrets summary keys.
 
-## Must Not
+## Consumes
+- `request/*.contract.ts` only.
 
-- Support update or delete mutations on audit records (`tx.create` only in adapters).
-- Log secrets, tokens, cookies, credentials, emails, phone numbers, GPS coordinates, raw payloads, or raw SDK errors in audit summaries.
-- Import external SDKs, `infrastructure/`, `contexts/`, or peer platform capabilities other than `request/*.contract.ts`.
+## Invariants
+- Entries are immutable and deep-frozen before passing to `AuditSink.append`.
+- Adapters persist via `tx.create` only (append-only).
+- Audit querying, retention policies, and viewer authorization belong in a dedicated business module, never here.
+
+## Rejected Transitions
+- Update or delete mutations on audit records.
+- Putting secrets, tokens, cookies, credentials, emails, phone numbers, GPS coordinates, raw payloads, or raw SDK errors in audit summaries.
+- Importing peer platform capabilities other than `request/*.contract.ts`.
+
+## Failure Semantics
+- Forbidden summary keys or malformed metadata reject fail-closed inside `recordAudit` before the transaction commits.
 
 ## Verification
-
 - `tests/unit/platform-foundations.test.ts`
 - `tests/oracles/platform-foundations.test.ts`
-- Run `pnpm test` and `pnpm check:architecture`
+- `pnpm test` and `pnpm check:architecture`

@@ -1,20 +1,27 @@
-# Infrastructure: HTTP (`src/infrastructure/http`)
+# Context: Infrastructure — HTTP (`src/infrastructure/http`)
 
-## Role
-
+## Purpose
 Shared transport primitives for request timeouts, cancellation, safe retries, and error normalization.
 
-## Rules
+## Owns
+- Provider-agnostic HTTP transport wrappers (`*.server.ts` / `*.client.ts`).
 
-- Use explicit `*.server.ts` or `*.client.ts` suffixes (`uses: []`).
-- Retry only operations proven idempotent and safe to repeat.
+## Decides
+- Timeout, abort signal propagation, and error normalization behavior at the transport layer.
+
+## Consumes
+- None (`uses: []`).
+
+## Invariants
 - Redact sensitive headers and tokens before normalizing or surfacing transport errors.
 
-## Must Not
+## Rejected Transitions
+- Storing provider credentials here.
+- Importing other infrastructure areas or business modules.
+- Retrying non-idempotent requests automatically.
 
-- Store provider credentials here (keep credentials in the owning provider module).
-- Import other infrastructure areas or business contexts.
+## Failure Semantics
+- Retry only operations proven idempotent and safe to repeat; propagate cancellation and timeout failures explicitly.
 
 ## Verification
-
 - `pnpm test` and `pnpm check:architecture`

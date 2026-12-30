@@ -1,21 +1,29 @@
-# Infrastructure: Telegram (`src/infrastructure/telegram`)
+# Context: Infrastructure — Telegram (`src/infrastructure/telegram`)
 
-## Role
-
+## Purpose
 Telegram Mini App browser bridge (`mini-app.client.ts`) and server-side `initData`/webhook verification (`identity.server.ts`).
 
-## Rules
+## Owns
+- Telegram SDK encapsulation (`grammy`/`@grammyjs`), bot token handling, `initData` HMAC validation, and webhook `secret_token` verification.
 
-- Keep Mini App browser bridge initialization strictly in `*.client.ts`.
-- Keep `grammy`/`@grammyjs`, bot tokens, `initData` HMAC validation, and webhook `secret_token` checks strictly in `*.server.ts`.
-- Allowed peer infrastructure dependency: `http` only; test independently of `line/`.
+## Decides
+- Cryptographic authenticity of incoming Telegram webhooks and Mini App `initData`.
 
-## Must Not
+## Consumes
+- Peer infrastructure: `http` only.
 
-- Import `grammy`/`@grammyjs` from `*.client.ts` or expose bot tokens to browser code.
-- Import `line/` or other unregistered infrastructure areas.
+## Invariants
+- Keep Mini App browser bridge strictly in `*.client.ts`.
+- Keep `grammy`/`@grammyjs`, bot tokens, HMAC validation, and `secret_token` checks strictly in `*.server.ts`.
+- Test independently of `line/`.
+
+## Rejected Transitions
+- Importing `grammy`/`@grammyjs` from `*.client.ts` or exposing bot tokens to browser code.
+- Importing `line/` or other unregistered infrastructure areas.
+
+## Failure Semantics
+- Invalid `initData` HMAC signatures or mismatched webhook `secret_token` values reject fail-closed before dispatching.
 
 ## Verification
-
 - `tests/unit/providers.test.ts`, `tests/unit/bot.test.ts`
-- Run `pnpm test` and `pnpm check:architecture`
+- `pnpm test` and `pnpm check:architecture`

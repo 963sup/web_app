@@ -1,18 +1,25 @@
-# Interfaces: telegram/mini-app
+# Context: Interfaces — Telegram Mini App (`src/interfaces/telegram/mini-app`)
 
-## Role
+## Purpose
+Telegram Mini App client entry adapter (`*.client.ts`).
 
-Channel-specific client entry adapter.
+## Owns
+- Browser-side Telegram Mini App entry wiring bridging `initData`/lifecycle into app navigation/auth.
 
-## Rules
+## Decides
+- Client-side Telegram Mini App initialization handoff only.
 
-- Delegate SDK operations to the matching infrastructure adapter.
-- Keep business rules in modules and compose channels in routes.
+## Consumes
+- Matching Telegram client adapter in `src/infrastructure/telegram/`.
 
-## Must Not
+## Invariants
+- Delegate all SDK operations to `src/infrastructure/telegram/`.
 
-- Import server code, other channels, or module internals.
+## Rejected Transitions
+- Importing server code, other channels (`line/`, `web/`), or module internals.
+
+## Failure Semantics
+- Missing or failed Mini App bootstrap surfaces explicitly without falling back to unverified identity.
 
 ## Verification
-
 - `pnpm build` and `pnpm check:architecture`

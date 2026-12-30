@@ -1,22 +1,32 @@
-# Scripts (`scripts`)
+# Context: Scripts (`scripts`)
 
-## Role
+## Purpose
+Small repository automation entry points (`check-structure.mjs`, `architecture-docs.mjs`, `firebase.sh`) enforcing architecture policy and managing local Firebase Emulator execution.
 
-Small repository automation entry points (`check-structure.mjs`, `architecture-docs.mjs`, `firebase.sh`) that enforce architecture policy and manage local emulator execution.
+## Owns
+- Repository CLI wrappers for structure checking, `ARCHITECTURE.md` generation/drift verification, and emulator bootstrapping.
 
-## Rules
+## Decides
+- Java runtime selection for local/Box/CI emulator runs (preferring `.data/dev/java25/` when present).
+- Process exit status for architecture verification and doc-drift checks.
 
-- Keep entry points small and delegate heavy work to installed tools (`depcruise`, `firebase`, etc.).
-- Firebase Emulator uses JDK 25 LTS only (local, Box and CI); prefer the existing `.data/dev/java25/` installation when present. Verify Java major version 25 before running emulators.
-- Import architecture policy directly from `architecture.config.mjs` at the repository root — never duplicate path or layer rules.
-- Fail non-zero immediately on tool errors, drift, or invalid markers, and verify both pass and fail exit paths.
+## Consumes
+- `architecture.config.mjs` (sole policy source; imported directly).
+- Installed CLI tools (`depcruise`, `firebase`).
 
-## Must Not
+## Invariants
+- Keep entry points thin and delegate heavy work to installed tools.
+- Verify Java major version `25` (JDK 25 LTS only) before launching emulators.
 
-- Place application runtime code inside `scripts/`.
-- Bypass `architecture.config.mjs` or silently ignore dependency violations.
+## Rejected Transitions
+- Duplicating path, layer, or registry rules inside `scripts/` instead of importing `architecture.config.mjs`.
+- Placing application runtime code inside `scripts/`.
+- Silently ignoring dependency violations or invalid doc markers.
+
+## Failure Semantics
+- Fail non-zero immediately on tool errors, drift, missing JDK 25, or invalid markers.
+- Both pass and fail exit paths must be deterministic and verified.
 
 ## Verification
-
 - `pnpm check:architecture`
 - `node --test tests/contracts/architecture.test.mjs tests/contracts/matrix.test.mjs`

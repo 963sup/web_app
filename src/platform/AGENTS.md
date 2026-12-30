@@ -1,22 +1,29 @@
-# Platform (`src/platform`)
+# Context: Platform (`src/platform`)
 
-## Role
-
+## Purpose
 Provider-independent runtime mechanisms shared across entry points (`request`, `session`, `authorization`, `execution`, `audit`).
 
-## Rules
+## Owns
+- Cross-entry runtime contracts (`*.contract.ts`), infrastructure port interfaces (`*.port.ts`), and private runtime helpers (`*.server.ts`).
 
-- Use strict role suffixes: `*.contract.ts` for public types, `*.port.ts` for capabilities implemented by `infrastructure/`, and `*.server.ts` for private runtime logic.
-- Maintain unidirectional dependency order: `*.contract.ts` -> nothing in `platform/` (except registered peer contracts); `*.port.ts` -> contracts only; `*.server.ts` -> contracts and ports.
-- Keep business decisions and stored domain facts inside `src/modules/`, never in `platform/`.
-- Register any new capability in `architecture.config.mjs` only after proving a concrete cross-entry consumer, with peer dependency declarations plus accepted and rejected tests.
+## Decides
+- Unidirectional internal layering and whether a mechanism qualifies as a cross-entry platform capability.
 
-## Must Not
+## Consumes
+- Only `src/shared/` and peer `platform/` contracts declared in `architecture.config.mjs`.
 
-- Import external npm packages, `infrastructure/`, `modules/`, or `interfaces/`.
-- Expose SDKs, global mutable request state, service registries, or cross-context data access.
+## Invariants
+- Strict internal dependency direction: `*.contract.ts` → registered peer contracts only; `*.port.ts` → contracts only; `*.server.ts` → contracts and ports.
+- New capabilities require a concrete cross-entry consumer, peer dependency declaration in `architecture.config.mjs`, and accepted + rejected tests.
+
+## Rejected Transitions
+- Importing external npm packages, `infrastructure/`, `modules/`, or `interfaces/`.
+- Placing business decisions or stored domain facts inside `platform/`.
+- Exposing SDKs, global mutable request state, service registries, or cross-context data access.
+
+## Failure Semantics
+- Platform mechanisms fail closed on invalid contracts, missing principals, or boundary violations without inventing business defaults.
 
 ## Verification
-
 - `pnpm check:architecture`
 - `pnpm test` (`tests/unit/platform.test.ts`)

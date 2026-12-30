@@ -1,26 +1,33 @@
-# Infrastructure (`src/infrastructure`)
+# Context: Infrastructure (`src/infrastructure`)
 
-## Role
+## Purpose
+External provider SDKs, environment parsing, observability sinks, and technical implementations of `platform/*/*.port.ts`.
 
-External provider SDKs, environment configuration, structured observability, and technical implementations of `platform/*/*.port.ts`.
+## Owns
+- Technical client/transport adapters across the 8 registered areas: `config`, `firebase`, `redis`, `line`, `telegram`, `http`, `messaging`, `observability`.
 
-## Rules
+## Decides
+- Runtime split (`*.server.ts` vs `*.client.ts`, respecting `serverOnly` flags) and provider SDK encapsulation.
 
-- Choose an existing registered area from `architecture.config.mjs` (`config`, `firebase`, `redis`, `line`, `telegram`, `http`, `messaging`, `observability`) and read its `AGENTS.md` before editing.
-- Keep modules flat inside each area and use explicit `*.server.ts` or `*.client.ts` suffixes (respecting `serverOnly` areas).
-- Keep business collection names, domain mappers, and authorization in the owning context's `adapters/*.outbound.ts`.
-- Implement platform ports strictly via `import type` on `src/platform/*/*.port.ts`.
-- Inject configuration and cross-provider dependencies at trusted composition boundaries; keep emulator addresses aligned with `firebase.json`.
-- Add a new area only for a distinct technical responsibility: register its runtime, `uses`, and `sdk` in `architecture.config.mjs`, write local `AGENTS.md`, and add valid + rejected cases in `tests/contracts/architecture.test.mjs`.
+## Consumes
+- `platform/*/*.port.ts` strictly via `import type`.
+- Only self files plus peer areas declared in `uses` inside `architecture.config.mjs`.
 
-## Must Not
+## Invariants
+- Keep modules flat within each area.
+- Keep business collection names, domain mappers, and authorization inside the owning module's `adapters/*.outbound.ts`.
+- Inject configuration and cross-provider dependencies at trusted composition boundaries.
+- Adding a new area requires registering runtime, `uses`, and `sdk` in `architecture.config.mjs`, writing its `AGENTS.md`, and adding valid + rejected cases in `tests/contracts/architecture.test.mjs`.
 
-- Expose Admin SDKs or server credentials to browser/client modules.
-- Import unregistered peer infrastructure areas (only self + `uses` in `architecture.config.mjs` are allowed).
-- Import `modules/` or `interfaces/`.
+## Rejected Transitions
+- Importing `modules/`, `interfaces/`, or unregistered peer infrastructure areas.
+- Exposing Admin SDKs or server credentials to browser/client modules.
+
+## Failure Semantics
+- Provider adapters normalize or propagate technical errors without leaking credentials or raw payloads.
+- Critical durability and business idempotency remain inside the owning module's Firestore transaction.
 
 ## Verification
-
 - `pnpm check:architecture`
 - `pnpm test` (`tests/unit/infrastructure.test.ts`, `tests/unit/providers.test.ts`)
 - `pnpm firebase:exec 'pnpm test:integration'`

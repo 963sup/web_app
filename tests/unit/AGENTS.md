@@ -1,19 +1,26 @@
-# Tests: Unit (`tests/unit`)
+# Context: Tests — Unit (`tests/unit`)
 
-## Role
+## Purpose
+Fast, deterministic Vitest unit tests (`*.test.ts`, `*.test.tsx`) covering isolated logic, platform boundaries, provider parsers, and message catalogs.
 
-Fast, deterministic Vitest unit tests (`*.test.ts`, `*.test.tsx`) verifying isolated logic, platform boundaries, provider parsers, and message catalogs without network access.
+## Owns
+- Deterministic, offline unit fixtures (`*.tsx` when rendering React components).
 
-## Rules
+## Decides
+- Explicit input coverage for both valid decisions and rejected transitions.
 
-- Name files `<slug>.test.ts` or `<capability>/<slug>.test.ts` (`*.tsx` when rendering React).
-- Exercise both valid decisions and rejected transitions with explicit deterministic inputs (e.g. fixed epoch milliseconds).
-- Keep all tests completely offline with zero network or emulator dependencies.
+## Consumes
+- Pure functions, parsers, platform logic, and React components without live external providers.
 
-## Must Not
+## Invariants
+- Inject explicit deterministic inputs (e.g. fixed epoch milliseconds).
+- Run completely offline with zero network or emulator dependencies.
 
-- Call live network APIs, depend on wall-clock `Date.now()` flakiness, or import from other test suites.
+## Rejected Transitions
+- Calling live network APIs or relying on wall-clock `Date.now()` flakiness.
+
+## Failure Semantics
+- Failures must reproduce identically across runs and timezones without retries.
 
 ## Verification
-
 - `pnpm test`

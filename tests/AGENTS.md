@@ -1,24 +1,32 @@
-# Verification & Tests (`tests`)
+# Context: Tests (`tests`)
 
-## Role
+## Purpose
+Five isolated verification suites aligned with `architecture.config.mjs`: `unit/` (Vitest), `contracts/` (Vitest + Node governance checks), `oracles/` (Vitest), `integration/` (Firebase Emulator), and `e2e/` (Playwright).
 
-Five isolated test suites matching `architecture.config.mjs`: `unit/` (Vitest), `contracts/` (Vitest + Node architecture checks), `oracles/` (Vitest), `integration/` (Firebase Emulator), and `e2e/` (Playwright).
+## Owns
+- Suite isolation, naming (`<slug>.test.ts(x)` or `<slug>.spec.ts`), and capability grouping rules across `tests/`.
 
-## Rules
+## Decides
+- Suite assignment by verified behavior: deterministic decisions (`unit`), consumer/boundary contracts (`contracts`), independent invariants/counterexamples (`oracles`), Firestore/Auth emulator persistence (`integration`), public browser journeys (`e2e`).
 
-- Select the suite by behavior verified: `unit` for deterministic decisions, `contracts` for consumer/boundary contracts, `oracles` for independent invariants & counterexamples, `integration` for Firestore/Auth emulator persistence, `e2e` for public browser journeys.
+## Consumes
+- Production public entry points of the area under test and `demo-web-app` demo fixtures only.
+
+## Invariants
 - Group related cases at most one level deep by capability (`tests/<suite>/<capability>/<slug>.test.ts`).
-- Run governance fixtures in isolated temporary directories and always clean them up; pair every rejected case with a legal positive control.
-- Use demo data only (`demo-web-app`).
+- Pair every rejected governance case with a legal positive control.
+- Run governance fixtures in isolated temporary directories and always clean them up.
 
-## Must Not
+## Rejected Transitions
+- Importing one test suite from another (e.g. `e2e/` importing `integration/`).
+- Placing emulator setup or direct Firestore persistence assertions inside `tests/e2e/`.
+- Relaxing architecture or domain rules to turn a failing fixture green.
 
-- Import one test suite from another (e.g. `e2e/` importing `integration/`).
-- Relax an architecture or domain rule to make a failing fixture pass.
-- Put emulator setup or direct Firestore persistence assertions inside `tests/e2e/`.
+## Failure Semantics
+- Temp directories and test state must clean up even when assertions throw.
+- Test failures report exact suite boundary violations without mutating repository files.
 
 ## Verification
-
 - `pnpm test` (`unit`, `contracts`, `oracles`)
 - `pnpm check:architecture` (`tests/contracts/architecture.test.mjs`, `tests/contracts/matrix.test.mjs`)
 - `pnpm firebase:exec 'pnpm test:integration'`

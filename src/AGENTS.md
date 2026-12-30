@@ -1,23 +1,30 @@
-# Source Layout (`src`)
+# Context: Source Layout (`src`)
 
-## Role
+## Purpose
+Top-level application source housing the five enforced architectural areas (`modules`, `platform`, `interfaces`, `infrastructure`, `shared`) and framework entry files (`src/router.tsx`, `src/routeTree.gen.ts`).
 
-Top-level application source organized into five enforced architectural areas (`modules`, `platform`, `interfaces`, `infrastructure`, `shared`).
+## Owns
+- Cross-area `src/` placement conventions and static module-graph rules shared across all five areas.
 
-## Rules
+## Decides
+- Filename casing and layer role suffix compliance per `architecture.config.mjs`.
 
-- Consult `architecture.config.mjs` and `ARCHITECTURE.md` before creating or moving any file; place code in the narrowest owning layer.
-- Use `kebab-case` filenames matching the target layer's role suffix in `architecture.config.mjs`.
-- Keep all module dependencies statically visible; for runtime selection, map known keys to literal dynamic import loaders (e.g. `{ details: () => import('./details') }`).
-- Use `platform/` only for provider-neutral execution mechanisms; consume cross-area platform data strictly via `import type` on `*.contract.ts`.
-- Keep trusted server wiring internal; use registered channel entry points and keep business decisions with their owning module.
+## Consumes
+- `architecture.config.mjs` layer definitions and allowed import targets.
 
-## Must Not
+## Invariants
+- Use `kebab-case` filenames matching the owning layer's role suffix.
+- Keep all dependencies statically visible; for runtime selection, map known keys to literal dynamic import loaders (e.g. `{ details: () => import('./details') }`).
+- Cross-area reads of `platform/` data use `import type` on `*.contract.ts` only.
+- Trusted server wiring stays internal to registered channel entry points.
 
-- Edit generated files (`src/routeTree.gen.ts`, `src/interfaces/i18n/generated/*`).
-- Hide application code in `tooling/`, generated output, or generic helper folders (`utils`, `helpers`, `common`, `misc`).
-- Construct dynamic module specifiers from runtime values, call `require`, or use `import.meta.glob`.
+## Rejected Transitions
+- Creating generic helper folders or filenames (`utils`, `helpers`, `common`, `misc`).
+- Constructing dynamic module specifiers from runtime values, calling `require`, or using `import.meta.glob`.
+- Hiding application code inside generated outputs or `tooling/`.
+
+## Failure Semantics
+- Unlisted paths, invalid role suffixes, or illegal cross-layer imports fail `pnpm check:architecture`.
 
 ## Verification
-
-- Run `pnpm check:architecture` after adding, moving, or rewiring files.
+- `pnpm check:architecture` after adding, moving, or rewiring files.

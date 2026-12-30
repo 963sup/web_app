@@ -1,21 +1,30 @@
-# Infrastructure: Config (`src/infrastructure/config`)
+# Context: Infrastructure — Config (`src/infrastructure/config`)
 
-## Role
-
+## Purpose
 Server-only environment parsing, validation, and emulator target configuration (`env.server.ts`, `identity.server.ts`).
 
-## Rules
+## Owns
+- Typed parsed runtime configuration derived from explicit environment inputs.
 
-- Use `*.server.ts` filenames only (`serverOnly: true`, `uses: []`).
-- Accept explicit inputs and fail closed on missing, invalid, or contradictory environment values (e.g. emulator hosts in non-local environments).
-- Keep SDK client construction in provider areas (`firebase/`, `line/`, `telegram/`, etc.).
+## Decides
+- Whether supplied environment values form a valid, non-contradictory runtime configuration.
 
-## Must Not
+## Consumes
+- None (`serverOnly: true`, `uses: []`).
 
-- Log secrets, tokens, or raw environment dumps.
-- Add `*.client.ts` files or import other infrastructure areas.
+## Invariants
+- Use `*.server.ts` filenames only.
+- Accept explicit inputs rather than hidden global reads.
+- Keep SDK client construction inside provider areas (`firebase/`, `line/`, `telegram/`, etc.).
+
+## Rejected Transitions
+- Adding `*.client.ts` files or importing any other infrastructure area.
+- Allowing emulator host overrides in non-local environments.
+- Logging secrets, tokens, or raw environment dumps.
+
+## Failure Semantics
+- Fail closed immediately on missing, malformed, or contradictory environment variables.
 
 ## Verification
-
 - `tests/unit/infrastructure.test.ts`
-- Run `pnpm test` and `pnpm check:architecture`
+- `pnpm test` and `pnpm check:architecture`

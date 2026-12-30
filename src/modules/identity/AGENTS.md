@@ -1,42 +1,45 @@
 # Context: Identity (`src/modules/identity`)
 
-## Registry
+## Purpose
+Own canonical account eligibility, external identity bindings, and `@handle` ownership.
 
-- **Purpose**: Own account eligibility and login methods
-- **Owns**: `account`, `identity-binding`
-- **Decides**: `exchange`, `lifecycle`
-- **Consumes**: none
-- **Publishes**: `identity/channel-binding.ports` (`ports/identity-channel-binding.ports.ts`), `identity/directory.ports` (`ports/identity-directory.ports.ts`)
+## Owns
+- Concepts: `account`, `identity-binding`.
+- `accounts` — `Account` aggregate roots keyed by UUID v4 `AccountId`.
+- `identities` — unique external identity lookup index (commits atomically with `accounts`).
+- `handles` — shared unique `@handle` reservation namespace (also checked by `organization`).
+- `proofs` — single-use external proof consumption receipts (5-minute TTL).
+- `links` — single-use cross-device binding codes (2-minute TTL).
+- (Browser `sessions` belong to `platform/session`, not `identity`.)
+- **Publishes**: `identity/channel-binding.ports`, `identity/directory.ports`.
 
-## Data Ownership
+## Decides
+- `exchange` — external proof verification, explicit registration, cross-device binding, and unlinking.
+- `lifecycle` — server-only account status transitions (`changeStatus`: suspend/restore).
 
-- `accounts` — `Account` aggregate roots keyed by UUID v4 `AccountId`
-- `identities` — unique external identity lookup index (commits atomically with `accounts`)
-- `handles` — shared unique `@handle` reservation namespace (also checked by `organization`)
-- `proofs` — short-lived external proof consumption receipts (5-minute TTL, single-use)
-- `links` — short-lived cross-device binding codes (2-minute TTL, single-use)
-- Browser sessions belong to `platform/session` (`sessions`), not `identity`
+## Consumes
+- None.
 
-## Vocabulary & Invariants
-
-- `Account` is the aggregate root owning one or more `IdentityBinding` records.
+## Invariants
 - `ExternalIdentity` equality compares all three fields: `(provider, issuer, subject)`.
-- Account creation requires explicit user registration; accounts never auto-merge across providers by email or display name.
+- Account creation requires explicit user registration; never auto-merge across providers by email or display name.
 - Link code issuance requires an unbound source; claiming requires a valid session issued within 5 minutes and deletes the code on single use.
-- Unlinking requires a recent session (within 5 minutes) and revokes the unique index plus all of the user's sessions.
-- Account status changes (`changeStatus` suspend/restore) are server-only and revoke all sessions on transition.
+- Unlinking requires a recent session (within 5 minutes) and revokes both the unique index and all of the user's sessions.
+- `changeStatus` is server-only and revokes all sessions on transition.
 
 ## Rejected Transitions
-
-- Inferring ownership or merging accounts from email or display name.
+- Inferring ownership or merging accounts by email or display name.
 - Foreign claim attempts, proof replay, or expired proof/link-code redemption.
 - Suspended accounts reading protected state or adding bindings.
 - Unlinking the final remaining login method.
 - Exposing suspend/restore operations to public client endpoints.
 
-## Verification
+## Failure Semantics
+- `proofs` and `links` are consumed atomically on single use; replays or expired tokens (`>= TTL`) fail closed without mutating `accounts` or `identities`.
+- Session revocation on unlink or status change prevents stale sessions from continuing across requests.
 
+## Verification
 - `tests/oracles/identity.test.ts`
 - `tests/integration/identity.test.ts`, `tests/integration/login.test.ts`
 - `tests/e2e/identity.spec.ts`
-- Run `pnpm test` and `pnpm firebase:exec 'pnpm test:integration'`
+- `pnpm test` and `pnpm firebase:exec 'pnpm test:integration'`

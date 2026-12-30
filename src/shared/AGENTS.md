@@ -1,21 +1,28 @@
-# Shared (`src/shared`)
+# Context: Shared (`src/shared`)
 
-## Role
-
+## Purpose
 Pure, provider-independent values (`primitives/`) and agreed cross-context domain concepts (`kernel/`).
 
-## Rules
+## Owns
+- Cross-area pure values/types reused by `>= 2` independent direct consumers.
 
-- Extract a file into `src/shared/` only when `>= 2` independent direct consumers share identical semantics and reasons to change (multiple files in the same context or same technical area count as 1 consumer).
-- Keep business policies with their owning context; move any single-owner abstraction back to its owner.
-- Ensure every dependency stays strictly inside `src/shared/`.
+## Decides
+- Promotion criteria: identical semantics and identical reasons to change across distinct consumers (multiple files in the same module or technical area count as 1 consumer).
 
-## Must Not
+## Consumes
+- None (dependencies stay strictly inside `src/shared/`).
 
-- Import from `modules/`, `platform/`, `infrastructure/`, `interfaces/`, or external packages.
-- Rely on shared-to-shared imports to satisfy the two-consumer rule.
+## Invariants
+- Zero imports from `modules/`, `platform/`, `infrastructure/`, `interfaces/`, or external packages.
+- Single-owner abstractions belong back in their owning context.
+
+## Rejected Transitions
+- Relying on shared-to-shared imports to satisfy the two-consumer rule.
+- Placing business policies inside `src/shared/`.
+
+## Failure Semantics
+- `validateUsage` in `architecture.config.mjs` fails `pnpm check:architecture` whenever a file has fewer than 2 independent direct consumers.
 
 ## Verification
-
-- `pnpm check:architecture` (enforces two-consumer rule via `validateUsage`)
+- `pnpm check:architecture`
 - `pnpm test`

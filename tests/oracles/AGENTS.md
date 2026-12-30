@@ -1,20 +1,28 @@
-# Tests: Oracles (`tests/oracles`)
+# Context: Tests — Oracles (`tests/oracles`)
 
-## Role
+## Purpose
+Property-based and invariant oracle suites verifying domain laws and reproducible counterexamples across contexts via Vitest and `fast-check`.
 
-Property-based and invariant oracle suites (`*.test.ts`) verifying domain laws and reproducible counterexamples across contexts (using Vitest and `fast-check`).
+## Owns
+- Independent oracle specifications and reproducible failure seeds.
 
-## Rules
+## Decides
+- Boundary threshold suites and property laws derived from business invariants.
 
-- Name files `<slug>.test.ts` or `<capability>/<slug>.test.ts`.
-- Derive expected outcomes independently from the business invariant — never by calling the implementation under test as its own oracle.
-- Test boundary thresholds plus both adjacent values, and record reproducible seeds for counterexamples.
+## Consumes
+- `fast-check` and pure domain/application entry points under test.
 
-## Must Not
+## Invariants
+- Derive expected outcomes independently from the business invariant.
+- Test boundary thresholds together with both adjacent values (`threshold - 1`, `threshold`, `threshold + 1`).
+- Record reproducible seeds for discovered counterexamples.
 
-- Mirror implementation bugs by asserting against helper logic copied from the subject under test.
-- Depend on live network or external services.
+## Rejected Transitions
+- Calling the implementation under test (or copied helper logic) as its own oracle.
+- Depending on live network or external services.
+
+## Failure Semantics
+- Any invariant violation reports a reproducible deterministic counterexample seed without relying on external state.
 
 ## Verification
-
 - `pnpm test`

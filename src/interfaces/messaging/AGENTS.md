@@ -1,5 +1,29 @@
-# Interfaces: Messaging
+# Context: Interfaces — Messaging (`src/interfaces/messaging`)
 
-Shared LINE and Telegram command coordination. `bot-command.server.ts` is pure syntax and help text; `bot.server.ts` composes command execution and replies; `bot-account.server.ts` composes account lookup. Keep authorization decisions in resource owners, receipt writes atomic with mutations, and webhook verification in the owning channel. Only registered dependencies are allowed.
+## Purpose
+Shared LINE and Telegram Bot command parsing, execution coordination, and reply assembly (`bot-command.server.ts`, `bot.server.ts`, `bot-account.server.ts`).
 
-Verify with `pnpm check` and Firebase integration tests.
+## Owns
+- `bot-command.server.ts` — pure command syntax and help text.
+- `bot.server.ts` — composed command execution and channel reply coordination.
+- `bot-account.server.ts` — composed account lookup.
+
+## Decides
+- Command syntax parsing and reply formatting shared across LINE and Telegram.
+
+## Consumes
+- Strictly registered dependencies in `architecture.config.mjs` (`serverScopes` for `bot.server.ts` and `bot-account.server.ts`).
+
+## Invariants
+- Authorization stays in resource-owning modules.
+- Webhook verification stays in the owning channel (`line/webhook`, `telegram/webhook`).
+- Replay receipt writes commit atomically with the business mutation.
+
+## Rejected Transitions
+- Bypassing registered `serverScopes` or duplicating authorization logic inside bot handlers.
+
+## Failure Semantics
+- Duplicate webhook deliveries are deduplicated atomically via replay receipts so mutations execute at most once.
+
+## Verification
+- `pnpm check` and `pnpm firebase:exec 'pnpm test:integration'`

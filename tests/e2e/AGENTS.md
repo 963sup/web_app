@@ -1,20 +1,27 @@
-# Tests: End-to-End (`tests/e2e`)
+# Context: Tests — End-to-End (`tests/e2e`)
 
-## Role
+## Purpose
+Playwright browser suites (`*.spec.ts`) verifying user-visible journeys across public routes and rendered UI surfaces.
 
-Playwright browser suites (`*.spec.ts`) asserting user-visible journeys through public routes and UI surfaces.
+## Owns
+- Browser journey assertions matching `playwright.config.ts` (`testDir: 'tests/e2e'`).
 
-## Rules
+## Decides
+- End-to-end user-flow coverage through public navigation and interactive controls.
 
-- Name files `<slug>.spec.ts` or `<capability>/<slug>.spec.ts` matching `playwright.config.ts` (`testDir: 'tests/e2e'`).
-- Assert user-visible behavior and DOM state through public routes and interactions.
-- Ensure Playwright Chromium is installed (`pnpm exec playwright install --with-deps chromium`) before running.
+## Consumes
+- Public application routes, rendered DOM, and Playwright Chromium (`pnpm exec playwright install --with-deps chromium`).
 
-## Must Not
+## Invariants
+- Name files `<slug>.spec.ts` or `<capability>/<slug>.spec.ts`.
+- Assert exclusively user-visible behavior and DOM state.
 
-- Import internal server wiring or assert directly against internal persistence stores (put those in `tests/integration/`).
-- Write to production environments.
+## Rejected Transitions
+- Importing internal server wiring or asserting directly against internal persistence stores.
+- Running or writing against production environments.
+
+## Failure Semantics
+- Missing browser binaries or broken public user journeys fail `pnpm test:e2e` without masking backend errors.
 
 ## Verification
-
 - `pnpm test:e2e`

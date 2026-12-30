@@ -1,20 +1,27 @@
-# Infrastructure: Redis (`src/infrastructure/redis`)
+# Context: Infrastructure — Redis (`src/infrastructure/redis`)
 
-## Role
-
+## Purpose
 Server-only cache and rate-limiting client wiring (`@upstash/redis`).
 
-## Rules
+## Owns
+- Redis client initialization and cache/rate-limit key namespace conventions (`*.server.ts`).
 
-- Use `*.server.ts` filenames only (`serverOnly: true`, `uses: []`).
-- Define explicit TTL, key namespace scope, and outage/fallback behavior before caching any value.
-- Keep critical writes and durable idempotency receipts inside the owning Firestore transaction.
+## Decides
+- TTL, key namespace scoping, and outage/fallback behavior for cached entries.
 
-## Must Not
+## Consumes
+- None (`serverOnly: true`, `uses: []`).
 
-- Expose Redis credentials or clients to browser code.
-- Use cache state as an authoritative authorization source.
+## Invariants
+- Define explicit TTL, namespace scope, and fallback behavior before caching any value.
+- Keep critical writes and durable idempotency receipts in the owning Firestore transaction.
+
+## Rejected Transitions
+- Exposing Redis credentials or clients to browser code.
+- Using cache state as an authoritative authorization source.
+
+## Failure Semantics
+- Cache outages must never corrupt authoritative state or bypass transactional authorization checks.
 
 ## Verification
-
 - `pnpm check:architecture` and `pnpm test`

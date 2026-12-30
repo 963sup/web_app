@@ -1,23 +1,28 @@
-# Tooling: Oracle Lint (`tooling/oracle-lint`)
+# Context: Oracle Lint (`tooling/oracle-lint`)
 
-## Role
+## Purpose
+Isolated ESLint workspace executing TanStack Oracle AST governance rules (`eslint.config.mjs`) against `src/` and `tests/`.
 
-Isolated ESLint workspace running TanStack Oracle AST governance rules (`eslint.config.mjs`) against `src/` and `tests/`.
+## Owns
+- ESLint configuration (`eslint.config.mjs`) and its ESLint-parser-compatible TypeScript 6 toolchain (isolated from root TypeScript 7).
 
-## Rules
+## Decides
+- AST rule enforcement for `getServices` binding checks, server wiring exports, and dynamic import restrictions.
 
-- Keep the ESLint-parser-compatible TypeScript 6 version isolated in this workspace (the main application uses TypeScript 7).
-- Always invoke from the repository root via `pnpm check:oracles` (included in `pnpm check:architecture` and `pnpm check`).
+## Consumes
+- `@tanstack/oracles` and repository `src/` and `tests/` ASTs (invoked from root via `pnpm check:oracles`).
 
-## Must Not
+## Invariants
+- Always invoke from repository root via `pnpm check:oracles` (runs inside `pnpm check:architecture` and `pnpm check`).
+- Keep TypeScript 6 isolated inside this workspace.
 
-- Weaken, disable, or add exemptions to Oracle rules (`getServices` binding checks, server wiring exports, dynamic imports) to accommodate non-compliant application imports.
+## Rejected Transitions
+- Weakening, disabling, or adding exemptions to Oracle rules to accommodate non-compliant application imports.
+- Removing legacy server-wiring checks before retargeting export and `getServices` binding rules to registered replacement boundaries with positive and negative fixtures.
+
+## Failure Semantics
+- Any Oracle AST violation exits non-zero and blocks `pnpm check:architecture`.
 
 ## Verification
-
 - `pnpm check:oracles`
 - `pnpm check:architecture`
-
-## Server wiring migration
-
-Retarget server wiring export and service binding checks to registered replacement boundaries before removing legacy coverage. Add positive and negative fixtures; do not weaken the existing rules during migration.

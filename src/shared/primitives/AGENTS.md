@@ -1,20 +1,26 @@
-# Shared: Primitives (`src/shared/primitives`)
+# Context: Shared — Primitives (`src/shared/primitives`)
 
-## Role
+## Purpose
+Pure, business-agnostic technical values and validation helpers (`handle.ts`, `snapshot.ts`, `values.ts`).
 
-Pure, business-agnostic technical values and validation helpers (`handle.ts`, `snapshot.ts`, `values.ts`) reused by `>= 2` independent consumers.
+## Owns
+- Generic value validation and snapshot decoding primitives free of business vocabulary.
 
-## Rules
+## Decides
+- Strict parsing/validation contracts distinguishing valid records from corrupt data.
 
-- Keep every primitive pure, deterministic, and independent of business vocabulary.
-- Depend only on other files in `src/shared/primitives`.
-- Validate malformed snapshots and values fail-closed (never silently coerce corrupt records into missing records).
+## Consumes
+- Other files in `src/shared/primitives` only.
 
-## Must Not
+## Invariants
+- Pure and deterministic with zero business vocabulary.
 
-- Import from `src/shared/kernel` (`primitive-isolation` rule), `contexts/`, `platform/`, `infrastructure/`, or external packages.
+## Rejected Transitions
+- Importing from `src/shared/kernel` (`primitive-isolation` rule).
+
+## Failure Semantics
+- Validate malformed snapshots and values fail-closed; never silently coerce corrupt records into missing records.
 
 ## Verification
-
 - `pnpm check:architecture`
 - `pnpm test` (`tests/oracles/domain-values.test.ts`)

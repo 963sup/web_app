@@ -1,22 +1,30 @@
-# Infrastructure: Firebase (`src/infrastructure/firebase`)
+# Context: Infrastructure — Firebase (`src/infrastructure/firebase`)
 
-## Role
-
+## Purpose
 Firebase Admin and Web SDK connections plus platform port implementations (`admin.server.ts`, `auth.client.ts`, `session.server.ts`, `sequence.server.ts`, `bot.server.ts`).
 
-## Rules
+## Owns
+- Named Admin App lifecycle (`runtime.server.ts`, `admin.server.ts`), WIF/ADC credentials, `demo-web-app` emulator wiring, and Firebase Web SDK browser auth (`auth.client.ts`).
 
-- Use `runtime.server.ts` for lazy runtime lifecycle and `admin.server.ts` for named Admin App initialization, WIF/ADC credentials, and `demo-web-app` emulator wiring.
-- Keep browser Firebase Web SDK imports strictly inside `*.client.ts` (e.g. `auth.client.ts`).
-- Implement platform ports (`session/store.port.ts`, `execution/sequence.port.ts`, `execution/bot.port.ts`) via `import type` only.
-- Keep business collection names, domain converters, and authorization inside the owning context's `adapters/*.outbound.ts`.
+## Decides
+- Lazy runtime initialization and Firebase-backed implementation of platform ports.
 
-## Must Not
+## Consumes
+- Peer infrastructure: `config`, `observability`.
+- `import type` contracts: `platform/session/store.port.ts`, `platform/execution/sequence.port.ts`, `platform/execution/bot.port.ts` (plus audit/outbox/rate-limit ports).
 
-- Create `admin.client.ts` or import `firebase-admin`, `@vercel/oidc`, or `google-auth-library` in any `*.client.ts` file.
-- Import other infrastructure areas except registered `config` and `observability` for runtime initialization.
+## Invariants
+- Keep browser Firebase Web SDK strictly inside `*.client.ts`.
+- Keep Admin SDK, `@vercel/oidc`, and `google-auth-library` strictly inside `*.server.ts`.
+
+## Rejected Transitions
+- Creating `admin.client.ts` or importing `firebase-admin`, `@vercel/oidc`, or `google-auth-library` from `*.client.ts`.
+- Importing peer infrastructure areas other than `config` and `observability`.
+- Placing business collection names, domain converters, or authorization logic here.
+
+## Failure Semantics
+- Runtime initialization fails closed on invalid credentials or mismatched emulator configuration; lazy initialization avoids side effects at module import time.
 
 ## Verification
-
 - `tests/integration/firebase.test.ts`
-- Run `pnpm firebase:exec 'pnpm test:integration'` and `pnpm check:architecture`
+- `pnpm firebase:exec 'pnpm test:integration'` and `pnpm check:architecture`

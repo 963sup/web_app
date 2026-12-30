@@ -1,21 +1,29 @@
-# Tests: Contracts (`tests/contracts`)
+# Context: Tests — Contracts (`tests/contracts`)
 
-## Role
-
+## Purpose
 Consumer-visible contract tests (`*.test.ts`, `*.test.tsx`) plus Node-run architecture governance suites (`architecture.test.mjs`, `matrix.test.mjs`).
 
-## Rules
+## Owns
+- Independent layer-matrix expectations and architecture policy acceptance/rejection fixtures.
 
-- Keep `architecture.test.mjs` and `matrix.test.mjs` runnable under `node --test` via `pnpm check:architecture`.
-- Run fixture mutations in isolated temporary directories and verify both exit statuses (pass and fail) plus `ARCHITECTURE.md` drift detection.
-- In `matrix.test.mjs`, test every layer pair through the real `depcruise` CLI with independent positive/negative controls and include a representative source/target for any new layer.
+## Decides
+- Representative source/target pairs for each architectural layer in `matrix.test.mjs`.
 
-## Must Not
+## Consumes
+- `architecture.config.mjs`, `.dependency-cruiser.mjs`, and the real `depcruise` CLI.
 
-- Derive positive/negative matrix expectations from the rule compiler itself (keep expectations independent).
-- Mutate repository files directly during test runs.
+## Invariants
+- Keep `architecture.test.mjs` and `matrix.test.mjs` runnable under `node --test` (excluded from Vitest in `package.json`).
+- Keep `matrix.test.mjs` positive/negative expectations independent of the rule compiler itself.
+- Add representative source/target pairs whenever introducing a new layer.
+
+## Rejected Transitions
+- Deriving matrix test expectations from the rule compiler under test.
+- Mutating repository files directly during governance test runs.
+
+## Failure Semantics
+- Exercise both pass and fail exit statuses plus `ARCHITECTURE.md` drift detection in isolated temp directories.
 
 ## Verification
-
 - `pnpm check:architecture`
 - `pnpm test`

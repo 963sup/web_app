@@ -1,20 +1,29 @@
-# GitHub Workflows (`.github/workflows`)
+# Context: GitHub Workflows (`.github/workflows`)
 
-## Role
+## Purpose
+Continuous integration pipelines enforcing repository checks, Firebase Emulator integration tests, and Playwright E2E checks on every commit.
 
-Continuous integration pipelines enforcing `pnpm check`, Firebase Emulator integration tests, and Playwright E2E checks on every commit.
+## Owns
+- Workflow YAML definitions governing CI jobs, toolchain pinning, and per-job GitHub Actions `permissions`.
 
-## Rules
+## Decides
+- Which verification jobs gate each commit and the exact toolchain versions executed in CI (`node 26.15.0`, `pnpm 12.29.0`, `JDK 25`).
 
-- Reuse `pnpm check` and the exact pinned Node (`26.15.0`), pnpm (`12.29.0`), and JDK (`25`) toolchain.
-- Grant minimal GitHub Actions `permissions` per job.
-- Run architecture, emulator integration, and browser E2E checks, and verify workflow status against the exact commit SHA.
+## Consumes
+- Root `package.json` scripts (`pnpm check`, `pnpm firebase:exec 'pnpm test:integration'`, `pnpm test:e2e`).
 
-## Must Not
+## Invariants
+- Grant minimal `permissions` per job.
+- Verify CI status against the exact commit SHA.
+- Pin exact Node (`26.15.0`), pnpm (`12.29.0`), and JDK (`25`) versions matching repository requirements.
 
-- Auto-rewrite `ARCHITECTURE.md` in CI (CI must fail on drift and require a reviewed `pnpm architecture:sync` commit).
-- Expose secrets in workflow logs or broaden token permissions unnecessarily.
+## Rejected Transitions
+- Auto-rewriting `ARCHITECTURE.md` inside CI.
+- Broadening token permissions or printing secrets in workflow logs.
+
+## Failure Semantics
+- Architecture doc drift must fail the CI job and require a reviewed `pnpm architecture:sync` commit rather than silent mutation.
+- Any non-zero exit from architecture, emulator, or E2E steps fails the workflow immediately.
 
 ## Verification
-
 - `pnpm check`, `pnpm firebase:exec 'pnpm test:integration'`, and `pnpm test:e2e`

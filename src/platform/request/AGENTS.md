@@ -1,21 +1,27 @@
-# Platform: Request (`src/platform/request`)
+# Context: Platform — Request (`src/platform/request`)
 
-## Role
+## Purpose
+Minimal, immutable per-request identity contract (`context.contract.ts`) constructed and frozen at trusted server boundaries.
 
-Minimal, immutable per-request identity contract (`context.contract.ts`) constructed and frozen by trusted server boundaries.
+## Owns
+- `RequestContext` shape (`requestId` and minimal internal principal).
 
-## Rules
+## Decides
+- Construction-time validity of `requestId` and immutability of the request envelope.
 
-- Keep `RequestContext` minimal (non-blank `requestId` and minimal internal principal).
-- Create and freeze a fresh `RequestContext` per request at a trusted request boundary.
-- Reject blank request IDs immediately.
+## Consumes
+- None (`platform.request` allows zero peer imports).
 
-## Must Not
+## Invariants
+- Fresh `RequestContext` is created and frozen per request at a trusted server boundary.
 
-- Put credentials, provider payloads, tenant guesses, or business roles into `context.contract.ts`.
-- Import peer platform capabilities (`platform.request` allows no peer imports).
+## Rejected Transitions
+- Embedding credentials, provider payloads, tenant guesses, or business roles in `context.contract.ts`.
+- Importing any peer platform capability.
+
+## Failure Semantics
+- Blank `requestId` rejects immediately at construction.
 
 ## Verification
-
 - `tests/unit/platform.test.ts`
-- Run `pnpm test` and `pnpm check:architecture`
+- `pnpm test` and `pnpm check:architecture`

@@ -1,21 +1,29 @@
-# Platform: Session (`src/platform/session`)
+# Context: Platform — Session (`src/platform/session`)
 
-## Role
+## Purpose
+Server-side session resolution (`principal.server.ts`, `session.server.ts`, `store.port.ts`) mapping a verified session snapshot to the current internal principal.
 
-Server-side session resolution (`principal.server.ts`, `session.server.ts`, `store.port.ts`) translating a verified session snapshot into the current internal principal.
+## Owns
+- `sessions` validity-window contract and `VerifiedSession` → internal principal resolution.
 
-## Rules
+## Decides
+- Whether a session snapshot is active at a given explicit epoch millisecond.
 
+## Consumes
+- `request/*.contract.ts` only.
+
+## Invariants
 - Enforce half-open validity windows `[issuedAt, expiresAt)` in explicit epoch milliseconds.
-- Reject malformed, expired, not-yet-active, missing, and revoked sessions before invoking any authorization callback.
-- Exercise exact lower and upper timestamp boundaries in unit tests.
+- Account lifecycle rules and external provider verification belong in `src/modules/identity` and `src/infrastructure/`, never here.
 
-## Must Not
+## Rejected Transitions
+- Trusting unverified client payloads as `VerifiedSession`.
+- Invoking authorization callbacks before rejecting an invalid session.
 
-- Place account lifecycle rules or external provider verification here (those belong in `src/modules/identity` and `src/infrastructure/`).
-- Trust unverified client payloads as `VerifiedSession`.
+## Failure Semantics
+- Malformed, expired (`now >= expiresAt`), not-yet-active (`now < issuedAt`), missing, and revoked sessions reject fail-closed.
+- Unit tests verify exact lower and upper boundary timestamps.
 
 ## Verification
-
 - `tests/unit/platform.test.ts`
-- Run `pnpm test` and `pnpm check:architecture`
+- `pnpm test` and `pnpm check:architecture`

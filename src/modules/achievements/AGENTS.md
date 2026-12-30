@@ -1,28 +1,35 @@
 # Context: Achievements (`src/modules/achievements`)
 
-## Registry
+## Purpose
+Project event-driven achievement badges, progress, and idempotency receipts from committed upstream activity.
 
-- **Purpose**: Project event-driven achievement badges, progress and idempotency receipts
-- **Owns**: `achievement-grant`, `achievement-progress`, `achievement-receipt`
-- **Decides**: `award`
-- **Consumes**: `issues/issue-activity.events`
+## Owns
+- Concepts: `achievement-grant`, `achievement-progress`, `achievement-receipt`.
+- `achievementGrants` — monotonic per-account achievement state keyed by `${accountId}_${slug}`.
+- `achievementReceipts` — idempotency receipts keyed by `${slug}_${accountId}_${entityKey}`.
 
-## Data Ownership
+## Decides
+- `award` — deterministic badge unlocks and tier progression strictly from upstream events.
 
-- `achievementGrants` — monotonic per-account achievement state keyed by `${accountId}_${slug}`
-- `achievementReceipts` — idempotency receipts keyed by `${slug}_${accountId}_${entityKey}`
+## Consumes
+- `issues/issue-activity.events`
+- `identity/directory.ports`
 
-## Vocabulary & Invariants
-
+## Invariants
 - Read-only to clients: no client-callable command can unlock or mutate achievements.
-- Awards derive strictly from committed upstream domain events (`issues/issue-activity.events`).
-- Receipt keys deduplicate both event replays and issue reopen/reclose farming (`repositoryId_issueNumber`).
 - Tiers and `unlockedAt` timestamps never regress.
 - `quickdraw` requires `previousState === 'open'`, `issueState === 'closed'`, and `0 <= occurredAt - issueCreatedAt <= 300_000`.
 - `issue-closer` advances across tiers `[2, 16, 128]`.
-- Pull Request achievements (`Pull Shark`, `YOLO`) are intentionally omitted until a `pull-requests` bounded context exists.
+- Pull Request achievements (`Pull Shark`, `YOLO`) stay omitted until a `pull-requests` context exists.
+
+## Rejected Transitions
+- Triggering awards from client commands or uncommitted state.
+- Re-awarding an achievement via event replay or issue reopen/reclose farming.
+- Regressing unlocked tier or overwriting an earlier `unlockedAt`.
+
+## Failure Semantics
+- Receipt keys (`${slug}_${accountId}_${entityKey}`, using `repositoryId_issueNumber`) guarantee idempotent no-op handling across duplicate event deliveries and reopen/reclose cycles.
 
 ## Verification
-
 - `tests/oracles/achievements.test.ts`
-- Run `npm run test`
+- `pnpm test`

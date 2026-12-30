@@ -1,19 +1,27 @@
-# Interfaces: Styles (`src/interfaces/styles`)
+# Context: Interfaces — Styles (`src/interfaces/styles`)
 
-## Role
-
+## Purpose
 Global design tokens, theme variables, and Tailwind CSS entry stylesheets (`globals.css`).
 
-## Rules
+## Owns
+- Application-wide CSS entry points and design tokens (`kebab-case` `*.css`).
 
+## Decides
+- Global theme tokens and Tailwind v4 entry imports.
+
+## Consumes
+- Tailwind CSS and design token packages imported inside `globals.css`.
+
+## Invariants
 - Use `kebab-case` `*.css` filenames only.
-- Keep global tokens, theme definitions, and Tailwind entry imports here; keep feature-specific styling local to the feature.
+- Keep feature-specific styling local to the feature.
 - Verify root stylesheet imports before moving or renaming globals.
 
-## Must Not
+## Rejected Transitions
+- Placing TypeScript/JavaScript modules or feature-specific overrides inside `styles/`.
 
-- Place TypeScript/JavaScript modules or feature-specific overrides here.
+## Failure Semantics
+- Broken stylesheet imports or invalid filenames fail `pnpm build` or `pnpm check:architecture`.
 
 ## Verification
-
 - `pnpm build` and `pnpm check:architecture`
