@@ -50,6 +50,7 @@ export function IssuesList({
   repo,
   data,
   milestones,
+  workflows,
   onCreateIssue,
   onCreateMilestone,
   onToggleMilestoneState,
@@ -58,6 +59,7 @@ export function IssuesList({
   repo: string
   data: IssueListView
   milestones: MilestoneListView | null
+  workflows: Array<{ id: string; name: string }>
   onCreateIssue: (payload: {
     title: string
     body: string
@@ -142,6 +144,13 @@ export function IssuesList({
     <div className="grid gap-3">
       <header className="flex min-h-11 items-center justify-between gap-2">
         <h1 className="text-xl font-bold tracking-tight text-foreground">議題</h1>
+        <Link
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-primary"
+          to="/$owner/$repo/actions"
+          params={{ owner, repo }}
+        >
+          Actions
+        </Link>
         <div className="flex items-center gap-0.5">
           <Button
             type="button"
@@ -174,6 +183,21 @@ export function IssuesList({
           )}
         </div>
       </header>
+      {workflows.length > 0 && (
+        <nav aria-label="Workflows" className="flex flex-wrap gap-3">
+          {workflows.map((f) => (
+            <Link
+              key={f.id}
+              className="inline-flex min-h-11 items-center text-sm text-primary"
+              to="/$owner/$repo/actions"
+              params={{ owner, repo }}
+              search={{ flow: f.id }}
+            >
+              {f.name}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {searching && (
         <Input

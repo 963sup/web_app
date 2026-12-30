@@ -412,7 +412,7 @@ export function CollaborationRepositoryOverview({
   }
 
   const menuRows: ReadonlyArray<{
-    key: 'issues' | 'discussions' | 'projects' | 'settings'
+    key: 'issues' | 'discussions' | 'actions' | 'projects' | 'settings'
     label: string
     icon: IconName
     tone: IconTone
@@ -432,6 +432,7 @@ export function CollaborationRepositoryOverview({
       tone: 'violet',
       count: data.counts.discussions,
     },
+    { key: 'actions', label: 'Actions', icon: 'zap', tone: 'blue' },
     { key: 'projects', label: '專案', icon: 'folder', tone: 'slate', count: data.counts.projects },
     ...(canManage
       ? ([{ key: 'settings', label: '權限與設定', icon: 'settings', tone: 'zinc' }] as const)
@@ -531,6 +532,11 @@ export function CollaborationRepositoryOverview({
                 ) : item.key === 'discussions' ? (
                   <Link
                     to="/$owner/$repo/discussions"
+                    params={{ owner: data.ownerHandle, repo: data.name }}
+                  />
+                ) : item.key === 'actions' ? (
+                  <Link
+                    to="/$owner/$repo/actions"
                     params={{ owner: data.ownerHandle, repo: data.name }}
                   />
                 ) : item.key === 'projects' ? (

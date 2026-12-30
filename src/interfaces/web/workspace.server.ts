@@ -1,3 +1,6 @@
+import { workflows } from '../../modules/automation/application/automation-workflow.services'
+import { workflowStore } from '../../modules/automation/adapters/automation-workflow.outbound'
+import { milestoneTracking } from '../../modules/issues/application/issues-milestone-tracking.services'
 import { enqueueCommittedActivity } from './activity.server'
 import { drainOutboxAfterCommit } from './notifications.server'
 import { achievementStore } from '../../modules/achievements/adapters/achievements-grant.outbound'
@@ -59,10 +62,32 @@ import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.
 import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
 import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
 import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
-import { auditReader } from '../../infrastructure/firebase/audit.server'
+import { recordAudit } from '../../platform/audit/record.server'
+import { auditReader, auditSink } from '../../infrastructure/firebase/audit.server'
 import { outboxWriter } from '../../infrastructure/firebase/outbox.server'
 import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
 import { sessions as sessionStore } from '../../infrastructure/firebase/session.server'
+
+function actionsStore(db: Parameters<typeof auditSink>[0], tx: Parameters<typeof auditSink>[1]) {
+  const sink = auditSink(db, tx)
+  return workflowStore(db, tx, (repo, actor, event, at, id, version, run, issue) => {
+    const [operation, reason] = event.split(':')
+    recordAudit(
+      sink,
+      { requestId: run ?? crypto.randomUUID(), principal: { userId: actor } },
+      {
+        id: crypto.randomUUID(),
+        channel: 'web',
+        scope: { kind: 'repository', id: repo },
+        action: 'actions.' + operation,
+        outcome: operation === 'rejected' || operation === 'failed' ? 'denied' : 'allowed',
+        target: id ? { kind: 'workflow', id, revision: version } : { kind: 'repository', id: repo },
+        summary: { run: run ?? null, issue: issue ?? null, reason: reason || null },
+      },
+      at,
+    )
+  })
+}
 
 async function withWorkspaceStores<T>(
   run: (
@@ -80,6 +105,7 @@ async function withWorkspaceStores<T>(
     achievements: ReturnType<typeof achievementStore>,
     outbox: ReturnType<typeof outboxWriter>,
     audit: ReturnType<typeof auditReader>,
+    actions: ReturnType<typeof workflowStore>,
   ) => Promise<T>,
 ) {
   return firebaseTransaction((db, tx) =>
@@ -98,6 +124,7 @@ async function withWorkspaceStores<T>(
       achievementStore(db, tx),
       outboxWriter(db, tx),
       auditReader(db, tx),
+      actionsStore(db, tx),
     ),
   )
 }
@@ -325,6 +352,54 @@ export async function workspace(token: string, payload: unknown) {
   const input: WorkspaceInput = payload
   if (typeof input.op !== 'string') throw Error('Invalid operation')
   const key = await digest(token)
+  const context: { actor?: string; step?: 'inspect' | 'track' } = {}
+  const execute = (phase: 'accept' | 'start' | 'finish') =>
+    executeWorkspace(key, input, phase, context)
+  const first = await execute('accept')
+  if (!isRecord(first) || first.pending !== true || input.op !== 'actions' || !context.actor)
+    return first
+  try {
+    await execute('start')
+    return await execute('finish')
+  } catch {
+    const actor = context.actor
+    return firebaseTransaction(async (db, tx) => {
+      const actions = actionsStore(db, tx)
+      const repoKey = input.repositoryId
+      const req = payload as { requestId: string }
+      if (!repoKey) throw Error('Denied')
+      const run = await actions.run(repoKey, req.requestId)
+      if (!run || run.actor !== actor) throw Error('Denied')
+      if (run.status !== 'completed') {
+        const now = Date.now()
+        actions.put(repoKey, {
+          ...run,
+          status: 'completed',
+          ended: now,
+          conclusion: 'failure',
+          failure: context.step ?? 'inspect',
+        })
+        actions.audit(
+          repoKey,
+          actor,
+          'failed:' + (context.step ?? 'inspect'),
+          now,
+          run.flow.id,
+          run.flow.version,
+          run.id,
+        )
+      }
+      return { runId: run.id }
+    })
+  }
+}
+
+async function executeWorkspace(
+  key: string,
+  input: WorkspaceInput,
+  phase: 'accept' | 'start' | 'finish',
+  context: { actor?: string; step?: 'inspect' | 'track' },
+) {
   const now = Date.now()
   let enqueuedCount = 0
 
@@ -344,6 +419,7 @@ export async function workspace(token: string, payload: unknown) {
       achievements,
       outbox,
       audit,
+      actions,
     ) => {
       // Firestore may retry the callback; only the committed attempt may emit events.
       const pendingIssueEvents: Array<IssueActivityEvent> = []
@@ -379,6 +455,50 @@ export async function workspace(token: string, payload: unknown) {
 
       const op = input.op
 
+      if (op === 'actions') {
+        context.step = 'inspect'
+        const owner = await directory.resolveOwner(input.owner)
+        const target = {
+          kind: owner.kind,
+          ownerId: owner.targetId,
+          ownerHandle: owner.slug,
+          name: input.repo ?? '',
+        }
+        const repo = await repoAccess(target.kind, target.ownerId, target.name)
+        const tracking = milestoneTracking(
+          issues,
+          sequence,
+          repoAccess,
+          actor,
+          target,
+          now,
+          {
+            emitActivity: emitIssue,
+          },
+          () => {
+            context.step = 'track'
+          },
+        )
+        const answer = await workflows(
+          actions,
+          tracking,
+          repo,
+          actor,
+          input,
+          now,
+          (id) => directory.displayUser(id),
+          phase,
+        )
+        if ('pending' in answer) context.actor = actor
+        if ('error' in answer && phase !== 'accept') throw Error('Denied')
+        enqueuedCount = enqueueCommittedActivity(
+          outbox,
+          pendingIssueEvents,
+          pendingDiscussionEvents,
+          now,
+        )
+        return answer
+      }
       if (op === 'updatePublicProfile') return updatePublicProfile(accounts, actor, input.profile)
       if (op === 'pins') {
         if (input.expectedUser !== actor) throw Error('Denied')

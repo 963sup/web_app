@@ -19,6 +19,10 @@ function IssuesListPage() {
     callWorkspace<MilestoneListView>({ op: 'milestone', owner, repo, action: 'list' }),
   )
 
+  const names = useWorkspace<{ flows: Array<{ id: string; name: string }> }>(
+    'workflowNames:' + owner + ':' + repo,
+    () => callWorkspace({ op: 'actions', action: 'names', owner, repo }),
+  )
   if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
   if (error || !data)
     return (
@@ -33,6 +37,7 @@ function IssuesListPage() {
       repo={repo}
       data={data}
       milestones={milestones.data}
+      workflows={names.error ? [] : (names.data?.flows ?? [])}
       onCreateIssue={async (payload) => {
         const res = await callWorkspace<{ number: number }>({
           op: 'issue',

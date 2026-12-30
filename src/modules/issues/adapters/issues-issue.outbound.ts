@@ -8,9 +8,9 @@ import {
   restoreSublink,
 } from '../domain/issues-issue-relation.entities'
 import { restoreMilestone } from '../domain/issues-milestone.aggregates'
-import type { IssueStore } from '../domain/issues-issue.repositories'
+import type { TrackingIssueStore } from '../domain/issues-issue.repositories'
 
-export function issueStore(db: Database, tx: Transaction): IssueStore {
+export function issueStore(db: Database, tx: Transaction): TrackingIssueStore {
   const issues = db.collection('issues')
   const reactions = db.collection('issueReactions')
   const comments = db.collection('issueComments')
@@ -19,7 +19,25 @@ export function issueStore(db: Database, tx: Transaction): IssueStore {
   const dependencies = db.collection('issueDependencies')
   const key = (repoId: string, num: number) => repoId + '_' + num
 
+  const trackingRef = (repo: string, id: string) =>
+    db.collection('issueMilestoneTracking').doc(repo + '_' + uuidV4(id))
   return {
+    async trackingNumber(repo, id) {
+      const snap = await tx.get(trackingRef(repo, id))
+      if (!snap.exists) return undefined
+      const n: unknown = snap.get('number')
+      if (
+        snap.get('repositoryId') !== repo ||
+        typeof n !== 'number' ||
+        !Number.isSafeInteger(n) ||
+        n < 1
+      )
+        throw Error('Invalid tracking number')
+      return n
+    },
+    track(repo, id, number) {
+      tx.create(trackingRef(repo, id), { repositoryId: repo, number })
+    },
     async list(repoId) {
       return (await tx.get(issues.where('repositoryId', '==', repoId))).docs.map((doc) =>
         requiredSnapshot(doc, restoreIssue),

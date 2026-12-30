@@ -245,8 +245,8 @@ export async function issue(
 
   if (action === 'state') {
     const updated = setIssueState(existing, input.state, input.reason, now)
-    store.save(updated)
     const existingComments = await store.comments(existing.id)
+    store.save(updated)
     const participants = [...new Set([existing.author, ...existingComments.map((c) => c.author)])]
     hooks?.emitActivity?.({
       eventId: crypto.randomUUID(),

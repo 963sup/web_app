@@ -35,6 +35,12 @@ export const contexts = {
     decides: ['govern', 'team'],
     consumes: ['identity/directory.ports'],
   },
+  automation: {
+    purpose: 'Own repository workflows, immutable revisions and manual runs',
+    owns: ['workflow', 'workflow-run'],
+    decides: ['workflow', 'workflow-run'],
+    consumes: ['collaboration/repository-access.ports', 'issues/milestone-tracking.ports'],
+  },
   project: {
     purpose:
       'Own cross-repository numbered planning projects, custom fields, iterations and tracked items',
@@ -291,6 +297,10 @@ export const serverScopes = {
     'src/platform/session/session.server.ts',
   ],
   'src/interfaces/web/workspace.server.ts': [
+    'src/platform/audit/record.server.ts',
+    'src/modules/automation/adapters/automation-workflow.outbound.ts',
+    'src/modules/automation/application/automation-workflow.services.ts',
+    'src/modules/issues/application/issues-milestone-tracking.services.ts',
     'src/interfaces/web/activity.server.ts',
     'src/interfaces/web/notifications.server.ts',
     'src/infrastructure/firebase/audit.server.ts',
@@ -704,6 +714,7 @@ export function allowed(path, registry = contexts) {
     !Object.hasOwn(registry, id)
   )
     return false
+  if (path === 'src/modules/automation/DESIGN.md') return true
   if (guidance.has(path)) return true
   if (top === 'tests')
     return (

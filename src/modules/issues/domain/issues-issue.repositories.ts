@@ -3,6 +3,10 @@ import type { Issue, IssueComment, IssueReaction } from './issues-issue.aggregat
 import type { IssueDependency, IssueSublink } from './issues-issue-relation.entities'
 import type { Milestone } from './issues-milestone.aggregates'
 
+export type TrackingIssueStore = IssueStore & {
+  trackingNumber: (repo: RepositoryId, id: string) => Promise<number | undefined>
+  track: (repo: RepositoryId, id: string, number: number) => void
+}
 export type IssueStore = {
   list: (repositoryId: RepositoryId) => Promise<Array<Issue>>
   listByRepositories: (repositoryIds: ReadonlyArray<RepositoryId>) => Promise<Array<Issue>>
