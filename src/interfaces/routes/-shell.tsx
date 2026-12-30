@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 const destinations = [
   { to: '/', label: '首頁', icon: 'home' },
   { to: '/notifications', label: '通知', icon: 'bell' },
+  { to: '/ai', label: 'AI 助手', icon: 'message-square' },
   { to: '/profile', label: '我的', icon: 'user' },
 ] as const
 
@@ -13,7 +14,7 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
   return (
     <nav
       aria-label={mobile ? '行動主導航' : '桌面主導航'}
-      className={mobile ? 'grid grid-cols-3 gap-1' : 'grid gap-1.5'}
+      className={mobile ? 'grid grid-cols-4 gap-1' : 'grid gap-1.5'}
     >
       {destinations.map(({ to, label, icon }) => (
         <Button

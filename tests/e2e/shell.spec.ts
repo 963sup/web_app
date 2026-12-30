@@ -27,5 +27,5 @@ test('responsive shell exposes only the appropriate navigation and preserves act
   await expect(mobile).toBeHidden()
   await expect(desktop).toBeVisible()
   await desktop.getByRole('link', { name: '首頁' }).click()
-  await expect(page.getByRole('heading', { name: '工作區', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: '首頁', exact: true })).toBeVisible()
 })

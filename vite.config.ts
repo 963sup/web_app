@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
@@ -5,7 +6,16 @@ import tailwindcss from '@tailwindcss/vite'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import { nitro } from 'nitro/vite'
 
-export default defineConfig(async ({ command }) => ({
+export default defineConfig(async ({ command, mode }) => ({
+  server:
+    command === 'serve' && mode === 'ai'
+      ? {
+          https: {
+            cert: readFileSync(process.env.DEV_TLS_CERT || ''),
+            key: readFileSync(process.env.DEV_TLS_KEY || ''),
+          },
+        }
+      : undefined,
   resolve: { tsconfigPaths: true },
   plugins: [
     ...(command === 'serve' && process.env.TANSTACK_DEVTOOLS === '1'

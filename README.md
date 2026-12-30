@@ -119,3 +119,12 @@ Bot 權限一律依發言者已綁定的個人帳號即時驗證。於 LINE 或 
 - **出勤與定位政策（Attendance）**：有效成員於具寫入或管理權的組織儲存庫打卡（`clockIn`）、跨儲存庫切換工時段（`transferAttendance`）與簽退（`clockOut`）。組織 Owner 可依儲存庫設定定位政策（`unrestricted`、`location_required`、`geofence_required`），每次出勤紀錄對應定位驗證證據。
 - **結算與貢獻值錢包（Settlement & Wallets）**：對已完成出勤依生效薪酬提案結算，經另一名獨立組織 Owner 核准後由組織錢包給付至成員個人錢包。支援平台／企業／組織／帳號錢包、預算配置與關閉（企業對企業團隊、組織對團隊或儲存庫）；貢獻值發行限受信任伺服器入口並依 `WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID` 驗證。
 - **文件（Documents）**：支援組織與儲存庫範圍的版本化文件，修訂採樂觀版號比對並保留不可變歷史修訂，封存後禁止修改。
+
+### AI 助手（/ai）
+
+使用 Node 26.15.0 與 pnpm 12.29.0。複製 .env.example 為 .env 後，配置既有 Firebase 本機環境、WEB_APP_ORIGIN=https://localhost:5173，以及 repo 外的 localhost TLS 憑證與私鑰路徑 DEV_TLS_CERT、DEV_TLS_KEY。請勿提交私鑰。先啟動 pnpm dev:firebase，再用 pnpm dev:ai 啟動 HTTPS。既有工作區登入與同源檢查仍適用。
+
+- 預設 OpenAI，外部請求關閉且預算為零。未啟用時，通過登入驗證的有效問題會收到 503。離線示範可執行 AI_PROVIDER=mock VITE_AI_DEVTOOLS=true pnpm dev:ai，僅供 local，保持 AI_ALLOW_EXTERNAL_CALLS=false。Devtools 可能顯示對話，請使用測試資料。
+- 真實推論須先確認 API 組織、贈送額度、付費餘額與自動儲值。僅在接受費用風險後於伺服器設定 WEB_APP_OPENAI_API_KEY、AI_ALLOW_EXTERNAL_CALLS=true 及正數日月預算。不要使用 VITE_ 前綴存放金鑰。變更後重啟。
+- 每人每分鐘最多 6 次。只送最後一則純文字（最多 4096 bytes），最多 512 輸出 tokens，無工具或 SDK 自動重試。全站以 UTC 日及月為單位，在 Firestore aiReservations 交易中每次預扣 5 美分，失敗也保留。每日上限 2.50 美元，每月上限 80 美元。此值是內部請求配額，不代表實際帳單，亦無法偵測其他程式使用的額度。重設模擬器會清除配額資料。
+- 離線測試可用 pnpm exec vitest run tests/oracles/ai.test.ts、pnpm firebase:exec 'pnpm exec vitest run tests/integration/ai.test.ts'、pnpm test:e2e tests/e2e/ai.spec.ts。Intent 指令為 pnpm exec intent load @tanstack/ai#ai-core。

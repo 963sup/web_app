@@ -12,6 +12,7 @@ export default createServerEntry({
     if (
       [
         '/api/identity',
+        '/api/ai',
         '/api/hooks/line',
         '/api/hooks/telegram',
         '/api/internal/notifications/flush',

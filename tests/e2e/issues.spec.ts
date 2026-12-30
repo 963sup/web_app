@@ -17,7 +17,8 @@ test('issue creation is progressive and reuses existing labels', async ({ page }
               title: 'Existing issue',
               state: 'open',
               labels: ['bug'],
-              assignees: [],
+              authorLabel: 'demo',
+              assigneeEntries: [],
               milestoneNumber: null,
               milestoneTitle: null,
               createdAt: 1,
@@ -33,6 +34,7 @@ test('issue creation is progressive and reuses existing labels', async ({ page }
     return route.fulfill({ json: { canWrite: true, milestones: [] } })
   })
   await page.goto('/studio/plan/issues')
+  await expect(page.getByRole('link', { name: /Existing issue/ })).toBeVisible()
   await expect(page.getByPlaceholder(/新增議題標題/)).toHaveCount(0)
   await page.getByRole('button', { name: '新增議題', exact: true }).click()
   await page.getByPlaceholder(/新增議題標題/).fill('New issue')

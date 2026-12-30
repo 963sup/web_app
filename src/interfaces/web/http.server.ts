@@ -1,3 +1,4 @@
+import { answer } from './ai.server'
 import { manage } from './governance.server'
 import { salaryBandOperation, workforceOperation } from './operations.server'
 import { flushNotificationOutbox } from './notifications.server'
@@ -54,7 +55,7 @@ export async function identityRequest(request: Request) {
       if (!limit.allowed) return tooManyRequests(limit.retryAfterMs)
       return json(await flushNotificationOutbox())
     }
-    if (url.pathname !== '/api/identity') {
+    if (url.pathname !== '/api/identity' && url.pathname !== '/api/ai') {
       const provider = url.pathname.split('/').pop() ?? ''
       if (provider !== 'line' && provider !== 'telegram') throw Error('Invalid webhook')
       const limit = await enforceRateLimit(
@@ -79,6 +80,17 @@ export async function identityRequest(request: Request) {
       request.headers
         .get('cookie')
         ?.match(/(?:^|;\s*)__Host-web-app=([a-f0-9-]{72})(?:;|$)/)?.[1] ?? null
+    if (url.pathname === '/api/ai') {
+      if (!token) return json(null, 401)
+      const user = await current(token)
+      if (!user) return json(null, 401)
+      const rate = await enforceRateLimit(
+        { scope: 'ai.chat', limit: 6, windowMs: 60000 },
+        user.userId,
+      )
+      if (!rate.allowed) return tooManyRequests(rate.retryAfterMs)
+      return await answer(request)
+    }
     const { action, provider, credential, operation } = await request.json()
     if (action === 'salaryBand' && token) return json(await salaryBandOperation(token, operation))
     if (action === 'workforce' && token) return json(await workforceOperation(token, operation))

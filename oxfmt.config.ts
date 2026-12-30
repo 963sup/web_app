@@ -7,6 +7,7 @@ export default defineConfig({
   sortImports: false,
   ignorePatterns: [
     ...tanstackConfig.ignorePatterns.filter((pattern) => !pattern.endsWith('.md')),
+    '**/AGENTS.md',
     'src/interfaces/shadcn/components/**',
     'src/interfaces/shadcn/hooks/**',
     'src/interfaces/shadcn/lib/**',

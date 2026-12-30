@@ -367,6 +367,10 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['shared/primitives/token', 'shared/kernel/id', 'primitive-isolation'],
     ['shared/kernel/id', 'shared/primitives/value', null],
     ['interfaces/web/view', 'interfaces/routes/details', 'route-direction'],
+    ['infrastructure/ai/chat.server', '@tanstack/ai-openai', null],
+    ['interfaces/web/ai.server', 'infrastructure/ai/chat.server', null],
+    ['interfaces/web/ai.server', 'infrastructure/firebase/admin.server', 'server-scope-ai'],
+    ['infrastructure/telegram/bot.server', '@tanstack/ai-openai', 'sdk-ai'],
     ['infrastructure/telegram/bridge.client', 'grammy', 'bot-server-only'],
     ['infrastructure/line/liff.client', '@line/bot-sdk', 'bot-server-only'],
     ['infrastructure/line/bot.server', '@line/liff', 'liff-client-only'],
@@ -454,6 +458,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
       'google-auth-library',
       '@line/bot-sdk',
       '@line/liff',
+      '@tanstack/ai-openai',
       'grammy',
     ].includes(to)
     if (external) {

@@ -6,6 +6,8 @@ import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('transactional membership and account lifecycle', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')
+  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
+  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
   const db = connectFirebase('demo-web-app').firestore
   const subject = crypto.randomUUID()
   const proof = (id = subject) => ({
@@ -154,6 +156,23 @@ test('transactional membership and account lifecycle', async () => {
       run(b.token, 'member', b.userId),
     ])
     expect(race.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const [owner, member] = race[0].status === 'fulfilled' ? [b, a] : [a, b]
+    expect(race.find((r) => r.status === 'rejected')?.reason).toMatchObject({ message: 'Denied' })
+    const members = await run(owner.token, 'members')
+    expect(members).toHaveLength(2)
+    expect(members).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ userId: owner.userId, role: 'owner' }),
+        expect.objectContaining({ userId: member.userId, role: 'member' }),
+      ]),
+    )
+    await expect(changeStatus(owner.userId, 'suspended')).rejects.toThrow('Last active owner')
+    expect(await current(owner.token)).toMatchObject({ userId: owner.userId })
+    // The session lifecycle below always exercises A as a non-owner.
+    if (owner === a) {
+      await run(a.token, 'owner', b.userId)
+      await run(a.token, 'member', a.userId)
+    }
     const methods = (await run(a.token, 'methods')) as Array<{ id: string }>
     await expect(run(a.token, 'unlink', '', methods[0].id)).rejects.toThrow()
     const extra = await exchange('login', proof(), null)

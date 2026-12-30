@@ -127,6 +127,7 @@ export const infrastructure = {
   redis: { uses: [], serverOnly: true, sdk: '@upstash/redis' },
   line: { uses: ['http'], sdk: '@line' },
   telegram: { uses: ['http'], sdk: 'grammy|@grammyjs' },
+  ai: { uses: [], serverOnly: true, sdk: '@tanstack/ai|@tanstack/ai-openai' },
   http: { uses: [] },
   messaging: { uses: ['http'], serverOnly: true, sdk: '@upstash/qstash' },
   observability: { uses: [], sdk: '@opentelemetry' },
@@ -209,6 +210,10 @@ const moduleInfraRoles = 'config|di|migrations'
 
 // Explicit use-case composition grants; new dependencies require review.
 export const serverScopes = {
+  'src/interfaces/web/ai.server.ts': [
+    'src/infrastructure/ai/chat.server.ts',
+    'src/infrastructure/firebase/runtime.server.ts',
+  ],
   'src/interfaces/web/identity.server.ts': [
     'src/infrastructure/firebase/rate-limit.server.ts',
     'src/infrastructure/firebase/runtime.server.ts',
@@ -395,7 +400,7 @@ export const serverScopes = {
 }
 
 export const trustedServerPattern =
-  '(?:web/(?:provider|notifications|identity|session|governance|operations|workspace|activity)|messaging/bot(?:-account)?|(?:line|telegram)/webhook/[^/]+)[.]server[.]ts'
+  '(?:web/(?:ai|provider|notifications|identity|session|governance|operations|workspace|activity)|messaging/bot(?:-account)?|(?:line|telegram)/webhook/[^/]+)[.]server[.]ts'
 const wiringPattern =
   '(?:' + trustedServerPattern + '|(?:web|line/mini-app|telegram/mini-app)/[^/]+[.]client[.]ts)'
 
@@ -511,6 +516,9 @@ export const external = {
     '@tanstack/react-hotkeys',
   ],
   interfaces: [
+    '@tanstack/ai-react',
+    '@tanstack/react-ai-devtools',
+    '@tanstack/react-devtools',
     'react',
     'react-dom',
     '@tanstack/react-router',
@@ -520,7 +528,7 @@ export const external = {
   infrastructure: Object.values(infrastructure).flatMap((area) => area.sdk?.split('|') ?? []),
 }
 export const providerPattern =
-  '^(?:' + [...external.infrastructure, '@google-cloud', '@tanstack/ai'].join('|') + ')(?:/|$)'
+  '^(?:' + [...external.infrastructure, '@google-cloud'].join('|') + ')(?:/|$)'
 export const frameworkFiles = ['src/router.tsx', 'src/routeTree.gen.ts']
 export const layerPath = (id) => {
   if (id === 'wiring') return 'src/interfaces/' + wiringPattern + '$'

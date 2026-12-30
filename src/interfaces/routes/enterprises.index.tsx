@@ -11,7 +11,7 @@ type EnterprisesHomeSummary = {
   enterprises?: Array<string>
 }
 
-export const Route = createFileRoute('/enterprises')({ component: EnterprisesPage })
+export const Route = createFileRoute('/enterprises/')({ component: EnterprisesPage })
 
 function EnterprisesPage() {
   return (
