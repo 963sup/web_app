@@ -22,7 +22,7 @@ export const Route = createFileRoute('/organizations')({
 
 function OrganizationsPage() {
   return (
-    <PageLayout crumbs={[{ label: '組織' }]}>
+    <PageLayout crumbs={[]}>
       <Login
         loginProof={loginProof}
         send={sendIdentity}

@@ -16,12 +16,14 @@ function TeamPage() {
 
   return (
     <PageLayout
-      crumbs={[{ label: org, to: '/' + org }, { label: '團隊' }, { label: team }]}
+      crumbs={[
+        { label: org, to: '/' + org },
+        { label: '團隊', to: '/' + org + '?section=teams' },
+      ]}
       loading={loading}
       error={error}
     >
       <OrganizationTeamDetail
-        org={org}
         team={team}
         data={data}
         onMutate={async (action, target) => {

@@ -23,7 +23,6 @@ function Appearance() {
       crumbs={[
         { label: '我的', to: '/profile' },
         { label: '設定', to: '/profile/settings' },
-        { label: '外觀與偏好' },
       ]}
     >
       <section className="mx-auto grid w-full max-w-xl gap-5 rounded-xl border bg-card p-4">

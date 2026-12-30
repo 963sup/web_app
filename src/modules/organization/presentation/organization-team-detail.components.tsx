@@ -24,12 +24,10 @@ function formValue(form: HTMLFormElement, name: string) {
 }
 
 export function OrganizationTeamDetail({
-  org,
   team,
   data,
   onMutate,
 }: {
-  org: string
   team: string
   data: TeamView | null
   onMutate: (action: string, target: string) => Promise<void>
@@ -52,9 +50,7 @@ export function OrganizationTeamDetail({
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">
-          {org} / {team}
-        </h1>
+        <h1 className="text-2xl font-bold">{team}</h1>
         {data?.isOwner && !data.roster.length && (
           <Button
             type="button"

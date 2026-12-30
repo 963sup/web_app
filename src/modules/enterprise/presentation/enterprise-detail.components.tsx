@@ -208,7 +208,7 @@ export function EnterpriseDirectory({
               <NativeSelectOption value="">選擇要歸屬的組織</NativeSelectOption>
               {orgCandidates.map((org) => (
                 <NativeSelectOption key={org} value={org}>
-                  /{org}
+                  {org}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
@@ -234,7 +234,6 @@ export function EnterpriseDirectory({
                   <IconTile name="globe" tone="blue" />
                   <ItemContent>
                     <ItemTitle>{slug}</ItemTitle>
-                    <ItemDescription>/enterprises/{slug}</ItemDescription>
                   </ItemContent>
                   <Icon name="chevron-right" className="text-muted-foreground/70" />
                 </Item>
@@ -448,7 +447,8 @@ export function EnterpriseDetail({
           <div className="grid min-w-0 gap-0.5">
             <h1 className="truncate text-2xl font-semibold tracking-tight">{data.name}</h1>
             <p className="text-xs text-muted-foreground">
-              /enterprises/{slug} · {data.admin ? '企業擁有者' : '企業成員'}
+              {data.name.toLowerCase() !== slug.toLowerCase() && slug + ' · '}
+              {data.admin ? '企業擁有者' : '企業成員'}
             </p>
           </div>
         </header>
@@ -549,7 +549,7 @@ export function EnterpriseDetail({
                     params={{ owner: l.org }}
                     className="font-medium text-foreground hover:underline"
                   >
-                    /{l.org}
+                    {l.org}
                     <span className="ml-2 text-xs font-normal text-muted-foreground">
                       · {l.active ? '已歸屬' : '待核准'}
                     </span>
@@ -898,7 +898,7 @@ export function EnterpriseDetail({
                         </span>
                         <span className="truncate text-xs text-muted-foreground">
                           {entry.actorLabel} · {entry.targetId}
-                          {entry.summary.org ? ` · /${String(entry.summary.org)}` : ''}
+                          {entry.summary.org ? ` · 組織 ${String(entry.summary.org)}` : ''}
                         </span>
                       </div>
                       <span className="text-xs text-muted-foreground tabular-nums">

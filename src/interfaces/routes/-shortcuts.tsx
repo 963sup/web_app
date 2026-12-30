@@ -17,6 +17,56 @@ type Library = {
   clear: () => void
 }
 const Context = createContext<Library | null>(null)
+const titles = new Map(
+  Object.entries({
+    repos: '儲存庫',
+    repository: '儲存庫',
+    issues: '議題',
+    discussions: '討論',
+    projects: '專案',
+    teams: '團隊',
+    members: '成員',
+    settings: '設定',
+    watchers: '追蹤通知者',
+    followers: '粉絲',
+    following: '追蹤中',
+    attendance: '出勤',
+    salaryBand: '薪資帶',
+    compensation: '薪酬',
+    settlement: '結算',
+    audit: '稽核紀錄',
+    orgs: '所屬組織',
+    owners: '企業擁有者',
+    policies: '治理政策',
+    saved: '稍後處理',
+    done: '已完成',
+    all: '全部',
+    unread: '未讀',
+    account: '帳號',
+    security: '帳號安全',
+    notifications: '通知設定',
+    appearance: '外觀與偏好',
+  }),
+)
+function destination(path: string) {
+  const [owner, repo, area, number] = path
+    .slice(1)
+    .replace(/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}/gi, '使用者')
+    .split('/')
+  if (!owner) return '我的工作'
+  if (owner === 'enterprises') return repo ? '企業 · ' + repo : '企業'
+  if (owner === 'organizations') return '組織'
+  if (owner === 'explore') return '探索'
+  if (owner === 'notifications') return '收件匣'
+  if (owner === 'profile') return titles.get(area || repo) || '我的'
+  if (!repo) return owner
+  if ((owner === 'orgs' || owner === 'users') && number)
+    return [repo, area === 'teams' ? '團隊 ' + number : '專案 #' + number].join(' · ')
+  const resource = owner + '/' + repo
+  return area
+    ? resource + ' · ' + (titles.get(area) ?? area) + (number ? ' #' + number : '')
+    : resource
+}
 function place(path: string, search: string): Place | null {
   if (
     !/^\/[A-Za-z0-9._/-]*$/.test(path) ||
@@ -49,19 +99,13 @@ function place(path: string, search: string): Place | null {
     if (v && v.length <= 100) params.set(key, v)
   }
   if (path === '/' && !params.has('section')) return null
-  const description =
-    path === '/explore'
-      ? '探索'
-      : path === '/notifications'
-        ? '收件匣'
-        : path === '/'
-          ? '我的工作'
-          : path === '/profile'
-            ? '我的'
-            : path.slice(1).replace(/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}/gi, '使用者')
+  const description = destination(path)
+  const details = Array.from(params, ([key, v]) =>
+    key === 'section' || key === 'filter' ? (titles.get(v) ?? v) : v,
+  )
   return {
     href: path + (params.size ? '?' + params.toString() : ''),
-    label: [description, ...params.values()].join(' · '),
+    label: [description, ...details].join(' · '),
   }
 }
 

@@ -48,6 +48,7 @@ test('organization workforce uses existing transport and hides owner actions fro
   await expect(page.getByLabel('成員預設儲存庫權限')).toBeVisible()
   await page.getByRole('link', { name: '返回空間總覽' }).click()
   await page.getByRole('link', { name: /^薪資帶/ }).click()
+  await expect(page.getByText('薪資帶', { exact: true })).toHaveCount(1)
   await page.getByRole('button', { name: '申請薪資帶', exact: true }).click()
   await page.getByLabel('職級').selectOption('grade-1')
   await page.getByLabel('下限').fill('10')

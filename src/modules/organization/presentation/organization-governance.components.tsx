@@ -223,9 +223,7 @@ export function OrganizationDirectory({
                   <IconTile name="building" tone="amber" />
                   <ItemContent>
                     <ItemTitle>{o.org}</ItemTitle>
-                    <ItemDescription>
-                      /{o.org} · {roleLabels[o.role] ?? o.role}
-                    </ItemDescription>
+                    <ItemDescription>{roleLabels[o.role] ?? o.role}</ItemDescription>
                   </ItemContent>
                   <Icon name="chevron-right" className="text-muted-foreground/70" />
                 </Item>

@@ -58,7 +58,6 @@ export function IdentityProfile({
     profile?.avatar ||
     profile?.displayName.slice(0, 2) ||
     (handle ? handle.slice(0, 2).toUpperCase() : '我')
-  const spacePath = handle ? '/' + handle : '尚未設定個人代號'
 
   return (
     <div className="grid gap-5">
@@ -122,7 +121,7 @@ export function IdentityProfile({
                   >
                     <IconTile name="building" tone="amber" />
                     <ItemContent>
-                      <ItemTitle>/{o.org}</ItemTitle>
+                      <ItemTitle>{o.org}</ItemTitle>
                       <ItemDescription>
                         組織 · {o.role === 'owner' ? '擁有者' : '成員'}
                       </ItemDescription>
@@ -146,7 +145,7 @@ export function IdentityProfile({
                   >
                     <IconTile name="globe" tone="blue" />
                     <ItemContent>
-                      <ItemTitle>/enterprises/{ent}</ItemTitle>
+                      <ItemTitle>{ent}</ItemTitle>
                       <ItemDescription>企業空間</ItemDescription>
                     </ItemContent>
                     <Icon name="chevron-right" className="text-muted-foreground" />
@@ -166,7 +165,7 @@ export function IdentityProfile({
               ))}
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">{spacePath}</p>
+            !handle && <p className="text-xs text-muted-foreground">尚未設定個人代號</p>
           )}
         </div>
       </div>
@@ -205,7 +204,6 @@ export function IdentityProfile({
                   className="h-full border border-border/80 bg-card/70 transition-colors hover:bg-muted/50"
                 >
                   <CardHeader>
-                    <CardDescription className="truncate">{repo.owner}</CardDescription>
                     <CardTitle className="truncate">{repo.name}</CardTitle>
                     <CardDescription>
                       {repo.permission === 'admin'
@@ -233,7 +231,6 @@ export function IdentityProfile({
             <IconTile name="book" tone="zinc" />
             <ItemContent>
               <ItemTitle>個人儲存庫</ItemTitle>
-              <ItemDescription>{spacePath}</ItemDescription>
             </ItemContent>
             {personalRepoCount !== undefined && (
               <span className="text-xs text-muted-foreground tabular-nums">
@@ -252,7 +249,6 @@ export function IdentityProfile({
             <IconTile name="folder" tone="slate" />
             <ItemContent>
               <ItemTitle>個人專案</ItemTitle>
-              <ItemDescription>{spacePath}</ItemDescription>
             </ItemContent>
             {personalProjectCount !== undefined && (
               <span className="text-xs text-muted-foreground tabular-nums">
@@ -266,7 +262,6 @@ export function IdentityProfile({
             <IconTile name="building" tone="amber" />
             <ItemContent>
               <ItemTitle>組織</ItemTitle>
-              <ItemDescription>組織列表</ItemDescription>
             </ItemContent>
             {organizationCount !== undefined && (
               <span className="text-xs text-muted-foreground tabular-nums">
@@ -280,7 +275,6 @@ export function IdentityProfile({
             <IconTile name="globe" tone="blue" />
             <ItemContent>
               <ItemTitle>企業</ItemTitle>
-              <ItemDescription>企業列表</ItemDescription>
             </ItemContent>
             {enterpriseCount !== undefined && (
               <span className="text-xs text-muted-foreground tabular-nums">{enterpriseCount}</span>

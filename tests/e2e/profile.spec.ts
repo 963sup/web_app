@@ -51,7 +51,7 @@ test('profile separates account management from workspace', async ({ page }) => 
           handle,
           profile,
           organizations: [],
-          personalRepos: [],
+          personalRepos: [{ owner: handle, name: '01', permission: 'admin' }],
           sharedRepos: [],
           personalProjects: [],
           enterprises: [],
@@ -69,6 +69,16 @@ test('profile separates account management from workspace', async ({ page }) => 
     .getByRole('link', { name: '我的' })
     .click()
   await expect(page.getByText('@ac', { exact: true })).toBeVisible()
+  await expect(page.getByText('/ac', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /^個人儲存庫/ })).toHaveAttribute(
+    'href',
+    '/ac?section=repos',
+  )
+  await expect(page.getByRole('link', { name: /^個人專案/ })).toHaveAttribute(
+    'href',
+    '/ac?section=projects',
+  )
+  await expect(page.getByRole('link', { name: /01/ })).toHaveAttribute('href', '/ac/01')
   await expect(page.getByText('LINE 已綁定')).toBeVisible()
   await expect(page.locator('input[name="handle"]')).toHaveCount(0)
   await page.getByRole('button', { name: '編輯個人檔案' }).click()

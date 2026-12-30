@@ -327,7 +327,7 @@ export function CollaborationRepositoryOverview({
                 {pendingTransfer && (
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span>
-                      確認移轉至 {pendingTransfer.targetKind === 'organization' ? '/' : '@'}
+                      確認移轉至 {pendingTransfer.targetKind === 'organization' ? '組織 ' : '@'}
                       {pendingTransfer.targetOwnerId}？
                     </span>
                     <Button
@@ -577,9 +577,7 @@ export function CollaborationOwnerReposSection({
             >
               <span className="flex min-w-0 items-center gap-3">
                 <IconTile name="book" tone="zinc" />
-                <span className="truncate font-medium text-foreground">
-                  {ownerSlug}/{r.name}
-                </span>
+                <span className="truncate font-medium text-foreground">{r.name}</span>
               </span>
               <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
                 <span>{permissionLabels[r.permission] ?? r.permission}</span>

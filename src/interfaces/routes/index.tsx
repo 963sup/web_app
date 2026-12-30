@@ -423,7 +423,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
                   <IconTile name="book" tone="zinc" />
                   <ItemContent>
                     <ItemTitle>建立個人儲存庫</ItemTitle>
-                    <ItemDescription>在個人空間新增私人儲存庫</ItemDescription>
+                    <ItemDescription>僅限私人存取</ItemDescription>
                   </ItemContent>
                   <Icon name="chevron-right" className="text-muted-foreground" />
                 </Item>
@@ -442,7 +442,6 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
                   <IconTile name="building" tone="amber" />
                   <ItemContent>
                     <ItemTitle>建立組織</ItemTitle>
-                    <ItemDescription>建立團隊協作與資源管理空間</ItemDescription>
                   </ItemContent>
                   <Icon name="chevron-right" className="text-muted-foreground" />
                 </Item>
@@ -461,7 +460,6 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
                   <IconTile name="globe" tone="blue" />
                   <ItemContent>
                     <ItemTitle>建立企業</ItemTitle>
-                    <ItemDescription>建立跨組織治理空間</ItemDescription>
                   </ItemContent>
                   <Icon name="chevron-right" className="text-muted-foreground" />
                 </Item>
@@ -561,7 +559,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
                       >
                         <IconTile name="building" tone="amber" />
                         <ItemContent>
-                          <ItemTitle>/{o.org}</ItemTitle>
+                          <ItemTitle>{o.org}</ItemTitle>
                           <ItemDescription>
                             {o.role === 'owner' ? '擁有者' : '成員'}
                           </ItemDescription>

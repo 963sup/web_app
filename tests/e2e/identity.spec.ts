@@ -86,7 +86,14 @@ test('child maintainer sees direct controls only on the child', async ({ page })
   await page.goto('/studio')
   await page.getByRole('link', { name: /^團隊/ }).click()
   await page.getByRole('link', { name: 'design 成員', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'studio / design' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'design', exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('navigation', { name: '頁面路徑' }).getByRole('link', { name: 'studio' }),
+  ).toHaveAttribute('href', '/studio')
+  await expect(page.getByRole('link', { name: '團隊', exact: true })).toHaveAttribute(
+    'href',
+    '/studio?section=teams',
+  )
   await expect(page.getByRole('button', { name: '加入團隊' })).toHaveCount(0)
   await page.goto('/orgs/studio/teams/mobile')
   await expect(page.getByRole('button', { name: '加入團隊' })).toBeVisible()

@@ -379,9 +379,26 @@ test('account favorites reorder, roll back and refresh without local persistence
       Object.keys(localStorage).filter((k) => k.startsWith('workspace:pins:')),
     ),
   ).toEqual([])
-  pins = ['/explore?q=other']
+  pins = [
+    '/explore?q=other',
+    '/enterprises/acme?section=policies',
+    '/orgs/studio/teams/design',
+    '/studio/web/issues/12',
+  ]
   await page.evaluate(() =>
     document.dispatchEvent(new Event('visibilitychange', { bubbles: true })),
   )
   await expect(links.first()).toContainText('other')
+  await expect(page.getByRole('link', { name: '企業 · acme · 治理政策' })).toHaveAttribute(
+    'href',
+    '/enterprises/acme?section=policies',
+  )
+  await expect(page.getByRole('link', { name: 'studio · 團隊 design' })).toHaveAttribute(
+    'href',
+    '/orgs/studio/teams/design',
+  )
+  await expect(page.getByRole('link', { name: 'studio/web · 議題 #12' })).toHaveAttribute(
+    'href',
+    '/studio/web/issues/12',
+  )
 })

@@ -229,7 +229,11 @@ function OwnerPage() {
   }
 
   const slug = data ? (data.kind === 'user' ? data.handle : data.org) : owner
-  const displaySlug = isUuid(slug) ? '我的帳號' : slug
+  const displaySlug = isUuid(slug)
+    ? data?.kind === 'user' && data.isSelf
+      ? '我的帳號'
+      : '使用者'
+    : slug
   const canCreate = data ? (data.kind === 'user' ? data.isSelf : data.canAdmin) : false
   const canCreateProject = data ? (data.kind === 'user' ? data.isSelf : true) : false
   const postWorkforce = (operation: Record<string, unknown>) =>
@@ -277,20 +281,10 @@ function OwnerPage() {
           },
         ]
 
-  const crumbs =
-    data?.kind === 'organization'
-      ? [
-          { label: '組織', to: '/organizations' },
-          ...(section
-            ? [{ label: displaySlug, to: '/' + data.org }, { label: sectionTitles[section] }]
-            : [{ label: displaySlug }]),
-        ]
-      : [
-          { label: '個人' },
-          ...(section
-            ? [{ label: displaySlug, to: '/' + slug }, { label: sectionTitles[section] }]
-            : [{ label: displaySlug }]),
-        ]
+  const crumbs = [
+    ...(data?.kind === 'organization' ? [{ label: '組織', to: '/organizations' }] : []),
+    ...(section ? [{ label: displaySlug, to: '/' + slug }] : []),
+  ]
 
   return (
     <PageLayout crumbs={crumbs} loading={loading} error={error}>
@@ -310,9 +304,6 @@ function OwnerPage() {
                 <Icon name="arrow-left" className="size-5" />
               </Button>
               <div className="min-w-0">
-                <p className="truncate text-xs text-muted-foreground">
-                  {data.kind === 'organization' ? data.name : displaySlug}
-                </p>
                 <h1 className="text-xl font-semibold tracking-tight">{sectionTitles[section]}</h1>
               </div>
             </header>
@@ -339,15 +330,18 @@ function OwnerPage() {
                       {data.kind === 'organization'
                         ? data.name
                         : data.profile?.displayName ||
-                          (isUuid(data.handle) ? '我的個人空間' : '@' + data.handle)}
+                          (isUuid(data.handle) ? displaySlug : '@' + data.handle)}
                     </h1>
-                    <p className="text-xs text-muted-foreground tabular-nums">
-                      {data.kind === 'organization'
-                        ? `/${data.org} · ${data.role === 'owner' ? '擁有者' : '成員'}`
-                        : data.profile?.displayName && !isUuid(data.handle)
-                          ? '@' + data.handle
-                          : '個人空間'}
-                    </p>
+                    {(data.kind === 'organization' ||
+                      (data.profile?.displayName && !isUuid(data.handle))) && (
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {data.kind === 'organization'
+                          ? (data.name.toLowerCase() === data.org.toLowerCase()
+                              ? ''
+                              : data.org + ' · ') + (data.role === 'owner' ? '擁有者' : '成員')
+                          : '@' + data.handle}
+                      </p>
+                    )}
                   </div>
                 </div>
                 {data.kind === 'user' && !data.isSelf && socialSummary.data && (
@@ -403,7 +397,6 @@ function OwnerPage() {
                           className="h-full border border-border/80 bg-card/70 transition-colors hover:bg-muted/50"
                         >
                           <CardHeader>
-                            <CardDescription className="truncate">{displaySlug}</CardDescription>
                             <CardTitle className="truncate">{repo.name}</CardTitle>
                             <CardDescription>
                               {permissionLabels[repo.permission] ?? repo.permission}

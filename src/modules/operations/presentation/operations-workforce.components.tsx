@@ -220,13 +220,6 @@ export type WorkforceView = {
 type Field = readonly [name: string, label: string, type?: string]
 type WorkforceSection = 'attendance' | 'salaryBand' | 'compensation' | 'settlement'
 
-const sectionTitles: Record<WorkforceSection, string> = {
-  attendance: '出勤打卡',
-  salaryBand: '薪資帶',
-  compensation: '個人薪酬',
-  settlement: '出勤結算',
-}
-
 const actions: Record<
   string,
   { label: string; group: WorkforceSection; fields: ReadonlyArray<Field> }
@@ -626,24 +619,21 @@ export function OperationsWorkforce({
 
   return (
     <section className="grid gap-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
-        <h2 className="text-base font-semibold tracking-tight">{sectionTitles[section]}</h2>
-        <p role="status" className="text-xs text-muted-foreground tabular-nums">
-          {viewError
-            ? '無法載入資料'
-            : !view
-              ? '載入中…'
-              : section === 'attendance'
-                ? view.attendance
-                  ? '上班中 · ' + new Date(view.attendance.clockInAt).toLocaleString('zh-TW')
-                  : '尚未上班'
-                : section === 'salaryBand'
-                  ? `職級 ${grades.length} · 生效 ${bands.length} · 待審 ${view.salaryRequests.length}`
-                  : section === 'compensation'
-                    ? `待審 ${view.compensationRequests.length}`
-                    : `待建立 ${view.completedAttendances.length} · 待審 ${view.settlementRows.filter((row) => row.canDecide).length} · 待付 ${view.settlementRows.filter((row) => row.canPay).length}`}
-        </p>
-      </div>
+      <p role="status" className="text-xs text-muted-foreground tabular-nums">
+        {viewError
+          ? '無法載入資料'
+          : !view
+            ? '載入中…'
+            : section === 'attendance'
+              ? view.attendance
+                ? '上班中 · ' + new Date(view.attendance.clockInAt).toLocaleString('zh-TW')
+                : '尚未上班'
+              : section === 'salaryBand'
+                ? `職級 ${grades.length} · 生效 ${bands.length} · 待審 ${view.salaryRequests.length}`
+                : section === 'compensation'
+                  ? `待審 ${view.compensationRequests.length}`
+                  : `待建立 ${view.completedAttendances.length} · 待審 ${view.settlementRows.filter((row) => row.canDecide).length} · 待付 ${view.settlementRows.filter((row) => row.canPay).length}`}
+      </p>
 
       {error && (
         <p
