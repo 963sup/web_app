@@ -27,6 +27,7 @@ export async function milestone(
   repoAccess: AnyRepositoryAccess,
   input: MilestoneInput,
   now: number,
+  onClose?: (repositoryId: string, milestone: string, transition: number) => Promise<void>,
 ) {
   const kind = input.kind === 'organization' ? 'organization' : 'personal'
   const repo = await repoAccess(kind, input.ownerId ?? '', input.name ?? '')
@@ -95,6 +96,9 @@ export async function milestone(
 
   if (action === 'state') {
     const updated = setMilestoneState(existing, input.state, now)
+    if (updated.state === existing.state) return { number: existing.number, state: existing.state }
+    if (updated.state === 'closed')
+      await onClose?.(repo.repositoryId, updated.id, updated.transition ?? 0)
     store.saveMilestone(updated)
     return { number: updated.number, state: updated.state }
   }

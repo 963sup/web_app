@@ -3,10 +3,13 @@ export type MilestoneTracking = {
     milestones: Array<{ id: string; number: number; title: string }>
     labels: Array<string>
   }>
+  eligible: (id: string) => Promise<boolean>
+  current: (id: string, transition: number) => Promise<boolean>
   inspect: (
     id: string,
     labels: Array<string>,
     write: boolean,
+    assignees?: ReadonlyArray<string>,
   ) => Promise<{
     count: number
     outcome: 'clear' | 'preview' | 'existing' | 'closed' | 'created'

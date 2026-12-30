@@ -70,6 +70,7 @@ export async function handleIssuesWorkspace(
     repoAccess: AnyRepositoryAccess
     directory: UserDirectoryPort
     assigneeEligible: NonNullable<Parameters<typeof issue>[6]>['assigneeEligible']
+    onClose?: Parameters<typeof milestone>[5]
     emitActivity: NonNullable<Parameters<typeof issue>[6]>['emitActivity']
   },
   actor: string,
@@ -96,6 +97,7 @@ export async function handleIssuesWorkspace(
         state: input.state,
       },
       now,
+      deps.onClose,
     )
   }
 

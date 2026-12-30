@@ -49,7 +49,8 @@ function Page() {
           ...base,
           repositoryId: data.repositoryId,
         })
-        if (!answer.error) await client.invalidateQueries({ queryKey: ['workspace'] })
+        if (!answer.error && command.action !== 'candidate')
+          await client.invalidateQueries({ queryKey: ['workspace'] })
         return answer
       }}
     />

@@ -24,6 +24,8 @@ export type AnyRepositoryAccess = (
   name: string
   permission: Level
   abilities: ReturnType<typeof capabilities> & { createIssue: boolean }
+  approvalScope?: string
+  canApproveActions?: boolean
   archived?: boolean
 }>
 

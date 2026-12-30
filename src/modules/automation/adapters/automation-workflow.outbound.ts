@@ -22,6 +22,18 @@ export function workflowStore(
   const flow = restore<Workflow>(checkFlow),
     run = restore<Run>(checkRun)
   return {
+    async subscriptions(repo, milestone) {
+      return (await tx.get(flows(repo).where('milestone', '==', milestone))).docs.map((doc) =>
+        requiredSnapshot(doc, flow),
+      )
+    },
+    async receipt(repo, key) {
+      const id: unknown = (await tx.get(root(repo).collection('events').doc(key))).get('run')
+      return typeof id === 'string' ? id : undefined
+    },
+    claim(repo, key, id) {
+      tx.create(root(repo).collection('events').doc(key), { run: id })
+    },
     async names(repo) {
       return (await tx.get(flows(repo))).docs.map((doc) => {
         const { id, name } = requiredSnapshot(doc, flow)

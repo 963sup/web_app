@@ -31,6 +31,7 @@ export type Repository = {
   description: string
   visibility: Visibility
   archived?: boolean
+  ownershipRevision?: number
   revision?: number
 }
 export type Grant = { owner: string; name: string; subject: SubjectKey; level: Level }
@@ -75,6 +76,7 @@ export function transferRepository(
   return {
     ...record,
     owner: nextOwner,
+    ownershipRevision: (record.ownershipRevision ?? 0) + 1,
     revision: (record.revision ?? 0) + 1,
     visibility: nextVisibility,
   }

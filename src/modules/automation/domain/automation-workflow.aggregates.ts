@@ -8,6 +8,9 @@ export type Workflow = {
   milestone: string
   target: string
   labels: Array<string>
+  assignees?: Array<string>
+  closed?: boolean
+  approval?: { by: string; scope: string } | null
   template: 'milestone@1'
 }
 type Result = {
@@ -18,6 +21,8 @@ type Result = {
 export type Run = {
   id: string
   flow: Workflow
+  event?: { id: string; transition: number; at: number }
+  reason?: string
   actor: string
   preview: boolean
   attempt: 1
@@ -46,12 +51,37 @@ export function checkFlow(f: Workflow) {
     new Set(f.labels).size !== f.labels.length
   )
     throw Error('Invalid workflow')
+  if (f.closed !== undefined && typeof f.closed !== 'boolean') throw Error('Invalid trigger')
+  if (f.approval) {
+    uuidV4(f.approval.by)
+    if (!f.closed || !f.approval.scope) throw Error('Invalid approval')
+  }
+  if (f.assignees) {
+    if (
+      !Array.isArray(f.assignees) ||
+      f.assignees.length > 10 ||
+      new Set(f.assignees).size !== f.assignees.length
+    )
+      throw Error('Invalid assignees')
+    f.assignees.forEach((x) => uuidV4(x))
+  }
   uuidV4(f.id)
   uuidV4(f.milestone)
   return f
 }
 export function checkRun(r: Run) {
   checkFlow(r.flow)
+  if (r.event) {
+    uuidV4(r.event.id)
+    if (
+      !r.flow.approval ||
+      r.preview ||
+      !Number.isSafeInteger(r.event.at) ||
+      !Number.isSafeInteger(r.event.transition) ||
+      r.event.transition < 1
+    )
+      throw Error('Invalid milestone event')
+  }
   uuidV4(r.id)
   uuidV4(r.actor)
   if (

@@ -35,6 +35,7 @@ export function createUserDirectory(
 
   return {
     async displayUser(uid: string) {
+      if (uid === '00000000-0000-4000-8000-000000000001') return 'Actions Bot'
       const cached = labelCache.get(uid)
       if (cached) return cached
       const acc = await accounts.load(accountId(uid))

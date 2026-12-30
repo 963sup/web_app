@@ -190,7 +190,7 @@ function RoleEditor({ data, save, policy }: Props & { policy: boolean }) {
         </Button>
         <h4 className="font-semibold">Modify Admin Role</h4>
         <p className="text-muted-foreground">
-          限制仍受企業政策約束。刪除及自動寫入僅保存政策，功能開放後適用。
+          限制仍受企業政策約束。自動寫入須逐一批准工作流程版本。刪除僅保存政策，功能開放後適用。
         </p>
         {limits.map(([key, title]) => (
           <label className={row} key={key}>

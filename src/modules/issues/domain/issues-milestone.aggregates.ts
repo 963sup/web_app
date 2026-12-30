@@ -14,6 +14,7 @@ export type Milestone = Readonly<{
   dueOn: number | null
   createdAt: number
   updatedAt: number
+  transition?: number
   closedAt: number | null
 }>
 
@@ -97,6 +98,7 @@ export function setMilestoneState(
   const ts = timestamp(now)
   return {
     ...current,
+    transition: (current.transition ?? 0) + (current.state === state ? 0 : 1),
     state,
     updatedAt: ts,
     closedAt: state === 'closed' ? ts : null,
@@ -115,7 +117,9 @@ export function restoreMilestone(key: string, row: Record<string, unknown>): Mil
     createdAt,
     updatedAt,
     closedAt,
+    transition = 0,
   } = row
+  invariant(typeof transition === 'number' && Number.isSafeInteger(transition) && transition >= 0)
   invariant(
     typeof id === 'string' &&
       typeof repo === 'string' &&
@@ -141,6 +145,7 @@ export function restoreMilestone(key: string, row: Record<string, unknown>): Mil
     dueOn: dueOn === null ? null : timestamp(dueOn),
     createdAt: timestamp(createdAt),
     updatedAt: timestamp(updatedAt),
+    transition,
     closedAt: closedAt === null ? null : timestamp(closedAt),
   }
 }

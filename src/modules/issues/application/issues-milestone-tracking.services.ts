@@ -26,6 +26,17 @@ export function milestoneTracking(
     }
   }
   return {
+    async eligible(id) {
+      return (
+        (await hooks?.assigneeEligible?.(target.kind, target.ownerId, target.name, id)) ?? false
+      )
+    },
+    async current(id, transition) {
+      const repo = await access(target.kind, target.ownerId, target.name)
+      return (await store.listMilestones(repo.repositoryId)).some(
+        (m) => m.id === id && m.state === 'closed' && m.transition === transition,
+      )
+    },
     async options() {
       const { milestones, labels } = await load()
       return {
@@ -33,7 +44,7 @@ export function milestoneTracking(
         labels,
       }
     },
-    async inspect(id, selected, write) {
+    async inspect(id, selected, write, assignees = []) {
       const { repo, milestones, items, labels } = await load()
       const ms = milestones.find((x) => x.id === id)
       if (!ms || selected.some((x) => !labels.includes(x))) throw Error('Invalid source')
@@ -84,6 +95,7 @@ export function milestoneTracking(
                   ')',
               )
               .join('、'),
+          assignees,
           labels: selected.join(','),
         },
         now,

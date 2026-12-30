@@ -1,3 +1,5 @@
+import { processClosure } from '../../src/interfaces/web/actions.server'
+import type { OutboxEvent } from '../../src/platform/execution/outbox.contract'
 import { expect, test } from 'vitest'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 import { exchange } from '../../src/interfaces/web/identity.server'
@@ -86,11 +88,31 @@ test('repository operations combine direct, all-repository, parent team and poli
     await assign('quality', 'moderate', '', 'team')
     await repo('create', {}, a, 'beta')
     await expect(repo('view', {}, b, 'beta')).resolves.toMatchObject({ permission: 'moderate' })
-    await call('milestone', 'create', { title: 'Review' })
+    const target = (await call('milestone', 'create', { title: 'Review' })) as { id: string }
+    const ownerCall = (op: string, action: string, args: Record<string, unknown>) =>
+      workspace(a.token, { owner: org, repo: 'alpha', op, action, ...args })
+    await ownerCall('issue', 'create', { title: 'Pending', milestoneNumber: 1 })
+    const flow = (await ownerCall('actions', 'create', {
+      name: 'Check',
+      repositoryId: id,
+      selected: [],
+      closed: true,
+      milestone: target.id,
+      assignees: [b.userId],
+    })) as { id: string }
+    const approval = { repositoryId: id, id: flow.id, revision: 1 }
+    await expect(call('actions', 'approve', approval)).resolves.toHaveProperty('error')
+    await ownerCall('actions', 'approve', approval)
     await call('milestone', 'state', { number: 1, state: 'closed' })
     await expect(call('actions', 'list')).resolves.toMatchObject({ canWrite: false })
+    await expect(call('actions', 'list')).resolves.toMatchObject({
+      runs: [{ conclusion: 'success', result: { outcome: 'created' } }],
+    })
     const stale = await view()
     await grant('write')
+    await expect(call('actions', 'revoke', { ...approval, revision: 2 })).resolves.toHaveProperty(
+      'error',
+    )
     await expect(repo('grant', { ...stale, target: b.userId, level: 'maintain' })).rejects.toThrow()
     await expect(repo('view', {}, b)).resolves.toMatchObject({
       abilities: { write: true, moderate: true },
@@ -122,7 +144,36 @@ test('repository operations combine direct, all-repository, parent team and poli
         controls: { ...restricted, [key]: true },
       })
     }
+    const second = (await call('milestone', 'create', { title: 'Queued' })) as { id: string }
+    const queued = (await ownerCall('actions', 'create', {
+      name: 'Delegated',
+      repositoryId: id,
+      selected: [],
+      closed: true,
+      milestone: second.id,
+    })) as { id: string }
+    await call('actions', 'approve', { id: queued.id, revision: 1, repositoryId: id })
+    await call('milestone', 'state', { number: 2, state: 'closed' })
+    const root = db.collection('repositoryActions').doc(id)
+    const job = (await root.collection('runs').where('flow.id', '==', queued.id).get()).docs[0]
+    expect(job.get('conclusion')).toBe('success')
+    const event = (await db.collection('outboxEvents').where('aggregateId', '==', id).get()).docs
+      .map((d) => d.data() as OutboxEvent)
+      .find((m) => m.payload.includes(queued.id))
+    if (!event) throw Error('Missing closure')
+    await job.ref.update({ status: 'in_progress', ended: null, result: null, conclusion: null })
+    await ownerCall('issue', 'create', { title: 'Late', milestoneNumber: 2 })
     await policy('none', ['outside'])
+    await processClosure(event)
+    expect((await job.ref.get()).get('conclusion')).toBe('failure')
+    expect(
+      (
+        await db
+          .collection('issueMilestoneTracking')
+          .doc(id + '_' + second.id)
+          .get()
+      ).exists,
+    ).toBe(false)
     await repo('grant', { ...(await view()), target: c.userId, level: 'read' }, b)
     await expect(repo('view', {}, c)).resolves.toMatchObject({ relationship: 'outside' })
     await policy('none')
@@ -171,6 +222,7 @@ test('repository operations combine direct, all-repository, parent team and poli
     ])
       for (const doc of (await db.collection(col).where(field, '==', value).get()).docs)
         await doc.ref.delete()
+    if (id) await db.recursiveDelete(db.collection('repositoryActions').doc(id))
     await db.recursiveDelete(db.collection('organizations').doc(org))
     await db.collection('handles').doc(org).delete()
     for (const user of [a, b, c]) {

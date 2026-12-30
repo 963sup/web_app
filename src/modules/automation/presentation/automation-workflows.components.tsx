@@ -4,7 +4,13 @@ import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 
+type Person = { id: string; label: string }
 type Flow = {
+  closed?: boolean
+  approved?: boolean
+  blocked?: boolean
+  approver?: string
+  people?: Array<Person>
   id: string
   version: number
   enabled: boolean
@@ -14,6 +20,8 @@ type Flow = {
   target: string
 }
 type Run = {
+  event?: { id: string }
+  reason?: string
   id: string
   actor: string
   flow: Flow
@@ -32,6 +40,7 @@ type Run = {
 export type ActionsView = {
   repositoryId: string
   archived: boolean
+  canApprove?: boolean
   canWrite: boolean
   flows: Array<Flow>
   runs: Array<Run>
@@ -52,7 +61,7 @@ type Props = {
   go: (next: Selection) => Promise<void>
   send: (
     command: Record<string, unknown>,
-  ) => Promise<{ error?: string; id?: string; runId?: string }>
+  ) => Promise<{ person?: Person; error?: string; id?: string; runId?: string }>
 }
 const template = '異常自動建立 Issue'
 const card = 'space-y-3 rounded-xl border bg-card p-4'
@@ -76,8 +85,18 @@ function Summary({ run: r, owner, repo }: { run: Run; owner: string; repo: strin
         {r.flow.name} · v{r.flow.version} · {r.flow.target}
       </p>
       <p className="text-sm text-muted-foreground">
+        {r.event ? 'Milestone closed · Actions Bot · 觸發者 ' : '手動 · '}
         {r.actor} · {new Date(r.started).toLocaleString()} · {r.preview ? '預覽' : '正式執行'}
       </p>
+      {r.event && (
+        <p>
+          批准者 {r.flow.approver} · {r.event.id}
+        </p>
+      )}
+      <p className="break-all">
+        預定負責人 · {r.flow.people?.map((p) => p.label).join('、') || '未指定'}
+      </p>
+      {r.reason && <p role="alert">{r.reason}</p>}
       {r.conclusion && (
         <>
           <h3 className="font-semibold">Job Summary</h3>
@@ -130,6 +149,24 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
   const [name, setName] = useState(editing?.name ?? template)
   const [milestone, setMilestone] = useState(editing?.milestone ?? '')
   const [selected, select] = useState(editing?.labels ?? [])
+  const [closed, setClosed] = useState(editing?.closed ?? false)
+  const [people, setPeople] = useState<Array<Person>>(editing?.people ?? [])
+  const [term, setTerm] = useState('')
+  const [candidate, setCandidate] = useState<Person | null>(null)
+  async function findPerson() {
+    setBusy(true)
+    setError('')
+    setCandidate(null)
+    try {
+      const result = await send({ action: 'candidate', term })
+      if (result.person) setCandidate(result.person)
+      else setError(result.error ?? '找不到合資格的使用者')
+    } catch {
+      setError('查詢失敗，請重試')
+    } finally {
+      setBusy(false)
+    }
+  }
   const [preview, setPreview] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -218,6 +255,8 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
               name,
               milestone,
               selected,
+              closed,
+              assignees: people.map((p) => p.id),
             })
           }}
         >
@@ -244,6 +283,71 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
               ))}
             </NativeSelect>
           </label>
+          <fieldset className="space-y-2">
+            <legend>Triggers</legend>
+            <p>手動執行 · workflow_dispatch</p>
+            <Button
+              type="button"
+              variant={closed ? 'default' : 'outline'}
+              aria-pressed={closed}
+              onClick={() => setClosed(!closed)}
+            >
+              Milestone closed
+            </Button>
+            {closed && <p>儲存後須另行批准此版本，關閉指定里程碑時才會自動建立追蹤單。</p>}
+          </fieldset>
+          <fieldset className="space-y-2">
+            <legend>Assignees · {people.length}/10</legend>
+            {people.map((p) => (
+              <Button
+                type="button"
+                key={p.id}
+                variant="outline"
+                onClick={() => setPeople(people.filter((x) => x.id !== p.id))}
+              >
+                {p.label} ×
+              </Button>
+            ))}
+            <div className="flex gap-2">
+              <Input
+                aria-label="搜尋負責人"
+                placeholder="@handle 或使用者 ID"
+                disabled={busy}
+                value={term}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    void findPerson()
+                  }
+                }}
+                onChange={(e) => {
+                  setTerm(e.target.value)
+                  setCandidate(null)
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy || !term.trim() || people.length >= 10}
+                onClick={() => void findPerson()}
+              >
+                搜尋
+              </Button>
+            </div>
+            {candidate && (
+              <Button
+                type="button"
+                disabled={people.some((p) => p.id === candidate.id) || people.length >= 10}
+                onClick={() => {
+                  setPeople([...people, candidate])
+                  setTerm('')
+                  setCandidate(null)
+                }}
+              >
+                加入 {candidate.label}
+              </Button>
+            )}
+          </fieldset>
           {!data.milestones.length && <p>請先在 Issues 建立里程碑。</p>}
           <fieldset className="flex flex-wrap gap-2">
             <legend>標籤（選填，最多 10 個）</legend>
@@ -281,7 +385,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
         <section className={card}>
           <h2 className="font-bold">Choose a workflow</h2>
           <h3>{template}</h3>
-          <p>手動檢查已關閉的里程碑。若仍有未結工作，正式執行最多建立一張追蹤單。</p>
+          <p>手動或在關閉時檢查指定里程碑。若仍有未結工作，正式執行最多建立一張追蹤單。</p>
           <p className="text-sm text-muted-foreground">
             需 Write · 預覽 issues: read · 正式 issues: write
           </p>
@@ -313,6 +417,36 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
               <p>
                 {owner}/{repo} · {flow.target} · {flow.labels.join('、')}
               </p>
+              <p>Triggers · 手動{flow.closed ? '、Milestone closed' : ''}</p>
+              <p className="break-all">
+                Assignees · {flow.people?.map((p) => p.label).join('、') || '未指定'}
+              </p>
+              {flow.closed && (
+                <div className="space-y-2">
+                  <p>
+                    {flow.blocked
+                      ? '批准者目前無權執行 · ' + flow.approver
+                      : flow.approved
+                        ? '已批准 · ' + flow.approver
+                        : '未批准自動寫入'}
+                  </p>
+                  {data.canApprove && flow.enabled && (
+                    <Button
+                      disabled={busy}
+                      variant="outline"
+                      onClick={() =>
+                        void submit({
+                          action: flow.approved ? 'revoke' : 'approve',
+                          id: flow.id,
+                          revision: flow.version,
+                        })
+                      }
+                    >
+                      {flow.approved ? '撤銷自動寫入' : '批准 Actions Bot 建單與指派'}
+                    </Button>
+                  )}
+                </div>
+              )}
               {canWrite &&
                 (mode === 'dispatch' && flow.enabled ? (
                   <div className="space-y-3">
@@ -387,7 +521,8 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
                   <span>
                     {r.flow.name} · v{r.flow.version}
                     <br />
-                    {r.preview ? '預覽' : '正式執行'} · {new Date(r.started).toLocaleString()}
+                    {r.event ? 'Milestone closed' : r.preview ? '預覽' : '正式執行'} ·{' '}
+                    {new Date(r.started).toLocaleString()}
                   </span>
                   <span
                     className={

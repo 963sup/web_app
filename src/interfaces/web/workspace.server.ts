@@ -1,6 +1,6 @@
 import { workflows } from '../../modules/automation/application/automation-workflow.services'
-import { workflowStore } from '../../modules/automation/adapters/automation-workflow.outbound'
 import { milestoneTracking } from '../../modules/issues/application/issues-milestone-tracking.services'
+import { actionsStore, enqueueClosure } from './actions.server'
 import { enqueueCommittedActivity } from './activity.server'
 import { drainOutboxAfterCommit } from './notifications.server'
 import { achievementStore } from '../../modules/achievements/adapters/achievements-grant.outbound'
@@ -62,32 +62,10 @@ import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.
 import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
 import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
 import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
-import { recordAudit } from '../../platform/audit/record.server'
-import { auditReader, auditSink } from '../../infrastructure/firebase/audit.server'
+import { auditReader } from '../../infrastructure/firebase/audit.server'
 import { outboxWriter } from '../../infrastructure/firebase/outbox.server'
 import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
 import { sessions as sessionStore } from '../../infrastructure/firebase/session.server'
-
-function actionsStore(db: Parameters<typeof auditSink>[0], tx: Parameters<typeof auditSink>[1]) {
-  const sink = auditSink(db, tx)
-  return workflowStore(db, tx, (repo, actor, event, at, id, version, run, issue) => {
-    const [operation, reason] = event.split(':')
-    recordAudit(
-      sink,
-      { requestId: run ?? crypto.randomUUID(), principal: { userId: actor } },
-      {
-        id: crypto.randomUUID(),
-        channel: 'web',
-        scope: { kind: 'repository', id: repo },
-        action: 'actions.' + operation,
-        outcome: operation === 'rejected' || operation === 'failed' ? 'denied' : 'allowed',
-        target: id ? { kind: 'workflow', id, revision: version } : { kind: 'repository', id: repo },
-        summary: { run: run ?? null, issue: issue ?? null, reason: reason || null },
-      },
-      at,
-    )
-  })
-}
 
 async function withWorkspaceStores<T>(
   run: (
@@ -105,7 +83,7 @@ async function withWorkspaceStores<T>(
     achievements: ReturnType<typeof achievementStore>,
     outbox: ReturnType<typeof outboxWriter>,
     audit: ReturnType<typeof auditReader>,
-    actions: ReturnType<typeof workflowStore>,
+    actions: ReturnType<typeof actionsStore>,
   ) => Promise<T>,
 ) {
   return firebaseTransaction((db, tx) =>
@@ -308,6 +286,7 @@ type WorkspaceInput = {
   locked?: boolean
   commentId?: string | null
   assignee?: string
+  closed?: boolean
   assignees?: ReadonlyArray<string>
   milestoneNumber?: number | string | null
   dueOn?: number | string | null
@@ -369,7 +348,7 @@ export async function workspace(token: string, payload: unknown) {
       const req = payload as { requestId: string }
       if (!repoKey) throw Error('Denied')
       const run = await actions.run(repoKey, req.requestId)
-      if (!run || run.actor !== actor) throw Error('Denied')
+      if (!run || run.event || run.actor !== actor) throw Error('Denied')
       if (run.status !== 'completed') {
         const now = Date.now()
         actions.put(repoKey, {
@@ -377,6 +356,8 @@ export async function workspace(token: string, payload: unknown) {
           status: 'completed',
           ended: now,
           conclusion: 'failure',
+          reason:
+            context.step === 'track' ? '請確認負責人資格及寫入權限' : '請確認版本、權限與來源',
           failure: context.step ?? 'inspect',
         })
         actions.audit(
@@ -453,6 +434,27 @@ async function executeWorkspace(
         pendingDiscussionEvents.push(event)
       }
 
+      const approvalCheck =
+        (owner: { kind: 'personal' | 'organization'; targetId: string }, repoKey: string) =>
+        async (by: string, scope: string) => {
+          if (!(await eligible(by))) return false
+          try {
+            const current = await anyRepositoryAccess(
+              repositories,
+              access,
+              by,
+              enterpriseScope,
+            )(owner.kind, owner.targetId, input.repo ?? '')
+            return (
+              current.repositoryId === repoKey &&
+              current.approvalScope === scope &&
+              !!current.canApproveActions
+            )
+          } catch (error) {
+            if (error instanceof Error && error.message === 'Denied') return false
+            throw error
+          }
+        }
       const op = input.op
 
       if (op === 'actions') {
@@ -473,6 +475,7 @@ async function executeWorkspace(
           target,
           now,
           {
+            assigneeEligible,
             emitActivity: emitIssue,
           },
           () => {
@@ -488,10 +491,12 @@ async function executeWorkspace(
           now,
           (id) => directory.displayUser(id),
           phase,
+          (term) => directory.resolveUserTarget(term),
+          approvalCheck(owner, repo.repositoryId),
         )
         if ('pending' in answer) context.actor = actor
         if ('error' in answer && phase !== 'accept') throw Error('Denied')
-        enqueuedCount = enqueueCommittedActivity(
+        enqueuedCount += enqueueCommittedActivity(
           outbox,
           pendingIssueEvents,
           pendingDiscussionEvents,
@@ -942,6 +947,26 @@ async function executeWorkspace(
             repoAccess,
             directory,
             assigneeEligible,
+            onClose: async (repoKey, milestone, transition) => {
+              const owner = await directory.resolveOwner(input.owner)
+              enqueuedCount += await enqueueClosure(
+                actions,
+                outbox,
+                {
+                  repository: repoKey,
+                  milestone,
+                  transition,
+                  actor,
+                  at: now,
+                  event: crypto.randomUUID(),
+                  kind: owner.kind,
+                  ownerId: owner.targetId,
+                  ownerHandle: owner.slug,
+                  name: input.repo ?? '',
+                },
+                approvalCheck(owner, repoKey),
+              )
+            },
             emitActivity: emitIssue,
           },
           actor,
@@ -966,7 +991,7 @@ async function executeWorkspace(
       }
 
       if (op === 'issue' || op === 'milestone' || op === 'issueRelation' || op === 'discussion') {
-        enqueuedCount = enqueueCommittedActivity(
+        enqueuedCount += enqueueCommittedActivity(
           outbox,
           pendingIssueEvents,
           pendingDiscussionEvents,
@@ -1078,7 +1103,8 @@ async function executeWorkspace(
     },
   )
 
-  if (enqueuedCount > 0) await drainOutboxAfterCommit(now)
+  if (enqueuedCount > 0)
+    await drainOutboxAfterCommit(now, 25, input.op === 'milestone' && input.state === 'closed')
 
   return result
 }

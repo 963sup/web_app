@@ -1,3 +1,6 @@
+import { processClosure } from '../../src/interfaces/web/actions.server'
+import type { OutboxEvent } from '../../src/platform/execution/outbox.contract'
+import { flushNotificationOutbox } from '../../src/interfaces/web/notifications.server'
 import { expect, test } from 'vitest'
 import { workspace } from '../../src/interfaces/web/workspace.server'
 import { exchange } from '../../src/interfaces/web/identity.server'
@@ -142,10 +145,93 @@ test('Actions pins versions, rechecks access and deduplicates dispatch and miles
       result: null,
     })
     await tracking.update({ number: 3 })
+    const next = (await call('milestone', 'create', { title: 'Event' })) as { id: string }
+    await call('issue', 'create', { title: 'Waiting', milestoneNumber: 2 })
+    const cfg = {
+      ...config,
+      milestone: next.id,
+      closed: true,
+      assignees: [owner, b.userId, b.userId],
+    }
+    await expect(
+      call('actions', 'create', {
+        ...cfg,
+        assignees: Array.from({ length: 11 }, () => crypto.randomUUID()),
+      }),
+    ).resolves.toHaveProperty('error')
+    const create = async () => ((await call('actions', 'create', cfg)) as { id: string }).id
+    const x = await create(),
+      y = await create()
+    const approve = (flow: string) =>
+      call('actions', 'approve', { repositoryId, id: flow, revision: 1 })
+    const transition = (value: string) => call('milestone', 'state', { number: 2, state: value })
+    const count = async () => (await list()).runs.length
+    const n = await count()
+    await transition('closed')
+    expect(await count()).toBe(n)
+    await transition('open')
+    await approve(x)
+    await approve(y)
+    await transition('closed')
+    await flushNotificationOutbox()
+    expect(await count()).toBe(n + 2)
+    const created = (await items()).find((item) => item.number === 5)
+    expect(created).toMatchObject({
+      author: '00000000-0000-4000-8000-000000000001',
+      assignees: [owner, b.userId],
+    })
+    const messages = (
+      await db.collection('outboxEvents').where('aggregateId', '==', repositoryId).get()
+    ).docs.map((d) => d.data() as OutboxEvent)
+    const message = messages.find(
+      (m) => m.type === 'actions.milestone.closed' && m.payload.includes(x),
+    )
+    if (!message) throw Error('missing event')
+    for (let j = 0; j < 10; j++) await processClosure(message)
+    await transition('closed')
+    const work = (await workspace(b.token, {
+      op: 'myWork',
+      kind: 'issues',
+      scope: 'assigned',
+    })) as { items: Array<{ number: number; authorLabel: string }> }
+    expect(work.items).toContainEqual(
+      expect.objectContaining({ number: 5, authorLabel: 'Actions Bot' }),
+    )
+    const inbox = (
+      await db.collection('notifications').where('recipientId', '==', b.userId).get()
+    ).docs.filter((d) => d.get('threadNumber') === 5 && d.get('reason') === 'assign')
+    expect(inbox).toHaveLength(1)
+    expect(await count()).toBe(n + 2)
+    await call('issue', 'unassign', { number: 5, assignee: b.userId })
+    await transition('open')
+    await transition('closed')
+    expect(await count()).toBe(n + 4)
+    expect((await items()).find((item) => item.number === 5)?.assignees).toEqual([owner])
+    await call('actions', 'revoke', { repositoryId, id: x, revision: 2 })
+    await call('actions', 'edit', { ...cfg, id: y, revision: 2, name: 'Changed' })
+    await transition('open')
+    await transition('closed')
+    expect(await count()).toBe(n + 4)
+    const lost = (await call('milestone', 'create', { title: 'Loss' })) as { id: string }
+    await call('issue', 'create', { title: 'Pending', milestoneNumber: 3 })
+    const z = (await call('actions', 'create', { ...cfg, milestone: lost.id })) as { id: string }
+    await approve(z.id)
+    await admin('revoke')
+    await call('actions', 'run', {
+      repositoryId,
+      id: z.id,
+      revision: 2,
+      requestId: crypto.randomUUID(),
+      preview: true,
+    })
+    expect((await list()).runs[0]).toMatchObject({ reason: '有負責人已失去資格' })
+    await call('milestone', 'state', { number: 3, state: 'closed' })
+    expect((await list()).runs[0]).toMatchObject({ conclusion: 'failure', failure: 'track' })
+    expect(await items()).toHaveLength(6)
     await admin('archive')
     await expect(run(false, crypto.randomUUID(), a.token, 4)).resolves.toHaveProperty('error')
     expect(await list()).toMatchObject({ archived: true, canWrite: false })
-    expect(await items()).toHaveLength(3)
+    expect(await items()).toHaveLength(6)
     expect(
       (await db.collection('auditLogs').where('scope.id', '==', repositoryId).get()).size,
     ).toBeGreaterThan(10)

@@ -114,6 +114,7 @@ export async function view(
     revision: record.revision ?? 0,
     sources: rights.admin ? rights.assignments : abilities.admin ? rights.sources : [],
     base: abilities.admin ? rights.basePermission : undefined,
+    approvalScope: owner + ':' + (record.ownershipRevision ?? 0),
     controls: {
       transfer: permitted('transfer'),
       visibility: rights.organization && permitted('visibility'),
@@ -170,6 +171,8 @@ export function anyRepositoryAccess(
       name: result.name,
       permission: result.permission,
       abilities: result.abilities,
+      approvalScope: result.approvalScope,
+      canApproveActions: result.controls.actions,
       archived: result.archived,
     }
   }

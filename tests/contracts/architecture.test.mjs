@@ -298,6 +298,13 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
       'modules/orders/domain/orders-order.entities',
       'web-provider-scope',
     ],
+    ['interfaces/web/actions.server', 'infrastructure/firebase/runtime.server', null],
+    [
+      'interfaces/web/actions.server',
+      'modules/orders/domain/orders-order.entities',
+      'server-scope-actions',
+    ],
+    ['interfaces/web/notifications.server', 'interfaces/web/actions.server', null],
     ['interfaces/web/notifications.server', 'infrastructure/firebase/runtime.server', null],
     [
       'interfaces/web/notifications.server',

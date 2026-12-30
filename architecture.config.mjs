@@ -36,7 +36,7 @@ export const contexts = {
     consumes: ['identity/directory.ports'],
   },
   automation: {
-    purpose: 'Own repository workflows, immutable revisions and manual runs',
+    purpose: 'Own repository workflows, immutable revisions, manual and milestone-triggered runs',
     owns: ['workflow', 'workflow-run'],
     decides: ['workflow', 'workflow-run'],
     consumes: ['collaboration/repository-access.ports', 'issues/milestone-tracking.ports'],
@@ -297,9 +297,31 @@ export const serverScopes = {
     'src/platform/session/principal.server.ts',
     'src/platform/session/session.server.ts',
   ],
-  'src/interfaces/web/workspace.server.ts': [
-    'src/platform/audit/record.server.ts',
+  'src/interfaces/web/actions.server.ts': [
+    'src/infrastructure/firebase/audit.server.ts',
+    'src/infrastructure/firebase/outbox.server.ts',
+    'src/infrastructure/firebase/runtime.server.ts',
+    'src/infrastructure/firebase/sequence.server.ts',
+    'src/interfaces/web/activity.server.ts',
     'src/modules/automation/adapters/automation-workflow.outbound.ts',
+    'src/modules/automation/application/automation-workflow.services.ts',
+    'src/modules/collaboration/adapters/collaboration-catalog.outbound.ts',
+    'src/modules/collaboration/application/collaboration-repository.queries.ts',
+    'src/modules/enterprise/adapters/enterprise-enterprise.outbound.ts',
+    'src/modules/enterprise/application/enterprise-scope.queries.ts',
+    'src/modules/identity/adapters/identity-account.outbound.ts',
+    'src/modules/identity/application/identity-account.services.ts',
+    'src/modules/issues/adapters/issues-issue.outbound.ts',
+    'src/modules/issues/application/issues-milestone-tracking.services.ts',
+    'src/modules/issues/domain/issues-issue-activity.events.ts',
+    'src/modules/organization/adapters/organization-organization.outbound.ts',
+    'src/modules/organization/application/organization-access.queries.ts',
+    'src/platform/audit/record.server.ts',
+    'src/platform/execution/outbox.contract.ts',
+    'src/platform/execution/outbox.server.ts',
+  ],
+  'src/interfaces/web/workspace.server.ts': [
+    'src/interfaces/web/actions.server.ts',
     'src/modules/automation/application/automation-workflow.services.ts',
     'src/modules/issues/application/issues-milestone-tracking.services.ts',
     'src/interfaces/web/activity.server.ts',
@@ -411,7 +433,7 @@ export const serverScopes = {
 }
 
 export const trustedServerPattern =
-  '(?:web/(?:ai|provider|notifications|identity|session|governance|operations|workspace|activity)|messaging/bot(?:-account)?|(?:line|telegram)/webhook/[^/]+)[.]server[.]ts'
+  '(?:web/(?:ai|provider|notifications|identity|session|governance|operations|workspace|activity|actions)|messaging/bot(?:-account)?|(?:line|telegram)/webhook/[^/]+)[.]server[.]ts'
 const wiringPattern =
   '(?:' + trustedServerPattern + '|(?:web|line/mini-app|telegram/mini-app)/[^/]+[.]client[.]ts)'
 

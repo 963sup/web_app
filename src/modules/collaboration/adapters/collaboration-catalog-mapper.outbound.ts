@@ -29,6 +29,12 @@ export function restoreRepository(id: string, row: Record<string, unknown>): Rep
     row.internal === undefined ||
       (typeof row.internal === 'string' && owner.startsWith('organization:')),
   )
+  const ownershipRevision = row.ownershipRevision ?? 0
+  invariant(
+    typeof ownershipRevision === 'number' &&
+      Number.isSafeInteger(ownershipRevision) &&
+      ownershipRevision >= 0,
+  )
   const revision = row.revision ?? 0
   invariant(typeof revision === 'number' && Number.isSafeInteger(revision) && revision >= 0)
   invariant(row.archived === undefined || typeof row.archived === 'boolean')
@@ -39,6 +45,7 @@ export function restoreRepository(id: string, row: Record<string, unknown>): Rep
     description: row.description,
     visibility: visibility(row.internal),
     revision,
+    ownershipRevision,
     archived: row.archived === true,
   }
 }
