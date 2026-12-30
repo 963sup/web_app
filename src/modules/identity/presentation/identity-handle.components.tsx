@@ -19,12 +19,27 @@ export function IdentityHandleForm({
 
   return (
     <>
+      <label htmlFor="profile-handle" className="text-sm font-medium">
+        個人代號
+      </label>
       <form
         className="flex gap-2"
         onSubmit={async (e) => {
           e.preventDefault()
           const next = formValue(e.currentTarget, 'handle')
-          if (!next) return
+          if (busy || !next) return
+          if (
+            currentHandle &&
+            next !== currentHandle &&
+            !window.confirm(
+              '確認將 @' +
+                currentHandle +
+                ' 變更為 @' +
+                next.replace(/^@/, '') +
+                '？舊代號將開放他人使用。',
+            )
+          )
+            return
           setBusy(true)
           setNote('')
           try {
@@ -38,6 +53,8 @@ export function IdentityHandleForm({
         }}
       >
         <Input
+          id="profile-handle"
+          key={currentHandle}
           name="handle"
           defaultValue={currentHandle ?? ''}
           placeholder="設定個人 @handle（如 alice）"
@@ -53,7 +70,11 @@ export function IdentityHandleForm({
           {currentHandle ? '更新' : '設定'}
         </Button>
       </form>
-      {note && <p className="text-xs text-amber-300">{note}</p>}
+      {note && (
+        <p role="status" className="text-sm text-foreground">
+          {note}
+        </p>
+      )}
     </>
   )
 }

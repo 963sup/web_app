@@ -1,3 +1,4 @@
+import { useAppearance } from './-appearance'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { HeadContent, Link, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
 import { Shortcuts } from './-shortcuts'
@@ -61,6 +62,7 @@ function SessionShell() {
 }
 
 function Root() {
+  const { dark, reduced } = useAppearance()
   useEffect(() => {
     if (import.meta.env.PROD && 'serviceWorker' in navigator)
       void navigator.serviceWorker
@@ -69,7 +71,11 @@ function Root() {
   }, [])
   const [queryClient] = useState(createWorkspaceQueryClient)
   return (
-    <html lang="zh-TW" className="dark">
+    <html
+      lang="zh-TW"
+      className={dark ? 'dark' : ''}
+      data-reduced-motion={reduced ? 'true' : undefined}
+    >
       <head>
         <HeadContent />
       </head>

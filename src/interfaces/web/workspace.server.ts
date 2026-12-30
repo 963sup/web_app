@@ -22,6 +22,7 @@ import {
   isEligibleAccount,
   loadCurrentAccountView,
   syncPins,
+  updatePublicProfile,
 } from '../../modules/identity/application/identity-account.services'
 import {
   claimUserHandle,
@@ -292,6 +293,7 @@ type WorkspaceInput = {
   durationDays?: number | string
   repositoryId?: string
   unreadOnly?: boolean
+  profile?: unknown
   pins?: unknown
   removed?: unknown
   ids?: Array<string>
@@ -374,6 +376,7 @@ export async function workspace(token: string, payload: unknown) {
 
       const op = input.op
 
+      if (op === 'updatePublicProfile') return updatePublicProfile(accounts, actor, input.profile)
       if (op === 'syncPins') return syncPins(accounts, actor, input.pins, input.removed)
       if (op === 'claimHandle') {
         return claimUserHandle(accounts, lookupOrg, actor, input.handle)
@@ -480,6 +483,7 @@ export async function workspace(token: string, payload: unknown) {
         )
         return {
           userId: actor,
+          profile: account?.profile,
           handle: account?.handle ?? null,
           unreadNotifications: unreadCount,
           organizations: orgs,
@@ -532,6 +536,7 @@ export async function workspace(token: string, payload: unknown) {
             : []
           return {
             kind: 'user' as const,
+            profile: (await accounts.load(accountId(resolved.targetId)))?.profile,
             handle: resolved.slug,
             isSelf,
             repos: repos.map((r) => ({ name: r.name, permission: r.permission })),

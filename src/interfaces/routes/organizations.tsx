@@ -14,7 +14,11 @@ type OrganizationsHomeSummary = {
 const manageIdentity = (operation: Record<string, string | number>) =>
   postIdentity({ action: 'manage', operation })
 
-export const Route = createFileRoute('/organizations')({ component: OrganizationsPage })
+export const Route = createFileRoute('/organizations')({
+  validateSearch: (s: Record<string, unknown>): { create?: boolean } =>
+    s.create === true ? { create: true } : {},
+  component: OrganizationsPage,
+})
 
 function OrganizationsPage() {
   return (
@@ -29,6 +33,8 @@ function OrganizationsPage() {
 }
 
 function OrganizationsBody({ account }: { account: LoginAccount }) {
+  const { create } = Route.useSearch()
+  const navigate = Route.useNavigate()
   const home = useWorkspace<OrganizationsHomeSummary>('home:' + account.userId, () =>
     callWorkspace<OrganizationsHomeSummary>({ op: 'home' }),
   )
@@ -36,6 +42,8 @@ function OrganizationsBody({ account }: { account: LoginAccount }) {
 
   return (
     <OrganizationDirectory
+      creating={create === true}
+      setCreating={(open) => void navigate({ search: open ? { create: true } : {}, replace: true })}
       organizations={organizations}
       loading={home.loading}
       onMutated={home.reload}

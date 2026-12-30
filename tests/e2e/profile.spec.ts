@@ -2,8 +2,31 @@ import { expect, test } from '@playwright/test'
 
 test('profile separates account management from workspace', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
+  let prefs = {
+    webEnabled: true,
+    lineEnabled: false,
+    telegramEnabled: false,
+    participatingOnly: false,
+    muteSelf: true,
+    quietHoursStart: null,
+    quietHoursEnd: null,
+  }
+  let profile: Record<string, string> | undefined
+  let handle = 'ac'
   await page.route('**/api/identity', async (route) => {
     const { action, operation } = route.request().postDataJSON()
+    if (operation?.op === 'updatePublicProfile') {
+      profile = operation.profile
+      expect(profile).not.toHaveProperty('handle')
+      return route.fulfill({ json: profile })
+    }
+    if (operation?.op === 'notification') {
+      if (operation.action === 'updatePreferences') {
+        expect(operation.preferences).toEqual({ lineEnabled: true })
+        prefs = { ...prefs, ...operation.preferences }
+      } else expect(operation.action).toBe('getPreferences')
+      return route.fulfill({ json: prefs })
+    }
     if (operation?.op === 'achievements')
       return route.fulfill({ json: { handle: 'ac', badges: [] } })
     if (operation?.op === 'social')
@@ -16,11 +39,16 @@ test('profile separates account management from workspace', async ({ page }) => 
           isSelf: true,
         },
       })
+    if (operation?.op === 'claimHandle') {
+      handle = operation.handle
+      return route.fulfill({ json: { handle } })
+    }
     if (operation?.op === 'home')
       return route.fulfill({
         json: {
           userId: 'demo',
-          handle: 'ac',
+          handle,
+          profile,
           organizations: [],
           personalRepos: [],
           sharedRepos: [],
@@ -29,7 +57,7 @@ test('profile separates account management from workspace', async ({ page }) => 
         },
       })
     return route.fulfill({
-      json: action === 'current' ? { userId: 'demo', handle: 'ac', providers: ['line'] } : [],
+      json: action === 'current' ? { userId: 'demo', handle, providers: ['line'] } : [],
     })
   })
   await page.goto('/')
@@ -41,6 +69,66 @@ test('profile separates account management from workspace', async ({ page }) => 
     .click()
   await expect(page.getByText('@ac', { exact: true })).toBeVisible()
   await expect(page.getByText('LINE 已綁定')).toBeVisible()
+  await expect(page.locator('input[name="handle"]')).toHaveCount(0)
+  await page.getByRole('button', { name: '編輯個人檔案' }).click()
+  const editor = page.getByRole('dialog', { name: '編輯個人檔案' })
+  await expect(editor.locator('input[name=handle]')).toHaveCount(0)
+  await editor.getByRole('button', { name: '葉子' }).click()
+  await editor.getByLabel('顯示名稱').fill('Alice')
+  await editor.getByLabel('個人簡介').fill('工作室')
+  await editor.getByLabel('公司').fill('Lab')
+  await editor.getByLabel('所在地').fill('Taipei')
+  await editor.getByLabel('網站').fill('https://example.org')
+  await editor.getByRole('button', { name: '儲存公開資料' }).click()
+  await expect(editor.getByRole('status')).toHaveText('已儲存公開資料')
+  await page.keyboard.press('Escape')
+  await expect(page.getByText('Alice', { exact: true })).toBeVisible()
+  await expect(page.getByText('Lab · Taipei')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'https://example.org' })).toBeVisible()
+  const settings = page.getByRole('link', { name: '設定', exact: true })
+  await settings.click()
+  const menu = page.getByRole('navigation', { name: '個人設定' })
+  await expect(menu.getByRole('link')).toHaveCount(4)
+  await menu.getByRole('link', { name: /^帳號 設定/ }).click()
+  await expect(page.getByText(/舊代號將開放/)).toBeVisible()
+  await expect(page.getByLabel('個人代號')).toHaveValue('ac')
+  await page.getByLabel('個人代號').fill('alice')
+  page.once('dialog', (d) => d.dismiss())
+  await page.getByRole('button', { name: '更新', exact: true }).click()
+  expect(handle).toBe('ac')
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: '更新', exact: true }).click()
+  await expect(page.getByText('已設定個人代號 @alice')).toBeVisible()
+  await page
+    .getByRole('navigation', { name: '行動主導航' })
+    .getByRole('link', { name: '我的' })
+    .click()
+  await expect(page.getByRole('button', { name: '@alice' })).toBeVisible()
+  await page.getByRole('button', { name: '@alice' }).click()
+  await expect(page.getByRole('dialog', { name: '切換空間' })).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('link', { name: /安全/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await settings.click()
+  await expect(page.locator('a[href="/profile/settings/security"]')).toHaveCount(1)
+  await menu.getByRole('link', { name: /外觀與偏好/ }).click()
+  await page.getByRole('combobox', { name: '顯示模式' }).selectOption('light')
+  await page.getByRole('checkbox', { name: '減少動態效果' }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-reduced-motion', 'true')
+  await expect(page.locator('html')).not.toHaveClass(/dark/)
+  await settings.click()
+  await page.getByRole('link', { name: /通知設定/ }).click()
+  await expect(page).toHaveURL(/profile\/settings\/notifications$/)
+  const line = page.getByRole('checkbox', { name: 'LINE 推播' })
+  await line.click()
+  await expect(line).toBeChecked()
+  await page.reload()
+  await expect(line).toBeChecked()
+  await page
+    .getByRole('navigation', { name: '行動主導航' })
+    .getByRole('link', { name: '我的' })
+    .click()
+  await settings.click()
   await page.getByRole('link', { name: /帳號安全/ }).click()
   await expect(page.getByRole('button', { name: '綁定 Google' })).toBeVisible()
   await expect(page.getByRole('button', { name: '登入紀錄' })).toBeVisible()

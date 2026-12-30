@@ -12,6 +12,7 @@ export type Account = Readonly<{
   status: 'active' | 'suspended'
   registeredAt: number
   bindings: ReadonlyArray<ReturnType<typeof binding>>
+  profile?: ReturnType<typeof publicProfile>
   pins?: ReadonlyArray<string>
   handle?: Handle
 }>
@@ -81,6 +82,7 @@ export function restoreAccount(id: string, row: Record<string, unknown>): Accoun
   const seen = new Set<string>()
   const restored: Account = {
     id: accountId(id),
+    ...(row.profile === undefined ? {} : { profile: publicProfile(row.profile) }),
     ...(row.pins === undefined ? {} : { pins: validatedPins(row.pins) }),
     registeredAt: timestamp(registeredAt),
     status,
@@ -101,4 +103,35 @@ export function restoreAccount(id: string, row: Record<string, unknown>): Accoun
     ...(typeof rawHandle === 'string' ? { handle: handle(rawHandle) } : {}),
   }
   return restored
+}
+
+export function publicProfile(input: unknown) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Invalid profile')
+  const row = input as Record<string, unknown>
+  function field(key: string, max: number) {
+    const v = row[key]
+    if (
+      typeof v !== 'string' ||
+      v.length > max ||
+      /\p{Cc}/u.test(key === 'bio' ? v.replaceAll('\n', '') : v)
+    )
+      throw Error('Invalid profile')
+    return v.trim()
+  }
+  const avatar = field('avatar', 8)
+  if (!['', '🌿', '🌊', '🌙', '🦊', '🚀', '⛰️'].includes(avatar)) throw Error('Invalid avatar')
+  const website = field('website', 200)
+  if (website) {
+    const u = new URL(website)
+    if (u.protocol !== 'https:' || u.username || u.password || !website.startsWith('https://'))
+      throw Error('Invalid website')
+  }
+  return {
+    avatar,
+    displayName: field('displayName', 60),
+    bio: field('bio', 160),
+    company: field('company', 80),
+    location: field('location', 80),
+    website,
+  }
 }

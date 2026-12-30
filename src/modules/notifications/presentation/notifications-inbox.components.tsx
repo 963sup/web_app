@@ -3,7 +3,6 @@ import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
 import { Button } from '@/interfaces/shadcn/button'
 import { Checkbox } from '@/interfaces/shadcn/checkbox'
 import { Icon } from '@/interfaces/shadcn/icon'
-import { Label } from '@/interfaces/shadcn/label'
 import { Separator } from '@/interfaces/shadcn/separator'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
@@ -31,16 +30,6 @@ export type InboxView = {
   items: Array<InboxItem>
 }
 
-export type PreferenceView = {
-  webEnabled: boolean
-  lineEnabled: boolean
-  telegramEnabled: boolean
-  participatingOnly: boolean
-  muteSelf: boolean
-  quietHoursStart: number | null
-  quietHoursEnd: number | null
-}
-
 export type SubscriptionState = 'watching' | 'participating' | 'ignored' | null
 
 export type SubscriptionView = {
@@ -60,14 +49,12 @@ export type WatchersView = {
 export type InboxFilter = 'unread' | 'all' | 'saved' | 'done'
 export function NotificationsInbox({
   inbox,
-  prefs,
   filter,
   term,
   onFilterChange,
   onMutate,
 }: {
   inbox: InboxView
-  prefs: PreferenceView | null
   filter: InboxFilter
   term: string
   onFilterChange: (filter: InboxFilter, term?: string) => void
@@ -211,39 +198,6 @@ export function NotificationsInbox({
           </Button>
         )}
       </div>
-
-      {prefs && (
-        <details className="border-y border-border py-2.5 text-xs">
-          <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground">
-            通知偏好
-          </summary>
-          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2.5">
-            {(
-              [
-                ['webEnabled', '站內收件匣'],
-                ['lineEnabled', 'LINE 推播'],
-                ['telegramEnabled', 'Telegram 推播'],
-                ['participatingOnly', '僅接收參與通知'],
-                ['muteSelf', '略過本人操作'],
-              ] as const
-            ).map(([field, label]) => (
-              <Label key={field} className="flex items-center gap-1.5 text-foreground">
-                <Checkbox
-                  disabled={busy}
-                  checked={prefs[field]}
-                  onCheckedChange={(checked) =>
-                    void act({
-                      action: 'updatePreferences',
-                      preferences: { [field]: checked },
-                    })
-                  }
-                />
-                {label}
-              </Label>
-            ))}
-          </div>
-        </details>
-      )}
 
       {note && (
         <p role="alert" className="text-xs text-destructive">

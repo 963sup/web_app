@@ -11,7 +11,7 @@ type SecurityRow = {
   boundAt: number
 }
 
-/** Account sessions and bound login methods for `/profile/security`. */
+/** Account sessions and bound login methods for `/profile/settings/security`. */
 export function AccountSecurityPanel({ userId, post }: { userId: string; post: SecurityPost }) {
   const [tab, setTab] = useState<'methods' | 'sessions'>('methods')
   const [rows, setRows] = useState<Array<SecurityRow>>([])

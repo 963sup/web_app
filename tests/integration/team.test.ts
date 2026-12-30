@@ -47,6 +47,27 @@ test('team hierarchy, scoped authority and departure', async () => {
       await run(b.token, 'accept', '', id)
     }
     await workspace(a.token, { op: 'claimHandle', handle })
+    const profile = {
+      avatar: '🌿',
+      displayName: 'Alice',
+      bio: 'Team',
+      company: 'Lab',
+      location: 'Taipei',
+      website: 'https://example.org',
+    }
+    const update = (fields: Record<string, string>) =>
+      workspace(a.token, { op: 'updatePublicProfile', profile: { ...profile, ...fields } })
+    await expect(
+      update({ handle: 'wrong', status: 'suspended', userId: b.userId }),
+    ).resolves.toEqual(profile)
+    await expect(update({ website: 'javascript:bad' })).rejects.toThrow()
+    await expect(update({ bio: 'a'.repeat(161) })).rejects.toThrow()
+    await expect(update({ avatar: 'invalid' })).rejects.toThrow()
+    const view = await workspace(b.token, { op: 'owner', owner: handle })
+    expect(view).toMatchObject({ profile, handle, isSelf: false })
+    for (const key of ['bindings', 'providers', 'pins', 'status', 'userId'])
+      expect(view).not.toHaveProperty(key)
+    await expect(workspace(b.token, { op: 'home' })).resolves.not.toHaveProperty('profile', profile)
     const search = () => workspace(b.token, { op: 'directorySearch', search: 'root' })
     await expect(search()).resolves.toMatchObject({ teams: [], people: [] })
     await join()

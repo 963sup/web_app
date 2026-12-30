@@ -49,17 +49,20 @@ function formatInviteStatus(row: InviteRow) {
 
 /** GitHub-style organization directory: primary tap enters `/$org` directly. */
 export function OrganizationDirectory({
+  creating,
+  setCreating,
   organizations,
   loading = false,
   onMutated,
   post,
 }: {
+  creating: boolean
+  setCreating: (open: boolean) => void
   organizations: ReadonlyArray<{ org: string; role: string }>
   loading?: boolean
   onMutated: () => void
   post: GovernancePost
 }) {
-  const [creating, setCreating] = useState(false)
   const [showInbox, setShowInbox] = useState(false)
   const [invites, setInvites] = useState<Array<InviteRow>>([])
   const [busy, setBusy] = useState(false)
@@ -130,7 +133,7 @@ export function OrganizationDirectory({
             type="button"
             size="sm"
             variant={creating ? 'secondary' : 'outline'}
-            onClick={() => setCreating((v) => !v)}
+            onClick={() => setCreating(!creating)}
           >
             {creating ? '取消' : '新增組織'}
           </Button>

@@ -38,6 +38,8 @@ import {
   socialQueryKeys,
   socialSummaryQueryOptions,
 } from '../../modules/social/presentation/social-follow.query-options'
+import { PublicDetails } from '../../modules/identity/presentation/identity-public.components'
+import type { PublicProfile } from '../../modules/identity/presentation/identity-public.components'
 import { userInitials } from '@/interfaces/shadcn/format'
 import { isUuid } from '../../shared/primitives/values'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
@@ -47,6 +49,7 @@ import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 type OwnerView =
   | {
       kind: 'user'
+      profile?: PublicProfile
       handle: string
       isSelf: boolean
       repos: Array<OwnerRepoItem>
@@ -76,6 +79,7 @@ type OwnerSection =
   | 'salaryBand'
   | 'compensation'
   | 'settlement'
+  | 'settings'
   | 'audit'
 
 const sectionTitles: Record<OwnerSection, string> = {
@@ -89,22 +93,11 @@ const sectionTitles: Record<OwnerSection, string> = {
   salaryBand: '薪資帶',
   compensation: '薪酬',
   settlement: '結算',
+  settings: '組織設定',
   audit: '稽核紀錄',
 }
 
-const validSections = new Set<OwnerSection>([
-  'repos',
-  'projects',
-  'teams',
-  'members',
-  'followers',
-  'following',
-  'attendance',
-  'salaryBand',
-  'compensation',
-  'settlement',
-  'audit',
-])
+const validSections = new Set(Object.keys(sectionTitles))
 
 const permissionLabels: Record<string, string> = {
   admin: '管理',
@@ -133,9 +126,7 @@ export const Route = createFileRoute('/$owner/')({
         ? search.achievement.trim()
         : undefined
     return {
-      ...(value && validSections.has(value as OwnerSection)
-        ? { section: value as OwnerSection }
-        : {}),
+      ...(value && validSections.has(value) ? { section: value as OwnerSection } : {}),
       ...(achievement ? { achievement } : {}),
     }
   },
@@ -270,6 +261,7 @@ function OwnerPage() {
                 { key: 'salaryBand', label: '薪資帶', icon: 'layers', tone: 'amber' },
                 { key: 'compensation', label: '薪酬', icon: 'wallet', tone: 'blue' },
                 { key: 'settlement', label: '結算', icon: 'receipt', tone: 'slate' },
+                { key: 'settings', label: '組織設定', icon: 'settings', tone: 'slate' },
                 { key: 'audit', label: '稽核紀錄', icon: 'receipt', tone: 'slate' },
               ] as const)
             : []),
@@ -337,7 +329,8 @@ function OwnerPage() {
                   ) : (
                     <Avatar className="size-14">
                       <AvatarFallback className="text-base font-semibold">
-                        {userInitials(data.handle, '我')}
+                        {data.profile?.avatar ||
+                          userInitials(data.profile?.displayName || data.handle, '我')}
                       </AvatarFallback>
                     </Avatar>
                   )}
@@ -345,14 +338,15 @@ function OwnerPage() {
                     <h1 className="truncate text-2xl font-semibold tracking-tight">
                       {data.kind === 'organization'
                         ? data.name
-                        : isUuid(data.handle)
-                          ? '我的個人空間'
-                          : '@' + data.handle}
+                        : data.profile?.displayName ||
+                          (isUuid(data.handle) ? '我的個人空間' : '@' + data.handle)}
                     </h1>
                     <p className="text-xs text-muted-foreground tabular-nums">
                       {data.kind === 'organization'
                         ? `/${data.org} · ${data.role === 'owner' ? '擁有者' : '成員'}`
-                        : '個人空間'}
+                        : data.profile?.displayName && !isUuid(data.handle)
+                          ? '@' + data.handle
+                          : '個人空間'}
                     </p>
                   </div>
                 </div>
@@ -364,6 +358,7 @@ function OwnerPage() {
                   />
                 )}
               </div>
+              {data.kind === 'user' && <PublicDetails profile={data.profile} />}
 
               {data.kind === 'user' && (
                 <div className="grid gap-2.5">
@@ -520,40 +515,43 @@ function OwnerPage() {
             />
           )}
 
+          {section === 'settings' &&
+            (data.kind === 'organization' && data.canAdmin ? (
+              <section
+                aria-label="儲存庫預設權限"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-4 py-3"
+              >
+                <div className="grid gap-0.5">
+                  <h2 className="text-sm font-medium">成員預設儲存庫權限</h2>
+                  <p className="text-xs text-muted-foreground">
+                    套用於組織內所有有效成員；若隸屬企業，實際上限受企業政策約束。
+                  </p>
+                </div>
+                <NativeSelect
+                  aria-label="成員預設儲存庫權限"
+                  value={data.basePermission ?? 'none'}
+                  disabled={busy}
+                  onChange={(event) => {
+                    const next = event.target.value
+                    if (next === 'none' || next === 'read' || next === 'write') {
+                      void runGovernance({
+                        op: 'basePermission',
+                        org: data.org,
+                        target: next,
+                      })
+                    }
+                  }}
+                >
+                  <NativeSelectOption value="none">無預設權限</NativeSelectOption>
+                  <NativeSelectOption value="read">讀取</NativeSelectOption>
+                  <NativeSelectOption value="write">寫入</NativeSelectOption>
+                </NativeSelect>
+              </section>
+            ) : (
+              <p role="alert">僅組織管理員可存取組織設定。</p>
+            ))}
           {data.kind === 'organization' && section === 'members' && (
             <div className="grid min-w-0 gap-5">
-              {data.canAdmin && (
-                <section
-                  aria-label="儲存庫預設權限"
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-4 py-3"
-                >
-                  <div className="grid gap-0.5">
-                    <h2 className="text-sm font-medium">成員預設儲存庫權限</h2>
-                    <p className="text-xs text-muted-foreground">
-                      套用於組織內所有有效成員；若隸屬企業，實際上限受企業政策約束。
-                    </p>
-                  </div>
-                  <NativeSelect
-                    aria-label="成員預設儲存庫權限"
-                    value={data.basePermission ?? 'none'}
-                    disabled={busy}
-                    onChange={(event) => {
-                      const next = event.target.value
-                      if (next === 'none' || next === 'read' || next === 'write') {
-                        void runGovernance({
-                          op: 'basePermission',
-                          org: data.org,
-                          target: next,
-                        })
-                      }
-                    }}
-                  >
-                    <NativeSelectOption value="none">無預設權限</NativeSelectOption>
-                    <NativeSelectOption value="read">讀取</NativeSelectOption>
-                    <NativeSelectOption value="write">寫入</NativeSelectOption>
-                  </NativeSelect>
-                </section>
-              )}
               <OrganizationMembersPanel
                 org={data.org}
                 canAdmin={data.canAdmin}

@@ -1,5 +1,10 @@
 import { handle } from '../../../shared/primitives/handle'
-import { claimHandle, register, validatedPins } from '../domain/identity-account.aggregates'
+import {
+  claimHandle,
+  publicProfile,
+  register,
+  validatedPins,
+} from '../domain/identity-account.aggregates'
 import type { Identity } from '../domain/identity-external-identity.value-objects'
 import type { HandleDirectoryStore } from './identity-directory.services'
 import type { OrganizationLookupPort } from '../ports/identity-directory.ports'
@@ -232,4 +237,16 @@ export async function syncPins(
   if (pins.length > 20) throw Error('Too many shortcuts')
   accounts.save({ ...account, pins })
   return { pins }
+}
+
+export async function updatePublicProfile(
+  accounts: Pick<AccountLifecycleStore, 'load' | 'save'>,
+  actor: string,
+  input: unknown,
+) {
+  const account = await accounts.load(accountId(actor))
+  if (!account || !currentAccount(account, actor)) throw Error('Denied')
+  const profile = publicProfile(input)
+  accounts.save({ ...account, profile })
+  return profile
 }

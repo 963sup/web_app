@@ -272,3 +272,25 @@ test('offline navigation serves the public guide without caching private respons
   await page.goto('/notifications')
   await expect(page.getByRole('heading', { name: '目前離線' })).toBeVisible()
 })
+
+test('mobile quick creation opens the matching form and cancel clears the URL', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.route('**/api/identity', (route) =>
+    route.fulfill({
+      json: { userId: 'demo', providers: ['line'], organizations: [], enterprises: [] },
+    }),
+  )
+  for (const label of ['組織', '企業']) {
+    await page.goto('/')
+    await page.getByRole('button', { name: '快速建立' }).click()
+    await page.getByRole('link', { name: new RegExp('^建立' + label) }).click()
+    const form = page.getByRole('button', { name: '建立' + label, exact: true })
+    await expect(form).toBeVisible()
+    await expect(page).toHaveURL(/create=true/)
+    await page.getByRole('button', { name: '取消', exact: true }).click()
+    await expect(form).toHaveCount(0)
+    await expect(page).not.toHaveURL(/create=true/)
+  }
+})

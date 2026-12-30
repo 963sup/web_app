@@ -81,17 +81,26 @@ function formValue(form: HTMLFormElement, key: string) {
 
 /** GitHub-style enterprise directory: primary tap enters `/enterprises/$enterprise` directly. */
 export function EnterpriseDirectory({
+  creating,
+  setCreating,
   enterprises,
   loading = false,
   onMutate,
   onLoadOrgCandidates,
 }: {
+  creating: boolean
+  setCreating: (open: boolean) => void
   enterprises: ReadonlyArray<string>
   loading?: boolean
   onMutate: (payload: Record<string, string>) => Promise<void>
   onLoadOrgCandidates: () => Promise<Array<string>>
 }) {
-  const [mode, setMode] = useState<'create' | 'request' | null>(null)
+  const [requesting, setRequesting] = useState(false)
+  const mode = creating ? 'create' : requesting ? 'request' : null
+  function setMode(next: 'create' | 'request' | null) {
+    setRequesting(next === 'request')
+    if (creating !== (next === 'create')) setCreating(next === 'create')
+  }
   const [orgCandidates, setOrgCandidates] = useState<Array<string>>([])
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
@@ -144,7 +153,7 @@ export function EnterpriseDirectory({
             type="button"
             size="sm"
             variant={mode === 'create' ? 'secondary' : 'outline'}
-            onClick={() => setMode((m) => (m === 'create' ? null : 'create'))}
+            onClick={() => setMode(creating ? null : 'create')}
           >
             {mode === 'create' ? '取消' : '新增企業'}
           </Button>

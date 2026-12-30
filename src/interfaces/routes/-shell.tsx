@@ -28,7 +28,7 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
           render={
             <Link
               to={to}
-              activeOptions={{ exact: true, includeSearch: false }}
+              activeOptions={{ exact: to !== '/profile', includeSearch: false }}
               activeProps={{ 'aria-current': 'page' }}
             />
           }
@@ -263,22 +263,27 @@ export function PageLayout({
               )
             })}
           </div>
-          <Pin />
-          <Tools
-            topic={
-              router.state.location.pathname.includes('/projects/')
-                ? '專案風險'
-                : router.state.location.pathname.startsWith('/enterprises/')
-                  ? '企業審批'
-                  : router.state.location.pathname.includes('/issues')
-                    ? '議題分析'
-                    : router.state.location.pathname.includes('/discussions')
-                      ? '討論摘要'
-                      : router.state.location.pathname === '/notifications'
-                        ? '整理通知'
-                        : '工作規劃'
-            }
-          />
+          {!router.state.location.pathname.startsWith('/profile/') && (
+            <>
+              {' '}
+              <Pin />
+              <Tools
+                topic={
+                  router.state.location.pathname.includes('/projects/')
+                    ? '專案風險'
+                    : router.state.location.pathname.startsWith('/enterprises/')
+                      ? '企業審批'
+                      : router.state.location.pathname.includes('/issues')
+                        ? '議題分析'
+                        : router.state.location.pathname.includes('/discussions')
+                          ? '討論摘要'
+                          : router.state.location.pathname === '/notifications'
+                            ? '整理通知'
+                            : '工作規劃'
+                }
+              />
+            </>
+          )}
         </nav>
       </header>
       <div className="mx-auto grid max-w-5xl min-w-0 gap-4 px-4 py-4 sm:gap-5 sm:p-6">

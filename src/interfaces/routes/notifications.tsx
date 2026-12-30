@@ -3,7 +3,6 @@ import { NotificationsInbox } from '../../modules/notifications/presentation/not
 import type {
   InboxFilter,
   InboxView,
-  PreferenceView,
 } from '../../modules/notifications/presentation/notifications-inbox.components'
 import { callWorkspace } from '../web/workspace-api'
 import { PageLayout } from './-shell'
@@ -46,12 +45,6 @@ function NotificationsPage() {
       }),
     Boolean(user),
   )
-  const prefs = useWorkspace<PreferenceView>(
-    'notif-prefs:' + user,
-    () => callWorkspace<PreferenceView>({ op: 'notification', action: 'getPreferences' }),
-    Boolean(user),
-  )
-
   if (!user)
     return (
       <PageLayout
@@ -66,7 +59,6 @@ function NotificationsPage() {
         <NotificationsInbox
           key={JSON.stringify([user, filter, term, cursor])}
           inbox={inbox.data}
-          prefs={prefs.data}
           filter={filter}
           term={term}
           onFilterChange={(v, t = term) =>
@@ -78,7 +70,6 @@ function NotificationsPage() {
             await callWorkspace({ op: 'notification', ...payload })
             await client.invalidateQueries({ queryKey: ['workspace', 'inbox', user] })
             invalidate('home')
-            if (payload.action === 'updatePreferences') prefs.reload()
           }}
         />
       )}

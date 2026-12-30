@@ -16,6 +16,9 @@ import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
+import { PublicDetails, PublicEditor } from './identity-public.components'
+import type { PublicProfile } from './identity-public.components'
+
 type ProfileOrg = { org: string; role: string }
 type ProfileRepo = { owner: string; name: string; permission: string }
 
@@ -31,7 +34,9 @@ export function IdentityProfile({
   organizationCount,
   enterpriseCount,
   headerMeta,
-  children,
+  profile,
+  ready,
+  onSave,
 }: {
   selfSlug: string
   handle: string | null
@@ -44,55 +49,36 @@ export function IdentityProfile({
   organizationCount?: number
   enterpriseCount?: number
   headerMeta?: ReactNode
-  children?: ReactNode
+  profile?: PublicProfile
+  ready: boolean
+  onSave: (profile: PublicProfile) => Promise<void>
 }) {
   const [sheetOpen, setSheetOpen] = useState(false)
-  const avatarText = handle ? handle.slice(0, 2).toUpperCase() : '我'
+  const avatarText =
+    profile?.avatar ||
+    profile?.displayName.slice(0, 2) ||
+    (handle ? handle.slice(0, 2).toUpperCase() : '我')
   const spacePath = handle ? '/' + handle : '尚未設定個人代號'
 
   return (
     <div className="grid gap-5">
-      <header className="flex min-h-11 items-center justify-between gap-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          nativeButton={false}
-          role="link"
-          aria-label="返回工作區"
-          className="size-11"
-          render={<Link to="/" />}
-        >
-          <Icon name="arrow-left" className="size-5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          nativeButton={false}
-          role="link"
-          aria-label="安全性設定"
-          className="size-11 text-muted-foreground hover:text-foreground"
-          render={<Link to="/profile/security" />}
-        >
-          <Icon name="settings" className="size-5" />
-        </Button>
-      </header>
-
       <div className="flex items-center gap-4 px-1">
         <Avatar className="size-16">
           <AvatarFallback className="text-lg font-semibold">{avatarText}</AvatarFallback>
         </Avatar>
         <div className="grid min-w-0 gap-1">
+          {profile?.displayName && <strong className="truncate">{profile.displayName}</strong>}
           <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
             <SheetTrigger
               render={
                 <Button
                   type="button"
                   variant="ghost"
-                  className="h-auto w-fit gap-1.5 px-0 py-0.5 text-left text-xl font-semibold tracking-tight text-foreground hover:bg-transparent hover:opacity-80"
+                  className="h-auto w-fit max-w-full gap-1.5 px-0 py-0.5 text-left text-xl font-semibold tracking-tight text-foreground hover:bg-transparent hover:opacity-80"
                 />
               }
             >
-              <span>{handle ? '@' + handle : '我的帳號'}</span>
+              <span className="truncate">{handle ? '@' + handle : '我的帳號'}</span>
               <Icon name="chevron-down" className="size-4 text-muted-foreground" />
             </SheetTrigger>
             <SheetContent side="bottom">
@@ -166,17 +152,6 @@ export function IdentityProfile({
                     <Icon name="chevron-right" className="text-muted-foreground" />
                   </Item>
                 ))}
-
-                <Separator className="my-1" />
-                <Item
-                  size="sm"
-                  render={<Link to="/profile/security" onClick={() => setSheetOpen(false)} />}
-                >
-                  <Icon name="plus" className="mx-2 size-4 text-muted-foreground" />
-                  <ItemContent>
-                    <ItemTitle>登入安全性</ItemTitle>
-                  </ItemContent>
-                </Item>
               </div>
             </SheetContent>
           </Sheet>
@@ -195,24 +170,30 @@ export function IdentityProfile({
           )}
         </div>
       </div>
-
+      <PublicDetails profile={profile} />
+      <Sheet>
+        <SheetTrigger
+          render={<Button disabled={!ready} variant="outline" className="min-h-11 w-full" />}
+        >
+          編輯個人檔案
+        </SheetTrigger>
+        <SheetContent side="bottom">
+          <div className="mx-auto w-full max-w-lg overflow-y-auto">
+            <SheetHeader>
+              <SheetTitle>編輯個人檔案</SheetTitle>
+              <SheetDescription>儲存後，其他使用者可在你的個人空間看到這些資料。</SheetDescription>
+            </SheetHeader>
+            <PublicEditor profile={profile} onSave={onSave} />
+          </div>
+        </SheetContent>
+      </Sheet>
       {headerMeta}
 
       {personalRepos.length > 0 && (
-        <section aria-label="個人儲存庫精選" className="grid gap-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-foreground">個人儲存庫</h2>
-            <Link
-              to="/$owner"
-              params={{ owner: selfSlug }}
-              search={{ section: 'repos' }}
-              className="text-xs text-muted-foreground hover:text-foreground hover:underline"
-            >
-              全部 →
-            </Link>
-          </div>
+        <section aria-label="儲存庫預覽" className="grid gap-2">
+          <h2 className="text-sm font-semibold">儲存庫預覽</h2>
           <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-            {personalRepos.map((repo) => (
+            {personalRepos.slice(0, 5).map((repo) => (
               <Link
                 key={repo.owner + '/' + repo.name}
                 to="/$owner/$repo"
@@ -306,27 +287,8 @@ export function IdentityProfile({
             )}
             <Icon name="chevron-right" className="text-muted-foreground/70" />
           </Item>
-          <Separator inset />
-          <Item render={<Link to="/profile/security" />} className="min-h-14 rounded-none px-4">
-            <IconTile name="settings" tone="blue" />
-            <ItemContent>
-              <ItemTitle>帳號安全</ItemTitle>
-              <ItemDescription>登入方式、裝置、登出</ItemDescription>
-            </ItemContent>
-            <Icon name="chevron-right" className="text-muted-foreground/70" />
-          </Item>
-          <Separator inset />
-          <Item render={<Link to="/notifications" />} className="min-h-14 rounded-none px-4">
-            <IconTile name="bell" tone="violet" />
-            <ItemContent>
-              <ItemTitle>通知設定</ItemTitle>
-            </ItemContent>
-            <Icon name="chevron-right" className="text-muted-foreground/70" />
-          </Item>
         </ItemGroup>
       </div>
-
-      {children}
     </div>
   )
 }

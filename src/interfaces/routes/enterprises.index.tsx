@@ -11,7 +11,11 @@ type EnterprisesHomeSummary = {
   enterprises?: Array<string>
 }
 
-export const Route = createFileRoute('/enterprises/')({ component: EnterprisesPage })
+export const Route = createFileRoute('/enterprises/')({
+  validateSearch: (s: Record<string, unknown>): { create?: boolean } =>
+    s.create === true ? { create: true } : {},
+  component: EnterprisesPage,
+})
 
 function EnterprisesPage() {
   return (
@@ -26,6 +30,8 @@ function EnterprisesPage() {
 }
 
 function EnterprisesBody({ account }: { account: LoginAccount }) {
+  const { create } = Route.useSearch()
+  const navigate = Route.useNavigate()
   const home = useWorkspace<EnterprisesHomeSummary>('home:' + account.userId, () =>
     callWorkspace<EnterprisesHomeSummary>({ op: 'home' }),
   )
@@ -33,6 +39,8 @@ function EnterprisesBody({ account }: { account: LoginAccount }) {
 
   return (
     <EnterpriseDirectory
+      creating={create === true}
+      setCreating={(open) => void navigate({ search: open ? { create: true } : {}, replace: true })}
       enterprises={enterprises}
       loading={home.loading}
       onMutate={async (payload) => {

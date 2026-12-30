@@ -1,4 +1,3 @@
-import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
 import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
@@ -225,7 +224,6 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
   const allRepos = [...personalRepos, ...sharedRepos]
   const handle = data?.handle ?? account.handle ?? null
   const selfSlug = handle ?? userId
-  const avatarText = handle ? handle.slice(0, 2).toUpperCase() : '我'
 
   const [createOpen, setCreateOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -433,12 +431,18 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
                 <Item
                   size="sm"
                   className="min-h-13 rounded-none"
-                  render={<Link to="/organizations" onClick={() => setCreateOpen(false)} />}
+                  render={
+                    <Link
+                      to="/organizations"
+                      search={{ create: true }}
+                      onClick={() => setCreateOpen(false)}
+                    />
+                  }
                 >
                   <IconTile name="building" tone="amber" />
                   <ItemContent>
-                    <ItemTitle>管理或建立組織</ItemTitle>
-                    <ItemDescription>檢視邀請、成員、團隊與儲存庫</ItemDescription>
+                    <ItemTitle>建立組織</ItemTitle>
+                    <ItemDescription>建立團隊協作與資源管理空間</ItemDescription>
                   </ItemContent>
                   <Icon name="chevron-right" className="text-muted-foreground" />
                 </Item>
@@ -446,28 +450,24 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
                 <Item
                   size="sm"
                   className="min-h-13 rounded-none"
-                  render={<Link to="/enterprises" onClick={() => setCreateOpen(false)} />}
+                  render={
+                    <Link
+                      to="/enterprises"
+                      search={{ create: true }}
+                      onClick={() => setCreateOpen(false)}
+                    />
+                  }
                 >
                   <IconTile name="globe" tone="blue" />
                   <ItemContent>
-                    <ItemTitle>管理或建立企業</ItemTitle>
-                    <ItemDescription>跨組織歸屬、內部儲存庫與企業團隊</ItemDescription>
+                    <ItemTitle>建立企業</ItemTitle>
+                    <ItemDescription>建立跨組織治理空間</ItemDescription>
                   </ItemContent>
                   <Icon name="chevron-right" className="text-muted-foreground" />
                 </Item>
               </div>
             </SheetContent>
           </Sheet>
-
-          <Link
-            to="/profile"
-            aria-label="個人檔案"
-            className="inline-flex size-11 items-center justify-center rounded-full transition-opacity hover:opacity-85"
-          >
-            <Avatar className="size-8">
-              <AvatarFallback className="text-xs font-medium">{avatarText}</AvatarFallback>
-            </Avatar>
-          </Link>
         </div>
       </header>
 

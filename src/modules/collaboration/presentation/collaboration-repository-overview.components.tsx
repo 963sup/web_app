@@ -6,14 +6,6 @@ import { Input } from '@/interfaces/shadcn/input'
 import { Item, ItemContent, ItemDescription, ItemTitle } from '@/interfaces/shadcn/item'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Separator } from '@/interfaces/shadcn/separator'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/interfaces/shadcn/sheet'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
@@ -70,7 +62,6 @@ export function CollaborationRepositoryOverview({
   subscriptionSlot?: ReactNode
   onMutate: (payload: Record<string, string | number | undefined>) => Promise<void>
 }) {
-  const [createOpen, setCreateOpen] = useState(false)
   const [grantType, setGrantType] = useState('grant')
   const [pendingArchive, setPendingArchive] = useState(false)
   const [pendingTransfer, setPendingTransfer] = useState<{
@@ -459,110 +450,6 @@ export function CollaborationRepositoryOverview({
         >
           <Icon name="arrow-left" className="size-5" />
         </Button>
-
-        <div className="flex items-center gap-0.5">
-          <Sheet open={createOpen} onOpenChange={setCreateOpen}>
-            <SheetTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="快速前往"
-                  className="size-11 text-muted-foreground hover:text-foreground"
-                />
-              }
-            >
-              <Icon name="plus" className="size-5" />
-            </SheetTrigger>
-            <SheetContent side="bottom">
-              <SheetHeader>
-                <SheetTitle>快速前往</SheetTitle>
-                <SheetDescription>
-                  {data.ownerHandle}/{data.name}
-                </SheetDescription>
-              </SheetHeader>
-              <div className="grid px-2 pb-4">
-                <Item
-                  size="sm"
-                  className="min-h-13 rounded-none"
-                  render={
-                    <Link
-                      to="/$owner/$repo/issues"
-                      params={{ owner: data.ownerHandle, repo: data.name }}
-                      onClick={() => setCreateOpen(false)}
-                    />
-                  }
-                >
-                  <IconTile name="circle-dot" tone="emerald" />
-                  <ItemContent>
-                    <ItemTitle>議題</ItemTitle>
-                    <ItemDescription>檢視或新增議題</ItemDescription>
-                  </ItemContent>
-                  <Icon name="chevron-right" className="text-muted-foreground" />
-                </Item>
-                <Separator />
-                <Item
-                  size="sm"
-                  className="min-h-13 rounded-none"
-                  render={
-                    <Link
-                      to="/$owner/$repo/discussions"
-                      params={{ owner: data.ownerHandle, repo: data.name }}
-                      onClick={() => setCreateOpen(false)}
-                    />
-                  }
-                >
-                  <IconTile name="message-square" tone="violet" />
-                  <ItemContent>
-                    <ItemTitle>討論</ItemTitle>
-                    <ItemDescription>檢視或發起討論</ItemDescription>
-                  </ItemContent>
-                  <Icon name="chevron-right" className="text-muted-foreground" />
-                </Item>
-                <Separator />
-                <Item
-                  size="sm"
-                  className="min-h-13 rounded-none"
-                  render={
-                    <Link
-                      to="/$owner/$repo/projects"
-                      params={{ owner: data.ownerHandle, repo: data.name }}
-                      onClick={() => setCreateOpen(false)}
-                    />
-                  }
-                >
-                  <IconTile name="folder" tone="slate" />
-                  <ItemContent>
-                    <ItemTitle>專案</ItemTitle>
-                    <ItemDescription>檢視或建立看板專案</ItemDescription>
-                  </ItemContent>
-                  <Icon name="chevron-right" className="text-muted-foreground" />
-                </Item>
-              </div>
-            </SheetContent>
-          </Sheet>
-
-          {canManage && (
-            <Button
-              variant="ghost"
-              size="icon"
-              nativeButton={false}
-              role="link"
-              aria-label="權限與設定"
-              className="size-11 text-muted-foreground hover:text-foreground"
-              render={
-                <Link
-                  to="/$owner/$repo"
-                  params={{ owner: data.ownerHandle, repo: data.name }}
-                  search={{ section: 'settings' }}
-                />
-              }
-            >
-              <Icon name="settings" className="size-5" />
-            </Button>
-          )}
-        </div>
       </header>
 
       <section className="grid gap-3 px-0.5">
