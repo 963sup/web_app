@@ -1,6 +1,7 @@
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { HeadContent, Link, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
-import { useState } from 'react'
+import { Shortcuts } from './-shortcuts'
+import { useEffect, useState } from 'react'
 import { identitySessionQueryOptions } from '../../modules/identity/presentation/identity-session.query-options'
 import { sendIdentity } from '../web/identity-login'
 import { AppShell } from './-shell'
@@ -9,7 +10,9 @@ import '../styles/globals.css'
 
 export const Route = createRootRoute({
   head: () => ({
+    links: [{ rel: 'manifest', href: '/manifest.webmanifest' }],
     meta: [
+      { name: 'theme-color', content: '#101622' },
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
       { title: 'web_app' },
@@ -39,12 +42,24 @@ function SessionShell() {
   const session = useQuery(identitySessionQueryOptions(() => sendIdentity('current')))
   return (
     <AppShell authenticated={Boolean(session.data?.userId)}>
-      <Outlet />
+      {session.data?.userId ? (
+        <Shortcuts key={session.data.userId} user={session.data.userId}>
+          <Outlet />
+        </Shortcuts>
+      ) : (
+        <Outlet />
+      )}
     </AppShell>
   )
 }
 
 function Root() {
+  useEffect(() => {
+    if (import.meta.env.PROD && 'serviceWorker' in navigator)
+      void navigator.serviceWorker
+        .register('/sw.js')
+        .catch(() => console.warn('Offline mode unavailable'))
+  }, [])
   const [queryClient] = useState(createWorkspaceQueryClient)
   return (
     <html lang="zh-TW" className="dark">

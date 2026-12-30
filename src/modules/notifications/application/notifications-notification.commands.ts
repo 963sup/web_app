@@ -28,6 +28,7 @@ export type NotificationInput = {
   recipientId?: string
   repositoryId?: string
   unreadOnly?: boolean
+  ids?: Array<string>
   page?: number
   view?: string
   term?: string
@@ -162,7 +163,7 @@ export async function notification(
       input.repositoryId !== undefined ? repositoryId(input.repositoryId) : undefined
     const all = await store.listForRecipient(actorId)
     let updated = 0
-    for (const item of all) {
+    for (const item of await filterAccessibleNotifications(all, repoAccess)) {
       if (item.doneAt !== null || item.readAt !== null) continue
       if (scopeRepoId && item.repositoryId !== scopeRepoId) continue
       store.saveNotification(markNotificationRead(item, now))
@@ -178,26 +179,36 @@ export async function notification(
     action === 'markUnread' ||
     action === 'markDone'
   ) {
-    if (!input.id) throw Error('Invalid notification ID')
-    const existing = await store.byId(actorId, uuidV4(input.id))
-    if (!existing) throw Error('Not found')
-    if (!canNotification(actorId, existing.recipientId)) throw Error('Denied')
-    if (action === 'save' || action === 'unsave') {
-      if (!(await filterAccessibleNotifications([existing], repoAccess)).length)
-        throw Error('Denied')
-      const updated = setSaved(existing, action === 'save')
-      store.saveNotification(updated)
-      return { id: updated.id, saved: updated.saved }
-    }
-    const next =
-      action === 'markRead'
-        ? markNotificationRead(existing, now)
-        : action === 'markUnread'
-          ? markNotificationUnread(existing, now)
-          : markNotificationDone(existing, now)
-    store.saveNotification(next)
+    const ids = input.ids ?? (input.id ? [input.id] : [])
+    if (
+      !Array.isArray(ids) ||
+      !ids.length ||
+      ids.length > 25 ||
+      (input.ids !== undefined && input.id !== undefined)
+    )
+      throw Error('Invalid selection')
+    const keys = ids.map((id) => uuidV4(id))
+    if (new Set(keys).size !== keys.length) throw Error('Duplicate notification')
+    const found = await Promise.all(keys.map((id) => store.byId(actorId, id)))
+    const items = found.map((item) => {
+      if (!item) throw Error('Not found')
+      if (!canNotification(actorId, item.recipientId)) throw Error('Denied')
+      return item
+    })
+    if ((await filterAccessibleNotifications(items, repoAccess)).length !== items.length)
+      throw Error('Denied')
+    const changes = items.map((item) => {
+      if (action === 'save' || action === 'unsave') return setSaved(item, action === 'save')
+      if (action === 'markRead') return markNotificationRead(item, now)
+      if (action === 'markUnread') return markNotificationUnread(item, now)
+      return markNotificationDone(item, now)
+    })
+    for (const change of changes) store.saveNotification(change)
+    if (input.ids) return { updated: changes.length }
+    const next = changes[0]
     return {
       id: next.id,
+      saved: next.saved ?? false,
       unread: next.readAt === null,
       done: next.doneAt !== null,
       readAt: next.readAt,

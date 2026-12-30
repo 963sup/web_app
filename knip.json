@@ -3,6 +3,7 @@
     ".": {
       "entry": [
         "src/interfaces/web/entry.server.ts",
+        "public/sw.js",
         "project.inlang/paraglide.config.ts",
         "src/interfaces/routes/**/*.tsx"
       ],

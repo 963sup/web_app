@@ -1,6 +1,9 @@
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { Link, useRouter } from '@tanstack/react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { useRef, useState, useSyncExternalStore } from 'react'
+import { Pin } from './-shortcuts'
 import type { ReactNode } from 'react'
 
 const destinations = [
@@ -54,6 +57,14 @@ function Navigation({ mobile = false }: { mobile?: boolean }) {
   )
 }
 
+function watchNetwork(update: () => void) {
+  window.addEventListener('online', update)
+  window.addEventListener('offline', update)
+  return () => {
+    window.removeEventListener('online', update)
+    window.removeEventListener('offline', update)
+  }
+}
 export function AppShell({
   authenticated,
   children,
@@ -61,6 +72,25 @@ export function AppShell({
   authenticated: boolean
   children: ReactNode
 }) {
+  const client = useQueryClient()
+  const online = useSyncExternalStore(
+    watchNetwork,
+    () => navigator.onLine,
+    () => true,
+  )
+  const start = useRef<{ x: number; y: number } | null>(null)
+  const [pull, setPull] = useState(0)
+  const [status, setStatus] = useState('')
+  async function refresh() {
+    if (!online || status === '更新中…') return
+    setStatus('更新中…')
+    try {
+      await client.refetchQueries({ type: 'active' }, { throwOnError: true })
+      setStatus('')
+    } catch {
+      setStatus('更新失敗，請重試')
+    }
+  }
   return (
     <div
       className={
@@ -87,7 +117,65 @@ export function AppShell({
             : 'min-w-0'
         }
       >
-        {children}
+        {!online && (
+          <p role="status" className="bg-amber-500/15 p-2 text-center text-sm">
+            離線中，可閱讀本次已載入的內容。連線後再更新。
+          </p>
+        )}
+        {pull > 0 && (
+          <p
+            role="status"
+            className="fixed top-3 left-1/2 z-50 -translate-x-1/2 rounded-full border bg-card px-4 py-2 text-sm shadow"
+          >
+            {pull > 85 ? '放開更新' : '下拉更新'}
+          </p>
+        )}
+        {status && (
+          <div role="status" className="p-2 text-center text-sm">
+            {status}
+            {status.includes('失敗') && <Button onClick={() => void refresh()}>重試</Button>}
+          </div>
+        )}
+        <div
+          className="min-w-0"
+          onTouchStart={(e) => {
+            const t = e.touches[0]
+            start.current =
+              authenticated && window.scrollY <= 0 && e.touches.length === 1
+                ? { x: t.clientX, y: t.clientY }
+                : null
+          }}
+          onTouchMove={(e) => {
+            const t = e.touches[0],
+              s = start.current
+            if (!s) return
+            if (
+              e.touches.length > 1 ||
+              Math.abs(t.clientX - s.x) > 35 ||
+              window.scrollY > 0 ||
+              t.clientY < s.y
+            ) {
+              start.current = null
+              setPull(0)
+              return
+            }
+            setPull(Math.max(0, t.clientY - s.y))
+          }}
+          onTouchCancel={() => {
+            setPull(0)
+            start.current = null
+          }}
+          onTouchEnd={(e) => {
+            setPull(0)
+            const t = e.changedTouches[0],
+              s = start.current
+            start.current = null
+            if (s && window.scrollY <= 0 && t.clientY - s.y > 85 && Math.abs(t.clientX - s.x) < 35)
+              void refresh()
+          }}
+        >
+          {children}
+        </div>
       </div>
       {authenticated && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 px-2 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md md:hidden">
@@ -175,6 +263,7 @@ export function PageLayout({
               )
             })}
           </div>
+          <Pin />
           <Tools
             topic={
               router.state.location.pathname.includes('/issues')

@@ -51,6 +51,10 @@ test('mobile search keeps authorised resources, filters and context across navig
           sharedRepos: [],
         },
       })
+    if (operation?.op === 'directorySearch')
+      return route.fulfill({
+        json: { people: ['studio-dev'], teams: [{ org: 'ac', team: 'studio' }] },
+      })
     if (operation?.op === 'myWork' && operation.search === 'studio')
       return route.fulfill({
         json: {
@@ -79,12 +83,31 @@ test('mobile search keeps authorised resources, filters and context across navig
     '/dev/studio/issues/2',
   )
   await expect(page.getByRole('link', { name: 'dev/other' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: '@studio-dev' })).toHaveAttribute(
+    'href',
+    '/studio-dev',
+  )
+  await expect(page.getByRole('link', { name: 'ac/studio' })).toHaveAttribute(
+    'href',
+    '/orgs/ac/teams/studio',
+  )
+  await page.getByRole('button', { name: '儲存搜尋條件' }).click()
+  await expect(page.getByRole('button', { name: '取消收藏' })).toBeVisible()
   await expect(nav.getByRole('link', { name: '探索' })).toHaveAttribute('aria-current', 'page')
   await page.getByRole('link', { name: 'AI 助手' }).click()
   await expect(page.getByLabel('你的問題')).toHaveValue(/搜尋工作資源/)
   await page.goBack()
   await expect(page.getByRole('searchbox')).toHaveValue('studio')
   await expect(page.getByRole('link', { name: '@dev/studio', exact: true })).toBeVisible()
+  await nav.getByRole('link', { name: '首頁' }).click()
+  await expect(page.getByRole('heading', { name: '最近瀏覽' })).toBeVisible()
+  await page.getByRole('button', { name: '清除紀錄' }).click()
+  await expect(page.getByRole('heading', { name: '最近瀏覽' })).toHaveCount(0)
+  await page.reload()
+  await page.getByRole('link', { name: '探索 · studio' }).click()
+  await expect(page.getByRole('searchbox')).toHaveValue('studio')
+  await page.getByRole('button', { name: '取消收藏' }).click()
+  await expect(page.getByRole('button', { name: '儲存搜尋條件' })).toBeVisible()
 })
 
 test('inbox saves a thread, filters it and prevents actions on completed work', async ({
@@ -148,4 +171,104 @@ test('inbox saves a thread, filters it and prevents actions on completed work', 
   await expect(page.getByRole('link', { name: 'Launch' })).toBeVisible()
   await expect(button('標為未讀')).toHaveCount(0)
   await expect(button('完成')).toHaveCount(0)
+})
+
+test('swipe, undo, batch rollback and pull refresh use the same inbox', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  const saved = new Set<string>()
+  let fail = true
+  let refreshed = false
+  await page.route('**/api/identity', (route) => {
+    const { action, operation: o } = route.request().postDataJSON()
+    if (action === 'current')
+      return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
+    if (o?.op !== 'notification' || o.action === 'getPreferences')
+      return route.fulfill({ json: null })
+    if (o.action === 'list')
+      return route.fulfill({
+        json: {
+          unreadCount: 2,
+          items: ['a', 'b'].map((id) => ({
+            id,
+            ownerHandle: 'dev',
+            repoName: 'studio',
+            threadNumber: 1,
+            threadKind: 'issue',
+            title: refreshed ? 'Updated ' + id : 'Thread ' + id,
+            unread: true,
+            saved: saved.has(id),
+            done: false,
+          })),
+        },
+      })
+    if (o.action === 'save' && o.ids && fail) {
+      fail = false
+      return route.fulfill({ status: 403, json: {} })
+    }
+    for (const id of o.ids ?? [o.id]) {
+      if (o.action === 'save') saved.add(id)
+      else saved.delete(id)
+    }
+    return route.fulfill({ json: {} })
+  })
+  await page.goto('/notifications')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const link = page.getByRole('link', { name: 'Thread a' })
+  await expect(link).toBeVisible()
+  async function gesture(x: number, y: number) {
+    await link.dispatchEvent('touchstart', {
+      touches: [{ identifier: 1, clientX: 70, clientY: 100 }],
+    })
+    await link.dispatchEvent('touchend', {
+      changedTouches: [{ identifier: 1, clientX: x, clientY: y }],
+    })
+  }
+  await gesture(180, 101)
+  await expect(button('復原')).toBeVisible()
+  await expect(button('取消稍後處理')).toHaveCount(1)
+  await button('復原').click()
+  await expect(button('全選本頁')).toBeEnabled()
+  await expect(button('取消稍後處理')).toHaveCount(0)
+  await button('全選本頁').click()
+  await button('批次稍後處理').click()
+  await expect(page.getByRole('alert')).toContainText('失敗')
+  await expect(button('取消稍後處理')).toHaveCount(0)
+  await button('批次稍後處理').click()
+  await expect(button('復原')).toBeVisible()
+  await expect(button('取消稍後處理')).toHaveCount(2)
+  refreshed = true
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await gesture(71, 212)
+  await expect(page.getByRole('link', { name: 'Updated a' })).toBeVisible()
+})
+
+test('offline navigation serves the public guide without caching private responses', async ({
+  page,
+  context,
+}) => {
+  await page.route('**/api/identity', (route) => route.fulfill({ json: null }))
+  await page.goto('/')
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register('/sw.js')
+    await navigator.serviceWorker.ready
+  })
+  await expect
+    .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
+    .toBe(true)
+  const paths = await page.evaluate(async () => {
+    const result = []
+    for (const key of await caches.keys())
+      for (const req of await (await caches.open(key)).keys())
+        result.push(new URL(req.url).pathname)
+    return result.sort()
+  })
+  expect(paths).toEqual([
+    '/manifest.webmanifest',
+    '/offline.html',
+    '/workspace-192.png',
+    '/workspace-512.png',
+  ])
+  await context.setOffline(true)
+  await page.goto('/notifications')
+  await expect(page.getByRole('heading', { name: '目前離線' })).toBeVisible()
 })

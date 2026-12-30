@@ -1,3 +1,4 @@
+import { Pin } from './-shortcuts'
 import { Input } from '@/interfaces/shadcn/input'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
@@ -55,14 +56,17 @@ function Directory({ account }: { account: LoginAccount }) {
       <header className="sticky top-0 z-20 grid gap-3 bg-background/95 pb-3 backdrop-blur">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold tracking-tight">探索</h1>
-          <Link
-            to="/ai"
-            search={{ topic: '搜尋工作資源' }}
-            className="grid size-11 place-items-center"
-            aria-label="AI 助手"
-          >
-            <Icon name="message-square" className="size-5" />
-          </Link>
+          <div className="flex">
+            <Pin />
+            <Link
+              to="/ai"
+              search={{ topic: '搜尋工作資源' }}
+              className="grid size-11 place-items-center"
+              aria-label="AI 助手"
+            >
+              <Icon name="message-square" className="size-5" />
+            </Link>
+          </div>
         </div>
         <form
           role="search"
@@ -80,7 +84,7 @@ function Directory({ account }: { account: LoginAccount }) {
             type="search"
             name="q"
             aria-label="搜尋工作區"
-            placeholder="儲存庫、議題、討論、專案…"
+            placeholder="人員、團隊、儲存庫、議題…"
             maxLength={80}
             defaultValue={q}
             className="h-12 min-w-0 flex-1 bg-transparent"
@@ -99,6 +103,7 @@ function Directory({ account }: { account: LoginAccount }) {
         {(['issues', 'discussions'] as const).map((kind) => (
           <Work key={kind} user={account.userId} kind={kind} q={q} />
         ))}
+        {q && <People user={account.userId} q={q} />}
         {home.loading ? (
           <p role="status">載入資源中…</p>
         ) : home.error ? (
@@ -213,6 +218,53 @@ function Work({ kind, user, q }: { kind: 'issues' | 'discussions'; user: string;
         {issues ? '查看全部議題' : '查看全部討論'}
         <Icon name="chevron-right" className="ml-auto size-4" />
       </Link>
+    </Group>
+  )
+}
+
+function People({ user, q }: { user: string; q: string }) {
+  const { data, loading, error, reload } = useWorkspace<{
+    people: Array<string>
+    teams: Array<{ org: string; team: string }>
+  }>('directory:' + user + ':' + encodeURIComponent(q), () =>
+    callWorkspace({ op: 'directorySearch', search: q }),
+  )
+  return (
+    <Group title="組織成員與團隊">
+      {loading ? (
+        <p role="status" className={row}>
+          搜尋中…
+        </p>
+      ) : error ? (
+        <p role="alert" className={row}>
+          {error}
+          <Button onClick={reload}>重試</Button>
+        </p>
+      ) : (
+        data && (
+          <>
+            {data.people.map((owner) => (
+              <Link className={row} key={owner} to="/$owner" params={{ owner }}>
+                <Icon name="user" className="size-4" />@{owner}
+              </Link>
+            ))}
+            {data.teams.map(({ org, team }) => (
+              <Link
+                className={row}
+                key={org + '/' + team}
+                to="/orgs/$org/teams/$team"
+                params={{ org, team }}
+              >
+                <Icon name="users" className="size-4" />
+                {org}/{team}
+              </Link>
+            ))}
+            {!data.people.length && !data.teams.length && (
+              <p className={row}>沒有符合的成員或團隊</p>
+            )}
+          </>
+        )
+      )}
     </Group>
   )
 }

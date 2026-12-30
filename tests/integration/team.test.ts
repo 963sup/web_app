@@ -1,10 +1,13 @@
 import { expect, test } from 'vitest'
 import { exchange } from '../../src/interfaces/web/identity.server'
+import { workspace } from '../../src/interfaces/web/workspace.server'
 import { manage } from '../../src/interfaces/web/governance.server'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('team hierarchy, scoped authority and departure', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')
+  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
+  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
   const db = connectFirebase('demo-web-app').firestore
   const subject = crypto.randomUUID()
   const proof = (id = subject) => ({
@@ -17,6 +20,7 @@ test('team hierarchy, scoped authority and departure', async () => {
   const b = await exchange('register', proof(crypto.randomUUID()), null)
   const org = 'o' + subject.slice(0, 12)
   const other = org + 'x'
+  const handle = 'root' + subject.slice(0, 8)
   const run = (token: string, op: string, target = '', id = '') =>
     manage(token, { op, org, target, id, name: 'Test' })
   try {
@@ -34,7 +38,14 @@ test('team hierarchy, scoped authority and departure', async () => {
       const { id } = (await run(a.token, 'invite', b.userId)) as { id: string }
       await run(b.token, 'accept', '', id)
     }
+    await workspace(a.token, { op: 'claimHandle', handle })
+    const search = () => workspace(b.token, { op: 'directorySearch', search: 'root' })
+    await expect(search()).resolves.toMatchObject({ teams: [], people: [] })
     await join()
+    await expect(search()).resolves.toMatchObject({
+      teams: [{ org, team: 'root' }],
+      people: [handle],
+    })
     await team(a.token, 'create', 'child', 'root')
     await expect(team(a.token, 'move', 'root', 'child')).rejects.toThrow()
     await expect(team(a.token, 'delete', 'root')).rejects.toThrow()
@@ -64,6 +75,7 @@ test('team hierarchy, scoped authority and departure', async () => {
     ])
     expect(race.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
     await run(a.token, 'remove', b.userId)
+    await expect(search()).resolves.toMatchObject({ teams: [], people: [] })
     await join()
     expect(await team(b.token, 'roster', 'child')).toEqual([])
     await expect(team(b.token, 'add', 'child')).rejects.toThrow()
@@ -82,6 +94,7 @@ test('team hierarchy, scoped authority and departure', async () => {
     }
     for (const d of (await db.collection('invitations').where('org', '==', org).get()).docs)
       await d.ref.delete()
+    await db.collection('handles').doc(handle).delete()
     await db.recursiveDelete(db.collection('organizations').doc(org))
     await db.recursiveDelete(db.collection('organizations').doc(other))
   }

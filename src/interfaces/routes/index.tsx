@@ -35,6 +35,7 @@ import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 
 import type { HomeSummary } from './-workspace'
+import { Pin, QuickAccess } from './-shortcuts'
 import { Tools } from './-shell'
 
 type DomainKey = 'issues' | 'discussions' | 'projects' | 'repository'
@@ -365,7 +366,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
         )}
 
         <div className="flex items-center gap-0.5">
-          {!section && <Tools topic="我的工作" />}
+          {section ? <Pin /> : <Tools topic="我的工作" />}
           <Button
             type="button"
             variant="ghost"
@@ -544,6 +545,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
             </div>
           </section>
 
+          <QuickAccess />
           {hasQuickLinks && (
             <section aria-label="快速進入" className="grid gap-1">
               <h2 className="text-sm font-semibold text-foreground">快速進入</h2>

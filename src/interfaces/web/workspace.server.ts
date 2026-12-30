@@ -18,7 +18,10 @@ import {
   canManageEnterprise,
   scopeQuery,
 } from '../../modules/enterprise/application/enterprise-scope.queries'
-import { isEligibleAccount } from '../../modules/identity/application/identity-account.services'
+import {
+  isEligibleAccount,
+  loadCurrentAccountView,
+} from '../../modules/identity/application/identity-account.services'
 import {
   claimUserHandle,
   createUserDirectory,
@@ -288,6 +291,7 @@ type WorkspaceInput = {
   durationDays?: number | string
   repositoryId?: string
   unreadOnly?: boolean
+  ids?: Array<string>
   page?: number
   view?: string
   term?: string
@@ -390,6 +394,47 @@ export async function workspace(token: string, payload: unknown) {
         )
       }
 
+      if (op === 'directorySearch') {
+        if (typeof input.search !== 'string' || !input.search.trim() || input.search.length > 80)
+          throw Error('Invalid search')
+        const term = input.search.trim().toLowerCase().replace(/^@/, '')
+        if (!term) return { people: [], teams: [] }
+        const teams: Array<{ org: string; team: string }> = []
+        const people = new Set<string>()
+        const visited = new Set<string>()
+        const memberships = []
+        let after = ''
+        for (;;) {
+          const page = narrowOrgMemberships(await organizations.list('userId', actor, after))
+          memberships.push(...page)
+          if (page.length < 25) break
+          after = page[24].org + '_' + actor
+        }
+        for (const { org } of memberships) {
+          const visible = narrowTeams(
+            await govern(organizations, actor, { op: 'team', org, action: 'list' }, eligible),
+          )
+          for (const { team } of visible)
+            if ((org + '/' + team).includes(term)) teams.push({ org, team })
+          let cursor = ''
+          for (;;) {
+            const members = await organizations.list('org', org, cursor)
+            const unique = members.filter(({ userId }) => !visited.has(userId))
+            const active = await Promise.all(
+              unique.map(({ userId }) => {
+                visited.add(userId)
+                return loadCurrentAccountView(accounts, userId)
+              }),
+            )
+            for (const member of active) {
+              if (member?.handle?.includes(term)) people.add(member.handle)
+            }
+            if (members.length < 25) break
+            cursor = org + '_' + members[24].userId
+          }
+        }
+        return { people: [...people].sort(), teams }
+      }
       if (op === 'home') {
         const account = await accounts.load(accountId(actor))
         const orgs = narrowOrgMemberships(await organizations.list('userId', actor, ''))

@@ -479,6 +479,24 @@ describe('Notifications oracle', () => {
     await expect(
       notification(store, access, recipient, { action: 'list', page: 0 }, 2000),
     ).rejects.toThrow('Invalid page')
+    await expect(
+      notification(
+        store,
+        access,
+        recipient,
+        { action: 'markDone', ids: [notifId, crypto.randomUUID()] },
+        2000,
+      ),
+    ).rejects.toThrow('Not found')
+    await expect(
+      notification(store, access, recipient, { action: 'markDone', ids: [notifId, notifId] }, 2000),
+    ).rejects.toThrow('Duplicate notification')
+    await expect(
+      notification(store, access, recipient, { action: 'list', view: 'saved' }, 2000),
+    ).resolves.toMatchObject({ items: [{ id: notifId, done: false }] })
+    await expect(
+      notification(store, access, recipient, { action: 'unsave', ids: [notifId] }, 2000),
+    ).resolves.toEqual({ updated: 1 })
     // Mark read -> unread -> done -> unread (rejected!)
     await notification(store, access, recipient, { action: 'markRead', id: notifId }, 2001)
     await notification(store, access, recipient, { action: 'markUnread', id: notifId }, 2002)

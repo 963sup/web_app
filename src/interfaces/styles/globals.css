@@ -125,6 +125,7 @@
     @apply bg-background text-foreground antialiased;
   }
   html {
+    overscroll-behavior-y: contain;
     @apply font-sans;
   }
   h1,

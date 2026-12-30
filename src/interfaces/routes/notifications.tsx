@@ -7,7 +7,7 @@ import type {
 } from '../../modules/notifications/presentation/notifications-inbox.components'
 import { callWorkspace } from '../web/workspace-api'
 import { PageLayout } from './-shell'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { identitySessionQueryOptions } from '../../modules/identity/presentation/identity-session.query-options'
 import { sendIdentity } from '../web/identity-login'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'
@@ -34,6 +34,7 @@ function NotificationsPage() {
   const user = session.data?.userId
   const { page = 1, filter = 'unread', term = '' } = Route.useSearch()
   const navigate = useNavigate({ from: '/notifications' })
+  const client = useQueryClient()
   const invalidate = useInvalidateWorkspace()
   const inbox = useWorkspace<InboxView>(
     'inbox:' + user + ':' + page + ':' + filter + ':' + encodeURIComponent(term),
@@ -66,6 +67,7 @@ function NotificationsPage() {
     <PageLayout crumbs={[{ label: '收件匣' }]} loading={inbox.loading} error={inbox.error}>
       {inbox.data && (
         <NotificationsInbox
+          key={JSON.stringify([user, filter, term, page])}
           inbox={inbox.data}
           prefs={prefs.data}
           filter={filter}
@@ -77,7 +79,7 @@ function NotificationsPage() {
           }
           onMutate={async (payload) => {
             await callWorkspace({ op: 'notification', ...payload })
-            invalidate('inbox')
+            await client.invalidateQueries({ queryKey: ['workspace', 'inbox', user] })
             invalidate('home')
             if (payload.action === 'updatePreferences') prefs.reload()
           }}

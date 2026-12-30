@@ -6,7 +6,7 @@ import { Icon } from '@/interfaces/shadcn/icon'
 import { Label } from '@/interfaces/shadcn/label'
 import { Separator } from '@/interfaces/shadcn/separator'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { formatUserLabel, userInitials } from '@/interfaces/shadcn/format'
 
 type InboxItem = {
@@ -76,14 +76,73 @@ export function NotificationsInbox({
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
 
-  async function act(payload: Record<string, unknown>) {
+  const [selected, select] = useState<Array<string>>([])
+  const [undo, setUndo] = useState<{ ids: Array<string>; action: string } | null>(null)
+  const [pending, setPending] = useState<{ action: string; ids: Array<string> } | null>(null)
+  const start = useRef<{ id: string; x: number; y: number } | null>(null)
+  const rows = inbox.items
+    .map((item) => {
+      if (!pending?.ids.includes(item.id)) return item
+      switch (pending.action) {
+        case 'save':
+          return { ...item, saved: true }
+        case 'unsave':
+          return { ...item, saved: false }
+        case 'markRead':
+          return { ...item, unread: false }
+        case 'markUnread':
+          return { ...item, unread: true }
+        case 'markDone':
+          return { ...item, done: true }
+        default:
+          return item
+      }
+    })
+    .filter(
+      (item) =>
+        filter === 'done' ||
+        (!item.done && (filter !== 'unread' || item.unread) && (filter !== 'saved' || item.saved)),
+    )
+  const targets = inbox.items.filter((x) => selected.includes(x.id) && !x.done)
+  function batch(action: string) {
+    const ids = targets
+      .filter((x) => (action === 'save' ? !x.saved : action === 'markRead' ? x.unread : true))
+      .map((x) => x.id)
+    if (ids.length) void act({ action, ids })
+  }
+  async function act(
+    payload: {
+      action: string
+      ids?: Array<string>
+      id?: string
+      preferences?: Record<string, unknown>
+    },
+    revert = false,
+  ) {
+    if (busy) return
+    if (!navigator.onLine) {
+      setNote('離線中，請連線後再試。')
+      return
+    }
+    const ids = payload.ids ?? (payload.id ? [payload.id] : [])
+    setPending({ action: payload.action, ids })
+    setUndo(null)
     setBusy(true)
     setNote('')
     try {
       await onMutate(payload)
+      select([])
+      const inverse: Record<string, string> = {
+        save: 'unsave',
+        unsave: 'save',
+        markRead: 'markUnread',
+        markUnread: 'markRead',
+      }
+      if (!revert && inverse[payload.action]) setUndo({ ids, action: inverse[payload.action] })
     } catch {
       setNote('更新通知狀態失敗。')
     } finally {
+      setPending(null)
       setBusy(false)
     }
   }
@@ -192,12 +251,104 @@ export function NotificationsInbox({
         </p>
       )}
 
-      {inbox.items.length > 0 ? (
+      {undo && (
+        <div
+          role="status"
+          className="flex items-center justify-between rounded-lg bg-muted px-3 text-sm"
+        >
+          已更新 {undo.ids.length} 則通知
+          <Button
+            variant="ghost"
+            onClick={() =>
+              void act(
+                undo.ids.length === 1 ? { action: undo.action, id: undo.ids[0] } : undo,
+                true,
+              )
+            }
+          >
+            復原
+          </Button>
+        </div>
+      )}
+      {filter !== 'done' && inbox.items.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              select(
+                targets.length === inbox.items.length ? [] : inbox.items.map((item) => item.id),
+              )
+            }
+          >
+            {targets.length === inbox.items.length ? '取消全選' : '全選本頁'}
+          </Button>
+          {targets.length > 0 ? (
+            <>
+              <span>已選 {targets.length}</span>
+              <Button
+                size="sm"
+                disabled={busy || !targets.some((x) => x.unread)}
+                onClick={() => batch('markRead')}
+              >
+                批次已讀
+              </Button>
+              <Button
+                size="sm"
+                disabled={busy || !targets.some((x) => !x.saved)}
+                onClick={() => batch('save')}
+              >
+                批次稍後處理
+              </Button>
+              <Button size="sm" disabled={busy} onClick={() => batch('markDone')}>
+                批次完成
+              </Button>
+            </>
+          ) : (
+            <span className="text-muted-foreground">左滑切換已讀 · 右滑切換稍後處理</span>
+          )}
+        </div>
+      )}
+      {rows.length > 0 ? (
         <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-          {inbox.items.map((item) => (
+          {rows.map((item) => (
             <div
               key={item.id}
-              className="flex min-h-15 flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
+              onTouchStart={(e) => {
+                const t = e.touches[0]
+                start.current =
+                  e.touches.length === 1 ? { id: item.id, x: t.clientX, y: t.clientY } : null
+              }}
+              onTouchCancel={() => {
+                start.current = null
+              }}
+              onTouchEnd={(e) => {
+                const s = start.current,
+                  t = e.changedTouches[0]
+                start.current = null
+                if (
+                  !s ||
+                  item.done ||
+                  busy ||
+                  s.id !== item.id ||
+                  Math.abs(t.clientY - s.y) > 35 ||
+                  Math.abs(t.clientX - s.x) < 72
+                )
+                  return
+                void act({
+                  id: item.id,
+                  action:
+                    t.clientX > s.x
+                      ? item.saved
+                        ? 'unsave'
+                        : 'save'
+                      : item.unread
+                        ? 'markRead'
+                        : 'markUnread',
+                })
+              }}
+              className="flex touch-pan-y min-h-15 flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
             >
               <div className="grid min-w-0 flex-1 basis-full gap-1 sm:basis-0">
                 <div className="flex items-center gap-2">
@@ -209,6 +360,18 @@ export function NotificationsInbox({
                         : 'size-2 shrink-0 rounded-full bg-transparent'
                     }
                   />
+                  {!item.done && (
+                    <Checkbox
+                      aria-label={'選取 ' + item.title}
+                      disabled={busy}
+                      checked={selected.includes(item.id)}
+                      onCheckedChange={(checked) =>
+                        select((prev) =>
+                          checked ? [...prev, item.id] : prev.filter((x) => x !== item.id),
+                        )
+                      }
+                    />
+                  )}
                   <Link
                     to={
                       item.threadKind === 'issue'
