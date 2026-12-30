@@ -7,10 +7,20 @@ test('outside collaborator opens a direct share with read-only controls', async 
   await page.route('**/api/identity', async (route) => {
     const { action, operation } = route.request().postDataJSON()
     if (operation?.op === 'myWork') return route.fulfill({ json: { items: [] } })
-    if (operation?.op === 'starFeed')
+    if (operation?.op === 'recommendedRepos')
+      return route.fulfill({
+        json: { items: starred ? [] : [{ owner: 'studio', name: 'roadmap' }] },
+      })
+    if (operation?.op === 'weeklyTrending')
+      return route.fulfill({
+        json: { items: [{ owner: 'studio', name: 'roadmap', count: starred ? 3 : 2 }] },
+      })
+    if (operation?.op === 'activityFeed')
       return route.fulfill({
         json: {
-          items: [{ user: 'alex', owner: 'studio', name: 'roadmap', starredAt: Date.now() }],
+          items: [
+            { kind: 'star', user: 'alex', owner: 'studio', name: 'roadmap', createdAt: Date.now() },
+          ],
         },
       })
     if (operation?.op === 'achievements')
@@ -71,11 +81,28 @@ test('outside collaborator opens a direct share with read-only controls', async 
   await expect(page.getByText('私有')).toBeVisible()
   await expect(page.getByText('權限：讀取')).toBeVisible()
   await expect(page.getByText('Milestones')).toBeVisible()
+  await expect(page.locator('a[href*="section=watchers"]')).toBeVisible()
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/studio/roadmap?section=watchers')
+  await expect(page.getByText('Milestones')).toBeVisible()
+  await expect(page.locator('a[href*="section=watchers"]')).toBeHidden()
+  await expect(page.getByRole('combobox', { name: '儲存庫通知' })).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/explore')
   const feed = page.getByRole('heading', { name: '追蹤動態' }).locator('..')
   await expect(feed.getByRole('link', { name: '@alex' })).toHaveAttribute('href', '/alex')
   await feed.getByRole('link', { name: 'studio/roadmap' }).click()
+  await expect(page.getByText('Milestones')).toBeVisible()
+  await page.goto('/explore')
+  const recommendations = page.getByRole('heading', { name: '為你推薦' })
+  await recommendations.locator('..').getByRole('link', { name: 'studio/roadmap' }).click()
   await page.getByRole('button', { name: /加星 0/ }).click()
+  await expect(page.getByRole('button', { name: /取消加星 1/ })).toBeVisible()
+  await page.goto('/explore')
+  await expect(page.getByText('近 7 天 ★ 3')).toBeVisible()
+  await expect(recommendations).toHaveCount(0)
+  const weekly = page.getByRole('heading', { name: '本週熱門儲存庫' }).locator('..')
+  await weekly.getByRole('link', { name: /studio\/roadmap.*近 7 天 ★ 3/ }).click()
   await expect(page.getByRole('button', { name: /取消加星 1/ })).toBeVisible()
   await page.goto('/profile')
   await page.getByRole('button', { name: '我的 Stars' }).click()

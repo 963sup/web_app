@@ -297,6 +297,7 @@ export function NotificationsInbox({
                 start.current = null
                 if (
                   !s ||
+                  targets.length > 0 ||
                   item.done ||
                   busy ||
                   s.id !== item.id ||

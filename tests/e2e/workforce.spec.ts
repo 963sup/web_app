@@ -119,3 +119,138 @@ test('settlement uses selected attendance and never asks for an internal ID', as
   await page.getByRole('button', { name: '確認建立結算' }).click()
   await expect(page.getByText('建立結算完成')).toBeVisible()
 })
+
+test('owner selects one discussion source and a member opens its existing discussions', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  let source = '',
+    owner = true
+  await page.route('**/api/identity', (route) => {
+    const { action, operation: o } = route.request().postDataJSON()
+    const send = (json: unknown) => route.fulfill({ json })
+    if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
+    if (o?.op === 'pins') return send({ pins: [] })
+    if (action === 'manage') {
+      expect(o).toEqual({ op: 'discussionSource', org: 'studio', target: 'app' })
+      source = o.target
+      return send({ org: 'studio' })
+    }
+    if (o?.op === 'discussion')
+      return send({ repositoryId: 'r', items: [], canModerate: false, archived: false })
+    return send({
+      kind: 'organization',
+      org: 'studio',
+      name: 'Studio',
+      role: owner ? 'owner' : 'member',
+      canAdmin: owner,
+      repos: [{ name: 'app', permission: owner ? 'admin' : 'read' }],
+      discussionSource: source,
+      teams: [],
+      projects: [],
+    })
+  })
+  await page.goto('/studio')
+  const link = page.getByRole('link', { name: '組織討論區' })
+  await page.getByRole('link', { name: /^組織設定/ }).click()
+  const select = page.getByLabel('組織討論來源')
+  await expect(select).toHaveCount(0)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(select).toHaveValue('')
+  await select.selectOption('app')
+  await expect(select).toHaveValue('app')
+  await page.setViewportSize({ width: 360, height: 780 })
+  await expect(select).toHaveCount(0)
+  await page.getByRole('link', { name: '返回空間總覽' }).click()
+  await expect(link).toHaveAttribute('href', '/studio/app/discussions')
+  owner = false
+  await page.reload()
+  await link.click()
+  await expect(page).toHaveURL(/\/studio\/app\/discussions$/)
+  await expect(page.getByRole('heading', { name: '討論', exact: true })).toBeVisible()
+})
+
+test('member follows an organization, opens a new discussion in Explore and unfollows', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  let following = false
+  await page.route('**/api/identity', (route) => {
+    const { action, operation: o } = route.request().postDataJSON()
+    const send = (json: unknown) => route.fulfill({ json })
+    if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
+    if (o?.op === 'pins') return send({ pins: [] })
+    if (o?.op === 'owner')
+      return send({
+        kind: 'organization',
+        org: 'studio',
+        name: 'Studio',
+        role: 'member',
+        canAdmin: false,
+        following,
+        discussionSource: 'app',
+        repos: [{ name: 'app', permission: 'read' }],
+        teams: [],
+        projects: [],
+      })
+    if (o?.op === 'followOrganization') {
+      expect(o.org).toBe('studio')
+      following = o.active
+      return send({ following })
+    }
+    if (o?.op === 'activityFeed')
+      return send({
+        items: following
+          ? [
+              {
+                kind: 'discussion',
+                owner: 'studio',
+                name: 'app',
+                title: 'Launch',
+                number: 3,
+                createdAt: 2,
+              },
+            ]
+          : [],
+      })
+    if (o?.op === 'home')
+      return send({
+        organizations: [],
+        personalProjects: [],
+        personalRepos: [],
+        sharedRepos: [],
+        enterprises: [],
+      })
+    if (o?.op === 'discussion')
+      return send({
+        discussion: {
+          id: 'd',
+          author: 'demo',
+          authorLabel: 'Demo',
+          title: 'Launch',
+          body: 'Topic body',
+          number: 3,
+          category: 'general',
+          createdAt: 2,
+          locked: false,
+          answerCommentId: null,
+        },
+        canComment: true,
+        comments: [],
+      })
+    return send({ items: [] })
+  })
+  const toggle = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.goto('/studio')
+  await toggle('追蹤').click()
+  await expect(toggle('追蹤中')).toBeVisible()
+  await page.goto('/explore')
+  await page.getByRole('link', { name: /Launch/ }).click()
+  await expect(page).toHaveURL(/\/studio\/app\/discussions\/3$/)
+  await expect(page.getByText('Topic body')).toBeVisible()
+  await page.goto('/studio')
+  await toggle('追蹤中').click()
+  await expect(toggle('追蹤')).toBeVisible()
+  await page.goto('/explore')
+  await expect(page.getByText('尚無可見的追蹤動態')).toBeVisible()
+})

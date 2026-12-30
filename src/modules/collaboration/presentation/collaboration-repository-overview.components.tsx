@@ -485,12 +485,14 @@ export function CollaborationRepositoryOverview({
           )}
           <span aria-hidden="true">·</span>
           <span>權限：{permissionLabels[data.permission] ?? data.permission}</span>
-          <span aria-hidden="true">·</span>
+          <span className="hidden md:inline" aria-hidden="true">
+            ·
+          </span>
           <Link
             to="/$owner/$repo"
             params={{ owner: data.ownerHandle, repo: data.name }}
             search={{ section: 'watchers' }}
-            className="inline-flex items-center gap-1 hover:text-foreground hover:underline tabular-nums"
+            className="hidden md:inline-flex items-center gap-1 hover:text-foreground hover:underline tabular-nums"
           >
             <Icon name="bell" className="size-3.5" />
             <span className="font-semibold text-foreground">{data.counts.watchers}</span> 追蹤通知

@@ -7,11 +7,16 @@ export function catalog(
   db: Database,
   tx: Transaction,
 ): Catalog & {
+  sourceName: (org: string, repositoryId: string) => Promise<string | undefined>
   starSummary: (
     actor: string,
     repositoryId: string,
   ) => Promise<{ starred: boolean; starCount: number }>
   setStar: (actor: string, repositoryId: string, active: boolean, now: number) => Promise<void>
+  weeklyStars: (
+    ids: ReadonlyArray<string>,
+    now: number,
+  ) => Promise<Map<string, { count: number; latest: number }>>
   starsBy: (actor: string) => Promise<Map<string, number>>
 } {
   const stars = db.collection('repositoryStars')
@@ -27,6 +32,12 @@ export function catalog(
     )
   }
   return {
+    async sourceName(org, repositoryId) {
+      const matches = await tx.get(records.where('repositoryId', '==', repositoryId).limit(2))
+      if (matches.size !== 1) return undefined
+      const source = requiredSnapshot(matches.docs[0], restoreRepository)
+      return source.owner === 'organization:' + org ? source.name : undefined
+    },
     async starSummary(actor, repositoryId) {
       const [mine, total] = await Promise.all([
         tx.get(star(actor, repositoryId)),
@@ -38,6 +49,35 @@ export function catalog(
       const ref = star(actor, repositoryId)
       if (!active) tx.delete(ref)
       else if (!(await tx.get(ref)).exists) tx.create(ref, { actor, repositoryId, starredAt: now })
+    },
+    async weeklyStars(ids, now) {
+      const totals = new Map<string, { count: number; latest: number }>()
+      const since = now - 7 * 86400000
+      for (let offset = 0; offset < ids.length; offset += 30) {
+        const queryRef = stars
+          .where('repositoryId', 'in', ids.slice(offset, offset + 30))
+          .where('starredAt', '>=', since)
+          .where('starredAt', '<=', now)
+          .select('actor', 'repositoryId', 'starredAt')
+        for (const doc of (await tx.get(queryRef)).docs) {
+          const { actor, repositoryId, starredAt }: Record<string, unknown> = doc.data()
+          if (
+            typeof actor !== 'string' ||
+            !actor ||
+            typeof repositoryId !== 'string' ||
+            doc.id !== star(actor, repositoryId).id ||
+            typeof starredAt !== 'number' ||
+            !Number.isSafeInteger(starredAt)
+          )
+            throw Error('Invalid repository star')
+          const prev = totals.get(repositoryId)
+          totals.set(repositoryId, {
+            count: (prev?.count ?? 0) + 1,
+            latest: Math.max(prev?.latest ?? 0, starredAt),
+          })
+        }
+      }
+      return totals
     },
     async starsBy(actor) {
       const times = new Map<string, number>()

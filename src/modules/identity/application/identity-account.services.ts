@@ -227,10 +227,11 @@ export async function accountPins(
   actor: string,
   action: unknown,
   target: unknown,
+  adjacent?: string,
 ) {
   const account = await accounts.load(accountId(actor))
   if (!account || !currentAccount(account, actor)) throw Error('Denied')
-  const updated = action === 'list' ? account : changePins(account, actor, action, target)
+  const updated = action === 'list' ? account : changePins(account, actor, action, target, adjacent)
   if (updated !== account) accounts.save(updated)
   return { pins: updated.pins ?? [] }
 }

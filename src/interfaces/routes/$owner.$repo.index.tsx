@@ -1,3 +1,4 @@
+import { useDesktop } from './-appearance'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
@@ -22,6 +23,7 @@ export const Route = createFileRoute('/$owner/$repo/')({
 })
 
 function RepoIndexPage() {
+  const desktop = useDesktop()
   const { owner, repo } = Route.useParams()
   const { section = null } = Route.useSearch()
   const router = useRouter()
@@ -38,7 +40,7 @@ function RepoIndexPage() {
         repo,
         action: 'watchers',
       }),
-    section === 'watchers',
+    desktop && section === 'watchers',
   )
 
   if (loading) return <p className="py-4 text-sm text-muted-foreground">載入中…</p>
@@ -49,7 +51,7 @@ function RepoIndexPage() {
       </p>
     )
 
-  if (section === 'watchers') {
+  if (desktop && section === 'watchers') {
     return (
       <div className="grid gap-5">
         <header className="flex min-h-11 items-center gap-2 border-b border-border pb-2.5">
@@ -90,7 +92,7 @@ function RepoIndexPage() {
   return (
     <CollaborationRepositoryOverview
       data={data}
-      section={section}
+      section={section === 'settings' ? section : null}
       subscriptionSlot={
         <RepositoryWatchSettings
           state={data.subscription}
@@ -103,7 +105,7 @@ function RepoIndexPage() {
               state,
             })
             reload()
-            watchers.reload()
+            if (desktop) watchers.reload()
           }}
         />
       }

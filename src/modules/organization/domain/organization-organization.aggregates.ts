@@ -5,6 +5,7 @@ export type Organization = {
   org: OrganizationId
   name: string
   owners: number
+  discussionRepositoryId?: string
   basePermission?: BaseRepositoryPermission
 }
 export function isBaseRepositoryPermission(value: unknown): value is BaseRepositoryPermission {

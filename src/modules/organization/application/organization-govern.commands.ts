@@ -21,6 +21,7 @@ export async function govern(
   actor: string,
   input: Input,
   eligible: (id: string) => Promise<boolean>,
+  discussionSource?: (org: string, name: string) => Promise<string>,
 ) {
   const { op, target = '', id = '', cursor = '' } = input
   if (op === 'mine' || op === 'inbox' || op === 'members' || op === 'sent')
@@ -50,6 +51,15 @@ export async function govern(
   if (!self) throw Error('Denied')
   if (op === 'team') return manageTeam(repo, self, input, eligible)
   if (self.role !== 'owner') throw Error('Denied')
+  if (op === 'discussionSource') {
+    if (typeof input.target !== 'string' || !discussionSource)
+      throw Error('Invalid discussion source')
+    const next = { ...record }
+    if (target === '') delete next.discussionRepositoryId
+    else next.discussionRepositoryId = uuidV4(await discussionSource(org, target))
+    repo.save(next)
+    return { org }
+  }
   if (op === 'basePermission') {
     repo.save(setBasePermission(record, target))
     return { org, basePermission: target }

@@ -74,6 +74,11 @@ function parseIssueRef(raw: string, fallbackOwner: string, fallbackRepo: string)
   return null
 }
 
+// Initial navigation can finish before the authorized comments mount.
+function scrollToLinkedComment(node: HTMLDivElement | null) {
+  if (node && window.location.hash === '#' + node.id) node.scrollIntoView()
+}
+
 export function IssuesDetail({
   owner,
   repo,
@@ -162,6 +167,7 @@ export function IssuesDetail({
           {data.reactions.map(({ kind, count, active }) => (
             <Button
               key={kind}
+              className="hidden md:inline-flex"
               variant={active ? 'secondary' : 'outline'}
               aria-pressed={active}
               aria-label={(kind === 'heart' ? '愛心' : '讚') + ' ' + count}
@@ -465,9 +471,17 @@ export function IssuesDetail({
         {data.comments.length > 0 && (
           <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
             {data.comments.map((c) => (
-              <div key={c.id} className="grid gap-1.5 px-4 py-3 text-sm">
+              <div
+                key={c.id}
+                id={'issuecomment-' + c.id}
+                ref={scrollToLinkedComment}
+                className="grid scroll-mt-20 gap-1.5 px-4 py-3 text-sm"
+              >
                 <div className="text-xs text-muted-foreground tabular-nums">
-                  {c.authorLabel} · {new Date(c.createdAt).toLocaleString('zh-TW')}
+                  {c.authorLabel} ·{' '}
+                  <a href={'#issuecomment-' + c.id} className="hover:underline">
+                    {new Date(c.createdAt).toLocaleString('zh-TW')}
+                  </a>
                 </div>
                 <MarkdownContent content={c.body} />
               </div>

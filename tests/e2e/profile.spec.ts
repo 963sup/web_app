@@ -147,3 +147,72 @@ test('profile separates account management from workspace', async ({ page }) => 
   await expect(page.getByRole('button', { name: '綁定 Google' })).toBeVisible()
   await expect(page.getByRole('button', { name: '登入紀錄' })).toBeVisible()
 })
+
+test('profile feedback opens the designated discussion composer and follows the created thread', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  let enabled = false,
+    denied = true
+  const feedback = { owner: 'studio', repo: 'app' }
+  const post = { title: 'Better navigation', body: 'Please keep my place', category: 'general' }
+  await page.route('**/api/identity', (route) => {
+    const { action, operation: o } = route.request().postDataJSON()
+    const send = (json: unknown) => route.fulfill({ json })
+    if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
+    if (o?.op === 'home')
+      return send({
+        userId: 'demo',
+        handle: 'demo',
+        organizations: [],
+        personalProjects: [],
+        personalRepos: [],
+        sharedRepos: [],
+        enterprises: [],
+        feedback: enabled ? feedback : undefined,
+      })
+    if (o?.op === 'achievements') return send({ badges: [] })
+    if (o?.op !== 'discussion') return send({ pins: [] })
+    if (o.action === 'list')
+      return send({ repositoryId: 'r', items: [], archived: false, canModerate: false })
+    if (o.action === 'create') {
+      expect(o).toMatchObject({ ...feedback, ...post })
+      if (denied) return route.fulfill({ status: 403, json: { error: 'Denied' } })
+      return send({ number: 7 })
+    }
+    return send({
+      discussion: {
+        ...post,
+        id: 'd',
+        number: 7,
+        author: 'demo',
+        authorLabel: 'Demo',
+        createdAt: 1,
+        locked: false,
+      },
+      comments: [],
+      canComment: true,
+    })
+  })
+  await page.goto('/profile')
+  await expect(page.getByText('我的 Stars')).toBeVisible()
+  await expect(page.getByText('意見回饋')).toHaveCount(0)
+  enabled = true
+  await page.reload()
+  await page.getByRole('link', { name: '意見回饋' }).click()
+  await expect(page.getByRole('heading', { name: '討論', exact: true })).toBeVisible()
+  await expect(page.getByPlaceholder(/發起新討論標題/)).toHaveCount(0)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/profile')
+  await page.getByRole('link', { name: '意見回饋' }).click()
+  await expect(page.getByText(/將發佈至 studio\/app/)).toBeVisible()
+  await page.getByPlaceholder(/發起新討論標題/).fill(post.title)
+  await page.getByPlaceholder(/討論內容/).fill(post.body)
+  const submit = page.getByRole('button', { name: '送出討論' })
+  await submit.click()
+  await expect(page.getByText(/發起討論失敗/)).toBeVisible()
+  denied = false
+  await submit.click()
+  await expect(page).toHaveURL(/\/studio\/app\/discussions\/7$/)
+  await expect(page.getByText(post.body)).toBeVisible()
+})

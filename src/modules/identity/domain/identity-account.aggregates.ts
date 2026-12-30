@@ -141,7 +141,13 @@ export function publicProfile(input: unknown) {
   }
 }
 
-export function changePins(account: Account, actor: string, action: unknown, target: unknown) {
+export function changePins(
+  account: Account,
+  actor: string,
+  action: unknown,
+  target: unknown,
+  adjacent?: string,
+) {
   if (!access(account, actor)) throw Error('Denied')
   const [href] = validatedPins([target])
   const pins = [...(account.pins ?? [])]
@@ -157,9 +163,21 @@ export function changePins(account: Account, actor: string, action: unknown, tar
     const step = action === 'up' ? -1 : 1
     const search = /[?&](?!section=)[a-z]+=/i
     let next = index + step
-    while (next >= 0 && next < pins.length && search.test(pins[next]) !== search.test(href))
+    while (
+      next >= 0 &&
+      next < pins.length &&
+      (adjacent === undefined
+        ? search.test(pins[next]) !== search.test(href)
+        : pins[next] !== adjacent)
+    )
       next += step
-    if (index < 0 || next < 0 || next >= pins.length) throw Error('Invalid position')
+    if (
+      index < 0 ||
+      next < 0 ||
+      next >= pins.length ||
+      search.test(pins[next]) !== search.test(href)
+    )
+      throw Error('Invalid position')
     pins[index] = pins[next]
     pins[next] = href
   } else throw Error('Invalid operation')

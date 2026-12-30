@@ -130,11 +130,87 @@ function SearchHeader({ q }: { q: string }) {
     </>
   )
 }
-type StarActivity = { user: string; owner: string; name: string; starredAt: number }
-function StarFeed({ user }: { user: string }) {
+function RecommendedRepos({ user }: { user: string }) {
+  const result = useQuery({
+    queryKey: ['workspace', 'recommendedRepos', user],
+    queryFn: () =>
+      callWorkspace<{ items: Array<{ owner: string; name: string }> }>({ op: 'recommendedRepos' }),
+    staleTime: 0,
+    gcTime: 0,
+    enabled: typeof window !== 'undefined',
+  })
+  if (result.isError)
+    return (
+      <p role="alert" className={row}>
+        無法載入推薦儲存庫<Button onClick={() => void result.refetch()}>重試</Button>
+      </p>
+    )
+  if (!result.data?.items.length) return null
+  return (
+    <Group title="為你推薦">
+      {result.data.items.map(({ owner, name }) => (
+        <Link
+          key={owner + '/' + name}
+          className={row}
+          to="/$owner/$repo"
+          params={{ owner, repo: name }}
+        >
+          {formatUserLabel(owner).replace(/^@/, '')}/{name}
+        </Link>
+      ))}
+    </Group>
+  )
+}
+type WeeklyRepo = { owner: string; name: string; count: number }
+function WeeklyTrending({ user }: { user: string }) {
+  const trending = useQuery({
+    queryKey: ['workspace', 'weeklyTrending', user],
+    queryFn: () => callWorkspace<{ items: Array<WeeklyRepo> }>({ op: 'weeklyTrending' }),
+    staleTime: 0,
+    gcTime: 0,
+    enabled: typeof window !== 'undefined',
+  })
+  return (
+    <Group title="本週熱門儲存庫">
+      {trending.isPending ? (
+        <p role="status" className={row}>
+          載入熱門儲存庫中…
+        </p>
+      ) : trending.isError ? (
+        <p role="alert" className={row}>
+          無法載入熱門儲存庫<Button onClick={() => void trending.refetch()}>重試</Button>
+        </p>
+      ) : !trending.data.items.length ? (
+        <p className={row}>近 7 天尚無加星紀錄</p>
+      ) : (
+        trending.data.items.map(({ owner, name, count }, index) => (
+          <Link
+            key={owner + '/' + name}
+            className={row}
+            to="/$owner/$repo"
+            params={{ owner, repo: name }}
+          >
+            <span className="text-muted-foreground tabular-nums">{index + 1}</span>
+            <span className="min-w-0">
+              {formatUserLabel(owner).replace(/^@/, '')}/{name}
+            </span>
+            <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+              近 7 天 ★ {count}
+            </span>
+          </Link>
+        ))
+      )}
+    </Group>
+  )
+}
+type Activity = { owner: string; name: string; createdAt: number } & (
+  | { kind: 'star'; user: string }
+  | { kind: 'discussion'; number: number; title: string }
+)
+function ActivityFeed({ user }: { user: string }) {
   const feed = useQuery({
-    queryKey: ['workspace', 'starFeed', user],
-    queryFn: () => callWorkspace<{ items: Array<StarActivity> }>({ op: 'starFeed' }),
+    queryKey: ['workspace', 'activityFeed', user],
+    queryFn: () => callWorkspace<{ items: Array<Activity> }>({ op: 'activityFeed' }),
     staleTime: 0,
     gcTime: 0,
     enabled: typeof window !== 'undefined',
@@ -150,29 +226,45 @@ function StarFeed({ user }: { user: string }) {
           無法載入動態<Button onClick={() => void feed.refetch()}>重試</Button>
         </p>
       ) : feed.data.items.length === 0 ? (
-        <p className={row}>追蹤的人尚無可見的加星動態</p>
+        <p className={row}>尚無可見的追蹤動態</p>
       ) : (
-        feed.data.items.map((item) => (
-          <div
-            key={item.user + '/' + item.owner + '/' + item.name}
-            className="flex flex-wrap items-center gap-x-2 px-4 py-3 text-sm wrap-anywhere"
-          >
-            <Link className="font-semibold" to="/$owner" params={{ owner: item.user }}>
-              {formatUserLabel(item.user)}
-            </Link>
-            加星了
+        feed.data.items.map((item) =>
+          item.kind === 'discussion' ? (
             <Link
-              className="text-primary"
-              to="/$owner/$repo"
-              params={{ owner: item.owner, repo: item.name }}
+              className={row}
+              key={item.owner + '/' + item.name + '#' + item.number}
+              to="/$owner/$repo/discussions/$number"
+              params={{ owner: item.owner, repo: item.name, number: String(item.number) }}
             >
-              {formatUserLabel(item.owner).replace(/^@/, '')}/{item.name}
+              <span className="min-w-0">
+                <span className="block text-xs text-muted-foreground">
+                  {item.owner}/{item.name} · 新討論 · {formatRelativeAge(item.createdAt)}
+                </span>
+                {item.title}
+              </span>
             </Link>
-            <span className="text-xs text-muted-foreground">
-              {formatRelativeAge(item.starredAt)}
-            </span>
-          </div>
-        ))
+          ) : (
+            <div
+              key={item.user + '/' + item.owner + '/' + item.name}
+              className="flex flex-wrap items-center gap-x-2 px-4 py-3 text-sm wrap-anywhere"
+            >
+              <Link className="font-semibold" to="/$owner" params={{ owner: item.user }}>
+                {formatUserLabel(item.user)}
+              </Link>
+              加星了
+              <Link
+                className="text-primary"
+                to="/$owner/$repo"
+                params={{ owner: item.owner, repo: item.name }}
+              >
+                {formatUserLabel(item.owner).replace(/^@/, '')}/{item.name}
+              </Link>
+              <span className="text-xs text-muted-foreground">
+                {formatRelativeAge(item.createdAt)}
+              </span>
+            </div>
+          ),
+        )
       )}
     </Group>
   )
@@ -193,7 +285,13 @@ function Directory({ account }: { account: LoginAccount }) {
   return (
     <main className="mx-auto grid max-w-5xl min-w-0 gap-6 px-4 py-5 sm:p-6">
       <SearchHeader key={q} q={q} />
-      {!q && <StarFeed user={account.userId} />}
+      {!q && (
+        <>
+          <ActivityFeed user={account.userId} />
+          <WeeklyTrending user={account.userId} />
+          <RecommendedRepos user={account.userId} />
+        </>
+      )}
       <div className="grid min-w-0 gap-5 md:grid-cols-2">
         {(['issues', 'discussions'] as const).map((kind) => (
           <Work key={kind} user={account.userId} kind={kind} q={q} />

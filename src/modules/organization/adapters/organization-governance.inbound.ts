@@ -14,6 +14,7 @@ export async function handleOrganizationGovernance(
     access: OrganizationAccess
     eligible: Parameters<typeof govern>[3]
     directory: UserDirectoryPort
+    discussionSource?: Parameters<typeof govern>[4]
     prepareCleanup?: (org: string, kind: 'user' | 'team', target: string) => Promise<() => void>
   },
   actor: string,
@@ -30,6 +31,8 @@ export async function handleOrganizationGovernance(
       })),
     )
   }
+  if (input.op === 'discussionSource')
+    return govern(deps.organizations, actor, input, deps.eligible, deps.discussionSource)
   const target = await resolveOptionalHandle(deps.directory, input.target)
   const resolvedInput = target === input.target ? input : { ...input, target }
   if (

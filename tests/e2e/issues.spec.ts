@@ -144,12 +144,16 @@ test('focused inbox opens the issue, replies and returns to the same filter', as
   denied = false
   await page.getByRole('link', { name: issue.title }).click()
   const vote = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(vote('讚 0')).toHaveCount(0)
+  await page.setViewportSize({ width: 1280, height: 800 })
   await vote('讚 0').click()
   await expect(vote('讚 1')).toHaveAttribute('aria-pressed', 'true')
   await vote('愛心 1').click()
   await expect(vote('愛心 2')).toHaveAttribute('aria-pressed', 'true')
   await vote('讚 1').click()
   await expect(vote('讚 0')).toHaveAttribute('aria-pressed', 'false')
+  await page.setViewportSize({ width: 360, height: 800 })
+  await expect(vote('愛心 2')).toHaveCount(0)
   await page.getByPlaceholder(/新增留言/).fill('Ready for review')
   await page.getByRole('button', { name: '送出留言' }).click()
   await expect(page.getByText('Ready for review', { exact: true })).toBeVisible()
@@ -159,7 +163,67 @@ test('focused inbox opens the issue, replies and returns to the same filter', as
   await expect(page.getByRole('button', { name: '標為未讀' })).toBeVisible()
   await expect(page.getByRole('button', { name: '未讀 0' })).toBeVisible()
   await page.getByRole('link', { name: issue.title }).click()
+  await page.setViewportSize({ width: 1280, height: 800 })
   await expect(vote('愛心 2')).toHaveAttribute('aria-pressed', 'true')
+  await page.setViewportSize({ width: 360, height: 800 })
   await page.getByRole('link', { name: /返回議題列表/ }).click()
   await expect(page.getByRole('link', { name: /Fix release/ })).toContainText('留言 1')
+})
+
+test('issue comment links locate authorized replies across navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 720 })
+  const path = '/dev/studio/issues/4'
+  const comments = Array.from({ length: 40 }, (_, i) => ({
+    id: 'c' + i,
+    author: 'dev',
+    authorLabel: 'dev',
+    body: i === 30 ? '[First reply](#issuecomment-c0)' : 'Reply ' + i,
+    createdAt: 1000 + i,
+  }))
+  await page.route('**/api/identity', (route) => {
+    const { action, operation: o } = route.request().postDataJSON()
+    const send = (json: unknown) => route.fulfill({ json })
+    if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
+    if (o?.op === 'issue' && o.action === 'view') {
+      if (Number(o.number) !== 4) return route.fulfill({ status: 403, json: { error: 'Denied' } })
+      return send({
+        issue: {
+          id: 'i',
+          number: 4,
+          title: 'Release thread',
+          body: 'Details',
+          state: 'open',
+          labels: [],
+          assignees: [],
+          assigneeEntries: [],
+          author: 'dev',
+          authorLabel: 'dev',
+          createdAt: 1,
+          milestoneNumber: null,
+        },
+        comments,
+        reactions: [],
+        canComment: false,
+        canWrite: false,
+        milestone: null,
+      })
+    }
+    if (o?.op === 'issueRelation')
+      return send({ canWrite: false, parent: null, blockedBy: [], blocking: [], subIssues: [] })
+    return send({ items: [], milestones: [], pins: [] })
+  })
+  await page.goto(path + '#issuecomment-c30')
+  const target = page.getByRole('link', { name: 'First reply' })
+  await expect(target).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('a[href="#issuecomment-c30"]')).toBeInViewport()
+  await target.click()
+  await expect(page.getByText('Reply 0', { exact: true })).toBeInViewport()
+  await expect(target).not.toBeInViewport()
+  await page.goBack()
+  await expect(target).toBeInViewport()
+  await page.goto(path + '#issuecomment-missing')
+  await expect(page.getByRole('heading', { name: '#4 Release thread', exact: true })).toBeVisible()
+  await page.goto('/dev/studio/issues/5#issuecomment-c30')
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(target).toHaveCount(0)
 })

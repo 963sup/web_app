@@ -113,8 +113,11 @@ test('mobile search keeps authorised resources, filters and context across navig
     'href',
     '/orgs/ac/teams/studio',
   )
+  await expect(page.getByRole('button', { name: '儲存搜尋條件' })).toHaveCount(0)
+  await page.setViewportSize({ width: 1280, height: 800 })
   await page.getByRole('button', { name: '儲存搜尋條件' }).click()
   await expect(page.getByRole('button', { name: '取消收藏' })).toBeVisible()
+  await page.setViewportSize({ width: 360, height: 800 })
   await expect(nav.getByRole('link', { name: '探索' })).toHaveAttribute('aria-current', 'page')
   await page.getByRole('link', { name: 'AI 助手' }).click()
   await expect(page.getByLabel('你的問題')).toHaveValue(/搜尋工作資源/)
@@ -123,7 +126,7 @@ test('mobile search keeps authorised resources, filters and context across navig
   await expect(page.getByRole('link', { name: '@dev/studio', exact: true })).toBeVisible()
   await nav.getByRole('link', { name: '首頁' }).click()
   const history = page.getByRole('heading', { name: '最近瀏覽' })
-  await expect(page.getByRole('heading', { name: '捷徑' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '捷徑' })).toHaveCount(0)
   await expect(history).toHaveCount(0)
   await page.getByRole('link', { name: '全域搜尋' }).click()
   await expect(history).toBeVisible()
@@ -142,6 +145,8 @@ test('mobile search keeps authorised resources, filters and context across navig
   await expect(history).toHaveCount(0)
   await page.setViewportSize({ width: 360, height: 800 })
   await nav.getByRole('link', { name: '首頁' }).click()
+  await expect(page.getByRole('heading', { name: '捷徑' })).toHaveCount(0)
+  await page.setViewportSize({ width: 1280, height: 800 })
   await expect(page.getByRole('heading', { name: '捷徑' })).toBeVisible()
   await page.reload()
   await page.getByRole('link', { name: '探索 · studio' }).click()
@@ -276,6 +281,9 @@ test('swipe, undo, batch rollback and pull refresh use the same inbox', async ({
   await expect(button('全選本頁')).toBeEnabled()
   await expect(button('取消稍後處理')).toHaveCount(0)
   await button('全選本頁').click()
+  await gesture(180, 101)
+  await expect(button('取消稍後處理')).toHaveCount(0)
+  await expect(button('批次稍後處理')).toBeEnabled()
   await button('批次稍後處理').click()
   await expect(page.getByRole('alert')).toContainText('失敗')
   await expect(button('取消稍後處理')).toHaveCount(0)
@@ -391,6 +399,8 @@ test('account favorites reorder, roll back and refresh without local persistence
   })
   await page.goto('/')
   await expect(page.getByText('跨裝置同步收藏')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '編輯捷徑' })).toHaveCount(0)
+  await page.setViewportSize({ width: 1280, height: 800 })
   await page.getByRole('button', { name: '編輯捷徑' }).click()
   await expect(page.getByRole('link', { name: /探索 · private/ })).toHaveCount(0)
   expect(await page.evaluate(() => localStorage.getItem('workspace:pins:demo'))).toBe(
@@ -443,6 +453,7 @@ test('account favorites reorder, roll back and refresh without local persistence
 })
 
 test('home shortcut restores the assigned closed issue filters after reload', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
   let pins: Array<string> = []
   await page.route('**/api/identity', (route) => {
     const { action, operation: o } = route.request().postDataJSON()
@@ -723,4 +734,51 @@ test('My Work ignores obsolete preferences, preserves order and isolates account
   userId = 'demo'
   await page.reload()
   await expect(links.first()).toHaveText('討論')
+})
+
+test('mobile favorites reorder visible repositories without moving desktop-only pins', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  const pins = [
+    '/dev/one',
+    '/enterprises/acme',
+    '/dev/two',
+    '/explore?q=demo',
+    '/?section=discussions&category=qna',
+    '/notifications?filter=saved',
+  ]
+  await page.route('**/api/identity', (route) => {
+    const { action, operation: o } = route.request().postDataJSON()
+    if (action === 'current')
+      return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
+    if (o?.op === 'pins') {
+      if (o.action === 'up') {
+        expect(o).toMatchObject({ target: '/dev/two', adjacent: '/dev/one' })
+        ;[pins[0], pins[2]] = [pins[2], pins[0]]
+      }
+      return route.fulfill({ json: { pins } })
+    }
+    return route.fulfill({
+      json: {
+        organizations: [],
+        personalRepos: [],
+        sharedRepos: [],
+        enterprises: [],
+        personalProjects: [],
+      },
+    })
+  })
+  await page.goto('/')
+  const favorites = page.getByRole('region', { name: '我的收藏' })
+  await expect(favorites.getByRole('link')).toHaveCount(2)
+  await expect(page.getByRole('region', { name: '捷徑' }).getByRole('link')).toHaveAttribute(
+    'href',
+    '/?section=discussions&category=qna',
+  )
+  await favorites.getByRole('button', { name: '編輯收藏' }).click()
+  await favorites.getByRole('button', { name: '上移 dev/two' }).click()
+  await expect(favorites.getByRole('link').first()).toHaveText('dev/two')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(favorites.getByRole('link').nth(1)).toHaveAttribute('href', '/enterprises/acme')
 })

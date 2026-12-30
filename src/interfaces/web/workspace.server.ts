@@ -266,6 +266,7 @@ type WorkspaceInput = {
   active?: boolean
   reason?: string
   number?: number | string
+  adjacent?: string
   target?: string
   level?: string
   parent?: string
@@ -381,7 +382,7 @@ export async function workspace(token: string, payload: unknown) {
       if (op === 'updatePublicProfile') return updatePublicProfile(accounts, actor, input.profile)
       if (op === 'pins') {
         if (input.expectedUser !== actor) throw Error('Denied')
-        return accountPins(accounts, actor, input.action, input.target)
+        return accountPins(accounts, actor, input.action, input.target, input.adjacent)
       }
       if (op === 'claimHandle') {
         return claimUserHandle(accounts, lookupOrg, actor, input.handle)
@@ -486,7 +487,19 @@ export async function workspace(token: string, payload: unknown) {
         const unreadCount = narrowUnreadCount(
           await notification(notifications, repoAccess, actor, { action: 'unreadCount' }, now),
         )
+        const target = process.env.WEB_APP_FEEDBACK_REPOSITORY?.trim().split('/')
+        let feedback: { owner: string; repo: string } | undefined
+        if (target?.length === 2 && target[0] && target[1]) {
+          try {
+            const owner = await directory.resolveOwner(target[0])
+            const repo = await repoAccess(owner.kind, owner.targetId, target[1])
+            if (!repo.archived) feedback = { owner: owner.slug, repo: repo.name }
+          } catch {
+            // An unavailable optional destination must not expose its name or block Home.
+          }
+        }
         return {
+          ...(feedback && { feedback }),
           userId: actor,
           profile: account?.profile,
           handle: account?.handle ?? null,
@@ -588,11 +601,16 @@ export async function workspace(token: string, payload: unknown) {
           if (page.length < 25) break
           memberCursor = resolved.targetId + '_' + page[24].userId
         }
+        const source = orgRecord.discussionRepositoryId
+          ? await repositories.sourceName(orgRecord.org, orgRecord.discussionRepositoryId)
+          : undefined
         return {
+          ...(source && repos.some((r) => r.name === source) ? { discussionSource: source } : {}),
           kind: 'organization' as const,
           org: orgRecord.org,
           name: orgRecord.name,
           role,
+          following: await social.followsOrg(actor, orgRecord.org),
           canAdmin: role === 'owner',
           basePermission: orgRecord.basePermission ?? 'none',
           memberCount,
@@ -609,9 +627,67 @@ export async function workspace(token: string, payload: unknown) {
         await repositories.setStar(actor, repositoryId, input.active, now)
         return { starred: input.active }
       }
-      if (op === 'starFeed') {
-        const follows = await social.listFollowing(actor)
-        if (!follows.length) return { items: [] }
+      if (op === 'weeklyTrending' || op === 'recommendedRepos') {
+        const stars = op === 'recommendedRepos' ? await repositories.starsBy(actor) : undefined
+        if (stars && !stars.size) return { items: [] }
+        const visible = await accessibleRepositories(repositories, access, actor, enterpriseScope)()
+        const totals = stars
+          ? new Map<string, { count: number; latest: number }>()
+          : await repositories.weeklyStars(
+              visible.map((repo) => repo.repositoryId),
+              now,
+            )
+        if (stars) {
+          for (const repo of visible) {
+            const time = stars.get(repo.repositoryId)
+            if (time === undefined) continue
+            const prior = totals.get(repo.owner)
+            totals.set(repo.owner, {
+              count: (prior?.count ?? 0) + 1,
+              latest: Math.max(prior?.latest ?? 0, time),
+            })
+          }
+        }
+        const top = visible
+          .flatMap((repo) => {
+            if (stars && (repo.archived || stars.has(repo.repositoryId))) return []
+            const stats = totals.get(stars ? repo.owner : repo.repositoryId)
+            return stats ? [{ repo, ...stats }] : []
+          })
+          .sort(
+            (a, b) =>
+              b.count - a.count ||
+              b.latest - a.latest ||
+              a.repo.repositoryId.localeCompare(b.repo.repositoryId),
+          )
+          .slice(0, stars ? 5 : 10)
+        const items = await Promise.all(
+          top.map(async ({ repo, count }) => ({
+            owner:
+              repo.ownerKind === 'personal'
+                ? ((await accounts.load(accountId(repo.ownerId)))?.handle ?? repo.ownerId)
+                : repo.ownerId,
+            name: repo.name,
+            ...(stars ? {} : { count }),
+          })),
+        )
+        return { items }
+      }
+      if (op === 'followOrganization') {
+        if (typeof input.active !== 'boolean' || typeof input.org !== 'string')
+          throw Error('Invalid follow')
+        const org = login(input.org)
+        if (input.active && (!(await access.role(org, actor)) || !(await organizations.load(org))))
+          throw Error('Denied')
+        await social.setOrgFollow(actor, org, input.active, now)
+        return { following: input.active }
+      }
+      if (op === 'activityFeed') {
+        const [follows, orgs] = await Promise.all([
+          social.listFollowing(actor),
+          social.followedOrgs(actor),
+        ])
+        if (!follows.length && !orgs.length) return { items: [] }
         const visible = await accessibleRepositories(repositories, access, actor, enterpriseScope)()
         if (!visible.length) return { items: [] }
         const byId = new Map(visible.map((repo) => [String(repo.repositoryId), repo]))
@@ -627,14 +703,42 @@ export async function workspace(token: string, payload: unknown) {
             return rows
           }),
         )
+        const sources = new Map<string, { owner: string; name: string; since: number }>()
+        await Promise.all(
+          orgs.map(async ({ org, since }) => {
+            if (!(await access.role(org, actor))) return
+            const id = (await organizations.load(login(org)))?.discussionRepositoryId
+            const repo = id && byId.get(id)
+            if (repo && repo.ownerKind === 'organization' && repo.ownerId === org)
+              sources.set(repo.repositoryId, { owner: org, name: repo.name, since })
+          }),
+        )
+        const threads = sources.size
+          ? await discussions.listByRepositories([...sources.keys()])
+          : []
+        const posts = threads.flatMap((thread) => {
+          const source = sources.get(thread.repositoryId)
+          if (!source || thread.createdAt < source.since || thread.createdAt > now) return []
+          return [
+            {
+              kind: 'discussion' as const,
+              owner: source.owner,
+              name: source.name,
+              number: thread.number,
+              title: thread.title,
+              createdAt: thread.createdAt,
+            },
+          ]
+        })
         const recent = activities
           .flat()
           .sort((a, b) => b.starredAt - a.starredAt)
           .slice(0, 20)
         const items = await Promise.all(
           recent.map(async ({ user, repo, starredAt }) => ({
+            kind: 'star' as const,
             user,
-            starredAt,
+            createdAt: starredAt,
             name: repo.name,
             owner:
               repo.ownerKind === 'personal'
@@ -642,7 +746,9 @@ export async function workspace(token: string, payload: unknown) {
                 : repo.ownerId,
           })),
         )
-        return { items }
+        return {
+          items: [...items, ...posts].sort((a, b) => b.createdAt - a.createdAt).slice(0, 20),
+        }
       }
       if (op === 'stars') {
         const ids = await repositories.starsBy(actor)

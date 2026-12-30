@@ -59,6 +59,15 @@ test('login auto-creates an account on first use, reuses existing owner, and rej
 test('only the active owner can edit favorites and overflow never evicts an existing pin', () => {
   const pins = Array.from({ length: 20 }, (_, i) => '/explore?q=' + i)
   const account = { ...register(a, x, 100), pins: [...pins] }
+  const mobile = { ...account, pins: ['/dev/one', '/profile', '/dev/two', '/explore?q=demo'] }
+  expect(changePins(mobile, a, 'up', '/dev/two', '/dev/one').pins).toEqual([
+    '/dev/two',
+    '/profile',
+    '/dev/one',
+    '/explore?q=demo',
+  ])
+  for (const invalid of ['/dev/unknown', '/explore?q=demo', '/dev/one'])
+    expect(() => changePins(mobile, a, 'down', '/dev/two', invalid)).toThrow()
   const mixed = { ...account, pins: [pins[0], '/notifications', pins[1]] }
   expect(changePins(mixed, a, 'up', pins[1]).pins).toEqual([pins[1], '/notifications', pins[0]])
   expect(() => changePins(mixed, a, 'down', '/notifications')).toThrow()

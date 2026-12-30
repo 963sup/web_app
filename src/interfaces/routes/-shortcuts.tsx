@@ -1,3 +1,4 @@
+import { useDesktop } from './-appearance'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useRouter } from '@tanstack/react-router'
 import { createContext, useContext, useEffect, useState } from 'react'
@@ -6,12 +7,12 @@ import { Button } from '../shadcn/button'
 import { Icon } from '../shadcn/icon'
 
 type Place = { href: string; label: string }
-type Change = { action: 'add' | 'remove' | 'up' | 'down'; target: string }
+type Change = { action: 'add' | 'remove' | 'up' | 'down'; target: string; adjacent?: string }
 type Library = {
   current: Place | null
   pins: Array<Place>
   recent: Array<Place>
-  change: (entry: Place, action: Change['action']) => void
+  change: (entry: Place, action: Change['action'], adjacent?: string) => void
   active: boolean
   disabled: boolean
   clear: () => void
@@ -114,6 +115,27 @@ function place(path: string, search: string): Place | null {
   }
 }
 
+function mobilePin({ href }: Place) {
+  const [path, query] = href.split('?')
+  if (!query)
+    return /^\/(?!profile\/|enterprises\/|orgs\/|users\/|organizations\/|api\/)[^/]+\/[^/]+$/.test(
+      path,
+    )
+  if (path !== '/') return false
+  const params = new URLSearchParams(query)
+  const section = params.get('section')
+  if (section !== 'issues' && section !== 'discussions') return false
+  const filters =
+    section === 'issues' ? ['state', 'label', 'assignee'] : ['category', 'answered', 'locked']
+  return (
+    params.getAll('section').length === 1 &&
+    params.size > 1 &&
+    [...params.keys()].every((key) =>
+      ['section', 'repository', 'search', 'scope', 'author', 'sort', ...filters].includes(key),
+    )
+  )
+}
+
 function decodePins(result: { pins: Array<string> }): Array<Place> {
   if (!Array.isArray(result.pins)) throw Error('Invalid favorites')
   return result.pins.map((href) => {
@@ -130,16 +152,23 @@ export function Shortcuts({
 }: {
   user: string
   children: ReactNode
-  request: (action: Change['action'] | 'list', target?: string) => Promise<{ pins: Array<string> }>
+  request: (
+    action: Change['action'] | 'list',
+    target?: string,
+    adjacent?: string,
+  ) => Promise<{ pins: Array<string> }>
 }) {
+  const desktop = useDesktop()
   const { pathname, searchStr } = useLocation()
-  const current = place(pathname, searchStr)
+  const entryNow = place(pathname, searchStr)
+  const current = entryNow && (desktop || mobilePin(entryNow)) ? entryNow : null
   const [recent, setRecent] = useState<Array<Place>>([])
   const client = useQueryClient()
   const queryKey = ['favorites', user]
   const mutation = useMutation({
     networkMode: 'always',
-    mutationFn: async ({ action, target }: Change) => decodePins(await request(action, target)),
+    mutationFn: async ({ action, target, adjacent }: Change) =>
+      decodePins(await request(action, target, adjacent)),
     onMutate: async () => {
       await client.cancelQueries({ queryKey })
     },
@@ -159,7 +188,7 @@ export function Shortcuts({
     refetchOnReconnect: 'always',
     refetchOnWindowFocus: 'always',
   })
-  const saved = query.data ?? []
+  const saved = desktop ? (query.data ?? []) : (query.data ?? []).filter(mobilePin)
   const pending = mutation.isPending ? mutation.variables : null
   const pins =
     pending?.action === 'remove' ? saved.filter((item) => item.href !== pending.target) : saved
@@ -167,8 +196,8 @@ export function Shortcuts({
     (pending?.action === 'add' && pending.target === current?.href) ||
     pins.some((item) => item.href === current?.href)
   const disabled = !query.data || mutation.isPending || query.isError
-  function change(entry: Place, action: Change['action']) {
-    if (!disabled) mutation.mutate({ action, target: entry.href })
+  function change(entry: Place, action: Change['action'], adjacent?: string) {
+    if (!disabled) mutation.mutate({ action, target: entry.href, adjacent })
   }
   useEffect(() => {
     const next = place(pathname, searchStr)
@@ -280,7 +309,7 @@ export function QuickAccess({ list = 'pins' }: { list?: 'pins' | 'recent' | 'sho
                   className="size-11"
                   aria-label={'上移 ' + entry.label}
                   disabled={library.disabled || index === 0}
-                  onClick={() => change(entry, 'up')}
+                  onClick={() => change(entry, 'up', entries[index - 1]?.href)}
                 >
                   ↑
                 </Button>
@@ -290,7 +319,7 @@ export function QuickAccess({ list = 'pins' }: { list?: 'pins' | 'recent' | 'sho
                   className="size-11"
                   aria-label={'下移 ' + entry.label}
                   disabled={library.disabled || index === entries.length - 1}
-                  onClick={() => change(entry, 'down')}
+                  onClick={() => change(entry, 'down', entries[index + 1]?.href)}
                 >
                   ↓
                 </Button>

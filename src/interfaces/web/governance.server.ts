@@ -67,6 +67,7 @@ const ORGANIZATION_AUDIT_EVENTS: Readonly<Record<string, string>> = {
   owner: 'organization.member-promoted',
   member: 'organization.member-demoted',
   remove: 'organization.member-removed',
+  discussionSource: 'organization.discussion-source-changed',
   basePermission: 'organization.base-permission-changed',
 }
 
@@ -407,6 +408,12 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
           access,
           eligible,
           directory,
+          discussionSource: async (org, name) => {
+            if (!/^[-a-z0-9_.]{1,100}$/.test(name)) throw Error('Invalid repository')
+            const source = await repositories.load('organization:' + org, name)
+            if (!source) throw Error('Denied')
+            return source.repositoryId
+          },
           prepareCleanup: (org, kind, target) => prepareDeparture(repositories, org, kind, target),
         },
         actor,

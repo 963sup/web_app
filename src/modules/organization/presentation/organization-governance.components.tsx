@@ -523,6 +523,7 @@ const orgAuditActionLabels: Record<string, string> = {
   'organization.member-promoted': '升為組織擁有者',
   'organization.member-demoted': '降為一般成員',
   'organization.member-removed': '移除成員',
+  'organization.discussion-source-changed': '更新組織討論來源',
   'organization.base-permission-changed': '更新預設儲存庫權限',
   'organization.team-created': '建立組織團隊',
   'organization.team-moved': '調整團隊層級',

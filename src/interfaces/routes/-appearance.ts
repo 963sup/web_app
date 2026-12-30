@@ -1,5 +1,19 @@
 import { useSyncExternalStore } from 'react'
 
+const desktopQuery = '(min-width: 48rem)'
+function subscribeDesktop(listener: () => void) {
+  const media = window.matchMedia(desktopQuery)
+  media.addEventListener('change', listener)
+  return () => media.removeEventListener('change', listener)
+}
+export function useDesktop() {
+  return useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia(desktopQuery).matches,
+    () => false,
+  )
+}
+
 const event = 'appearance-change'
 const key = 'workspace.appearance'
 function subscribe(listener: () => void) {

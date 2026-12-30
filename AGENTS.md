@@ -18,6 +18,7 @@ Repository-wide operating contract for `web_app`, an enterprise governance, ERP 
   - `src/shared/{primitives,kernel}/` — pure values/concepts shared by `>= 2` independent direct consumers.
 
 ## Decides
+- GitHub Mobile parity: verify each interaction in official iOS/Android docs, changelogs or app captures before shipping. Record source, platform and gaps in review. Web support alone is insufficient. Keep unverified controls off mobile, preserve governance and data, remove superseded paths, and test mobile and desktop separately.
 - Ship the smallest end-to-end behavior. Reuse contracts, ports and UI, preserve authorization and invariants, and verify before extending.
 - Start `pnpm agent plan [paths]` (Git changes) or `pnpm agent focus Symbol [paths]` (rg → ast-grep → native AST). Read contracts parent-first once per session digest. Reuse unchanged evidence. Only fill gaps via repomix-explorer + `pnpm agent pack <files>`.
 - Insert `--task=<kind>` after plan/focus. Focus: `refactor` on one TS declaration for LSP consumers; confirm definitions, preview native rename and verify callers. `impact` refreshes stale Graphify AST hints; confirm in source, rebuild after moves/deletes.

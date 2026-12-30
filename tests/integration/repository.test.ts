@@ -2,14 +2,17 @@ import { workspace } from '../../src/interfaces/web/workspace.server'
 import { issueStore } from '../../src/modules/issues/adapters/issues-issue.outbound'
 import { issue } from '../../src/modules/issues/application/issues-issue.commands'
 import { openIssue } from '../../src/modules/issues/domain/issues-issue.aggregates'
+import { startDiscussion } from '../../src/modules/discussions/domain/discussions-discussion.aggregates'
 import { repositoryId } from '../../src/shared/kernel/repository-id'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { exchange } from '../../src/interfaces/web/identity.server'
 import { manage } from '../../src/interfaces/web/governance.server'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('repository ownership, direct and inherited access, revocation', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')
+  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
+  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
   const db = connectFirebase('demo-web-app').firestore
   const subject = crypto.randomUUID()
   const proof = (id = subject) => ({
@@ -62,7 +65,30 @@ test('repository ownership, direct and inherited access, revocation', async () =
     await expect(op(b.token, 'view')).rejects.toThrow()
     await expect(op(a.token, 'team', 'foreign')).rejects.toThrow()
     await expect(op(a.token, 'grant', b.userId, 'admin')).rejects.toThrow()
-    await op(a.token, 'grant', b.userId)
+    const feedbackHome = () => workspace(b.token, { op: 'home' })
+    vi.stubEnv('WEB_APP_FEEDBACK_REPOSITORY', org + '/roadmap')
+    try {
+      await expect(feedbackHome()).resolves.not.toHaveProperty('feedback')
+      await expect(
+        workspace(b.token, {
+          op: 'discussion',
+          action: 'create',
+          owner: org,
+          repo: 'roadmap',
+          category: 'general',
+          title: 'Feedback',
+          body: 'Sample',
+        }),
+      ).rejects.toThrow()
+      await op(a.token, 'grant', b.userId)
+      await expect(feedbackHome()).resolves.toMatchObject({
+        feedback: { owner: org, repo: 'roadmap' },
+      })
+      vi.stubEnv('WEB_APP_FEEDBACK_REPOSITORY', '')
+      await expect(feedbackHome()).resolves.not.toHaveProperty('feedback')
+    } finally {
+      vi.unstubAllEnvs()
+    }
     const star = (active: boolean) =>
       workspace(b.token, { op: 'star', owner: org, repo: 'roadmap', active })
     const stars = () => workspace(b.token, { op: 'stars' })
@@ -73,13 +99,22 @@ test('repository ownership, direct and inherited access, revocation', async () =
     await expect(stars()).resolves.toEqual([{ owner: org, name: 'roadmap', permission: 'read' }])
     const [entry] = (await db.collection('repositoryStars').where('actor', '==', b.userId).get())
       .docs
+    const trending = () => workspace(b.token, { op: 'weeklyTrending' })
+    const weekly = (count: number) => ({ owner: org, name: 'roadmap', count })
+    await expect(trending()).resolves.toEqual({ items: [weekly(1)] })
+    for (const starredAt of [Date.now() - 8 * 86400000, Date.now() + 86400000]) {
+      await entry.ref.update({ starredAt })
+      await expect(trending()).resolves.toEqual({ items: [] })
+    }
     await entry.ref.update({ starredAt: null })
     try {
       await expect(stars()).rejects.toThrow('Invalid repository star')
     } finally {
       await entry.ref.set(entry.data())
     }
-    const feed = () => workspace(b.token, { op: 'starFeed' })
+    const recommend = (token: string) => workspace(token, { op: 'recommendedRepos' })
+    await expect(recommend(a.token)).resolves.toEqual({ items: [] })
+    const feed = () => workspace(b.token, { op: 'activityFeed' })
     const follow = (action: string) =>
       workspace(b.token, { op: 'social', action, target: a.userId })
     const ownerStar = (active: boolean, owner = org) =>
@@ -89,11 +124,24 @@ test('repository ownership, direct and inherited access, revocation', async () =
     await follow('follow')
     const first = await feed()
     expect(first).toEqual({
-      items: [{ user: a.userId, owner: org, name: 'roadmap', starredAt: expect.any(Number) }],
+      items: [
+        {
+          kind: 'star',
+          user: a.userId,
+          owner: org,
+          name: 'roadmap',
+          createdAt: expect.any(Number),
+        },
+      ],
     })
     await ownerStar(true)
     await expect(feed()).resolves.toEqual(first)
     await ownerStar(true, a.userId)
+    const personal = { owner: a.userId, name: 'roadmap', count: 1 }
+    await expect(trending()).resolves.toEqual({ items: [weekly(2), personal] })
+    await star(false)
+    await expect(trending()).resolves.toEqual({ items: [personal, weekly(1)] })
+    await star(true)
     await expect(feed()).resolves.toMatchObject({ items: [{ owner: a.userId }, { owner: org }] })
     await ownerStar(false, a.userId)
     await ownerStar(false)
@@ -115,6 +163,8 @@ test('repository ownership, direct and inherited access, revocation', async () =
       const { id } = (await run(a.token, 'invite', b.userId)) as { id: string }
       await run(b.token, 'accept', '', id)
     }
+    const track = (active: boolean) => workspace(b.token, { op: 'followOrganization', org, active })
+    await expect(track(true)).rejects.toThrow()
     await join()
     expect(await op(b.token, 'view')).toMatchObject({ relationship: 'collaborator' })
     await team(a.token, 'create', 'root')
@@ -132,7 +182,70 @@ test('repository ownership, direct and inherited access, revocation', async () =
     await op(a.token, 'unteam', 'root')
     expect(await op(b.token, 'view')).toMatchObject({ permission: 'read', description: 'Ready' })
     await expect(feed()).resolves.toMatchObject({ items: [{ owner: org }] })
+    await expect(trending()).resolves.toEqual({ items: [weekly(2)] })
+    const sibling = { op: 'repository', kind: 'organization', ownerId: org, name: 'sibling' }
+    await manage(a.token, { ...sibling, action: 'create', description: '' })
+    const setSource = (token: string, target: string, scope = org) =>
+      manage(token, { op: 'discussionSource', org: scope, target })
+    const overview = (token: string) => workspace(token, { op: 'owner', owner: org })
+    await expect(setSource(b.token, 'roadmap')).rejects.toThrow()
+    await expect(setSource(a.token, 'sibling', other)).rejects.toThrow()
+    await setSource(a.token, 'roadmap')
+    await expect(overview(b.token)).resolves.toMatchObject({ discussionSource: 'roadmap' })
+    await Promise.all([track(true), track(true)])
+    await expect(overview(b.token)).resolves.toMatchObject({ following: true })
+    const edge = db.collection('organizationFollows').doc(b.userId + '_' + org)
+    const since = (await edge.get()).get('createdAt')
+    if (typeof since !== 'number') throw Error('Missing follow time')
+    const rid = repositoryId(entry.get('repositoryId'))
+    const post = (n: number, time: number) =>
+      db
+        .collection('discussions')
+        .doc(rid + '_' + n)
+        .set(
+          startDiscussion(
+            crypto.randomUUID(),
+            rid,
+            n,
+            a.userId,
+            'general',
+            'Topic ' + n,
+            'Details',
+            time,
+          ),
+        )
+    await post(1, since - 1)
+    await post(2, Date.now())
+    await track(true)
+    expect((await edge.get()).get('createdAt')).toBe(since)
+    await expect(feed()).resolves.toMatchObject({
+      items: [
+        { kind: 'discussion', owner: org, name: 'roadmap', number: 2, title: 'Topic 2' },
+        { kind: 'star' },
+      ],
+    })
+    await setSource(a.token, 'sibling')
+    await expect(feed()).resolves.toMatchObject({ items: [{ kind: 'star' }] })
+    await expect(overview(a.token)).resolves.toMatchObject({ discussionSource: 'sibling' })
+    await expect(overview(b.token)).resolves.not.toHaveProperty('discussionSource')
+    await expect(setSource(b.token, '')).rejects.toThrow()
+    await setSource(a.token, '')
+    await expect(overview(a.token)).resolves.not.toHaveProperty('discussionSource')
+    await setSource(a.token, 'roadmap')
+    await expect(recommend(b.token)).resolves.toEqual({ items: [] })
+    await track(false)
+    await track(false)
+    await expect(overview(b.token)).resolves.toMatchObject({ following: false })
+    await expect(feed()).resolves.toMatchObject({ items: [{ kind: 'star' }] })
+    await track(true)
+    await post(3, Date.now())
+    await expect(feed()).resolves.toMatchObject({ items: [{ number: 3 }, { kind: 'star' }] })
+    await manage(a.token, { ...sibling, action: 'grant', target: b.userId, level: 'read' })
+    await expect(recommend(b.token)).resolves.toEqual({ items: [{ owner: org, name: 'sibling' }] })
     await op(a.token, 'revoke', b.userId)
+    await expect(overview(b.token)).resolves.not.toHaveProperty('discussionSource')
+    await expect(recommend(b.token)).resolves.toEqual({ items: [] })
+    await expect(trending()).resolves.toEqual({ items: [] })
     await expect(feed()).resolves.toEqual({ items: [] })
     await expect(stars()).resolves.toEqual([])
     await expect(star(true)).rejects.toThrow()
@@ -154,7 +267,77 @@ test('repository ownership, direct and inherited access, revocation', async () =
     await expect(op(b.token, 'view')).rejects.toThrow()
     await join()
     await expect(op(b.token, 'view')).rejects.toThrow()
+    // Cross the Firestore IN batch boundary with equal counts and timestamps.
+    await ownerStar(false)
+    await db.collection('repositoryStars').doc(entry.id).delete()
+    const batch = db.batch()
+    const starredAt = Date.now()
+    const ids = Array.from({ length: 31 }, () => crypto.randomUUID()).sort()
+    for (const [index, id] of ids.entries()) {
+      const name = 'week' + (31 - index)
+      const owner = 'personal:' + a.userId
+      batch.set(db.collection('repositories').doc(owner + ':' + name), {
+        owner,
+        name,
+        repositoryId: id,
+        description: '',
+      })
+      batch.set(db.collection('repositoryStars').doc(a.userId + ':' + id), {
+        actor: a.userId,
+        repositoryId: id,
+        starredAt,
+      })
+    }
+    await batch.commit()
+    await expect(workspace(a.token, { op: 'weeklyTrending' })).resolves.toEqual({
+      items: ids
+        .slice(0, 10)
+        .map((_, index) => ({ owner: a.userId, name: 'week' + (31 - index), count: 1 })),
+    })
+    const personalOwner = 'personal:' + a.userId
+    const candidates = db.batch()
+    candidates.update(db.collection('repositories').doc(personalOwner + ':roadmap'), {
+      archived: true,
+    })
+    for (const id of ids.slice(0, 7))
+      candidates.delete(db.collection('repositoryStars').doc(a.userId + ':' + id))
+    await candidates.commit()
+    await ownerStar(true)
+    const picks = Array.from({ length: 6 }, (_, index) => ({
+      owner: a.userId,
+      name: 'week' + (31 - index),
+    }))
+    await expect(recommend(a.token)).resolves.toEqual({ items: picks.slice(0, 5) })
+    await workspace(a.token, { op: 'star', owner: a.userId, repo: 'week31', active: true })
+    await expect(recommend(a.token)).resolves.toEqual({ items: picks.slice(1) })
+    const tie = db.batch()
+    for (const id of ids.slice(7))
+      tie.delete(db.collection('repositoryStars').doc(a.userId + ':' + id))
+    tie.update(db.collection('repositoryStars').doc(a.userId + ':' + ids[0]), {
+      starredAt: starredAt - 1000,
+    })
+    await tie.commit()
+    await expect(recommend(a.token)).resolves.toEqual({
+      items: [{ owner: org, name: 'sibling' }, ...picks.slice(1, 5)],
+    })
+    await setSource(a.token, 'sibling')
+    await manage(a.token, {
+      ...sibling,
+      action: 'transfer',
+      targetKind: 'organization',
+      targetOwnerId: other,
+    })
+    await expect(overview(a.token)).resolves.not.toHaveProperty('discussionSource')
+    await manage(a.token, { ...sibling, action: 'create', description: '' })
+    await expect(overview(a.token)).resolves.not.toHaveProperty('discussionSource')
   } finally {
+    await db
+      .collection('organizationFollows')
+      .doc(b.userId + '_' + org)
+      .delete()
+    for (const doc of (await db.collection('discussions').where('author', '==', a.userId).get())
+      .docs)
+      await doc.ref.delete()
     await db
       .collection('socialFollows')
       .doc(b.userId + '_' + a.userId)
@@ -165,7 +348,7 @@ test('repository ownership, direct and inherited access, revocation', async () =
         .docs)
         await doc.ref.delete()
     }
-    for (const owner of ['organization:' + org, 'personal:' + a.userId]) {
+    for (const owner of ['organization:' + org, 'organization:' + other, 'personal:' + a.userId]) {
       for (const col of ['repositories', 'repositoryGrants']) {
         const docs = await db.collection(col).where('owner', '==', owner).get()
         await Promise.all(docs.docs.map((d) => d.ref.delete()))

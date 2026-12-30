@@ -11,6 +11,7 @@ import { useRef, useState } from 'react'
 import { formatRelativeAge } from '@/interfaces/shadcn/format'
 
 export type DiscussionListView = {
+  archived: boolean
   repositoryId: string
   canModerate: boolean
   items: Array<{
@@ -46,11 +47,13 @@ function formValue(form: HTMLFormElement, name: string) {
 }
 
 export function DiscussionsList({
+  compose = false,
   owner,
   repo,
   data,
   onCreate,
 }: {
+  compose?: boolean
   owner: string
   repo: string
   data: DiscussionListView
@@ -60,7 +63,7 @@ export function DiscussionsList({
     body: string
   }) => Promise<{ number: number }>
 }) {
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(compose && !data.archived)
   const [searching, setSearching] = useState(false)
   const [filter, setFilter] = useState<'all' | 'general' | 'qna' | 'ideas' | 'announcements'>('all')
   const [authorFilter, setAuthorFilter] = useState('')
@@ -118,6 +121,7 @@ export function DiscussionsList({
           <Button
             type="button"
             size="icon"
+            disabled={data.archived || busy}
             variant={creating ? 'secondary' : 'ghost'}
             aria-label={creating ? '取消發起' : '發起討論'}
             className="size-10"
@@ -181,7 +185,7 @@ export function DiscussionsList({
         </Button>
       </div>
 
-      {creating && (
+      {creating && !data.archived && (
         <form
           className="grid gap-2 rounded-xl border border-border bg-card p-4"
           onSubmit={async (e) => {
@@ -205,6 +209,11 @@ export function DiscussionsList({
             }
           }}
         >
+          {compose && (
+            <p className="text-sm wrap-anywhere">
+              將發佈至 {owner}/{repo} 的討論區，所有能讀取此儲存庫的人都能看到。請勿填寫機密資料。
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <NativeSelect name="category" defaultValue="general">
               <NativeSelectOption value="general">一般</NativeSelectOption>

@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "repositoryStars",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "repositoryId", "order": "ASCENDING" },
+        { "fieldPath": "starredAt", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "notifications",
       "queryScope": "COLLECTION",
       "fields": [

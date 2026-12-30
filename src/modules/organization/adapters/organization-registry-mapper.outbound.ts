@@ -8,7 +8,8 @@ import type { Assignment } from '../domain/organization-team.aggregates'
 type Row = Record<string, unknown>
 export function organization(id: string, r: Row) {
   invariant(
-    r.org === id &&
+    (r.discussionRepositoryId === undefined || typeof r.discussionRepositoryId === 'string') &&
+      r.org === id &&
       login(id) === id &&
       typeof r.name === 'string' &&
       typeof r.owners === 'number' &&
@@ -19,6 +20,9 @@ export function organization(id: string, r: Row) {
   return {
     ...create(login(id), r.name),
     owners: r.owners,
+    ...(r.discussionRepositoryId === undefined
+      ? {}
+      : { discussionRepositoryId: uuidV4(r.discussionRepositoryId) }),
     basePermission: isBaseRepositoryPermission(r.basePermission) ? r.basePermission : 'none',
   }
 }

@@ -1,3 +1,4 @@
+import { useDesktop } from './-appearance'
 import { useState } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
 import { CollaborationRepoLinks } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
@@ -20,6 +21,7 @@ import { Icon } from '@/interfaces/shadcn/icon'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 
 type ProfileHomeSummary = {
+  feedback?: { owner: string; repo: string }
   profile?: PublicProfile
   organizations?: Array<{ org: string; role: string }>
   personalRepos?: Array<{ owner: string; name: string; permission: string }>
@@ -90,6 +92,7 @@ function ProfileBody({ account }: { account: LoginAccount }) {
     enabled: open,
     staleTime: 0,
   })
+  const desktop = useDesktop()
   const headerMeta =
     social.data || (achievements.data && achievements.data.badges.length > 0) ? (
       <div className="grid gap-3 px-1">
@@ -119,6 +122,22 @@ function ProfileBody({ account }: { account: LoginAccount }) {
       headerMeta={
         <>
           {headerMeta}
+          {home.data?.feedback && !home.error && (
+            <Button
+              nativeButton={false}
+              role="link"
+              variant="outline"
+              render={
+                <Link
+                  to="/$owner/$repo/discussions"
+                  params={home.data.feedback}
+                  search={desktop ? { compose: true } : {}}
+                />
+              }
+            >
+              意見回饋
+            </Button>
+          )}
           <Button variant="outline" aria-expanded={open} onClick={() => setOpen(!open)}>
             我的 Stars
           </Button>

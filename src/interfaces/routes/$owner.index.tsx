@@ -1,3 +1,4 @@
+import { useDesktop } from './-appearance'
 import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
 import { Button } from '@/interfaces/shadcn/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/interfaces/shadcn/card'
@@ -61,6 +62,8 @@ type OwnerView =
       name: string
       role: string
       canAdmin: boolean
+      following: boolean
+      discussionSource?: string
       basePermission?: 'none' | 'read' | 'write'
       memberCount?: number
       repos: Array<OwnerRepoItem>
@@ -134,6 +137,7 @@ export const Route = createFileRoute('/$owner/')({
 })
 
 function OwnerPage() {
+  const desktop = useDesktop()
   const { owner } = Route.useParams()
   const { section = null, achievement } = Route.useSearch()
   const queryClient = useQueryClient()
@@ -211,10 +215,16 @@ function OwnerPage() {
     }
   }
 
-  async function toggleFollow(target: string, nextFollow: boolean) {
+  async function toggleFollow(target: string, nextFollow: boolean, organization = false) {
     setFollowBusy(target)
     setNote('')
     try {
+      if (organization) {
+        await callWorkspace({ op: 'followOrganization', org: target, active: nextFollow })
+        await queryClient.invalidateQueries({ queryKey: ['workspace', 'owner', owner] })
+        invalidateWorkspace('activityFeed')
+        return
+      }
       await callWorkspace({
         op: 'social',
         action: nextFollow ? 'follow' : 'unfollow',
@@ -344,6 +354,13 @@ function OwnerPage() {
                     )}
                   </div>
                 </div>
+                {data.kind === 'organization' && (
+                  <SocialFollowButton
+                    isFollowing={data.following}
+                    busy={followBusy === orgSlug}
+                    onToggle={() => void toggleFollow(orgSlug, !data.following, true)}
+                  />
+                )}
                 {data.kind === 'user' && !data.isSelf && socialSummary.data && (
                   <SocialFollowButton
                     isFollowing={socialSummary.data.isFollowing}
@@ -381,6 +398,15 @@ function OwnerPage() {
 
           {section === null && (
             <div className="grid min-w-0 gap-5">
+              {data.kind === 'organization' && data.discussionSource && (
+                <Link
+                  className="flex min-h-11 items-center font-medium text-primary"
+                  to="/$owner/$repo/discussions"
+                  params={{ owner: data.org, repo: data.discussionSource }}
+                >
+                  組織討論區
+                </Link>
+              )}
               {data.repos.length > 0 && (
                 <section aria-label="精選儲存庫" className="grid gap-2">
                   <h2 className="text-sm font-semibold text-foreground">精選儲存庫</h2>
@@ -510,36 +536,62 @@ function OwnerPage() {
 
           {section === 'settings' &&
             (data.kind === 'organization' && data.canAdmin ? (
-              <section
-                aria-label="儲存庫預設權限"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-4 py-3"
-              >
-                <div className="grid gap-0.5">
-                  <h2 className="text-sm font-medium">成員預設儲存庫權限</h2>
-                  <p className="text-xs text-muted-foreground">
-                    套用於組織內所有有效成員；若隸屬企業，實際上限受企業政策約束。
-                  </p>
-                </div>
-                <NativeSelect
-                  aria-label="成員預設儲存庫權限"
-                  value={data.basePermission ?? 'none'}
-                  disabled={busy}
-                  onChange={(event) => {
-                    const next = event.target.value
-                    if (next === 'none' || next === 'read' || next === 'write') {
-                      void runGovernance({
-                        op: 'basePermission',
-                        org: data.org,
-                        target: next,
-                      })
-                    }
-                  }}
+              <>
+                {desktop && (
+                  <label className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm font-medium">
+                    組織討論來源
+                    <NativeSelect
+                      aria-label="組織討論來源"
+                      value={data.discussionSource ?? ''}
+                      disabled={busy}
+                      onChange={(e) =>
+                        void runGovernance({
+                          op: 'discussionSource',
+                          org: data.org,
+                          target: e.target.value,
+                        })
+                      }
+                    >
+                      <NativeSelectOption value="">未設定</NativeSelectOption>
+                      {data.repos.map((repo) => (
+                        <NativeSelectOption key={repo.name} value={repo.name}>
+                          {repo.name}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                  </label>
+                )}
+                <section
+                  aria-label="儲存庫預設權限"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-4 py-3"
                 >
-                  <NativeSelectOption value="none">無預設權限</NativeSelectOption>
-                  <NativeSelectOption value="read">讀取</NativeSelectOption>
-                  <NativeSelectOption value="write">寫入</NativeSelectOption>
-                </NativeSelect>
-              </section>
+                  <div className="grid gap-0.5">
+                    <h2 className="text-sm font-medium">成員預設儲存庫權限</h2>
+                    <p className="text-xs text-muted-foreground">
+                      套用於組織內所有有效成員；若隸屬企業，實際上限受企業政策約束。
+                    </p>
+                  </div>
+                  <NativeSelect
+                    aria-label="成員預設儲存庫權限"
+                    value={data.basePermission ?? 'none'}
+                    disabled={busy}
+                    onChange={(event) => {
+                      const next = event.target.value
+                      if (next === 'none' || next === 'read' || next === 'write') {
+                        void runGovernance({
+                          op: 'basePermission',
+                          org: data.org,
+                          target: next,
+                        })
+                      }
+                    }}
+                  >
+                    <NativeSelectOption value="none">無預設權限</NativeSelectOption>
+                    <NativeSelectOption value="read">讀取</NativeSelectOption>
+                    <NativeSelectOption value="write">寫入</NativeSelectOption>
+                  </NativeSelect>
+                </section>
+              </>
             ) : (
               <p role="alert">僅組織管理員可存取組織設定。</p>
             ))}

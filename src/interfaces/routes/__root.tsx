@@ -46,12 +46,13 @@ function SessionShell() {
     <AppShell authenticated={Boolean(session.data?.userId)}>
       {session.data?.userId ? (
         <Shortcuts
-          request={(action, target) =>
+          request={(action, target, adjacent) =>
             callWorkspace<{ pins: Array<string> }>({
               op: 'pins',
               expectedUser: session.data?.userId,
               action,
               target,
+              adjacent,
             })
           }
           key={session.data.userId}

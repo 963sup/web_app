@@ -5,10 +5,14 @@ import { callWorkspace } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/$owner/$repo/discussions/')({
+  validateSearch: (s: Record<string, unknown>): { compose?: boolean } =>
+    s.compose === true ? { compose: true } : {},
   component: DiscussionsListPage,
 })
 
 function DiscussionsListPage() {
+  const { compose } = Route.useSearch()
+  const navigate = Route.useNavigate()
   const { owner, repo } = Route.useParams()
   const { data, loading, error, reload } = useWorkspace<DiscussionListView>(
     'discussions:' + owner + ':' + repo,
@@ -25,6 +29,8 @@ function DiscussionsListPage() {
 
   return (
     <DiscussionsList
+      key={data.repositoryId + String(compose)}
+      compose={compose}
       owner={owner}
       repo={repo}
       data={data}
@@ -37,6 +43,12 @@ function DiscussionsListPage() {
           ...payload,
         })
         reload()
+        if (compose)
+          void navigate({
+            to: '/$owner/$repo/discussions/$number',
+            params: { owner, repo, number: String(res.number) },
+            replace: true,
+          })
         return res
       }}
     />
