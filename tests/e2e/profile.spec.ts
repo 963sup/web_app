@@ -15,6 +15,7 @@ test('profile separates account management from workspace', async ({ page }) => 
   let handle = 'ac'
   await page.route('**/api/identity', async (route) => {
     const { action, operation } = route.request().postDataJSON()
+    if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
     if (operation?.op === 'updatePublicProfile') {
       profile = operation.profile
       expect(profile).not.toHaveProperty('handle')

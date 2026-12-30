@@ -37,8 +37,9 @@ export function unbind(account: Account, actor: Id, identity: Identity): Account
   return { ...account, bindings }
 }
 
-export function validatedPins(value: unknown): Array<string> {
-  if (!Array.isArray(value) || value.length > 20) throw Error('Invalid shortcuts')
+const pinLimit = 20
+function validatedPins(value: unknown): Array<string> {
+  if (!Array.isArray(value) || value.length > pinLimit) throw Error('Invalid shortcuts')
   return [
     ...new Set(
       value.map((v: unknown) => {
@@ -134,4 +135,25 @@ export function publicProfile(input: unknown) {
     location: field('location', 80),
     website,
   }
+}
+
+export function changePins(account: Account, actor: string, action: unknown, target: unknown) {
+  if (!access(account, actor)) throw Error('Denied')
+  const [href] = validatedPins([target])
+  const pins = [...(account.pins ?? [])]
+  const index = pins.indexOf(href)
+  if (action === 'add') {
+    if (index >= 0) return account
+    if (pins.length >= pinLimit) throw Error('Too many shortcuts')
+    pins.unshift(href)
+  } else if (action === 'remove') {
+    if (index < 0) return account
+    pins.splice(index, 1)
+  } else if (action === 'up' || action === 'down') {
+    const next = index + (action === 'up' ? -1 : 1)
+    if (index < 0 || next < 0 || next >= pins.length) throw Error('Invalid position')
+    pins.splice(index, 1)
+    pins.splice(next, 0, href)
+  } else throw Error('Invalid operation')
+  return { ...account, pins }
 }

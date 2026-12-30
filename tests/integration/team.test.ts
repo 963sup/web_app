@@ -26,14 +26,27 @@ test('team hierarchy, scoped authority and departure', async () => {
   try {
     const team = (token: string, op: string, slug: string, parent = '', target = b.userId) =>
       manage(token, { op: 'team', action: op, org, team: slug, parent, target })
-    const pins = (token: string, local: Array<string>, removed: Array<string> = []) =>
-      workspace(token, { op: 'syncPins', pins: local, removed })
-    await expect(pins(a.token, ['/explore?q=demo'])).resolves.toEqual({ pins: ['/explore?q=demo'] })
-    await expect(pins(b.token, [])).resolves.toEqual({ pins: [] })
-    await expect(pins(a.token, [])).resolves.toEqual({ pins: ['/explore?q=demo'] })
-    await expect(pins(a.token, ['//external'])).rejects.toThrow()
-    await expect(pins(a.token, ['/explore?token=private'])).rejects.toThrow()
-    await expect(pins(a.token, [], ['/explore?q=demo'])).resolves.toEqual({ pins: [] })
+
+    const pins = (action: string, target?: string) =>
+      workspace(a.token, { op: 'pins', expectedUser: a.userId, action, target })
+    const first = '/explore?q=demo',
+      second = '/notifications?filter=saved'
+    await Promise.all([pins('add', first), pins('add', second)])
+    const list = (await pins('list')) as { pins: Array<string> }
+    expect([...list.pins].sort()).toEqual([first, second])
+    await expect(pins('add', first)).resolves.toEqual(list)
+    await expect(pins('up', list.pins[1])).resolves.toEqual({ pins: [...list.pins].reverse() })
+    await expect(pins('down', list.pins[1])).resolves.toEqual(list)
+    await expect(
+      workspace(b.token, { op: 'pins', expectedUser: b.userId, action: 'list' }),
+    ).resolves.toEqual({ pins: [] })
+    await expect(
+      workspace(b.token, { op: 'pins', expectedUser: a.userId, action: 'remove', target: first }),
+    ).rejects.toThrow()
+    for (const href of ['//external', '/explore?token=private', '/api/identity', '/ai'])
+      await expect(pins('add', href)).rejects.toThrow()
+    await expect(pins('remove', first)).resolves.toEqual({ pins: [second] })
+    await expect(pins('remove', second)).resolves.toEqual({ pins: [] })
     await run(a.token, 'create')
     await manage(a.token, { op: 'create', org: other, name: 'Other' })
     await manage(a.token, { op: 'team', org: other, action: 'create', team: 'foreign' })

@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 test('outside collaborator opens a direct share with read-only controls', async ({ page }) => {
   await page.route('**/api/identity', async (route) => {
     const { action, operation } = route.request().postDataJSON()
+    if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
     if (action === 'current')
       return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
     if (operation?.op === 'home')
@@ -50,6 +51,7 @@ test('outside collaborator opens a direct share with read-only controls', async 
 test('enterprise member reads across organizations without admin controls', async ({ page }) => {
   await page.route('**/api/identity', async (route) => {
     const { action, operation } = route.request().postDataJSON()
+    if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
     if (action === 'current')
       return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
     if (operation?.op === 'home')

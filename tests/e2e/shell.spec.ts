@@ -6,6 +6,7 @@ test('responsive shell exposes only the appropriate navigation and preserves act
   await page.setViewportSize({ width: 390, height: 844 })
   await page.route('**/api/identity', async (route) => {
     const { action, operation } = route.request().postDataJSON()
+    if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
     if (operation?.op === 'notification')
       return route.fulfill({
         json: operation.action === 'list' ? { items: [], unreadCount: 0 } : null,
@@ -34,8 +35,14 @@ test('mobile search keeps authorised resources, filters and context across navig
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 })
+  let pins: Array<string> = []
   await page.route('**/api/identity', (route) => {
     const { action, operation } = route.request().postDataJSON()
+    if (operation?.op === 'pins') {
+      if (operation.action === 'add') pins = [operation.target]
+      if (operation.action === 'remove') pins = []
+      return route.fulfill({ json: { pins } })
+    }
     if (action === 'current')
       return route.fulfill({ json: { userId: 'demo', handle: 'dev', providers: ['line'] } })
     if (operation?.op === 'home')
@@ -118,6 +125,7 @@ test('inbox saves a thread, filters it and prevents actions on completed work', 
   let done = false
   await page.route('**/api/identity', (route) => {
     const { action, operation: o } = route.request().postDataJSON()
+    if (o?.op === 'pins') return route.fulfill({ json: { pins: [] } })
     if (action === 'current')
       return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
     if (o?.op === 'home') return route.fulfill({ json: {} })
@@ -180,6 +188,7 @@ test('swipe, undo, batch rollback and pull refresh use the same inbox', async ({
   let refreshed = false
   await page.route('**/api/identity', (route) => {
     const { action, operation: o } = route.request().postDataJSON()
+    if (o?.op === 'pins') return route.fulfill({ json: { pins: [] } })
     if (action === 'current')
       return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
     if (o?.op !== 'notification' || o.action === 'getPreferences')
@@ -279,7 +288,10 @@ test('mobile quick creation opens the matching form and cancel clears the URL', 
   await page.setViewportSize({ width: 320, height: 700 })
   await page.route('**/api/identity', (route) =>
     route.fulfill({
-      json: { userId: 'demo', providers: ['line'], organizations: [], enterprises: [] },
+      json:
+        route.request().postDataJSON().operation?.op === 'pins'
+          ? { pins: [] }
+          : { userId: 'demo', providers: ['line'], organizations: [], enterprises: [] },
     }),
   )
   for (const label of ['組織', '企業']) {
@@ -293,4 +305,83 @@ test('mobile quick creation opens the matching form and cancel clears the URL', 
     await expect(form).toHaveCount(0)
     await expect(page).not.toHaveURL(/create=true/)
   }
+})
+
+test('account favorites reorder, roll back and refresh without local persistence', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  let pins = ['/explore?q=first', '/explore?q=second']
+  let fail = true
+  let release = () => {}
+  const hold = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/identity', async (route) => {
+    const { action, operation: o } = route.request().postDataJSON()
+    if (action === 'current')
+      return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
+    if (o?.op !== 'pins')
+      return route.fulfill({
+        json: {
+          organizations: [],
+          personalRepos: [],
+          sharedRepos: [],
+          enterprises: [],
+          personalProjects: [],
+        },
+      })
+    expect(o.expectedUser).toBe('demo')
+    if (o.action === 'up') {
+      expect(o.target).toBe('/explore?q=second')
+      pins.reverse()
+    }
+    if (o.action === 'remove') {
+      if (fail) {
+        await hold
+        fail = false
+        return route.fulfill({ status: 409, json: {} })
+      }
+      pins = pins.filter((v) => v !== o.target)
+    }
+    return route.fulfill({ json: { pins } })
+  })
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('workspace:pins:demo', JSON.stringify(['/explore?q=private']))
+      sessionStorage.setItem('seeded', '1')
+    }
+  })
+  await page.goto('/')
+  await expect(page.getByText('跨裝置同步收藏')).toHaveCount(0)
+  await page.getByRole('button', { name: '編輯收藏' }).click()
+  await expect(page.getByRole('link', { name: /探索 · private/ })).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem('workspace:pins:demo'))).toBe(
+    JSON.stringify(['/explore?q=private']),
+  )
+  await page.evaluate(() => localStorage.removeItem('workspace:pins:demo'))
+  await page.getByRole('button', { name: /上移 .*second/ }).click()
+  const links = page.getByRole('link', { name: /探索 · / })
+  await expect(links.first()).toContainText('second')
+  const remove = page.getByRole('button', { name: /移除收藏 .*second/ })
+  await remove.click()
+  await expect(links).toHaveCount(1)
+  release()
+  await expect(page.getByRole('alert')).toContainText('已還原')
+  await expect(links.first()).toContainText('second')
+  await remove.click()
+  await expect(links).toHaveCount(1)
+  await expect.poll(() => pins.length).toBe(1)
+  await page.reload()
+  await expect(links.first()).toContainText('first')
+  expect(
+    await page.evaluate(() =>
+      Object.keys(localStorage).filter((k) => k.startsWith('workspace:pins:')),
+    ),
+  ).toEqual([])
+  pins = ['/explore?q=other']
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true })),
+  )
+  await expect(links.first()).toContainText('other')
 })

@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 test('issue creation is progressive and reuses existing labels', async ({ page }) => {
   await page.route('**/api/identity', async (route) => {
     const { action, operation } = route.request().postDataJSON()
+    if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
     if (action === 'current')
       return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
     if (operation.op === 'issue' && operation.action === 'list')

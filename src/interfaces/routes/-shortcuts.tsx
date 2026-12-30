@@ -1,3 +1,4 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useRouter } from '@tanstack/react-router'
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -5,13 +6,14 @@ import { Button } from '../shadcn/button'
 import { Icon } from '../shadcn/icon'
 
 type Place = { href: string; label: string }
+type Change = { action: 'add' | 'remove' | 'up' | 'down'; target: string }
 type Library = {
   current: Place | null
   pins: Array<Place>
   recent: Array<Place>
-  toggle: (place: Place) => void
-  synchronize: () => Promise<void>
-  state: string
+  change: (entry: Place, action: Change['action']) => void
+  active: boolean
+  disabled: boolean
   clear: () => void
 }
 const Context = createContext<Library | null>(null)
@@ -62,94 +64,96 @@ function place(path: string, search: string): Place | null {
     label: [description, ...params.values()].join(' · '),
   }
 }
-function read(key: string): Array<Place> {
-  try {
-    const raw: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
-    if (!Array.isArray(raw)) return []
-    return raw.slice(0, 20).flatMap((v: unknown) => {
-      if (typeof v !== 'string' || !v.startsWith('/') || v.startsWith('//')) return []
-      const url = new URL(v, location.origin)
-      if (url.origin !== location.origin) return []
-      const entry = place(url.pathname, url.search)
-      return entry ? [entry] : []
-    })
-  } catch {
-    return []
-  }
+
+function decodePins(result: { pins: Array<string> }): Array<Place> {
+  if (!Array.isArray(result.pins)) throw Error('Invalid favorites')
+  return result.pins.map((href) => {
+    const url = new URL(href, location.origin)
+    const entry = place(url.pathname, url.search)
+    if (!entry || url.origin !== location.origin) throw Error('Invalid favorite')
+    return { ...entry, href }
+  })
 }
 export function Shortcuts({
   user,
   children,
-  sync,
+  request,
 }: {
   user: string
   children: ReactNode
-  sync: (pins: Array<string>, removed: Array<string>) => Promise<{ pins: Array<string> }>
+  request: (action: Change['action'] | 'list', target?: string) => Promise<{ pins: Array<string> }>
 }) {
-  const key = 'workspace:pins:' + user
   const { pathname, searchStr } = useLocation()
   const current = place(pathname, searchStr)
-  const [pins, setPins] = useState(() => read(key))
   const [recent, setRecent] = useState<Array<Place>>([])
-  const [state, setState] = useState('')
-  async function synchronize() {
-    setState('同步中…')
-    try {
-      const local = pins.map((p) => p.href)
-      const previous = read(key + ':last').map((x) => x.href)
-      const removed = previous.filter((x) => !local.includes(x))
-      const result = await sync(
-        local.filter((x) => !previous.includes(x)),
-        removed,
-      )
-      const merged = result.pins.map((v) => {
-        const url = new URL(v, location.origin)
-        const entry = place(url.pathname, url.search)
-        if (url.origin !== location.origin || !entry) throw Error('Invalid shortcut')
-        return entry
-      })
-      const raw = JSON.stringify(merged.map((x) => x.href))
-      localStorage.setItem(key, raw)
-      localStorage.setItem(key + ':last', raw)
-      setPins(merged)
-      setState('收藏已同步')
-    } catch {
-      setState('同步失敗，請檢查連線及收藏總數（最多 20 筆）。')
-    }
+  const client = useQueryClient()
+  const queryKey = ['favorites', user]
+  const mutation = useMutation({
+    networkMode: 'always',
+    mutationFn: async ({ action, target }: Change) => decodePins(await request(action, target)),
+    onMutate: async () => {
+      await client.cancelQueries({ queryKey })
+    },
+    onSuccess: (data) => {
+      client.setQueryData(queryKey, data)
+    },
+    onError: () => {
+      void client.invalidateQueries({ queryKey })
+    },
+  })
+  const query = useQuery({
+    queryKey,
+    queryFn: async () => decodePins(await request('list')),
+    enabled: !mutation.isPending && (pathname === '/' || current !== null),
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnReconnect: 'always',
+    refetchOnWindowFocus: 'always',
+  })
+  const saved = query.data ?? []
+  const pending = mutation.isPending ? mutation.variables : null
+  const pins =
+    pending?.action === 'remove' ? saved.filter((item) => item.href !== pending.target) : saved
+  const active =
+    (pending?.action === 'add' && pending.target === current?.href) ||
+    pins.some((item) => item.href === current?.href)
+  const disabled = !query.data || mutation.isPending || query.isError
+  function change(entry: Place, action: Change['action']) {
+    if (!disabled) mutation.mutate({ action, target: entry.href })
   }
-  const [warning, warn] = useState(false)
   useEffect(() => {
     const next = place(pathname, searchStr)
     if (next) setRecent((prev) => [next, ...prev.filter((x) => x.href !== next.href)].slice(0, 8))
   }, [pathname, searchStr])
-  function toggle(entry: Place) {
-    if (state === '同步中…') return
-    setState('')
-    const next = pins.some((x) => x.href === entry.href)
-      ? pins.filter((x) => x.href !== entry.href)
-      : [entry, ...pins].slice(0, 20)
-    setPins(next)
-    try {
-      localStorage.setItem(key, JSON.stringify(next.map((x) => x.href)))
-      warn(false)
-    } catch {
-      warn(true)
-    }
-  }
   return (
     <Context.Provider
-      value={{ pins, recent, current, toggle, synchronize, state, clear: () => setRecent([]) }}
+      value={{ pins, recent, current, active, change, disabled, clear: () => setRecent([]) }}
     >
-      {warning && <p role="status">無法寫入此裝置，收藏僅保留至本次使用結束。</p>}
       {children}
+      {(mutation.isError || query.isError) && (
+        <div
+          role="alert"
+          className="fixed inset-x-3 bottom-20 z-50 mx-auto flex max-w-md items-center justify-between rounded-xl border bg-popover p-3 text-sm shadow-lg"
+        >
+          {query.isError ? '無法讀取收藏。' : '收藏變更失敗，已還原。請確認連線與收藏數量。'}
+          <Button
+            variant="ghost"
+            onClick={() => {
+              mutation.reset()
+              if (query.isError) void query.refetch()
+            }}
+          >
+            {query.isError ? '重試' : '關閉'}
+          </Button>
+        </div>
+      )}
     </Context.Provider>
   )
 }
 export function Pin() {
   const library = useContext(Context)
   if (!library?.current) return null
-  const { current, pins, toggle } = library
-  const active = pins.some((x) => x.href === current.href)
+  const { current, active, change } = library
   const label = active ? '取消收藏' : current.href.includes('?') ? '儲存搜尋條件' : '收藏此頁'
   return (
     <Button
@@ -158,8 +162,9 @@ export function Pin() {
       className="size-11 shrink-0"
       aria-label={label}
       title={label}
+      disabled={library.disabled}
       aria-pressed={active}
-      onClick={() => toggle(current)}
+      onClick={() => change(current, active ? 'remove' : 'add')}
     >
       <span aria-hidden="true" className="text-xl text-amber-500">
         {active ? '★' : '☆'}
@@ -170,31 +175,22 @@ export function Pin() {
 export function QuickAccess() {
   const router = useRouter()
   const library = useContext(Context)
+  const [editing, edit] = useState(false)
   if (!library) return null
-  const { pins, recent, toggle, clear } = library
+  const { pins, recent, change, clear } = library
   return (
     <>
-      <details className="min-w-0 text-sm">
-        <summary className="cursor-pointer py-3 font-medium">跨裝置同步收藏</summary>
-        <p className="text-muted-foreground">
-          手動合併此帳號的收藏與搜尋條件，並同步上次合併後移除的項目。最近瀏覽不會上傳。
-        </p>
-        <Button
-          className="my-2"
-          variant="outline"
-          disabled={library.state === '同步中…'}
-          onClick={() => void library.synchronize()}
-        >
-          立即同步
-        </Button>
-        <p role="status">{library.state}</p>
-      </details>
       {[pins, recent].map(
         (entries, i) =>
           entries.length > 0 && (
             <section key={i} className="min-w-0">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold">{i ? '最近瀏覽' : '我的收藏'}</h2>
+                {i === 0 && (
+                  <Button variant="ghost" className="min-h-11" onClick={() => edit(!editing)}>
+                    {editing ? '完成' : '編輯收藏'}
+                  </Button>
+                )}
                 {i === 1 && (
                   <Button variant="ghost" size="sm" onClick={clear}>
                     清除紀錄
@@ -202,7 +198,7 @@ export function QuickAccess() {
                 )}
               </div>
               <div className="mt-2 divide-y rounded-xl border bg-card">
-                {entries.map((entry) => (
+                {entries.map((entry, index) => (
                   <div key={entry.href} className="flex items-center px-3">
                     <a
                       href={entry.href}
@@ -223,14 +219,38 @@ export function QuickAccess() {
                       <Icon name={i ? 'clock' : 'book'} className="size-4 shrink-0" />
                       <span className="truncate">{entry.label}</span>
                     </a>
-                    {i === 0 && (
-                      <Button
-                        variant="ghost"
-                        aria-label={'移除收藏 ' + entry.label}
-                        onClick={() => toggle(entry)}
-                      >
-                        移除
-                      </Button>
+                    {i === 0 && editing && (
+                      <>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="size-11"
+                          aria-label={'上移 ' + entry.label}
+                          disabled={library.disabled || index === 0}
+                          onClick={() => change(entry, 'up')}
+                        >
+                          ↑
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="size-11"
+                          aria-label={'下移 ' + entry.label}
+                          disabled={library.disabled || index === entries.length - 1}
+                          onClick={() => change(entry, 'down')}
+                        >
+                          ↓
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          disabled={library.disabled}
+                          className="min-h-11"
+                          aria-label={'移除收藏 ' + entry.label}
+                          onClick={() => change(entry, 'remove')}
+                        >
+                          移除
+                        </Button>
+                      </>
                     )}
                   </div>
                 ))}

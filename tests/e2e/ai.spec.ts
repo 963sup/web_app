@@ -4,7 +4,12 @@ test.use({ locale: 'zh-TW' })
 
 test('AI assistant sends a question and shows an offline response', async ({ page }) => {
   await page.route('**/api/identity', (route) =>
-    route.fulfill({ json: { userId: 'demo', providers: [] } }),
+    route.fulfill({
+      json:
+        route.request().postDataJSON().operation?.op === 'pins'
+          ? { pins: [] }
+          : { userId: 'demo', providers: [] },
+    }),
   )
   await page.route('**/api/ai', (route) => {
     const last = route.request().postDataJSON().messages.at(-1)
@@ -41,7 +46,14 @@ test('six workspace drafts require review and never call the model automatically
   })
   await page.route('**/api/identity', (route) => {
     const { action, operation: o } = route.request().postDataJSON()
-    if (action === 'current') return route.fulfill({ json: { userId: 'demo', providers: [] } })
+    if (o?.op === 'pins') return route.fulfill({ json: { pins: [] } })
+    if (action === 'current')
+      return route.fulfill({
+        json:
+          route.request().postDataJSON().operation?.op === 'pins'
+            ? { pins: [] }
+            : { userId: 'demo', providers: [] },
+      })
     if (o.op === 'notification')
       return route.fulfill({
         json: { unreadCount: 1, items: [{ title: 'Review release', reason: 'mention' }] },

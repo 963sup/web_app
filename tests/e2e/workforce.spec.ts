@@ -6,6 +6,7 @@ test('organization workforce uses existing transport and hides owner actions fro
   let owner = true
   await page.route('**/api/identity', async (route) => {
     const { action, operation } = route.request().postDataJSON()
+    if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
     if (action === 'current')
       return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
     if (action === 'workspace')
@@ -73,6 +74,7 @@ test('organization workforce uses existing transport and hides owner actions fro
 test('settlement uses selected attendance and never asks for an internal ID', async ({ page }) => {
   await page.route('**/api/identity', async (route) => {
     const { action, operation } = route.request().postDataJSON()
+    if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
     if (action === 'current')
       return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
     if (action === 'workspace')

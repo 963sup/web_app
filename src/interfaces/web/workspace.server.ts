@@ -19,9 +19,9 @@ import {
   scopeQuery,
 } from '../../modules/enterprise/application/enterprise-scope.queries'
 import {
+  accountPins,
   isEligibleAccount,
   loadCurrentAccountView,
-  syncPins,
   updatePublicProfile,
 } from '../../modules/identity/application/identity-account.services'
 import {
@@ -294,8 +294,7 @@ type WorkspaceInput = {
   repositoryId?: string
   unreadOnly?: boolean
   profile?: unknown
-  pins?: unknown
-  removed?: unknown
+  expectedUser?: string
   ids?: Array<string>
   view?: string
   term?: string
@@ -377,7 +376,10 @@ export async function workspace(token: string, payload: unknown) {
       const op = input.op
 
       if (op === 'updatePublicProfile') return updatePublicProfile(accounts, actor, input.profile)
-      if (op === 'syncPins') return syncPins(accounts, actor, input.pins, input.removed)
+      if (op === 'pins') {
+        if (input.expectedUser !== actor) throw Error('Denied')
+        return accountPins(accounts, actor, input.action, input.target)
+      }
       if (op === 'claimHandle') {
         return claimUserHandle(accounts, lookupOrg, actor, input.handle)
       }

@@ -21,6 +21,7 @@ test('signed-in member opens an invitation and accepts only the displayed revisi
   let accepted = false
   await page.route('**/api/identity', async (route) => {
     const { action, operation } = route.request().postDataJSON()
+    if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
     if (action === 'current')
       return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
     if (operation.op === 'accept')
@@ -49,6 +50,7 @@ test('signed-in member opens an invitation and accepts only the displayed revisi
 test('child maintainer sees direct controls only on the child', async ({ page }) => {
   await page.route('**/api/identity', async (route) => {
     const { action, operation } = route.request().postDataJSON()
+    if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
     if (action === 'current')
       return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
     if (operation?.op === 'owner' && operation.owner === 'studio')

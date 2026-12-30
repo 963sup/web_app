@@ -4,6 +4,7 @@ import { accountId } from '../../src/modules/identity/domain/identity-account-id
 import {
   access,
   bind,
+  changePins,
   register,
   unbind,
 } from '../../src/modules/identity/domain/identity-account.aggregates'
@@ -53,4 +54,17 @@ test('login auto-creates an account on first use, reuses existing owner, and rej
   expect(await exchangeAccount(repo(), 'login', x, null, 101)).toBe(created)
   rows.set(created, { ...rows.get(created)!, status: 'suspended' })
   await expect(exchangeAccount(repo(), 'login', x, null, 102)).rejects.toThrow()
+})
+
+test('only the active owner can edit favorites and overflow never evicts an existing pin', () => {
+  const pins = Array.from({ length: 20 }, (_, i) => '/explore?q=' + i)
+  const account = { ...register(a, x, 100), pins: [...pins] }
+  expect(() => changePins(account, b, 'remove', pins[0])).toThrow()
+  expect(() => changePins({ ...account, status: 'suspended' }, a, 'add', pins[0])).toThrow()
+  expect(() => changePins(account, a, 'add', '/notifications')).toThrow()
+  expect(() => changePins(account, a, 'up', pins[0])).toThrow()
+  expect(() => changePins(account, a, 'down', pins[19])).toThrow()
+  expect(changePins(account, a, 'add', pins[1]).pins).toEqual(pins)
+  expect(changePins(account, a, 'up', pins[1]).pins).toEqual([pins[1], pins[0], ...pins.slice(2)])
+  expect(account.pins).toEqual(pins)
 })
