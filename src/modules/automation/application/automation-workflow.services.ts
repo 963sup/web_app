@@ -28,7 +28,7 @@ export async function workflows(
   phase: 'accept' | 'start' | 'finish',
 ) {
   const key = repo.repositoryId,
-    canWrite = !repo.archived && (repo.permission === 'admin' || repo.permission === 'write')
+    canWrite = !repo.archived && repo.abilities.write
   const { action } = input
   if (action === 'names') return { flows: await store.names(key) }
   if (action === 'list') {

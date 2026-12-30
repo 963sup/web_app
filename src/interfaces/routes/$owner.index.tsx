@@ -1,3 +1,5 @@
+import { OrganizationRoles } from '../../modules/organization/presentation/organization-roles.components'
+import type { RoleSettings } from '../../modules/organization/presentation/organization-roles.components'
 import { useDesktop } from './-appearance'
 import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
 import { Button } from '@/interfaces/shadcn/button'
@@ -64,7 +66,7 @@ type OwnerView =
       canAdmin: boolean
       following: boolean
       discussionSource?: string
-      basePermission?: 'none' | 'read' | 'write'
+      basePermission?: string
       memberCount?: number
       repos: Array<OwnerRepoItem>
       teams: Array<OwnerTeamItem>
@@ -103,6 +105,9 @@ const sectionTitles: Record<OwnerSection, string> = {
 const validSections = new Set(Object.keys(sectionTitles))
 
 const permissionLabels: Record<string, string> = {
+  triage: '分類',
+  moderate: '審核',
+  maintain: '維護',
   admin: '管理',
   write: '寫入',
   read: '讀取',
@@ -561,36 +566,7 @@ function OwnerPage() {
                     </NativeSelect>
                   </label>
                 )}
-                <section
-                  aria-label="儲存庫預設權限"
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-4 py-3"
-                >
-                  <div className="grid gap-0.5">
-                    <h2 className="text-sm font-medium">成員預設儲存庫權限</h2>
-                    <p className="text-xs text-muted-foreground">
-                      套用於組織內所有有效成員；若隸屬企業，實際上限受企業政策約束。
-                    </p>
-                  </div>
-                  <NativeSelect
-                    aria-label="成員預設儲存庫權限"
-                    value={data.basePermission ?? 'none'}
-                    disabled={busy}
-                    onChange={(event) => {
-                      const next = event.target.value
-                      if (next === 'none' || next === 'read' || next === 'write') {
-                        void runGovernance({
-                          op: 'basePermission',
-                          org: data.org,
-                          target: next,
-                        })
-                      }
-                    }}
-                  >
-                    <NativeSelectOption value="none">無預設權限</NativeSelectOption>
-                    <NativeSelectOption value="read">讀取</NativeSelectOption>
-                    <NativeSelectOption value="write">寫入</NativeSelectOption>
-                  </NativeSelect>
-                </section>
+                <AccessSettings key={data.org} org={data.org} />
               </>
             ) : (
               <p role="alert">僅組織管理員可存取組織設定。</p>
@@ -637,5 +613,31 @@ function OwnerPage() {
         </div>
       )}
     </PageLayout>
+  )
+}
+
+function AccessSettings({ org }: { org: string }) {
+  const client = useQueryClient()
+  const query = useQuery({
+    queryKey: ['workspace', 'roles', org],
+    queryFn: () =>
+      postIdentity<RoleSettings>({ action: 'manage', operation: { org, op: 'roleSettings' } }),
+    staleTime: 0,
+  })
+  if (query.isError)
+    return (
+      <p role="alert">
+        無法讀取角色與權限。<Button onClick={() => void query.refetch()}>重試</Button>
+      </p>
+    )
+  if (!query.data) return <p>載入權限中…</p>
+  return (
+    <OrganizationRoles
+      data={query.data}
+      save={async (payload) => {
+        await postIdentity({ action: 'manage', operation: { ...payload, org } })
+        await client.invalidateQueries({ queryKey: ['workspace'] })
+      }}
+    />
   )
 }

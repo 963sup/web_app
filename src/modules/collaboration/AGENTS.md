@@ -20,9 +20,9 @@ Own repository visibility and explicit access grants across personal and organiz
 ## Invariants
 - Keep `ownerKind` (`personal` | `organization`) in every key to prevent namespace collision.
 - New repositories default to `private`; personal repositories remain strictly `private`.
-- Only personal owners or current organization owners administer visibility and grants.
+- Personal owners administer personal repositories. Organization owners and repository admins manage grants subject to organization and enterprise restrictions. Visibility changes require explicit delegation for non-owners.
 - Outside collaborator status is derived live from non-membership in the owning organization (never persisted).
-- Effective permission takes the highest level among direct grants, active organization teams (including parent inheritance; maintainers gain no extra repository admin rights), active enterprise teams (bound to destination affiliation revision), and `internal` visibility (read-only, bound to affiliation revision).
+- Effective permissions combine capabilities from base permissions, all-repository roles, direct grants, active organization teams (including parent inheritance; maintainers gain no extra repository admin rights), active enterprise teams (bound to destination affiliation revision), and `internal` visibility (read-only, bound to affiliation revision).
 - Authorization runs inside the write transaction via `organization/access.ports` and `enterprise/scope.ports`.
 
 ## Rejected Transitions

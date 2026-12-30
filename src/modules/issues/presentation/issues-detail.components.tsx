@@ -34,6 +34,7 @@ export type IssueDetailView = {
     createdAt: number
   }>
   canWrite: boolean
+  canTriage: boolean
   canComment: boolean
 }
 
@@ -179,17 +180,19 @@ export function IssuesDetail({
             </Button>
           ))}
           {subscriptionSlot}
-          {data.canWrite && (
+          {data.canTriage && (
             <>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setEditing((v) => !v)}
-              >
-                {editing ? '取消編輯' : '編輯'}
-              </Button>
+              {data.canWrite && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setEditing((v) => !v)}
+                >
+                  {editing ? '取消編輯' : '編輯'}
+                </Button>
+              )}
               <Button
                 type="button"
                 size="sm"
@@ -218,7 +221,7 @@ export function IssuesDetail({
             {current.assigneeEntries.map((entry) => (
               <span key={entry.id} className="inline-flex items-center gap-1 text-foreground">
                 <span>{entry.label}</span>
-                {data.canWrite && (
+                {data.canTriage && (
                   <Button
                     type="button"
                     size="sm"
@@ -236,7 +239,7 @@ export function IssuesDetail({
               <span className="text-muted-foreground">尚未指派</span>
             )}
           </div>
-          {data.canWrite && (
+          {data.canTriage && (
             <form
               className="flex gap-1.5"
               onSubmit={(e) => {
@@ -261,7 +264,7 @@ export function IssuesDetail({
         </div>
         <div className="grid gap-1.5">
           <span className="font-medium text-foreground">里程碑</span>
-          {data.canWrite ? (
+          {data.canTriage ? (
             <NativeSelect
               disabled={busy}
               value={current.milestoneNumber ?? ''}

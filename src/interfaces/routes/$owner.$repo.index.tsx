@@ -91,6 +91,7 @@ function RepoIndexPage() {
 
   return (
     <CollaborationRepositoryOverview
+      key={data.repositoryId + ':' + data.revision}
       data={data}
       section={section === 'settings' ? section : null}
       subscriptionSlot={
@@ -123,6 +124,7 @@ function RepoIndexPage() {
             ownerId: data.ownerHandle,
             name: data.name,
             ...payload,
+            confirmed: true,
           },
         })
         if (payload.action === 'transfer' && typeof payload.targetOwnerId === 'string') {

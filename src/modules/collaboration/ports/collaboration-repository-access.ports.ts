@@ -1,3 +1,4 @@
+import type { Level, capabilities } from '../domain/collaboration-repository.aggregates'
 import type { RepositoryId } from '../../../shared/kernel/repository-id'
 
 export type AccessibleRepository = {
@@ -6,7 +7,8 @@ export type AccessibleRepository = {
   ownerId: string
   owner: string
   name: string
-  permission: 'read' | 'write' | 'admin'
+  permission: Level
+  abilities: ReturnType<typeof capabilities>
   archived: boolean
 }
 
@@ -20,7 +22,8 @@ export type AnyRepositoryAccess = (
   repositoryId: RepositoryId
   owner: string
   name: string
-  permission: 'read' | 'write' | 'admin'
+  permission: Level
+  abilities: ReturnType<typeof capabilities> & { createIssue: boolean }
   archived?: boolean
 }>
 

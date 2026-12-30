@@ -26,6 +26,29 @@ export function accessQuery(repo: Registry): OrganizationAccess {
     async team(org, slug) {
       return (await repo.teams(org).find(teamSlug(slug)))?.team ?? null
     },
+    async governance(org, user) {
+      const record = await repo.load(login(org))
+      if (!record) throw Error('Missing organization')
+      const member = await this.membership(org, user)
+      const teams = member && record.allocations?.length ? await this.teams(org, user) : []
+      const sources = (record.allocations ?? [])
+        .filter((a) =>
+          a.kind === 'user'
+            ? a.target === user && a.membership === member
+            : teams.includes(a.target),
+        )
+        .map((a) => ({ kind: a.kind, target: a.target, level: a.role }))
+      return {
+        sources,
+        assignments: (record.allocations ?? []).map((a) => ({
+          kind: a.kind,
+          target: a.target,
+          level: a.role,
+        })),
+        limits: record.limits ?? [],
+        readIssues: record.readIssues === true,
+      }
+    },
     async basePermission(org) {
       return (await repo.load(login(org)))?.basePermission ?? 'none'
     },

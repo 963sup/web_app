@@ -247,6 +247,7 @@ export const serverScopes = {
     'src/interfaces/web/session.server.ts',
     'src/modules/collaboration/adapters/collaboration-catalog.outbound.ts',
     'src/modules/collaboration/adapters/collaboration-governance.inbound.ts',
+    'src/modules/collaboration/application/collaboration-repository.queries.ts',
     'src/modules/collaboration/application/collaboration-repository.commands.ts',
     'src/modules/enterprise/adapters/enterprise-enterprise.outbound.ts',
     'src/modules/enterprise/adapters/enterprise-governance.inbound.ts',
@@ -714,7 +715,14 @@ export function allowed(path, registry = contexts) {
     !Object.hasOwn(registry, id)
   )
     return false
-  if (path === 'src/modules/automation/DESIGN.md') return true
+  if (
+    [
+      'src/modules/automation/DESIGN.md',
+      'src/modules/organization/DESIGN.md',
+      'src/modules/collaboration/DESIGN.md',
+    ].includes(path)
+  )
+    return true
   if (guidance.has(path)) return true
   if (top === 'tests')
     return (

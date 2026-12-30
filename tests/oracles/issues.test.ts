@@ -1,3 +1,4 @@
+import { capabilities } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
 import { describe, expect, test } from 'vitest'
 import type {
   AnyRepositoryAccess,
@@ -170,12 +171,19 @@ describe('unified handle & repository-scoped issues oracle', () => {
         repositoryId: name === 'alpha' ? repoA : repoB,
         owner,
         name,
+        abilities: { ...capabilities(['write']), createIssue: true },
         permission: 'write',
       })
     const readAccess: AnyRepositoryAccess = (_kind, owner, name) =>
       name !== 'alpha'
         ? Promise.reject(Error('Denied'))
-        : Promise.resolve({ repositoryId: repoA, owner, name, permission: 'read' })
+        : Promise.resolve({
+            repositoryId: repoA,
+            owner,
+            name,
+            abilities: { ...capabilities(['read']), createIssue: false },
+            permission: 'read',
+          })
 
     const first = (await issue(
       store,
@@ -353,9 +361,21 @@ describe('unified handle & repository-scoped issues oracle', () => {
     const seq = memorySequence()
     const events: Array<IssueActivityEvent> = []
     const writeAccess: AnyRepositoryAccess = (_kind, owner, name) =>
-      Promise.resolve({ repositoryId: repoA, owner, name, permission: 'write' })
+      Promise.resolve({
+        repositoryId: repoA,
+        owner,
+        name,
+        abilities: { ...capabilities(['write']), createIssue: true },
+        permission: 'write',
+      })
     const readAccess: AnyRepositoryAccess = (_kind, owner, name) =>
-      Promise.resolve({ repositoryId: repoA, owner, name, permission: 'read' })
+      Promise.resolve({
+        repositoryId: repoA,
+        owner,
+        name,
+        abilities: { ...capabilities(['read']), createIssue: false },
+        permission: 'read',
+      })
     const eligibility: RepositoryAssigneeEligibility = (_kind, _owner, _repo, target) =>
       Promise.resolve(target === alice || target === bob)
 
@@ -509,11 +529,18 @@ describe('unified handle & repository-scoped issues oracle', () => {
         repositoryId: name === 'alpha' ? repoA : repoB,
         owner,
         name,
+        abilities: { ...capabilities(['write']), createIssue: true },
         permission: 'write',
       })
     const alphaOnlyAccess: AnyRepositoryAccess = (_kind, owner, name) =>
       name === 'alpha'
-        ? Promise.resolve({ repositoryId: repoA, owner, name, permission: 'read' })
+        ? Promise.resolve({
+            repositoryId: repoA,
+            owner,
+            name,
+            abilities: { ...capabilities(['read']), createIssue: false },
+            permission: 'read',
+          })
         : Promise.reject(Error('Denied'))
 
     for (const title of ['Task A', 'Task B', 'Task C']) {
@@ -703,7 +730,13 @@ test('resolved issue entry preserves repository authorization and shared command
   const target = { kind: 'organization', targetId: 'acme', repo: 'app' } as const
   const repoAccess: AnyRepositoryAccess = (kind, owner, name) => {
     expect([kind, owner, name]).toEqual(['organization', 'acme', 'app'])
-    return Promise.resolve({ repositoryId: repoA, owner, name, permission: 'write' })
+    return Promise.resolve({
+      repositoryId: repoA,
+      owner,
+      name,
+      abilities: { ...capabilities(['write']), createIssue: true },
+      permission: 'write',
+    })
   }
   const deps = { issues, sequence, repoAccess }
   await executeResolvedIssue(

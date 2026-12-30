@@ -44,7 +44,7 @@ export async function discussion(
   const ownerHandle = input.ownerHandle ?? ownerId
   const repo = await repoAccess(kind, ownerId, input.name ?? '')
   const archived = Boolean(repo.archived)
-  const canModerate = !archived && (repo.permission === 'write' || repo.permission === 'admin')
+  const canModerate = !archived && repo.abilities.editIssue
   const { action } = input
 
   if (action === 'list') {

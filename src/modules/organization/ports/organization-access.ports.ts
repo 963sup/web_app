@@ -5,5 +5,22 @@ export type OrganizationAccess = {
   role: (org: string, user: string) => Promise<'owner' | 'member' | null>
   teams: (org: string, user: string) => Promise<Array<string>>
   team: (org: string, slug: string) => Promise<string | null>
-  basePermission?: (org: string) => Promise<'none' | 'read' | 'write'>
+  basePermission?: (org: string) => Promise<'none' | 'read' | 'triage' | 'moderate' | 'write'>
+  governance?: (
+    org: string,
+    user: string,
+  ) => Promise<{
+    readIssues: boolean
+    limits: Array<string>
+    assignments: Array<{
+      kind: 'user' | 'team'
+      target: string
+      level: 'read' | 'triage' | 'moderate' | 'write' | 'maintain' | 'admin'
+    }>
+    sources: Array<{
+      kind: 'user' | 'team'
+      target: string
+      level: 'read' | 'triage' | 'moderate' | 'write' | 'maintain' | 'admin'
+    }>
+  }>
 }

@@ -459,7 +459,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
           if (parsed.slot === 'repository') {
             const resolved = await resolveOwner(parsed.owner)
             const detail = await repoAccess(resolved.kind, resolved.targetId, parsed.repo)
-            if (detail.permission !== 'admin') throw Error('ADMIN_REQUIRED')
+            if (!detail.abilities.admin || detail.archived) throw Error('ADMIN_REQUIRED')
             ctx.repository = {
               ownerKind: resolved.kind,
               ownerId: resolved.targetId,

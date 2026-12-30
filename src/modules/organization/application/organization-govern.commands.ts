@@ -2,8 +2,13 @@ import { uuidV4 } from '../../../shared/primitives/values'
 import { manageTeam } from './organization-team.commands'
 import type { TeamInput } from './organization-team.commands'
 import { directory } from './organization-directory.queries'
-import { create, setBasePermission } from '../domain/organization-organization.aggregates'
-import { login } from '../domain/organization-login.value-objects'
+import {
+  create,
+  restrictions,
+  setBasePermission,
+  validRole,
+} from '../domain/organization-organization.aggregates'
+import { login, teamSlug } from '../domain/organization-login.value-objects'
 import { transition } from '../domain/organization-membership.aggregates'
 import { respond } from '../domain/organization-invitation.aggregates'
 import type { Registry } from '../domain/organization-organization.repositories'
@@ -15,6 +20,12 @@ export type Input = TeamInput & {
   target?: string
   id?: string
   cursor?: string
+  revision?: number
+  limits?: Array<string>
+  previous?: string
+  level?: string
+  confirmed?: boolean
+  readIssues?: boolean
 }
 export async function govern(
   repo: Registry,
@@ -49,7 +60,20 @@ export async function govern(
     return { org }
   }
   if (!self) throw Error('Denied')
-  if (op === 'team') return manageTeam(repo, self, input, eligible)
+  const revision = record.governanceRevision ?? 0
+  const grants = record.allocations ?? []
+  if (op === 'team') {
+    const result = await manageTeam(repo, self, input, eligible)
+    if (input.action === 'delete')
+      repo.save({
+        ...record,
+        governanceRevision: revision + 1,
+        allocations: grants.filter(
+          (a) => a.kind !== 'team' || a.target !== teamSlug(input.team ?? ''),
+        ),
+      })
+    return result
+  }
   if (self.role !== 'owner') throw Error('Denied')
   if (op === 'discussionSource') {
     if (typeof input.target !== 'string' || !discussionSource)
@@ -60,10 +84,82 @@ export async function govern(
     repo.save(next)
     return { org }
   }
-  if (op === 'basePermission') {
-    repo.save(setBasePermission(record, target))
-    return { org, basePermission: target }
+  if (op === 'roleSettings') {
+    const members: Array<string> = []
+    let after = ''
+    do {
+      const page = await repo.list('org', org, after)
+      for (const m of page) if (await eligible(m.userId)) members.push(m.userId)
+      after = page.length === 25 ? org + '_' + page[24].userId : ''
+    } while (after)
+    return {
+      revision,
+      grants,
+      base: record.basePermission ?? 'none',
+      limits: record.limits ?? [],
+      readIssues: record.readIssues === true,
+      members,
+      teams: (await repo.teams(org).all()).map((t) => t.team),
+    }
   }
+  if (op === 'basePermission' || op === 'roleAssignment') {
+    if (input.revision !== revision || input.confirmed !== true) throw Error('Stale or unconfirmed')
+    if (op === 'basePermission') {
+      const limits = input.limits
+      if (
+        !Array.isArray(limits) ||
+        limits.some((x) => !restrictions.includes(x)) ||
+        limits.length !== new Set(limits).size ||
+        typeof input.readIssues !== 'boolean'
+      )
+        throw Error('Invalid controls')
+      repo.save({
+        ...setBasePermission(record, target),
+        limits,
+        readIssues: input.readIssues,
+        governanceRevision: revision + 1,
+      })
+      return {
+        org,
+        basePermission: target,
+        previous: [record.basePermission, ...(record.limits ?? []), record.readIssues].join(','),
+        next: [target, ...limits, input.readIssues].join(','),
+      }
+    }
+    const kind = input.action
+    if (kind !== 'user' && kind !== 'team') throw Error('Invalid subject')
+    const previous = input.previous ?? '',
+      level = input.level ?? ''
+    if (
+      typeof previous !== 'string' ||
+      typeof level !== 'string' ||
+      (!previous && !level) ||
+      (previous && !validRole(previous)) ||
+      (level && !validRole(level))
+    )
+      throw Error('Invalid role')
+    const member = kind === 'user' ? await repo.member(org, uuidV4(target)) : undefined
+    if (
+      kind === 'user'
+        ? !member || (level && !(await eligible(target)))
+        : !target || teamSlug(target) !== target || !(await repo.teams(org).find(target))
+    )
+      throw Error('Invalid target')
+    const matches = (a: (typeof grants)[number], role: string) =>
+      a.kind === kind && a.target === target && a.role === role
+    if (previous && !grants.some((a) => matches(a, previous))) throw Error('Missing role')
+    const allocations = grants.filter((a) => !matches(a, previous))
+    if (validRole(level) && !allocations.some((a) => matches(a, level)))
+      allocations.push({
+        kind,
+        target,
+        role: level,
+        membership: member ? (member.revision ?? 'original') : '',
+      })
+    repo.save({ ...record, allocations, governanceRevision: revision + 1 })
+    return { org, subject: kind + '-' + target, previous, next: level }
+  }
+
   uuidV4(target)
   const member = await repo.member(org, target)
   if (op === 'invite' || op === 'revoke') {
@@ -102,7 +198,14 @@ export async function govern(
     const teams = repo.teams(org)
     for (const entry of await teams.assignments(target)) teams.drop(entry.team, target)
   }
-  if (owners !== record.owners) repo.save({ ...record, owners })
+  if (op === 'remove')
+    repo.save({
+      ...record,
+      owners,
+      governanceRevision: revision + 1,
+      allocations: grants.filter((a) => a.kind !== 'user' || a.target !== target),
+    })
+  else if (owners !== record.owners) repo.save({ ...record, owners })
   if (op === 'remove') repo.remove(org, target)
   else repo.join({ ...member, role: op })
   return { org }

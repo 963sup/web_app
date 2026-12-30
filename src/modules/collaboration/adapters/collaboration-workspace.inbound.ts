@@ -35,22 +35,21 @@ export async function handleCollaborationWorkspace(
     eligible,
     enterpriseScope,
   )) as Awaited<ReturnType<typeof view>>
-  const rawGrants =
-    detail.permission === 'admin'
-      ? ((await repository(
-          repositories,
-          access,
-          actor,
-          {
-            action: 'access',
-            kind: resolved.kind,
-            ownerId: resolved.targetId,
-            name: input.repo,
-          },
-          eligible,
-          enterpriseScope,
-        )) as Array<{ type: string; target: string; level: string }>)
-      : []
+  const rawGrants = detail.abilities.admin
+    ? ((await repository(
+        repositories,
+        access,
+        actor,
+        {
+          action: 'access',
+          kind: resolved.kind,
+          ownerId: resolved.targetId,
+          name: input.repo,
+        },
+        eligible,
+        enterpriseScope,
+      )) as Array<{ type: string; target: string; level: string }>)
+    : []
   const grants = await Promise.all(
     rawGrants.map(async (g) => ({
       ...g,
@@ -72,17 +71,26 @@ export async function handleCollaborationWorkspace(
     archived: detail.archived,
     visibility: detail.visibility,
     allowInternalRepositories: detail.allowInternalRepositories,
-    allowOutsideCollaborators: detail.allowOutsideCollaborators,
+    allowOutsideCollaborators: detail.controls.outside,
     grants,
-    grantChoices:
-      detail.permission === 'admin'
-        ? await repositoryGrantChoices(deps, actor, {
-            kind: resolved.kind,
-            ownerId: resolved.targetId,
-            name: input.repo,
-          })
-        : { teams: [], enterpriseTeams: [] },
-    canWrite: !detail.archived && (detail.permission === 'write' || detail.permission === 'admin'),
-    canAdmin: detail.permission === 'admin',
+    grantChoices: detail.abilities.admin
+      ? await repositoryGrantChoices(deps, actor, {
+          kind: resolved.kind,
+          ownerId: resolved.targetId,
+          name: input.repo,
+        })
+      : { teams: [], enterpriseTeams: [] },
+    revision: detail.revision,
+    base: detail.base,
+    sources: await Promise.all(
+      detail.sources.map(async (s) => ({
+        ...s,
+        target: s.kind === 'user' ? await directory.displayUser(s.target) : s.target,
+      })),
+    ),
+    canTransfer: detail.controls.transfer,
+    canVisibility: detail.controls.visibility,
+    canWrite: !detail.archived && detail.abilities.maintain,
+    canAdmin: detail.abilities.admin,
   }
 }

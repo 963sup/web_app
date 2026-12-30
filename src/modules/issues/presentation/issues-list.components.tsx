@@ -13,6 +13,7 @@ import { formatRelativeAge } from '@/interfaces/shadcn/format'
 
 export type IssueListView = {
   repositoryId: string
+  canTriage: boolean
   canWrite: boolean
   items: Array<{
     id: string
@@ -316,8 +317,8 @@ export function IssuesList({
             )}
           </issueForm.Field>
           <div className="flex flex-wrap gap-2">
-            <IssueLabels options={labelOptions} />
-            {openMilestones.length > 0 && (
+            {data.canTriage && <IssueLabels options={labelOptions} />}
+            {data.canTriage && openMilestones.length > 0 && (
               <issueForm.Field name="milestoneNumber">
                 {(field) => (
                   <NativeSelect
@@ -354,7 +355,7 @@ export function IssuesList({
           里程碑 ({milestones?.milestones.length ?? 0})
         </summary>
         <div className="mt-3 grid gap-2">
-          {data.canWrite && (
+          {milestones?.canWrite && (
             <form
               className="flex flex-wrap gap-2"
               onSubmit={async (e) => {
@@ -398,7 +399,7 @@ export function IssuesList({
                 <span className="font-mono text-muted-foreground">#{m.number}</span> {m.title}
                 {m.dueOn ? ` · 截止 ${new Date(m.dueOn).toISOString().slice(0, 10)}` : ''}
               </span>
-              {data.canWrite && (
+              {milestones?.canWrite && (
                 <Button
                   type="button"
                   size="sm"

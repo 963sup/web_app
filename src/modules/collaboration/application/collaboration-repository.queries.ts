@@ -8,22 +8,28 @@ import type {
 } from '../ports/collaboration-repository-access.ports'
 import { repositoryName } from '../domain/collaboration-repository-name.value-objects'
 import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
-import { internalRead, permission } from '../domain/collaboration-repository.aggregates'
-import type { Repository } from '../domain/collaboration-repository.aggregates'
+import {
+  capabilities,
+  internalRead,
+  permission,
+} from '../domain/collaboration-repository.aggregates'
+import type { Level, Repository } from '../domain/collaboration-repository.aggregates'
 import type { Catalog } from '../domain/collaboration-repository.repositories'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 
-type BasePermission = 'none' | 'read' | 'write'
+type BasePermission = 'none' | 'read' | 'triage' | 'moderate' | 'write'
 const defaultPolicy = {
   allowInternalRepositories: true,
   allowOutsideCollaborators: true,
-  maxBasePermission: 'write' as BasePermission,
+  maxBasePermission: 'write' as const,
 }
-const permRank: Readonly<Record<BasePermission, number>> = { none: 0, read: 1, write: 2 }
-function capPermission(base: BasePermission, max: BasePermission): BasePermission {
-  return permRank[base] <= permRank[max] ? base : max
+export function capPermission(
+  base: BasePermission,
+  max: 'none' | 'read' | 'write',
+): BasePermission {
+  if (max === 'none' || base === 'none') return 'none'
+  return max === 'read' ? 'read' : base
 }
-
 export async function authority(
   access: OrganizationAccess,
   actor: string,
@@ -40,6 +46,10 @@ export async function authority(
       subjects.add(encodeSubject({ kind: 'team', org: scope, team }))
   const affiliation = organization ? await enterprise.resolve(scope, actor) : null
   const policy = affiliation?.policy ?? defaultPolicy
+  const governance =
+    organization && access.governance
+      ? await access.governance(scope, actor)
+      : { sources: [], assignments: [], limits: [] as Array<string>, readIssues: false }
   const rawBase: BasePermission =
     organization && access.basePermission ? await access.basePermission(scope) : 'none'
   const basePermission: BasePermission = affiliation
@@ -50,6 +60,7 @@ export async function authority(
       subjects.add(encodeSubject({ kind: 'enterprise', affiliation: affiliation.link, team }))
   return {
     admin,
+    ...governance,
     subjects,
     member: Boolean(role),
     organization,
@@ -74,6 +85,11 @@ export async function view(
   if (rights.member && rights.basePermission !== 'none') levels.push(rights.basePermission)
   if (internalRead(internal, rights.link, rights.insider, rights.policy.allowInternalRepositories))
     levels.push('read')
+  levels.push(...rights.sources.map((s) => s.level))
+  if (rights.admin) levels.push('admin')
+  const abilities = capabilities(levels)
+  const permitted = (key: string) =>
+    !record.archived && abilities.admin && (rights.admin || rights.limits.includes(key))
   const level = permission(rights.admin, levels)
   if (!level) throw Error('Denied')
   const direct = paths.some((g) => decodeSubject(g.subject).kind === 'user')
@@ -85,7 +101,7 @@ export async function view(
         : 'collaborator'
       : paths.length > 0
         ? 'team'
-        : rights.member && rights.basePermission !== 'none'
+        : rights.member && (rights.basePermission !== 'none' || rights.sources.length)
           ? 'member'
           : 'internal'
   return {
@@ -94,6 +110,17 @@ export async function view(
     description: record.description,
     repositoryId: record.repositoryId,
     permission: level,
+    abilities: { ...abilities, createIssue: abilities.triage || rights.readIssues },
+    revision: record.revision ?? 0,
+    sources: rights.admin ? rights.assignments : abilities.admin ? rights.sources : [],
+    base: abilities.admin ? rights.basePermission : undefined,
+    controls: {
+      transfer: permitted('transfer'),
+      visibility: rights.organization && permitted('visibility'),
+      outside: permitted('outside') && rights.policy.allowOutsideCollaborators,
+      delete: permitted('delete'),
+      actions: permitted('actions'),
+    },
     relationship,
     affiliated: Boolean(rights.link),
     archived: Boolean(record.archived),
@@ -111,9 +138,10 @@ export async function directory(
 ) {
   if (rights.admin)
     return (await repo.owned(owner)).map((r) => ({ owner, name: r.name, permission: 'admin' }))
-  const levels = new Map<string, Array<'read' | 'write'>>()
-  if (rights.member && rights.basePermission !== 'none')
-    for (const record of await repo.owned(owner)) levels.set(record.name, [rights.basePermission])
+  const levels = new Map<string, Array<Level>>()
+  const all: Array<Level> = rights.sources.map((s) => s.level)
+  if (rights.member && rights.basePermission !== 'none') all.push(rights.basePermission)
+  if (all.length) for (const record of await repo.owned(owner)) levels.set(record.name, all)
   if (rights.link && rights.insider && rights.policy.allowInternalRepositories)
     for (const record of await repo.internal(rights.link))
       if (record.owner === owner)
@@ -141,6 +169,7 @@ export function anyRepositoryAccess(
       owner: result.owner,
       name: result.name,
       permission: result.permission,
+      abilities: result.abilities,
       archived: result.archived,
     }
   }
@@ -173,9 +202,9 @@ export function accessibleRepositories(
 ): AccessibleRepositories {
   return async () => {
     const records = new Map<string, Repository>()
-    const levels = new Map<string, { admin: boolean; paths: Array<'read' | 'write'> }>()
+    const levels = new Map<string, { admin: boolean; paths: Array<Level> }>()
     const keyOf = (owner: string, name: string) => owner + ':' + name
-    const addLevel = (record: Repository, level: 'admin' | 'write' | 'read') => {
+    const addLevel = (record: Repository, level: Level) => {
       const key = keyOf(record.owner, record.name)
       records.set(key, record)
       const current = levels.get(key) ?? { admin: false, paths: [] }
@@ -207,7 +236,10 @@ export function accessibleRepositories(
         const basePermission = affiliation
           ? capPermission(rawBase, policy.maxBasePermission)
           : rawBase
-        return { scope, role, teams, affiliation, policy, basePermission }
+        const governance = access.governance
+          ? await access.governance(scope, actor)
+          : { sources: [] }
+        return { scope, role, teams, affiliation, policy, basePermission, ...governance }
       }),
     )
 
@@ -222,11 +254,14 @@ export function accessibleRepositories(
             for (const record of list) addLevel(record, 'admin')
           }),
         )
-      } else if (entry.basePermission !== 'none') {
+      } else if (entry.basePermission !== 'none' || entry.sources.length) {
         const base = entry.basePermission
         ownedLoads.push(
           repo.owned(orgKey).then((list) => {
-            for (const record of list) addLevel(record, base)
+            for (const record of list) {
+              if (base !== 'none') addLevel(record, base)
+              for (const source of entry.sources) addLevel(record, source.level)
+            }
           }),
         )
       }
@@ -304,6 +339,7 @@ export function accessibleRepositories(
         owner: record.owner,
         name: record.name,
         permission: level,
+        abilities: capabilities(entry.admin ? [...entry.paths, 'admin'] : entry.paths),
         archived: Boolean(record.archived),
       })
     }
@@ -320,7 +356,7 @@ export async function hasRepositoryAccess(
 ) {
   try {
     const detail = await access(kind, ownerId, name)
-    return !admin || detail.permission === 'admin'
+    return !admin || detail.abilities.admin
   } catch {
     return false
   }

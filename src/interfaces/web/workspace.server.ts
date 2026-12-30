@@ -919,6 +919,7 @@ async function executeWorkspace(
           ])
           return {
             ...publicRepo,
+            ...(publicRepo.canAdmin ? { repositoryId } : {}),
             ...(await repositories.starSummary(actor, repositoryId)),
             subscription: repoSubs.find((item) => item.accountId === actor)?.state ?? null,
             counts: {

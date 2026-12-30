@@ -872,8 +872,12 @@ await test('shadcn control policy rejects native controls but allows semantic la
   assert.equal(scan('const View = () => <button>Save</button>').status, 1)
 })
 
-void test('Actions design is limited to the registered automation root', () => {
-  for (const f of ['SPEC', 'DESIGN']) assert.ok(allowed('src/modules/automation/' + f + '.md'))
+void test('design and spec documents are limited to registered roots', () => {
+  for (const root of ['automation', 'organization', 'collaboration'])
+    for (const f of ['SPEC', 'DESIGN']) {
+      assert.ok(allowed('src/modules/' + root + '/' + f + '.md'))
+      assert.equal(allowed('src/modules/' + root + '/domain/' + f + '.md'), false)
+    }
   for (const f of ['issues/DESIGN.md', 'automation/domain/DESIGN.md', 'automation/OTHER.md'])
     assert.equal(allowed('src/modules/' + f), false)
 })

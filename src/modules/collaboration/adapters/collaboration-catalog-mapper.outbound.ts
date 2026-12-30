@@ -4,6 +4,7 @@ import { repositoryName } from '../domain/collaboration-repository-name.value-ob
 import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
 import { decodeSubject, encodeSubject } from '../domain/collaboration-grant-subject.value-objects'
 import { visibility } from '../domain/collaboration-visibility.value-objects'
+import { isLevel } from '../domain/collaboration-repository.aggregates'
 import type { Grant, Repository } from '../domain/collaboration-repository.aggregates'
 
 function identity(row: Record<string, unknown>) {
@@ -28,6 +29,8 @@ export function restoreRepository(id: string, row: Record<string, unknown>): Rep
     row.internal === undefined ||
       (typeof row.internal === 'string' && owner.startsWith('organization:')),
   )
+  const revision = row.revision ?? 0
+  invariant(typeof revision === 'number' && Number.isSafeInteger(revision) && revision >= 0)
   invariant(row.archived === undefined || typeof row.archived === 'boolean')
   return {
     owner,
@@ -35,12 +38,17 @@ export function restoreRepository(id: string, row: Record<string, unknown>): Rep
     repositoryId: repositoryId(rid),
     description: row.description,
     visibility: visibility(row.internal),
+    revision,
     archived: row.archived === true,
   }
 }
 export function restoreGrant(id: string, row: Record<string, unknown>): Grant {
   const { owner, name } = identity(row)
-  invariant(typeof row.subject === 'string' && (row.level === 'read' || row.level === 'write'))
+  invariant(
+    typeof row.subject === 'string' &&
+      isLevel(row.level) &&
+      (owner.startsWith('organization:') || row.level === 'read' || row.level === 'write'),
+  )
   const s = decodeSubject(row.subject)
   const subject = encodeSubject(s)
   invariant(

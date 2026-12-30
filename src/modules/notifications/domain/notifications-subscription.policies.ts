@@ -1,5 +1,7 @@
-export function canSubscription(permission: 'read' | 'write' | 'admin' | null): boolean {
-  return permission === 'read' || permission === 'write' || permission === 'admin'
+export function canSubscription(
+  permission: 'read' | 'triage' | 'moderate' | 'write' | 'maintain' | 'admin' | null,
+): boolean {
+  return Boolean(permission)
 }
 
 export function canManagePreference(actorId: string, targetAccountId: string): boolean {

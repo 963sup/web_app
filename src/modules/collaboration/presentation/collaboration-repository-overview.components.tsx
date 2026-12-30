@@ -15,7 +15,13 @@ export type RepoDetailView = {
   ownerKind: 'personal' | 'organization'
   name: string
   description: string
-  permission: 'read' | 'write' | 'admin'
+  permission: string
+  repositoryId?: string
+  revision: number
+  canTransfer: boolean
+  canVisibility: boolean
+  base?: string
+  sources: Array<{ kind: string; target: string; level: string }>
   visibility: 'internal' | 'private'
   affiliated: boolean
   archived?: boolean
@@ -44,6 +50,9 @@ export type RepoLinkItem = {
 
 const permissionLabels: Record<string, string> = {
   admin: '管理',
+  triage: '分類',
+  moderate: '審核',
+  maintain: '維護',
   write: '寫入',
   read: '讀取',
 }
@@ -64,6 +73,12 @@ export function CollaborationRepositoryOverview({
   subscriptionSlot?: ReactNode
   onMutate: (payload: Record<string, string | number | undefined>) => Promise<void>
 }) {
+  const [change, setChange] = useState<{
+    action: string
+    target: string
+    level?: string
+    label?: string
+  } | null>(null)
   const [grantType, setGrantType] = useState('grant')
   const [pendingArchive, setPendingArchive] = useState(false)
   const [pendingTransfer, setPendingTransfer] = useState<{
@@ -84,7 +99,7 @@ export function CollaborationRepositoryOverview({
     try {
       await onMutate(payload)
     } catch {
-      setNote('操作失敗，請確認狀態、政策限制、對象 @handle 或權限設定。')
+      setNote('操作失敗，請重新載入並確認狀態、政策限制、對象 @handle 或權限設定。')
     } finally {
       setBusy(false)
     }
@@ -134,7 +149,7 @@ export function CollaborationRepositoryOverview({
               {data.visibility === 'internal' ? '企業內可見' : '私有'}
               {isArchived ? ' · 已封存' : ''}
             </span>
-            {data.canAdmin &&
+            {data.canVisibility &&
               !isArchived &&
               data.ownerKind === 'organization' &&
               data.affiliated &&
@@ -183,7 +198,52 @@ export function CollaborationRepositoryOverview({
 
         {data.canAdmin && !isArchived && (
           <section className="grid gap-3 border-b border-border pb-5">
-            <h2 className="text-sm font-semibold">協作權限授權</h2>
+            <h2 className="text-sm font-semibold">Manage access · 協作權限授權</h2>
+            {data.ownerKind === 'organization' && (
+              <details className="text-sm">
+                <summary className="cursor-pointer py-2">繼承來源 · 基本權限 {data.base}</summary>
+                {data.sources.map((s) => (
+                  <p key={s.kind + s.target + s.level}>
+                    {s.kind === 'team' ? 'Team' : '個人'} · {s.target} · All-repository {s.level}
+                  </p>
+                ))}
+                <Link
+                  to="/$owner"
+                  params={{ owner: data.ownerHandle }}
+                  search={{ section: 'settings' }}
+                  className="underline"
+                >
+                  組織設定
+                </Link>
+              </details>
+            )}
+            {change && (
+              <section className="rounded-lg border p-3 text-sm">
+                <p>
+                  {data.name} · {change.label ?? change.target} → {change.level ?? '移除直接授權'}
+                  。其他繼承來源維持不變。
+                </p>
+                {change.level === 'admin' && <p>Admin 可管理本庫存取及政策允許的敏感操作。</p>}
+                <Button
+                  disabled={busy}
+                  onClick={() => {
+                    void act({
+                      action: change.action,
+                      target: change.target,
+                      level: change.level,
+                      revision: data.revision,
+                      repositoryId: data.repositoryId,
+                    })
+                    setChange(null)
+                  }}
+                >
+                  確認變更
+                </Button>{' '}
+                <Button variant="outline" onClick={() => setChange(null)}>
+                  取消
+                </Button>
+              </section>
+            )}
             {data.ownerKind === 'organization' && data.allowOutsideCollaborators === false && (
               <p className="text-xs text-muted-foreground">企業政策目前禁止授權外部協作者。</p>
             )}
@@ -197,6 +257,33 @@ export function CollaborationRepositoryOverview({
                     <span className="min-w-0 truncate">
                       {g.type} · {g.label} · {permissionLabels[g.level] ?? g.level}
                     </span>
+                    <NativeSelect
+                      aria-label={'變更 ' + g.label + ' 的角色'}
+                      disabled={busy}
+                      value={g.level}
+                      onChange={(e) =>
+                        setChange({
+                          action:
+                            g.type === 'team'
+                              ? 'team'
+                              : g.type === 'enterprise'
+                                ? 'enterpriseTeam'
+                                : 'grant',
+                          target: g.target,
+                          label: g.label,
+                          level: e.target.value,
+                        })
+                      }
+                    >
+                      {(data.ownerKind === 'organization'
+                        ? ['read', 'triage', 'moderate', 'write', 'maintain', 'admin']
+                        : ['read', 'write']
+                      ).map((role) => (
+                        <NativeSelectOption key={role} value={role}>
+                          {permissionLabels[role]}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
                     <Button
                       type="button"
                       size="sm"
@@ -204,7 +291,8 @@ export function CollaborationRepositoryOverview({
                       disabled={busy}
                       className="shrink-0 text-destructive hover:text-destructive"
                       onClick={() =>
-                        void act({
+                        setChange({
+                          label: g.label,
                           action:
                             g.type === 'team'
                               ? 'unteam'
@@ -228,7 +316,7 @@ export function CollaborationRepositoryOverview({
               onSubmit={(e) => {
                 e.preventDefault()
                 const form = e.currentTarget
-                void act({
+                setChange({
                   action: formValue(form, 'grantType'),
                   target: formValue(form, 'target'),
                   level: formValue(form, 'level'),
@@ -277,9 +365,21 @@ export function CollaborationRepositoryOverview({
                   ))}
                 </NativeSelect>
               )}
-              <NativeSelect name="level">
-                <NativeSelectOption value="read">讀取</NativeSelectOption>
-                <NativeSelectOption value="write">寫入</NativeSelectOption>
+              <NativeSelect aria-label="儲存庫角色" name="level">
+                <NativeSelectOption value="read">Read · 讀取</NativeSelectOption>
+                {data.ownerKind === 'organization' && (
+                  <NativeSelectOption value="triage">Triage · 分類</NativeSelectOption>
+                )}
+                {data.ownerKind === 'organization' && (
+                  <NativeSelectOption value="moderate">Moderate · 審核</NativeSelectOption>
+                )}
+                <NativeSelectOption value="write">Write · 寫入</NativeSelectOption>
+                {data.ownerKind === 'organization' && (
+                  <NativeSelectOption value="maintain">Maintain · 維護</NativeSelectOption>
+                )}
+                {data.ownerKind === 'organization' && (
+                  <NativeSelectOption value="admin">Admin · 管理</NativeSelectOption>
+                )}
               </NativeSelect>
               <Button type="submit" size="sm" disabled={busy}>
                 授權
@@ -291,7 +391,7 @@ export function CollaborationRepositoryOverview({
         {data.canAdmin && (
           <section className="grid gap-4">
             <h2 className="text-sm font-semibold">生命週期與危險操作</h2>
-            {!isArchived && (
+            {data.canTransfer && !isArchived && (
               <div className="grid gap-2">
                 <p className="text-xs text-muted-foreground">
                   移轉擁有權會保留議題、討論與追蹤通知，並清除不相容的舊團隊授權。

@@ -1,3 +1,4 @@
+import { capabilities } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
 import { workspace } from '../../src/interfaces/web/workspace.server'
 import { issueStore } from '../../src/modules/issues/adapters/issues-issue.outbound'
 import { issue } from '../../src/modules/issues/application/issues-issue.commands'
@@ -34,7 +35,7 @@ test('repository ownership, direct and inherited access, revocation', async () =
     await manage(a.token, { op: 'create', org: other, name: 'Other' })
     await manage(a.token, { op: 'team', org: other, action: 'create', team: 'foreign' })
 
-    const op = (
+    const op = async (
       token: string,
       action: string,
       target = '',
@@ -44,6 +45,18 @@ test('repository ownership, direct and inherited access, revocation', async () =
     ) =>
       manage(token, {
         op: 'repository',
+        ...(['grant', 'team', 'enterpriseTeam', 'unenterprise', 'unteam', 'revoke'].includes(action)
+          ? await (async () => {
+              const v = (await manage(token, {
+                op: 'repository',
+                action: 'view',
+                kind,
+                ownerId: owner,
+                name: 'Roadmap',
+              })) as { repositoryId: string; revision: number }
+              return { repositoryId: v.repositoryId, revision: v.revision }
+            })()
+          : {}),
         action,
         ownerId: owner,
         kind,
@@ -177,7 +190,8 @@ test('repository ownership, direct and inherited access, revocation', async () =
       expect.objectContaining({ name: 'roadmap', permission: 'write' }),
     ])
     await expect(op(b.token, 'access')).rejects.toThrow()
-    await op(b.token, 'edit')
+    await expect(op(b.token, 'edit')).rejects.toThrow()
+    await op(a.token, 'edit')
     await expect(op(b.token, 'team', 'child')).rejects.toThrow()
     await op(a.token, 'unteam', 'root')
     expect(await op(b.token, 'view')).toMatchObject({ permission: 'read', description: 'Ready' })
@@ -240,7 +254,18 @@ test('repository ownership, direct and inherited access, revocation', async () =
     await track(true)
     await post(3, Date.now())
     await expect(feed()).resolves.toMatchObject({ items: [{ number: 3 }, { kind: 'star' }] })
-    await manage(a.token, { ...sibling, action: 'grant', target: b.userId, level: 'read' })
+    const siblingView = (await manage(a.token, { ...sibling, action: 'view' })) as {
+      repositoryId: string
+      revision: number
+    }
+    await manage(a.token, {
+      ...sibling,
+      repositoryId: siblingView.repositoryId,
+      revision: siblingView.revision,
+      action: 'grant',
+      target: b.userId,
+      level: 'read',
+    })
     await expect(recommend(b.token)).resolves.toEqual({ items: [{ owner: org, name: 'sibling' }] })
     await op(a.token, 'revoke', b.userId)
     await expect(overview(b.token)).resolves.not.toHaveProperty('discussionSource')
@@ -395,6 +420,7 @@ test('issue comments refresh metadata and concurrent reactions are scoped to eac
                 repositoryId: repo,
                 owner: a,
                 name: 'test',
+                abilities: { ...capabilities(['read']), createIssue: false },
                 permission: 'read',
                 archived,
               })

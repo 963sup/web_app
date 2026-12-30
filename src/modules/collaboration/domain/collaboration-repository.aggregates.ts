@@ -4,7 +4,26 @@ import type { SubjectKey } from './collaboration-grant-subject.value-objects'
 import type { Visibility } from './collaboration-visibility.value-objects'
 import { repositoryName } from './collaboration-repository-name.value-objects'
 
-export type Level = 'read' | 'write'
+const roles = ['read', 'triage', 'moderate', 'write', 'maintain', 'admin'] as const
+export type Level = (typeof roles)[number]
+export function isLevel(v: unknown): v is Level {
+  return roles.some((r) => r === v)
+}
+export function capabilities(levels: ReadonlyArray<Level>) {
+  const has = (...values: Array<Level>) => values.some((r) => levels.includes(r))
+  const admin = has('admin'),
+    maintain = admin || has('maintain'),
+    write = maintain || has('write'),
+    moderate = has('moderate')
+  return {
+    admin,
+    maintain,
+    write,
+    moderate: moderate || maintain,
+    editIssue: moderate || write,
+    triage: write || moderate || has('triage'),
+  }
+}
 export type Repository = {
   readonly repositoryId: RepositoryId
   owner: string
@@ -12,6 +31,7 @@ export type Repository = {
   description: string
   visibility: Visibility
   archived?: boolean
+  revision?: number
 }
 export type Grant = { owner: string; name: string; subject: SubjectKey; level: Level }
 export function createRepository(owner: string, name: string, id: string): Repository {
@@ -25,8 +45,13 @@ export function createRepository(owner: string, name: string, id: string): Repos
   }
 }
 export function permission(admin: boolean, levels: ReadonlyArray<Level>) {
-  if (admin) return 'admin'
-  if (levels.includes('write')) return 'write'
+  // Display label only. Authorization uses the complete set of capabilities.
+  const a = capabilities(levels)
+  if (admin || a.admin) return 'admin'
+  if (a.maintain) return 'maintain'
+  if (a.write) return 'write'
+  if (a.moderate) return 'moderate'
+  if (a.triage) return 'triage'
   return levels.includes('read') ? 'read' : null
 }
 export function assertNotArchived(record: Pick<Repository, 'archived'>) {
@@ -50,20 +75,13 @@ export function transferRepository(
   return {
     ...record,
     owner: nextOwner,
+    revision: (record.revision ?? 0) + 1,
     visibility: nextVisibility,
   }
 }
-export function edit(
-  record: Repository,
-  level: ReturnType<typeof permission>,
-  description?: string,
-) {
+export function edit(record: Repository, canMaintain: boolean, description?: string) {
   assertNotArchived(record)
-  if (
-    (level !== 'admin' && level !== 'write') ||
-    typeof description !== 'string' ||
-    description.length > 500
-  )
+  if (!canMaintain || typeof description !== 'string' || description.length > 500)
     throw Error('Denied')
   return { ...record, description: description.trim() }
 }

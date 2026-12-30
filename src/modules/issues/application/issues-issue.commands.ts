@@ -89,7 +89,8 @@ export async function issue(
   const repoName = input.name ?? ''
   const repo = await repoAccess(kind, ownerId, repoName)
   const archived = Boolean(repo.archived)
-  const canWrite = !archived && (repo.permission === 'write' || repo.permission === 'admin')
+  const canWrite = !archived && repo.abilities.editIssue
+  const canTriage = !archived && repo.abilities.triage
   const { action } = input
 
   if (action === 'list') {
@@ -102,7 +103,9 @@ export async function issue(
     items.sort((a, b) => b.number - a.number)
     return {
       repositoryId: repo.repositoryId,
-      canWrite,
+      canWrite: !archived && repo.abilities.createIssue,
+      canTriage,
+      canEdit: canWrite,
       archived,
       items: items.map((item) => {
         const ms = item.milestoneNumber !== null ? milestoneMap.get(item.milestoneNumber) : null
@@ -127,7 +130,12 @@ export async function issue(
 
   if (action === 'create') {
     if (archived) throw Error('Repository archived')
-    if (!canWrite) throw Error('Denied')
+    if (
+      !repo.abilities.createIssue ||
+      (!repo.abilities.triage &&
+        (input.assignees?.length || input.milestoneNumber != null || input.labels))
+    )
+      throw Error('Denied')
     const verifiedAssignees = input.assignees?.length
       ? await verifyAssignees(hooks?.assigneeEligible, kind, ownerId, repoName, input.assignees)
       : []
@@ -194,6 +202,7 @@ export async function issue(
       milestone: milestone ?? null,
       comments,
       canWrite,
+      canTriage,
       canComment: !archived,
       archived,
     }
@@ -235,7 +244,7 @@ export async function issue(
     return { id: created.id }
   }
 
-  if (!canWrite) throw Error('Denied')
+  if (!canTriage || (action === 'edit' && !canWrite)) throw Error('Denied')
 
   if (action === 'edit') {
     const updated = editIssue(existing, input.title, input.body, parseLabels(input.labels), now)

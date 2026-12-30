@@ -1,5 +1,18 @@
 import { expect, test } from '@playwright/test'
 
+const roleSettings = {
+  revision: 0,
+  base: 'none',
+  effective: 'none',
+  max: 'write',
+  limits: [],
+  grants: [],
+  members: [],
+  teams: [],
+  review: [],
+  readIssues: true,
+}
+
 test('organization workforce uses existing transport and hides owner actions from members', async ({
   page,
 }) => {
@@ -22,6 +35,8 @@ test('organization workforce uses existing transport and hides owner actions fro
           projects: [],
         },
       })
+    if (action === 'manage' && operation?.op === 'roleSettings')
+      return route.fulfill({ json: roleSettings })
     expect(action).toBe('workforce')
     if (operation.action === 'view')
       return route.fulfill({
@@ -45,7 +60,8 @@ test('organization workforce uses existing transport and hides owner actions fro
   })
   await page.goto('/studio')
   await page.getByRole('link', { name: /^組織設定/ }).click()
-  await expect(page.getByLabel('成員預設儲存庫權限')).toBeVisible()
+  await page.getByRole('button', { name: 'Member privileges' }).click()
+  await expect(page.getByLabel('Base permissions')).toBeVisible()
   await page.getByRole('link', { name: '返回空間總覽' }).click()
   await page.getByRole('link', { name: /^薪資帶/ }).click()
   await expect(page.getByText('薪資帶', { exact: true })).toHaveCount(1)
@@ -66,7 +82,8 @@ test('organization workforce uses existing transport and hides owner actions fro
   await expect(page.getByRole('link', { name: /^組織設定/ })).toHaveCount(0)
   await page.goto('/studio?section=settings')
   await expect(page.getByRole('alert')).toContainText('僅組織管理員')
-  await expect(page.getByLabel('成員預設儲存庫權限')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Member privileges' })).toHaveCount(0)
+  await expect(page.getByLabel('Base permissions')).toHaveCount(0)
   await page.getByRole('link', { name: '返回空間總覽' }).click()
   await page.getByRole('link', { name: /^出勤/ }).click()
   await expect(page.getByRole('button', { name: '上班打卡' })).toBeVisible()
@@ -131,6 +148,7 @@ test('owner selects one discussion source and a member opens its existing discus
     const send = (json: unknown) => route.fulfill({ json })
     if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
     if (o?.op === 'pins') return send({ pins: [] })
+    if (action === 'manage' && o?.op === 'roleSettings') return send(roleSettings)
     if (action === 'manage') {
       expect(o).toEqual({ op: 'discussionSource', org: 'studio', target: 'app' })
       source = o.target

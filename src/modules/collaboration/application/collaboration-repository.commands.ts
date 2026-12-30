@@ -7,6 +7,7 @@ import {
   assertNotArchived,
   createRepository,
   edit,
+  isLevel,
   transferRepository,
   unarchiveRepository,
 } from '../domain/collaboration-repository.aggregates'
@@ -22,6 +23,9 @@ export type RepositoryInput = {
   target?: string
   action?: string
   level?: string
+  revision?: number
+  confirmed?: boolean
+  repositoryId?: string
   description?: string
   targetKind?: string
   targetOwnerId?: string
@@ -54,23 +58,21 @@ export async function repository(
   if (action === 'view' || action === 'edit') {
     const result = await view(repo, owner, name, rights)
     if (action === 'view') return result
-    const record = edit(
-      {
-        owner,
-        name,
-        description: result.description,
-        repositoryId: result.repositoryId,
-        visibility: visibility(result.visibility === 'internal' ? rights.link : undefined),
-        archived: result.archived,
-      },
-      result.permission,
-      input.description,
-    )
+    const current = await repo.load(owner, name)
+    if (!current) throw Error('Denied')
+    const record = edit(current, result.abilities.maintain, input.description)
     repo.save(record)
     return { owner, name, description: record.description }
   }
-  const record = rights.admin ? await repo.load(owner, name) : null
+  const detail = await view(repo, owner, name, rights)
+  if (!detail.abilities.admin) throw Error('Denied')
+  const record = await repo.load(owner, name)
   if (!record) throw Error('Denied')
+  if (
+    (action === 'transfer' && !detail.controls.transfer) ||
+    (action === 'visibility' && !detail.controls.visibility)
+  )
+    throw Error('Denied')
   if (action === 'archive') {
     repo.save(archiveRepository(record))
     return { owner, name, archived: true }
@@ -118,8 +120,8 @@ export async function repository(
     const nextVisibility = keepInternal ? record.visibility : visibility(undefined)
     const moved = transferRepository(record, nextIdentity.key, nextVisibility)
     const existingGrants = await repo.grants(owner, name)
+    const keep: Array<(typeof existingGrants)[number]> = []
     for (const g of existingGrants) {
-      repo.revoke(owner, name, g.subject)
       const decoded = decodeSubject(g.subject)
       let compatible = false
       if (decoded.kind === 'user') {
@@ -134,7 +136,17 @@ export async function repository(
       } else if (decoded.kind === 'enterprise') {
         compatible = nextKind === 'organization' && decoded.affiliation === nextRights.link
       }
-      if (compatible) repo.grant({ ...g, owner: nextIdentity.key })
+      if (
+        compatible &&
+        (nextKind === 'organization'
+          ? g.level !== 'admin'
+          : g.level === 'read' || g.level === 'write')
+      )
+        keep.push(g)
+    }
+    for (const g of existingGrants) repo.revoke(owner, name, g.subject)
+    for (const g of keep) {
+      repo.grant({ ...g, owner: nextIdentity.key })
     }
     repo.save(moved)
     repo.delete(owner, name)
@@ -172,18 +184,36 @@ export async function repository(
         target === actor ||
         !(await eligible(target)) ||
         targetOrgRole === 'owner' ||
-        (kind === 'organization' && !targetOrgRole && !rights.policy.allowOutsideCollaborators)
+        (kind === 'organization' && !targetOrgRole && !detail.controls.outside)
       )
         throw Error('Denied')
     }
   } else throw Error('Unknown operation')
-  if (action === 'revoke' || action === 'unteam' || action === 'unenterprise')
-    repo.revoke(owner, name, subject)
-  else {
-    if (level !== 'read' && level !== 'write') throw Error('Invalid level')
+  const previous = (await repo.matching(owner, name, [subject])).at(0)?.level
+  const removing = action === 'revoke' || action === 'unteam' || action === 'unenterprise'
+  const next = removing ? null : level
+  if (input.revision !== detail.revision || input.repositoryId !== record.repositoryId)
+    throw Error('Stale access')
+  if (!rights.admin && rights.subjects.has(subject)) throw Error('Self grant')
+  if (
+    (next === 'admin' || previous === 'admin' || (removing && previous === 'maintain')) &&
+    input.confirmed !== true
+  )
+    throw Error('Confirmation required')
+  if (!removing) {
+    if (!isLevel(level) || (kind === 'personal' && level !== 'read' && level !== 'write'))
+      throw Error('Invalid level')
     repo.grant({ owner, name, subject, level })
+  } else repo.revoke(owner, name, subject)
+  if (previous !== (next ?? undefined)) repo.save({ ...record, revision: detail.revision + 1 })
+  return {
+    owner,
+    name,
+    repositoryId: record.repositoryId,
+    subject,
+    previous: previous ?? null,
+    next: next ?? null,
   }
-  return { owner, name }
 }
 export async function prepareDeparture(
   repo: Catalog,
@@ -195,7 +225,10 @@ export async function prepareDeparture(
     type === 'team' ? { kind: 'team', org, team: id } : { kind: 'user', account: id },
   )
   const grants = await repo.assigned(subject, 'organization:' + org)
+  const records = await Promise.all(grants.map((grant) => repo.load(grant.owner, grant.name)))
   return () => {
+    for (const record of records)
+      if (record) repo.save({ ...record, revision: (record.revision ?? 0) + 1 })
     for (const grant of grants) repo.revoke(grant.owner, grant.name, subject)
   }
 }

@@ -1,3 +1,4 @@
+import { capabilities } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
 import { describe, expect, test } from 'vitest'
 import type { AnyRepositoryAccess } from '../../src/modules/collaboration/ports/collaboration-repository-access.ports'
 import { discussion } from '../../src/modules/discussions/application/discussions-discussion.commands'
@@ -68,6 +69,10 @@ describe('Discussions oracle', () => {
           repositoryId: repoId,
           owner: kind + ':' + ownerId,
           name,
+          abilities: {
+            ...capabilities([actor === maintainer ? 'write' : 'read']),
+            createIssue: true,
+          },
           permission: actor === maintainer ? 'write' : 'read',
         })
       }

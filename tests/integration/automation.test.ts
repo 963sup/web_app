@@ -24,9 +24,21 @@ test('Actions pins versions, rechecks access and deduplicates dispatch and miles
     b = await register()
   const owner = a.userId,
     repo = 'roadmap'
-  const admin = (action: string, level = 'read') =>
+  const admin = async (action: string, level = 'read') =>
     manage(a.token, {
       op: 'repository',
+      ...(['grant', 'team', 'enterpriseTeam', 'unenterprise', 'unteam', 'revoke'].includes(action)
+        ? await (async () => {
+            const v = (await manage(a.token, {
+              op: 'repository',
+              action: 'view',
+              kind: 'personal',
+              ownerId: owner,
+              name: repo,
+            })) as { repositoryId: string; revision: number }
+            return { repositoryId: v.repositoryId, revision: v.revision }
+          })()
+        : {}),
       kind: 'personal',
       ownerId: owner,
       name: repo,

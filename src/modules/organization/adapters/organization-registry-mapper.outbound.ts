@@ -1,6 +1,11 @@
 import { invariant, timestamp, uuidV4 } from '../../../shared/primitives/values'
 import { login, teamSlug } from '../domain/organization-login.value-objects'
-import { create, isBaseRepositoryPermission } from '../domain/organization-organization.aggregates'
+import {
+  create,
+  isBaseRepositoryPermission,
+  restrictions,
+  validRole,
+} from '../domain/organization-organization.aggregates'
 import type { Membership } from '../domain/organization-membership.aggregates'
 import type { Invitation } from '../domain/organization-invitation.aggregates'
 import type { Assignment } from '../domain/organization-team.aggregates'
@@ -19,6 +24,7 @@ export function organization(id: string, r: Row) {
   )
   return {
     ...create(login(id), r.name),
+    ...restoreGovernance(r),
     owners: r.owners,
     ...(r.discussionRepositoryId === undefined
       ? {}
@@ -79,4 +85,34 @@ export function assignment(id: string, r: Row): Assignment {
       (r.role === 'maintainer' || r.role === 'member'),
   )
   return { team: r.team, userId: r.userId, role: r.role }
+}
+
+function restoreGovernance(row: Row) {
+  const { allocations = [], limits = [], governanceRevision = 0, readIssues = false } = row
+  invariant(
+    Array.isArray(allocations) &&
+      Array.isArray(limits) &&
+      limits.every((v) => restrictions.includes(v)) &&
+      typeof readIssues === 'boolean' &&
+      typeof governanceRevision === 'number' &&
+      Number.isSafeInteger(governanceRevision) &&
+      governanceRevision >= 0,
+  )
+  const values = allocations.map((raw: unknown) => {
+    invariant(!!raw && typeof raw === 'object')
+    const { kind, target, role, membership: stamp } = raw as Row
+    invariant(
+      (kind === 'team' || kind === 'user') &&
+        typeof target === 'string' &&
+        typeof stamp === 'string' &&
+        validRole(role),
+    )
+    invariant(
+      kind === 'team'
+        ? teamSlug(target) === target && stamp === ''
+        : uuidV4(target) === target && (stamp === 'original' || uuidV4(stamp) === stamp),
+    )
+    return { kind, target, role, membership: stamp } as const
+  })
+  return { allocations: values, limits: limits as Array<string>, governanceRevision, readIssues }
 }

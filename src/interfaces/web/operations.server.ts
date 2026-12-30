@@ -329,7 +329,7 @@ export async function workforceOperation(token: string, input: unknown) {
           scopeQuery(groups(db, tx), access),
         )
         const target = await repoAccess('organization', org, str('repositoryName'))
-        if (target.permission === 'read' || !(await access.membership(org, actor)))
+        if (!target.abilities.write || target.archived || !(await access.membership(org, actor)))
           throw Error('Denied')
         const locations = attendanceLocations(db, tx)
         if (row.action === 'locationPolicy') return locations.policy(target.repositoryId)
@@ -362,7 +362,8 @@ export async function workforceOperation(token: string, input: unknown) {
             (!current || current.membershipRevision === (await access.membership(org, actor))) &&
             !!target &&
             target.repositoryId === request.repositoryId &&
-            target.permission !== 'read'
+            target.abilities.write &&
+            !target.archived
           )
         })
         const repositoryId =

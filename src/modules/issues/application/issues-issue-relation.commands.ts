@@ -110,7 +110,7 @@ export async function issueRelation(
   const repoName = input.name ?? ''
   const repo = await repoAccess(kind, ownerId, repoName)
   const archived = Boolean(repo.archived)
-  const canWrite = !archived && canIssueRelation(repo.permission)
+  const canWrite = !archived && canIssueRelation(repo.abilities.write)
   const num = issueNumber(input.number)
   const current = await store.byNumber(repo.repositoryId, num)
   if (!current) throw Error('Not found')
@@ -176,7 +176,7 @@ export async function issueRelation(
   }
 
   if (action === 'addSubIssue') {
-    if (!canIssueRelation(targetRepo.permission)) throw Error('Denied')
+    if (!canIssueRelation(targetRepo.abilities.write)) throw Error('Denied')
     const existingParent = await store.sublinkByChild(targetIssue.id)
     if (existingParent) throw Error('Issue already has a parent')
     const [ancestors, existingChildren] = await Promise.all([

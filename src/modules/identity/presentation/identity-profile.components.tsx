@@ -206,11 +206,16 @@ export function IdentityProfile({
                   <CardHeader>
                     <CardTitle className="truncate">{repo.name}</CardTitle>
                     <CardDescription>
-                      {repo.permission === 'admin'
-                        ? '管理'
-                        : repo.permission === 'write'
-                          ? '寫入'
-                          : '讀取'}
+                      {(
+                        {
+                          admin: '管理',
+                          maintain: '維護',
+                          write: '寫入',
+                          moderate: '審核',
+                          triage: '分類',
+                          read: '讀取',
+                        } as Record<string, string>
+                      )[repo.permission] ?? repo.permission}
                     </CardDescription>
                   </CardHeader>
                 </Card>

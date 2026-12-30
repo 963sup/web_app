@@ -1,8 +1,6 @@
 # Repository Actions 設計與 GitHub Actions 能力清單
 
-討論稿 · 2026-12-31 · 基於 web_app main 7a8960b
-
-**已決議 01，Repository → Actions → Workflows。** 集中治理、分散使用。**已決議 02，以 Workflow Template 交付，首個模板為異常自動建立 Issue。** **已決議 03，沿用 Repository 權限與受限執行身分。** 決策 04、05 採 GitHub Actions 官方語意，複雜業務政策仍在設計中。本文僅記錄設計，尚未註冊模組或變更執行期。
+2026-12-31 · main 4ea664d · M0～M3 已交付。產品決策見第 7 節，Event Trigger 決策見第 8 節，角色及指派見第 9 節。
 
 ## 1. 從第一性原理界定責任
 
@@ -27,7 +25,7 @@
 
 ## 3. 與現有程式庫的邊界
 
-建議在需要獨立保存 Workflow 版本、判斷與執行狀態時啟用 `src/modules/automation`。首個作用範圍為 Repository，以不可變 RepositoryId 辨識。組織、企業待有跨案場案例再擴充。Team、User 先作為主體或收件對象。
+Workflow 版本、判斷與執行狀態由以下模組管理 `src/modules/automation`。首個作用範圍為 Repository，以不可變 RepositoryId 辨識。組織、企業待有跨案場案例再擴充。Team、User 先作為主體或收件對象。
 
 | 所有者                      | 保留的決策與契約                                         |
 | --------------------------- | -------------------------------------------------------- |
@@ -39,7 +37,7 @@
 | platform                    | 盤點並沿用 execution、authorization、audit 的通用契約    |
 | interfaces / infrastructure | 可信入口、跨模組組裝，以及供應商 SDK、排程與佇列技術實作 |
 
-啟用前依 [模組契約](../AGENTS.md) 與 [架構配置](../../../architecture.config.mjs) 登記 purpose、owns、decides、consumes。跨模組只使用已註冊的公開 ports 或事件，禁止讀寫其他模組的集合。若缺命令契約，先由業務所有者公開最小能力。Domain 不依賴 Firebase、模型或平台 SDK。組裝層以明確清單注入操作，不建立全域服務定位器。
+新增依賴時依 [模組契約](../AGENTS.md) 與 [架構配置](../../../architecture.config.mjs) 登記 purpose、owns、decides、consumes。跨模組只使用已註冊的公開 ports 或事件，禁止讀寫其他模組的集合。若缺命令契約，先由業務所有者公開最小能力。Domain 不依賴 Firebase、模型或平台 SDK。組裝層以明確清單注入操作，不建立全域服務定位器。
 
 ## 4. GitHub Actions 能力對照
 
@@ -188,11 +186,11 @@ GitHub 的部署核准、並行控制與重新執行可供參考。長期等待�
 | 自動建立的 Issue 也會觸發流程                    | 排除自身產生的連鎖事件，不重複開單                                                                                             |
 | 流程讀取的來源比目標 Repository 更私密           | 不在標題、內容、連結或摘要洩漏受限資料，無法安全呈現時拒絕開單                                                                 |
 | 發現權限已撤銷或目標已封存                       | 寫入前重查並拒絕，Run 保留可安全顯示的原因                                                                                     |
-| 原單已關閉但條件仍成立，或異常解除後再次出現     | 是否重開、另建或略過仍在設計中，交由決策 04、05 確認                                                                           |
+| 原單已關閉但條件仍成立，或異常解除後再次出現     | 里程碑模板略過並提示人工確認，其他模板另議                                                                                     |
 
 後續模板可用相同語意組合施工日報。出勤與工作紀錄透過 Steps 彙整，Job Summary 顯示摘要，Artifact 保存草稿。AI、核准與正式文件保存另議。
 
-## 7. 五項架構決策
+## 7. 產品架構決策 01～05
 
 ### 01 產品入口（已決議）
 
@@ -216,13 +214,7 @@ GitHub 的部署核准、並行控制與重新執行可供參考。長期等待�
 
 ### 03 執行權限（已決議）
 
-**沿用 Repository 有效權限管理使用者操作，另以受限執行身分執行 Workflow。** 不新增 Actions 專用角色。外部協作者也依既有有效權限判斷。以下是本產品的權限配置，GitHub 名稱用來說明對應機制。
-
-| 既有權限 | 本產品允許的操作                                                                                 |
-| -------- | ------------------------------------------------------------------------------------------------ |
-| Read     | 查看獲授權的 Workflow、Runs、Logs 與 Artifacts。每次查閱仍檢查內容可見性                         |
-| Write    | 包含 Read。可從模板建立、編輯、啟停、手動執行、取消及重跑。編輯不授予新的執行權限                |
-| Admin    | 包含 Write。管理執行權限上限、Secrets、Environment 及 Actions 設定，受上層政策與原模組管理權限制 |
+[Organization](../organization/DESIGN.md) 管理組織角色、分配及基本權限。[Collaboration](../collaboration/DESIGN.md) 管理六種庫角色、單庫分配及有效操作。Actions 只消費操作判定，不自行比較角色或保存權限副本。取消、重跑與敏感資源仍屬後續設計。
 
 - **Actor / Triggering Actor**：分別記錄原始觸發者、發起重跑者與實際執行身分。手動執行須檢查當前使用者權限，事件及排程使用明確委派的身分。重跑不繼承發起重跑者的額外權限。
 - **`GITHUB_TOKEN`**：借用每個 Job 在 Repository 內取得受限權限的語意。由可信伺服器提供執行身分，不要求另建使用者或保存個人憑證。
@@ -230,7 +222,7 @@ GitHub 的部署核准、並行控制與重新執行可供參考。長期等待�
 - **Environment / Protection Rules / Required Reviewers**：敏感 Job 滿足保護條件後才能執行。核准不能取代原業務授權。權限提升或敏感資料用途、輸出位置變更須重新確認委派。
 - **驗收**：有 Write 的協作者可以編輯異常開單流程，但自行加上讀取薪資的宣告不會取得薪資權限。來源比目標 Issue 更私密時，不得藉自動化公開內容。
 
-**設計中**：背景委派的授予人、期限及撤銷傳播，敏感資料流向如何審查，哪些 Job 需要核准及代理核准規則。
+**設計中**：第 8 節以外的背景委派期限及撤銷傳播，敏感資料流向如何審查，哪些 Job 需要核准及代理核准規則。
 
 官方參考：[手動執行](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)、[GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token)、[permissions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions)、[部署審核](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/review-deployments)。
 
@@ -272,6 +264,46 @@ GitHub 的部署核准、並行控制與重新執行可供參考。長期等待�
 
 官方參考：[停用與啟用](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows)、[取消執行](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/cancel-a-workflow-run)、[重新執行](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)。
 
-## 8. 文件生命週期
+## 8. Event Trigger 決策 01～05（已決議）
 
-同目錄的 SPEC.md 已收斂第一版 M0～M3 的實作與驗收範圍。本稿保留設計依據、後續能力及未決政策。已確認的產品入口在兩份文件中統一為 Repository → Actions → Workflows。設計稿中的後續能力不代表已交付。
+本節編號只適用於事件觸發。第 7 節保留原有產品決策。M4 和 M5 的可驗收行為見 [SPEC.md](./SPEC.md)。
+
+### 01 事件來源
+
+Issues 擁有里程碑狀態。狀態變更與 Domain Event 在同一交易寫入 Transactional Outbox。沿用平台重試與 dead letter，由組裝層依類型分派至 Automation。既有通知投遞器須辨識新事件，避免誤送或提前標記完成。Issues 不直接啟動 Workflow。投遞失敗不撤銷已提交的關閉操作。
+
+### 02 Trigger 歸屬
+
+Trigger 屬於 Workflow 的版本化 `on`。既有 `workflow_dispatch` 保留，另可選 `milestone` 的 `types: [closed]`。以生效版本對應 GitHub 預設分支上的流程定義。M4 只接受指定庫及指定里程碑。按事件發生時有效的訂閱匹配，保存版本生效區間或等價快照。受理時若版本已變、停用或授權失效，留下原因，不以新設定補跑舊事件。
+
+### 03 Repository Ownership 與執行身分
+
+Workflow 隨 Repository 治理。個人庫由個人 Owner 授權，組織庫由具該庫自動寫入批准權者授權，受組織及企業政策約束。沿用現有有效權限機制，不新增 Actions 專用角色。
+
+事件 Actor 是關閉者，Actions Bot 是自動執行主體和新單作者，Assignees 是負責人。人工操作另記配置者與授權者。平台須讓作者、權限判定、事件與稽核契約辨識 Bot，不偽造 User ID。Job 期間限制在當前庫、Run 及允許的操作，不保存人員憑證。手動模式維持原使用者授權。
+
+M4 授權綁定 Owner、Repository 及版本，授權可撤銷。版本更換或庫轉移後須重批。寫入時重驗有效委派、資源政策、宣告權限與業務限制。關閉者的業務權限不會因此升級。其他長期委派與敏感操作核准仍在設計中。
+
+### 04 雙層冪等
+
+每庫以 Event ID 和 Workflow ID 限制一次受理，版本固定於 Run。投遞與重試共用原 Run。Issues 再以 Repository ID、檢查類型與 Milestone ID 原子去重。不同流程同時命中可各自留下紀錄，只有成功建立新單的流程套用人選與標籤。沿用既有單時保留人工修改，已結案則提示人工確認。
+
+### 05 狀態轉換與重查
+
+只在 open → closed 產生關閉事件。重複提交 closed 無新事件。重開後再次關閉產生新 Event ID。每次關閉有可區分的序號，寫入前核對序號及未結工作，避免延遲的舊事件處理下一次關閉。狀態已解除則略過，資料讀取失敗須明確失敗。
+
+## 9. 組織與儲存庫角色、M5 指派
+
+### P0～P4 的使用邊界
+
+組織庫沿用第 7 節的共用治理契約。組織管理政策、批准單庫自動寫入、執行 Job、承接 Issue 是四種不同責任。Modify Admin Role 調整敏感操作限制。收緊政策後，在途 Run 也不得繞過限制。個人庫維持個人 Owner 授權。
+
+### M5 Assignees
+
+沿用 Issues 公開契約，在新建追蹤單時傳入已驗證的個人人選。配置及提交時都檢查資格。若指定人選失效，整筆新建失敗並提示修正。通知和 My Work 使用現有事件和查詢，不新增第二條發送路徑。指派不授予存取權。
+
+參考 [Events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#milestone)、[GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token)、[Organization roles](https://docs.github.com/en/organizations/managing-peoples-access-to-your-organization-with-roles/using-organization-roles)、[Repository roles](https://docs.github.com/en/enterprise-cloud@latest/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)。
+
+## 10. 文件生命週期
+
+M0～M3 已交付。M4、M5 及共用治理擴充為待實作規格。其他示例和設計中政策不代表已交付。

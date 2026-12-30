@@ -1,3 +1,4 @@
+import { capabilities } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
 import { expect, test } from 'vitest'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 import { notificationStore } from '../../src/modules/notifications/adapters/notifications-notification.outbound'
@@ -18,7 +19,13 @@ test('cursor follows equal timestamps across pages and excludes inaccessible thr
       notification(
         notificationStore(db, tx),
         (_k, owner, name) =>
-          Promise.resolve({ repositoryId: repo, owner, name, permission: 'read' }),
+          Promise.resolve({
+            repositoryId: repo,
+            owner,
+            name,
+            abilities: { ...capabilities(['read']), createIssue: false },
+            permission: 'read',
+          }),
         recipient,
         { action: 'list', limit: 2, cursor, view },
         now,

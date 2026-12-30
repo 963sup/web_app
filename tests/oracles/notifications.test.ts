@@ -1,3 +1,4 @@
+import { capabilities } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
 import { describe, expect, test } from 'vitest'
 import type {
   AnyRepositoryAccess,
@@ -150,6 +151,7 @@ describe('Notifications oracle', () => {
           repositoryId: repoId,
           owner: kind + ':' + ownerId,
           name,
+          abilities: { ...capabilities(['read']), createIssue: false },
           permission: 'read',
         })
       }
@@ -382,6 +384,7 @@ describe('Notifications oracle', () => {
         repositoryId: repoId,
         owner: kind + ':' + ownerId,
         name,
+        abilities: { ...capabilities(['read']), createIssue: false },
         permission: 'read',
       })
 
@@ -665,7 +668,13 @@ test('repository watch preferences respect direct participation and thread overr
   expect(resolveNotificationReason({ ...mute, threadSubscription: 'watching' })).toBe('subscribed')
   const store = memoryNotifications()
   const access: AnyRepositoryAccess = () =>
-    Promise.resolve({ repositoryId: repo, owner: 'dev', name: 'app', permission: 'read' })
+    Promise.resolve({
+      repositoryId: repo,
+      owner: 'dev',
+      name: 'app',
+      abilities: { ...capabilities(['read']), createIssue: false },
+      permission: 'read',
+    })
   const set = (state: string, now: number) =>
     subscription(
       store,

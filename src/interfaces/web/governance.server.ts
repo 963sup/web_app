@@ -1,4 +1,5 @@
 import { sessionPort } from './session.server'
+import { capPermission } from '../../modules/collaboration/application/collaboration-repository.queries'
 import { handleCollaborationGovernance } from '../../modules/collaboration/adapters/collaboration-governance.inbound'
 import { prepareDeparture } from '../../modules/collaboration/application/collaboration-repository.commands'
 import type { RepositoryInput } from '../../modules/collaboration/application/collaboration-repository.commands'
@@ -69,6 +70,7 @@ const ORGANIZATION_AUDIT_EVENTS: Readonly<Record<string, string>> = {
   remove: 'organization.member-removed',
   discussionSource: 'organization.discussion-source-changed',
   basePermission: 'organization.base-permission-changed',
+  roleAssignment: 'organization.role-assigned',
 }
 
 const ORGANIZATION_TEAM_AUDIT_EVENTS: Readonly<Record<string, string>> = {
@@ -266,6 +268,7 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
       return result
     })
   }
+  let denial: { requestId: string; principal: { userId: string }; action: string } | undefined
   return withGovernanceStores(
     async (accounts, store, organizations, repositories, enterprises, audit) => {
       const now = Date.now()
@@ -290,6 +293,24 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
         'action' in input && typeof input.action === 'string' ? input.action : undefined
       const auditAction = resolveGovernanceAuditAction(op, rawAction)
 
+      if (auditAction && ['roleAssignment', 'basePermission', 'repository'].includes(op))
+        denial = { requestId: request.requestId, principal: { userId: actor }, action: auditAction }
+      if (op === 'roleSettings') {
+        const data = await handleOrganizationGovernance(
+          { organizations, access, eligible, directory },
+          actor,
+          input,
+        )
+        const affiliation = await enterpriseScope.resolve(access.scope(input.org ?? ''), actor)
+        if (!('members' in data)) throw Error('Denied')
+        const max = affiliation?.policy?.maxBasePermission ?? 'write'
+        const review = data.readIssues
+          ? []
+          : (await repositories.owned('organization:' + access.scope(input.org ?? ''))).map(
+              (r) => r.name,
+            )
+        return { ...data, review, max, effective: capPermission(data.base ?? 'none', max) }
+      }
       if (op === 'enterprise') {
         const result = await handleEnterpriseGovernance(
           {
@@ -358,6 +379,12 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
         if (auditAction) {
           const repoName = safeAuditId(input.name, actor)
           const summary: Record<string, AuditSummaryValue> = {}
+          if ('subject' in result && typeof result.subject === 'string') {
+            for (const k of ['repositoryId', 'subject', 'previous', 'next'] as const) {
+              const value: unknown = Reflect.get(result, k)
+              if (typeof value === 'string' || value === null) summary[k] = value
+            }
+          }
           const levelSeg = safeSummarySegment(input.level)
           if (levelSeg) summary.level = levelSeg
           const targetOwnerSeg = safeSummarySegment(input.targetOwnerId)
@@ -433,6 +460,7 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
             scope: orgScope,
             action: auditAction,
             outcome: 'allowed',
+            summary: governanceDiff(result),
             target: { kind: teamSeg ? 'team' : 'organization', id: targetId },
           },
           now,
@@ -440,5 +468,43 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
       }
       return result
     },
-  )
+  ).catch(async (error: unknown) => {
+    const ctx = denial
+    if (
+      ctx &&
+      error instanceof Error &&
+      /^(Denied|Stale|Invalid|Missing role|Confirmation required|Self grant|Repository archived)/.test(
+        error.message,
+      )
+    ) {
+      await firebaseTransaction((db, tx) => {
+        recordAudit(
+          auditSink(db, tx),
+          ctx,
+          {
+            id: crypto.randomUUID(),
+            channel: 'web',
+            scope: { kind: 'account', id: ctx.principal.userId },
+            action: ctx.action,
+            outcome: 'denied',
+            target: { kind: 'operation', id: ctx.action },
+            summary: { reason: error.message.startsWith('Stale') ? 'conflict' : 'rejected' },
+          },
+          Date.now(),
+        )
+        return Promise.resolve()
+      })
+    }
+    throw error
+  })
+}
+
+function governanceDiff(result: unknown) {
+  if (!result || typeof result !== 'object' || !('previous' in result)) return undefined
+  const summary: Record<string, AuditSummaryValue> = {}
+  for (const field of ['previous', 'next', 'subject']) {
+    const value: unknown = Reflect.get(result, field)
+    if (typeof value === 'string') summary[field] = value
+  }
+  return summary
 }

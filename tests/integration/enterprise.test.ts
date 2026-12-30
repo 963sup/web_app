@@ -51,9 +51,21 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
       team: 'ops',
       name: 'Group',
     })
-  const repo = (token: string, action: string, target = '', level = 'read') =>
+  const repo = async (token: string, action: string, target = '', level = 'read') =>
     manage(token, {
       op: 'repository',
+      ...(['grant', 'team', 'enterpriseTeam', 'unenterprise', 'unteam', 'revoke'].includes(action)
+        ? await (async () => {
+            const v = (await manage(token, {
+              op: 'repository',
+              action: 'view',
+              kind: 'organization',
+              ownerId: org,
+              name: 'plan',
+            })) as { repositoryId: string; revision: number }
+            return { repositoryId: v.repositoryId, revision: v.revision }
+          })()
+        : {}),
       action,
       kind: 'organization',
       ownerId: org,

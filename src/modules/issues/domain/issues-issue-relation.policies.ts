@@ -3,8 +3,8 @@ const maxSubissuesPerParent = 100
 const maxDependenciesPerIssue = 50
 export const maxDependencyTraversalDepth = 10
 
-export function canIssueRelation(permission: 'read' | 'write' | 'admin') {
-  return permission === 'write' || permission === 'admin'
+export function canIssueRelation(allowed: boolean) {
+  return allowed
 }
 
 export function assertSubissueValid(

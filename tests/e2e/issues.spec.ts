@@ -11,6 +11,7 @@ test('issue creation is progressive and reuses existing labels', async ({ page }
         json: {
           repositoryId: 'repo',
           canWrite: true,
+          canTriage: true,
           items: [
             {
               id: 'issue-1',
@@ -34,7 +35,7 @@ test('issue creation is progressive and reuses existing labels', async ({ page }
       expect(operation.title).toBe('New issue')
       return route.fulfill({ json: { number: 2 } })
     }
-    return route.fulfill({ json: { canWrite: true, milestones: [] } })
+    return route.fulfill({ json: { canWrite: true, canTriage: true, milestones: [] } })
   })
   await page.goto('/studio/plan/issues')
   await expect(page.getByRole('link', { name: /Existing issue/ })).toBeVisible()

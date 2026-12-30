@@ -3,6 +3,7 @@ import { repositoryName } from '../../src/modules/collaboration/domain/collabora
 import {
   archiveRepository,
   assertNotArchived,
+  capabilities,
   createRepository,
   edit,
   permission,
@@ -80,7 +81,7 @@ test('archived repository rejects mutations until explicitly unarchived', () => 
   const archived = archiveRepository(active)
   expect(archived.archived).toBe(true)
   expect(() => assertNotArchived(archived)).toThrow('Repository archived')
-  expect(() => edit(archived, 'admin', 'next')).toThrow('Repository archived')
+  expect(() => edit(archived, true, 'next')).toThrow('Repository archived')
   expect(unarchiveRepository(archived).archived).toBe(false)
 })
 
@@ -246,4 +247,28 @@ test('ownership transfer preserves repositoryId, downgrades internal visibility 
   expect([...grants.values()].map((g) => `${g.owner}:${g.subject}`)).toEqual([
     `organization:dst:${memberSubject}`,
   ])
+})
+
+test('role capabilities compose without ranking write over moderate', () => {
+  for (const [role, triage, moderate, write, maintain, admin] of [
+    ['read', false, false, false, false, false],
+    ['triage', true, false, false, false, false],
+    ['moderate', true, true, false, false, false],
+    ['write', true, false, true, false, false],
+    ['maintain', true, true, true, true, false],
+    ['admin', true, true, true, true, true],
+  ] as const)
+    expect(capabilities([role])).toEqual({
+      triage,
+      moderate,
+      write,
+      maintain,
+      admin,
+      editIssue: moderate || write,
+    })
+  expect(capabilities(['write', 'moderate'])).toMatchObject({
+    write: true,
+    moderate: true,
+    maintain: false,
+  })
 })

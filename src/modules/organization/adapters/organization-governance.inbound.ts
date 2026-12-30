@@ -20,6 +20,19 @@ export async function handleOrganizationGovernance(
   actor: string,
   input: OrganizationGovernanceInput,
 ) {
+  if (input.op === 'roleSettings') {
+    const data = await govern(deps.organizations, actor, input, deps.eligible)
+    if (!('members' in data) || !data.members) throw Error('Denied')
+    return {
+      ...data,
+      members: await Promise.all(
+        data.members.map(async (user) => ({
+          id: user,
+          label: await deps.directory.displayUser(user),
+        })),
+      ),
+    }
+  }
   if (input.op === 'team' && input.action === 'candidates') {
     const candidates = (await govern(deps.organizations, actor, input, deps.eligible)) as Array<{
       userId: string

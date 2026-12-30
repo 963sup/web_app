@@ -1,5 +1,5 @@
-export function canMilestone(permission: 'read' | 'write' | 'admin') {
-  return permission === 'write' || permission === 'admin'
+export function canMilestone(allowed: boolean) {
+  return allowed
 }
 
 export function assertMilestoneDeletable(linkedIssueCount: number) {

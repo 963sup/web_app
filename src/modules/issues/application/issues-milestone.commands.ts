@@ -31,7 +31,7 @@ export async function milestone(
   const kind = input.kind === 'organization' ? 'organization' : 'personal'
   const repo = await repoAccess(kind, input.ownerId ?? '', input.name ?? '')
   const archived = Boolean(repo.archived)
-  const canWrite = !archived && canMilestone(repo.permission)
+  const canWrite = !archived && canMilestone(repo.abilities.editIssue)
   const { action } = input
 
   if (action === 'list') {
@@ -100,6 +100,7 @@ export async function milestone(
   }
 
   if (action === 'delete') {
+    if (!repo.abilities.write) throw Error('Denied')
     const issues = await store.list(repo.repositoryId)
     const linked = issues.filter((item) => item.milestoneNumber === existing.number).length
     assertMilestoneDeletable(linked)

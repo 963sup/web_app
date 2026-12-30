@@ -1,3 +1,4 @@
+import { capabilities } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
 import { describe, expect, test } from 'vitest'
 import type { AccessibleRepository } from '../../src/modules/collaboration/ports/collaboration-repository-access.ports'
 import { discussionWorkQuery } from '../../src/modules/discussions/application/discussions-discussion-access.queries'
@@ -97,6 +98,7 @@ const accessible: ReadonlyArray<AccessibleRepository> = [
     ownerId: alice,
     owner: `personal:${alice}`,
     name: 'notes',
+    abilities: { ...capabilities(['admin']) },
     permission: 'admin',
     archived: false,
   },
@@ -106,6 +108,7 @@ const accessible: ReadonlyArray<AccessibleRepository> = [
     ownerId: 'acme',
     owner: 'organization:acme',
     name: 'core',
+    abilities: { ...capabilities(['write']) },
     permission: 'write',
     archived: true,
   },
