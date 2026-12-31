@@ -62,12 +62,10 @@ function ProfileBody({ account }: { account: LoginAccount }) {
 
   const ready = !home.loading && home.data !== null
   const handle = account.handle ?? null
-  const organizations = Array.isArray(home.data?.organizations) ? home.data.organizations : []
-  const personalRepos = Array.isArray(home.data?.personalRepos) ? home.data.personalRepos : []
-  const personalProjects = Array.isArray(home.data?.personalProjects)
-    ? home.data.personalProjects
-    : []
-  const enterprises = Array.isArray(home.data?.enterprises) ? home.data.enterprises : []
+  const organizations = home.data?.organizations ?? []
+  const personalRepos = home.data?.personalRepos ?? []
+  const personalProjects = home.data?.personalProjects ?? []
+  const enterprises = home.data?.enterprises ?? []
 
   const desktop = useDesktop()
   const headerMeta =

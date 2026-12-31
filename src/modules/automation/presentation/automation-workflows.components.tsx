@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { WorkflowCommand } from '../application/automation-api.dtos'
 import type {
   ActionsView,
@@ -7,7 +7,7 @@ import type {
   RevisionItem,
   Run,
 } from '../application/automation-workspace.dtos'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
@@ -844,12 +844,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
   const [runQuery, setRunQuery] = useState('')
 
   const isRunActive = run ? run.status === 'queued' || run.status === 'in_progress' : false
-  useEffect(() => {
-    if (!isRunActive) return
-    const timer = window.setInterval(reload, ACTIVE_POLL_INTERVAL_MS)
-    return () => window.clearInterval(timer)
-  }, [isRunActive, reload])
-
+  const client = useQueryClient()
   const normalizedQuery = runQuery.trim().toLowerCase()
   const visibleRuns = runs.filter((item) => {
     if (flow && item.workflowId !== flow.id) return false
@@ -879,6 +874,11 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
         setError(answer.error)
         return
       }
+      await Promise.all(
+        ['actions', 'workflowNames', 'issues', 'issue', 'milestones', 'rel'].map((scope) =>
+          client.invalidateQueries({ queryKey: ['workspace', scope, owner, repo] }),
+        ),
+      )
       await go(answer.runId ? { run: answer.runId } : { flow: answer.id })
     } catch {
       setError('無法確認結果，請重試或重新載入。')
@@ -1112,4 +1112,21 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
       )}
     </div>
   )
+}
+
+export function useActions(
+  owner: string,
+  repo: string,
+  runId: string | undefined,
+  load: () => Promise<ActionsView>,
+) {
+  return useQuery({
+    queryKey: ['workspace', 'actions', owner, repo],
+    queryFn: load,
+    enabled: typeof window !== 'undefined',
+    refetchInterval: (query) => {
+      const run = query.state.data?.runs.find((item) => item.id === runId)
+      return run && runFilters.active(run) ? ACTIVE_POLL_INTERVAL_MS : false
+    },
+  })
 }
