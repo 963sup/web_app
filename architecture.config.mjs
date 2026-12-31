@@ -865,3 +865,29 @@ export const shadcnControlRule = {
     regex: '^<(button|input|select|textarea|dialog)([[:space:]/>])',
   },
 }
+
+// These route roots coordinate navigation, transport and cross-module composition only.
+export const compositionRouteRule = {
+  id: 'route-composition',
+  language: 'Tsx',
+  severity: 'error',
+  message: 'Keep feature state, mutations and form controls in module presentation.',
+  rule: {
+    any: [
+      {
+        any: [{ kind: 'jsx_opening_element' }, { kind: 'jsx_self_closing_element' }],
+        regex: '^<(form|Input|NativeSelect|Checkbox|Textarea|Dialog)([[:space:]/>])',
+      },
+      {
+        kind: 'call_expression',
+        regex: '^(React[.])?(useMutation|useReducer|useState|useInfiniteQuery|useForm)[<(]',
+      },
+      { kind: 'member_expression', regex: '^(window[.])?(localStorage|sessionStorage)[.]' },
+      {
+        kind: 'pair',
+        regex: '^op:[[:space:]]*[\'"]',
+        not: { regex: '^op:[[:space:]]*[\'"](home|owner|activityFeed)[\'"]$' },
+      },
+    ],
+  },
+}

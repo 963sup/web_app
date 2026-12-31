@@ -348,3 +348,47 @@ for (const ownerKind of ['personal', 'organization']) {
     await expect(page.getByLabel('變更 @alex 的角色')).toHaveCount(0)
   })
 }
+
+test('owner keeps a rejected repository name and refreshes the list only after success', async ({
+  page,
+}) => {
+  let denied = true
+  let saved = ''
+  await page.route('**/api/identity', (route) => {
+    const { action, operation: o } = route.request().postDataJSON()
+    const send = (json: unknown) => route.fulfill({ json })
+    if (action === 'current') return send({ userId: 'demo', handle: 'dev', providers: ['line'] })
+    if (o?.op === 'owner')
+      return send({
+        kind: 'user',
+        handle: 'dev',
+        isSelf: true,
+        canCreateRepository: true,
+        projects: [],
+        repos: saved ? [{ name: saved, permission: 'admin' }] : [],
+      })
+    if (
+      o?.op === 'repository' &&
+      o.action === 'create' &&
+      o.kind === 'personal' &&
+      o.ownerId === 'dev'
+    ) {
+      if (denied) return route.fulfill({ status: 403, json: { error: 'Denied' } })
+      saved = o.name
+      return send({})
+    }
+    if (o?.op === 'pins') return send({ pins: [] })
+    return send({})
+  })
+  await page.goto('/dev?section=repos')
+  const input = page.getByPlaceholder('新儲存庫名稱（如 core-api）')
+  const save = page.getByRole('button', { name: '建立儲存庫', exact: true })
+  await input.fill('launch')
+  await save.click()
+  await expect(page.getByText('操作失敗，請確認名稱格式及存取權限。')).toBeVisible()
+  await expect(input).toHaveValue('launch')
+  denied = false
+  await save.click()
+  await expect(page.getByRole('link', { name: /launch/ })).toHaveAttribute('href', '/dev/launch')
+  await expect(input).toHaveValue('')
+})

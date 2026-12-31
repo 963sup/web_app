@@ -1,3 +1,4 @@
+import { useMutation } from '@tanstack/react-query'
 import type { OwnerTeamItem, TeamView } from '../application/organization-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
@@ -136,17 +137,38 @@ export function OrganizationOwnerTeamsSection({
   org,
   teams,
   canAdmin,
-  busy,
-  onCreate,
+  submit,
+  onSaved,
 }: {
   org: string
   teams: ReadonlyArray<OwnerTeamItem>
   canAdmin: boolean
-  busy: boolean
-  onCreate: (payload: { team: string; parent: string }) => void
+  submit: (operation: {
+    op: 'team'
+    org: string
+    action: 'create'
+    team: string
+    parent?: string
+  }) => Promise<unknown>
+  onSaved: () => void
 }) {
+  const {
+    mutate: onCreate,
+    isPending: busy,
+    isError,
+  } = useMutation({
+    mutationFn: ({ team, parent }: { team: string; parent: string }) =>
+      submit({ op: 'team', org, action: 'create', team, ...(parent ? { parent } : {}) }),
+    onSuccess: onSaved,
+  })
+
   return (
     <section className="grid gap-4">
+      {isError && (
+        <p role="alert" className="text-sm text-destructive">
+          操作失敗，請確認名稱格式及存取權限。
+        </p>
+      )}
       {teams.length > 0 ? (
         <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
           {teams.map((t) => (

@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { parseWorkforce } from '../application/operations-api.dtos'
 import type { WorkforceCommand, WorkforceResult } from '../application/operations-api.dtos'
 import type { LocationPolicy, WorkforceView } from '../application/operations-workspace.dtos'
@@ -263,20 +264,26 @@ export function OperationsWorkforce({
   section,
   canAdmin,
   repositories,
-  view,
-  viewError,
-  onReload,
-  post,
+  send,
 }: {
   organizationId: string
   section: WorkforceSection
   canAdmin: boolean
   repositories: ReadonlyArray<{ name: string; permission: string }>
-  view: WorkforceView | null
-  viewError: boolean
-  onReload: () => void
-  post: Post
+  send: <T>(body: { action: 'workforce'; operation: WorkforceCommand }) => Promise<T>
 }) {
+  const post: Post = <TCommand extends WorkforceCommand>(operation: TCommand) =>
+    send<WorkforceResult<TCommand>>({ action: 'workforce', operation })
+  const {
+    data: view = null,
+    isError: viewError,
+    refetch,
+  } = useQuery<WorkforceView>({
+    queryKey: ['workspace', 'workforce', organizationId],
+    queryFn: () => post({ action: 'view', organizationId }),
+    enabled: typeof window !== 'undefined',
+  })
+  const onReload = () => void refetch()
   const [policyRepo, setPolicyRepo] = useState('')
   const [policy, setPolicy] = useState<LocationPolicy | null>(null)
   const [action, setAction] = useState('')

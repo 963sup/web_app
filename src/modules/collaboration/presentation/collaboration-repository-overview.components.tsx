@@ -1,3 +1,5 @@
+import { RepositoryForm } from './collaboration-create.components'
+import type { CreateRepository } from './collaboration-create.components'
 import type {
   OwnerRepoItem,
   RepoDetailView,
@@ -15,7 +17,7 @@ import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
-const permissionLabels: Record<string, string> = {
+export const permissionLabels: Record<string, string> = {
   admin: '管理',
   triage: '分類',
   moderate: '審核',
@@ -654,14 +656,16 @@ export function CollaborationOwnerReposSection({
   ownerSlug,
   repos,
   canCreate,
-  busy,
-  onCreate,
+  kind,
+  submit,
+  onSaved,
 }: {
   ownerSlug: string
   repos: ReadonlyArray<OwnerRepoItem>
   canCreate: boolean
-  busy: boolean
-  onCreate: (repo: string) => void
+  kind: 'personal' | 'organization'
+  submit: CreateRepository
+  onSaved: () => void
 }) {
   return (
     <section className="grid gap-4">
@@ -689,20 +693,7 @@ export function CollaborationOwnerReposSection({
         <p className="text-sm text-muted-foreground">尚無儲存庫。</p>
       )}
       {canCreate && (
-        <form
-          className="grid gap-2 sm:grid-cols-[1fr_auto]"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
-            onCreate(formValue(form, 'repo'))
-            form.reset()
-          }}
-        >
-          <Input name="repo" required placeholder="新儲存庫名稱（如 core-api）" />
-          <Button type="submit" disabled={busy}>
-            建立儲存庫
-          </Button>
-        </form>
+        <RepositoryForm kind={kind} ownerId={ownerSlug} submit={submit} onSaved={onSaved} />
       )}
     </section>
   )
@@ -732,33 +723,5 @@ export function CollaborationRepoLinks({ repos }: { repos: ReadonlyArray<RepoLin
         </div>
       ))}
     </>
-  )
-}
-
-/** Personal repository quick-create form owned by collaboration presentation. */
-export function CollaborationPersonalRepoForm({
-  busy,
-  onCreate,
-}: {
-  busy: boolean
-  onCreate: (repo: string) => void
-}) {
-  return (
-    <form
-      className="grid gap-2 sm:grid-cols-[1fr_auto]"
-      onSubmit={(e) => {
-        e.preventDefault()
-        const form = e.currentTarget
-        const repo = formValue(form, 'repo')
-        if (!repo) return
-        onCreate(repo)
-        form.reset()
-      }}
-    >
-      <Input name="repo" required maxLength={100} placeholder="建立個人私人儲存庫名稱" />
-      <Button type="submit" disabled={busy}>
-        建立儲存庫
-      </Button>
-    </form>
   )
 }

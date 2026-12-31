@@ -1,22 +1,17 @@
-import type {
-  WorkforceCommand,
-  WorkforceResult,
-} from '../../modules/operations/application/operations-api.dtos'
-import type { RoleSettings } from '../../modules/organization/application/organization-workspace.dtos'
-import { OrganizationRoles } from '../../modules/organization/presentation/organization-roles.components'
-import { useDesktop } from './-appearance'
-import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
+import { UserHeading } from '../../modules/identity/presentation/identity-owner.components'
+import { OrganizationHeading } from '../../modules/organization/presentation/organization-links.components'
+import { useOwnerSocial } from '../../modules/social/presentation/social-owner.components'
+import { OwnerBadges } from '../../modules/achievements/presentation/achievements-owner.components'
+import { FeaturedRepositories } from '../../modules/collaboration/presentation/collaboration-featured.components'
+import { OrganizationSettings } from '../../modules/organization/presentation/organization-settings.components'
 import { Button } from '@/interfaces/shadcn/button'
-import { Card, CardDescription, CardHeader, CardTitle } from '@/interfaces/shadcn/card'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
 import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
-import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Separator } from '@/interfaces/shadcn/separator'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
-import { AchievementBadgesStrip } from '../../modules/achievements/presentation/achievements-badge.components'
-import { achievementsListQueryOptions } from '../../modules/achievements/presentation/achievements-grant.query-options'
+import { callWorkspace, postIdentity } from '../web/workspace-api'
+import { useInvalidateWorkspace, useWorkspace } from './-workspace'
+import { useDesktop } from './-appearance'
 import { CollaborationOwnerReposSection } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import { OperationsWorkforce } from '../../modules/operations/presentation/operations-workforce.components'
 import {
@@ -25,22 +20,9 @@ import {
 } from '../../modules/organization/presentation/organization-governance.components'
 import { OrganizationOwnerTeamsSection } from '../../modules/organization/presentation/organization-team-detail.components'
 import { ProjectOwnerSection } from '../../modules/project/presentation/project-list.components'
-import {
-  SocialFollowButton,
-  SocialFollowList,
-  SocialStatsRow,
-} from '../../modules/social/presentation/social-follow.components'
-import {
-  socialListQueryOptions,
-  socialQueryKeys,
-  socialSummaryQueryOptions,
-} from '../../modules/social/presentation/social-follow.query-options'
 import { PublicDetails } from '../../modules/identity/presentation/identity-public.components'
-import { userInitials } from '@/interfaces/shadcn/format'
 import { isUuid } from '../../shared/primitives/values'
-import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
-import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 
 type OwnerSection =
   | 'repos'
@@ -72,15 +54,6 @@ const sectionTitles: Record<OwnerSection, string> = {
 }
 
 const validSections = new Set(Object.keys(sectionTitles))
-
-const permissionLabels: Record<string, string> = {
-  triage: '分類',
-  moderate: '審核',
-  maintain: '維護',
-  admin: '管理',
-  write: '寫入',
-  read: '讀取',
-}
 
 const manageIdentity = (operation: Record<string, string | number>) =>
   postIdentity({ action: 'manage', operation })
@@ -114,112 +87,27 @@ function OwnerPage() {
   const desktop = useDesktop()
   const { owner } = Route.useParams()
   const { section = null, achievement } = Route.useSearch()
-  const queryClient = useQueryClient()
   const invalidateWorkspace = useInvalidateWorkspace()
-  const isBrowser = typeof window !== 'undefined'
   const { data, loading, error, reload } = useWorkspace('owner:' + owner, () =>
     callWorkspace({ op: 'owner', owner }),
   )
 
   const orgSlug = data?.kind === 'organization' ? data.org : ''
   const userSlug = data?.kind === 'user' ? data.handle : ''
-  const postWorkforce = <TCommand extends WorkforceCommand>(operation: TCommand) =>
-    postIdentity<WorkforceResult<TCommand>>({ action: 'workforce', operation })
-  const workforce = useWorkspace(
-    'workforce:' + orgSlug,
-    () => postWorkforce({ action: 'view', organizationId: orgSlug }),
-    Boolean(orgSlug && isWorkforceSection(section)),
-  )
-  const socialSummary = useQuery(
-    socialSummaryQueryOptions(
-      userSlug,
-      () => callWorkspace({ op: 'social', action: 'summary', target: userSlug }),
-      Boolean(userSlug) && isBrowser,
-    ),
-  )
-  const followListKind = section === 'followers' || section === 'following' ? section : 'followers'
-  const socialList = useQuery(
-    socialListQueryOptions(
-      userSlug,
-      followListKind,
-      () =>
-        callWorkspace({
-          op: 'social',
-          action: followListKind,
-          target: userSlug,
-        }),
-      Boolean(userSlug && (section === 'followers' || section === 'following')) && isBrowser,
-    ),
-  )
-  const achievements = useQuery(
-    achievementsListQueryOptions(
-      userSlug,
-      () => callWorkspace({ op: 'achievements', target: userSlug }),
-      Boolean(userSlug) && isBrowser,
-    ),
-  )
-
-  const [busy, setBusy] = useState(false)
-  const [followBusy, setFollowBusy] = useState<string | null>(null)
-  const [note, setNote] = useState('')
-
-  async function run(op: {
-    op: 'project'
-    owner: string
-    action: 'create'
-    title: string
-    description?: string
-  }) {
-    setBusy(true)
-    setNote('')
-    try {
-      await callWorkspace(op)
-      reload()
-      invalidateWorkspace('home')
-    } catch {
-      setNote('操作失敗，請確認名稱格式及存取權限。')
-    } finally {
-      setBusy(false)
-    }
+  function onSaved() {
+    reload()
+    invalidateWorkspace('home')
   }
-
-  async function runGovernance(operation: Record<string, string | number>) {
-    setBusy(true)
-    setNote('')
-    try {
-      await manageIdentity(operation)
-      reload()
-      invalidateWorkspace('home')
-    } catch {
-      setNote('操作失敗，請確認名稱格式及存取權限。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function toggleFollow(target: string, nextFollow: boolean, organization = false) {
-    setFollowBusy(target)
-    setNote('')
-    try {
-      if (organization) {
-        await callWorkspace({ op: 'followOrganization', org: target, active: nextFollow })
-        await queryClient.invalidateQueries({ queryKey: ['workspace', 'owner', owner] })
-        invalidateWorkspace('activityFeed')
-        return
-      }
-      await callWorkspace({
-        op: 'social',
-        action: nextFollow ? 'follow' : 'unfollow',
-        target,
-      })
-      await queryClient.invalidateQueries({ queryKey: socialQueryKeys.all })
-    } catch {
-      setNote('無法更新追蹤狀態，請稍後再試。')
-    } finally {
-      setFollowBusy(null)
-    }
-  }
-
+  const social = useOwnerSocial(
+    userSlug,
+    orgSlug,
+    section,
+    { summary: callWorkspace, list: callWorkspace, change: callWorkspace },
+    (organization) => {
+      if (organization) reload()
+      invalidateWorkspace('activityFeed')
+    },
+  )
   const slug = data ? (data.kind === 'user' ? data.handle : data.org) : owner
   const displaySlug = isUuid(slug)
     ? data?.kind === 'user' && data.isSelf
@@ -288,7 +176,6 @@ function OwnerPage() {
                 role="link"
                 aria-label="返回空間總覽"
                 render={<Link to="/$owner" params={{ owner }} />}
-                onClick={() => setNote('')}
               >
                 <Icon name="arrow-left" className="size-5" />
               </Button>
@@ -299,79 +186,27 @@ function OwnerPage() {
           ) : (
             <header className="grid gap-3 border-b border-border pb-4">
               <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-4">
-                  {data.kind === 'organization' ? (
-                    <IconTile
-                      name="building"
-                      tone="amber"
-                      className="size-14 rounded-2xl [&>svg]:size-7"
-                    />
-                  ) : (
-                    <Avatar className="size-14">
-                      <AvatarFallback className="text-base font-semibold">
-                        {data.profile?.avatar ||
-                          userInitials(data.profile?.displayName || data.handle, '我')}
-                      </AvatarFallback>
-                    </Avatar>
-                  )}
-                  <div className="grid min-w-0 gap-0.5">
-                    <h1 className="truncate text-2xl font-semibold tracking-tight">
-                      {data.kind === 'organization'
-                        ? data.name
-                        : data.profile?.displayName ||
-                          (isUuid(data.handle) ? displaySlug : '@' + data.handle)}
-                    </h1>
-                    {(data.kind === 'organization' ||
-                      (data.profile?.displayName && !isUuid(data.handle))) && (
-                      <p className="text-xs text-muted-foreground tabular-nums">
-                        {data.kind === 'organization'
-                          ? (data.name.toLowerCase() === data.org.toLowerCase()
-                              ? ''
-                              : data.org + ' · ') + (data.role === 'owner' ? '擁有者' : '成員')
-                          : '@' + data.handle}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                {data.kind === 'organization' && (
-                  <SocialFollowButton
-                    isFollowing={data.following}
-                    busy={followBusy === orgSlug}
-                    onToggle={() => void toggleFollow(orgSlug, !data.following, true)}
-                  />
+                {data.kind === 'user' ? (
+                  <UserHeading data={data} displaySlug={displaySlug} />
+                ) : (
+                  <OrganizationHeading data={data} />
                 )}
-                {data.kind === 'user' && !data.isSelf && socialSummary.data && (
-                  <SocialFollowButton
-                    isFollowing={socialSummary.data.isFollowing}
-                    busy={followBusy === userSlug}
-                    onToggle={() => void toggleFollow(userSlug, !socialSummary.data.isFollowing)}
-                  />
-                )}
+                {social.button(data)}
               </div>
               {data.kind === 'user' && <PublicDetails profile={data.profile} />}
 
               {data.kind === 'user' && (
                 <div className="grid gap-2.5">
-                  <SocialStatsRow
-                    owner={slug}
-                    followerCount={socialSummary.data?.followerCount}
-                    followingCount={socialSummary.data?.followingCount}
-                  />
-                  {achievements.data && achievements.data.badges.length > 0 && (
-                    <AchievementBadgesStrip
-                      owner={slug}
-                      badges={achievements.data.badges}
-                      initialSlug={achievement}
-                    />
-                  )}
+                  {social.stats}
+                  <OwnerBadges slug={slug} achievement={achievement} load={callWorkspace} />
                 </div>
               )}
             </header>
           )}
 
-          {note && (
+          {social.note && (
             <p role="alert" className="text-sm text-destructive">
-              {note}
+              {social.note}
             </p>
           )}
 
@@ -386,34 +221,7 @@ function OwnerPage() {
                   組織討論區
                 </Link>
               )}
-              {data.repos.length > 0 && (
-                <section aria-label="精選儲存庫" className="grid gap-2">
-                  <h2 className="text-sm font-semibold text-foreground">精選儲存庫</h2>
-                  <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-                    {data.repos.slice(0, 6).map((repo) => (
-                      <Link
-                        key={repo.name}
-                        to="/$owner/$repo"
-                        params={{ owner: slug, repo: repo.name }}
-                        className="w-60 shrink-0 snap-start"
-                      >
-                        <Card
-                          size="sm"
-                          className="h-full border border-border/80 bg-card/70 transition-colors hover:bg-muted/50"
-                        >
-                          <CardHeader>
-                            <CardTitle className="truncate">{repo.name}</CardTitle>
-                            <CardDescription>
-                              {permissionLabels[repo.permission] ?? repo.permission}
-                            </CardDescription>
-                          </CardHeader>
-                        </Card>
-                      </Link>
-                    ))}
-                  </div>
-                </section>
-              )}
-
+              <FeaturedRepositories slug={slug} repos={data.repos} />
               <section
                 aria-label="空間功能"
                 className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border"
@@ -445,53 +253,26 @@ function OwnerPage() {
             </div>
           )}
 
-          {data.kind === 'user' && (section === 'followers' || section === 'following') && (
-            <>
-              {socialList.isPending ? (
-                <p className="py-8 text-center text-sm text-muted-foreground">載入中...</p>
-              ) : socialList.isError ? (
-                <p role="alert" className="py-6 text-center text-sm text-destructive">
-                  無法載入追蹤清單。
-                </p>
-              ) : (
-                <SocialFollowList
-                  kind={section}
-                  items={socialList.data.items}
-                  busyTarget={followBusy}
-                  onToggleFollow={(target, nextFollow) => void toggleFollow(target, nextFollow)}
-                />
-              )}
-            </>
-          )}
-
+          {social.list}
           {section === 'repos' && (
             <CollaborationOwnerReposSection
               ownerSlug={slug}
               repos={data.repos}
               canCreate={canCreate}
-              busy={busy}
-              onCreate={(repo) =>
-                void runGovernance({
-                  op: 'repository',
-                  kind: data.kind === 'organization' ? 'organization' : 'personal',
-                  ownerId: data.kind === 'organization' ? data.org : slug,
-                  name: repo,
-                  action: 'create',
-                })
-              }
+              kind={data.kind === 'user' ? 'personal' : 'organization'}
+              submit={manageIdentity}
+              onSaved={onSaved}
             />
           )}
 
           {section === 'projects' && (
             <ProjectOwnerSection
               ownerKind={data.kind}
-              ownerSlug={data.kind === 'organization' ? data.org : slug}
+              ownerSlug={slug}
               projects={data.projects}
               canCreate={canCreateProject}
-              busy={busy}
-              onCreate={({ title, description }) =>
-                void run({ op: 'project', owner: slug, action: 'create', title, description })
-              }
+              submit={callWorkspace}
+              onSaved={onSaved}
             />
           )}
 
@@ -500,48 +281,19 @@ function OwnerPage() {
               org={data.org}
               teams={data.teams}
               canAdmin={data.canAdmin}
-              busy={busy}
-              onCreate={({ team, parent }) =>
-                void runGovernance({
-                  op: 'team',
-                  org: data.org,
-                  action: 'create',
-                  team,
-                  ...(parent ? { parent } : {}),
-                })
-              }
+              submit={manageIdentity}
+              onSaved={onSaved}
             />
           )}
-
           {section === 'settings' &&
-            (data.kind === 'organization' && data.canAdmin ? (
-              <>
-                {desktop && (
-                  <label className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm font-medium">
-                    組織討論來源
-                    <NativeSelect
-                      aria-label="組織討論來源"
-                      value={data.discussionSource ?? ''}
-                      disabled={busy}
-                      onChange={(e) =>
-                        void runGovernance({
-                          op: 'discussionSource',
-                          org: data.org,
-                          target: e.target.value,
-                        })
-                      }
-                    >
-                      <NativeSelectOption value="">未設定</NativeSelectOption>
-                      {data.repos.map((repo) => (
-                        <NativeSelectOption key={repo.name} value={repo.name}>
-                          {repo.name}
-                        </NativeSelectOption>
-                      ))}
-                    </NativeSelect>
-                  </label>
-                )}
-                <AccessSettings key={data.org} org={data.org} />
-              </>
+            (data.kind === 'organization' ? (
+              <OrganizationSettings
+                key={data.org}
+                desktop={desktop}
+                data={data}
+                postIdentity={postIdentity}
+                onSaved={onSaved}
+              />
             ) : (
               <p role="alert">僅組織管理員可存取組織設定。</p>
             ))}
@@ -550,10 +302,7 @@ function OwnerPage() {
               <OrganizationMembersPanel
                 org={data.org}
                 canAdmin={data.canAdmin}
-                onMutated={() => {
-                  reload()
-                  invalidateWorkspace('home')
-                }}
+                onMutated={onSaved}
                 post={manageIdentity}
               />
             </div>
@@ -565,53 +314,18 @@ function OwnerPage() {
               section={section}
               canAdmin={data.canAdmin}
               repositories={data.repos}
-              view={workforce.data}
-              viewError={!!workforce.error}
-              onReload={workforce.reload}
-              post={postWorkforce}
+              send={postIdentity}
             />
           )}
           {data.kind === 'organization' && section === 'audit' && (
             <OrganizationAuditPanel
               org={data.org}
               canAdmin={data.canAdmin}
-              onLoad={() =>
-                callWorkspace({
-                  op: 'audit',
-                  scopeKind: 'organization',
-                  scopeId: data.org,
-                })
-              }
+              onLoad={callWorkspace}
             />
           )}
         </div>
       )}
     </PageLayout>
-  )
-}
-
-function AccessSettings({ org }: { org: string }) {
-  const client = useQueryClient()
-  const query = useQuery({
-    queryKey: ['workspace', 'roles', org],
-    queryFn: () =>
-      postIdentity<RoleSettings>({ action: 'manage', operation: { org, op: 'roleSettings' } }),
-    staleTime: 0,
-  })
-  if (query.isError)
-    return (
-      <p role="alert">
-        無法讀取角色與權限。<Button onClick={() => void query.refetch()}>重試</Button>
-      </p>
-    )
-  if (!query.data) return <p>載入權限中…</p>
-  return (
-    <OrganizationRoles
-      data={query.data}
-      save={async (payload) => {
-        await postIdentity({ action: 'manage', operation: { ...payload, org } })
-        await client.invalidateQueries({ queryKey: ['workspace'] })
-      }}
-    />
   )
 }

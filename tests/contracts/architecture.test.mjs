@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import {
   allowed,
+  compositionRouteRule,
   guidance,
   shadcnControlRule,
   suites,
@@ -1019,4 +1020,35 @@ void test('design and spec documents are limited to registered roots', () => {
     }
   for (const f of ['issues/DESIGN.md', 'automation/domain/DESIGN.md', 'automation/OTHER.md'])
     assert.equal(allowed('src/modules/' + f), false)
+})
+
+await test('Home, Owner and Explore compose module views without owning forms, writes or state', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'route-composition-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const scan = (paths) =>
+    spawnSync(
+      resolve('node_modules/.bin/ast-grep'),
+      ['scan', '--inline-rules', JSON.stringify(compositionRouteRule), ...paths],
+      { encoding: 'utf8' },
+    )
+  const fixture = join(dir, 'route.tsx')
+  const check = (code) => {
+    writeFileSync(fixture, code)
+    return scan([fixture]).status
+  }
+  assert.equal(check("const view=<OwnerSection onSaved={reload}/>;load({op:'owner'})"), 0)
+  for (const violation of [
+    '<form/>',
+    '<NativeSelect/>',
+    'useState(false)',
+    'useMutation({})',
+    "localStorage.getItem('work')",
+    "save({op:'repository'})",
+  ]) {
+    assert.equal(check(violation), 1, violation)
+  }
+  const result = scan(
+    ['index', '$owner.index', 'explore'].map((name) => 'src/interfaces/routes/' + name + '.tsx'),
+  )
+  assert.equal(result.status, 0, result.stdout + result.stderr)
 })

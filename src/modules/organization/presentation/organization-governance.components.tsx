@@ -534,7 +534,11 @@ export function OrganizationAuditPanel({
 }: {
   org: string
   canAdmin: boolean
-  onLoad: () => Promise<Array<OrganizationAuditEntry>>
+  onLoad: (input: {
+    op: 'audit'
+    scopeKind: 'organization'
+    scopeId: string
+  }) => Promise<Array<OrganizationAuditEntry>>
 }) {
   const [entries, setEntries] = useState<Array<OrganizationAuditEntry> | null>(null)
   const [loading, setLoading] = useState(false)
@@ -545,7 +549,7 @@ export function OrganizationAuditPanel({
     setLoading(true)
     setError('')
     try {
-      setEntries(await onLoad())
+      setEntries(await onLoad({ op: 'audit', scopeKind: 'organization', scopeId: org }))
     } catch {
       setError('無法載入組織稽核紀錄。')
     } finally {
@@ -558,7 +562,7 @@ export function OrganizationAuditPanel({
     let active = true
     setLoading(true)
     setError('')
-    void onLoad()
+    void onLoad({ op: 'audit', scopeKind: 'organization', scopeId: org })
       .then((rows) => {
         if (active) setEntries(rows)
       })

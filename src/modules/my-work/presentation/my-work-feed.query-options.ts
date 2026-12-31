@@ -1,18 +1,27 @@
-import { queryOptions } from '@tanstack/react-query'
-import type { MyWorkFeedDto, MyWorkKind } from '../application/my-work-feed.dtos'
+import { infiniteQueryOptions } from '@tanstack/react-query'
+import type {
+  MyWorkDiscussionAnswered,
+  MyWorkDiscussionCategory,
+  MyWorkDiscussionLocked,
+  MyWorkFeedDto,
+  MyWorkIssueScope,
+  MyWorkIssueState,
+  MyWorkKind,
+  MyWorkSort,
+} from '../application/my-work-feed.dtos'
 
 export type MyWorkFiltersState = {
   repository: string
   search: string
-  sort: 'updated' | 'created'
-  state: 'open' | 'closed' | 'all'
-  scope: 'all' | 'created' | 'assigned'
+  sort: MyWorkSort
+  state: MyWorkIssueState
+  scope: MyWorkIssueScope
   label: string
   author: string
   assignee: string
-  category: 'all' | 'general' | 'qna' | 'ideas' | 'announcements'
-  answered: 'all' | 'answered' | 'unanswered'
-  locked: 'all' | 'locked' | 'unlocked'
+  category: MyWorkDiscussionCategory
+  answered: MyWorkDiscussionAnswered
+  locked: MyWorkDiscussionLocked
 }
 
 const myWorkQueryKeys = {
@@ -25,12 +34,14 @@ export function myWorkFeedQueryOptions(
   userId: string,
   kind: MyWorkKind,
   filters: MyWorkFiltersState,
-  fetcher: () => Promise<MyWorkFeedDto>,
+  fetcher: (cursor?: string) => Promise<MyWorkFeedDto>,
   enabled = true,
 ) {
-  return queryOptions({
+  return infiniteQueryOptions({
     queryKey: myWorkQueryKeys.feed(userId, kind, filters),
-    queryFn: fetcher,
+    initialPageParam: '',
+    queryFn: ({ pageParam }) => fetcher(pageParam || undefined),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled,
   })
 }
