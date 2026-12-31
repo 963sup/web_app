@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import type {
   AttendanceViewProjection,
   LocationPolicyDto,
@@ -37,14 +37,13 @@ function captureLocation() {
   })
 }
 
-const actions = {
-  clockIn: { label: '上班打卡', needsRepo: true },
-  transferAttendance: { label: '切換場域', needsRepo: true },
-  clockOut: { label: '下班打卡', needsRepo: false },
-} as const
-
-type ActionKey = keyof typeof actions
-
+const labels = { clockIn: '上班打卡', transferAttendance: '切換場域', clockOut: '下班打卡' }
+type ActionKey = keyof typeof labels
+function availableActions(view: AttendanceViewProjection | null, org: string): Array<ActionKey> {
+  if (!view) return []
+  if (!view.attendance) return ['clockIn']
+  return view.attendance.organizationId === org ? ['transferAttendance', 'clockOut'] : ['clockOut']
+}
 export function AttendancePanel({
   organizationId,
   canAdmin,
@@ -80,63 +79,55 @@ export function AttendancePanel({
     enabled: typeof window !== 'undefined',
   })
   const onReload = () => void refetch()
-  const [policyRepo, setPolicyRepo] = useState('')
-  const [policy, setPolicy] = useState<LocationPolicyDto | null>(null)
-  const [action, setAction] = useState<ActionKey | ''>('')
-  const [outcome, setOutcome] = useState<
-    { kind: 'idle' | 'busy' } | { kind: 'success' | 'error'; message: string }
-  >({ kind: 'idle' })
-
-  const busy = outcome.kind === 'busy'
-  const result = outcome.kind === 'success' ? outcome.message : ''
-  const error = outcome.kind === 'error' ? outcome.message : ''
-
-  const available = (Object.keys(actions) as Array<ActionKey>).filter((key) => {
-    if (key === 'clockIn') return !!view && !view.attendance
-    if (key === 'clockOut') return !!view?.attendance
-    return view?.attendance?.organizationId === organizationId
-  })
-  const selected = action && available.includes(action) ? action : ''
+  const [choice, setAction] = useState<ActionKey | ''>('')
+  const available = availableActions(view, organizationId)
+  const selected = choice && available.includes(choice) ? choice : ''
   const writable = repositories.filter((repo) => ['write', 'admin'].includes(repo.permission))
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  const change = useMutation({
+    retry: false,
+    mutationFn: async ({
+      action,
+      repositoryName,
+    }: {
+      action: ActionKey
+      repositoryName: string
+    }) => {
+      const policy =
+        action === 'clockOut' ? view?.activeLocationPolicy : await loadPolicy(repositoryName)
+      let location: LocationSample | undefined
+      if (policy && policy.mode !== 'unrestricted') {
+        try {
+          location = await captureLocation()
+        } catch (cause) {
+          throw new LocationFailure(cause instanceof Error ? cause.message : '定位失敗')
+        }
+      }
+      const evidence = location ? { location } : {}
+      if (action === 'clockOut') await submitAction({ action, ...evidence })
+      else await submitAction({ action, repositoryName, ...evidence })
+      return labels[action] + '完成'
+    },
+    onSuccess: () => {
+      setAction('')
+      onReload()
+    },
+  })
+  const busy = change.isPending
+  const result = change.data
+  const error =
+    change.error instanceof LocationFailure
+      ? change.error.message
+      : change.isError
+        ? '操作失敗，請確認資料、權限及目前狀態。'
+        : ''
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!selected || busy) return
     const form = new FormData(event.currentTarget)
     const rawRepo = form.get('repositoryName')
     const repositoryName = typeof rawRepo === 'string' ? rawRepo.trim() : ''
-    const config = actions[selected]
-    setOutcome({ kind: 'busy' })
-    try {
-      let location: LocationSample | undefined
-      const currentPolicy =
-        selected === 'clockOut' ? view?.activeLocationPolicy : await loadPolicy(repositoryName)
-      if (currentPolicy && currentPolicy.mode !== 'unrestricted') {
-        try {
-          location = await captureLocation()
-        } catch (cause) {
-          setOutcome({
-            kind: 'error',
-            message: cause instanceof Error ? cause.message : '定位失敗',
-          })
-          return
-        }
-      }
-      if (selected === 'clockOut') {
-        await submitAction({ action: 'clockOut', ...(location ? { location } : {}) })
-      } else {
-        await submitAction({
-          action: selected,
-          repositoryName,
-          ...(location ? { location } : {}),
-        })
-      }
-      setOutcome({ kind: 'success', message: config.label + '完成' })
-      setAction('')
-      onReload()
-    } catch {
-      setOutcome({ kind: 'error', message: '操作失敗，請確認資料、權限及目前狀態。' })
-    }
+    change.mutate({ action: selected, repositoryName })
   }
 
   return (
@@ -188,10 +179,10 @@ export function AttendancePanel({
               className="h-10 shrink-0 px-4 whitespace-nowrap"
               onClick={() => {
                 setAction((prev) => (prev === key ? '' : key))
-                setOutcome({ kind: 'idle' })
+                change.reset()
               }}
             >
-              {actions[key].label}
+              {labels[key]}
             </Button>
           ))}
         </div>
@@ -201,10 +192,10 @@ export function AttendancePanel({
         <form
           key={selected}
           className="grid gap-3 rounded-lg border border-border bg-muted/30 p-4"
-          onSubmit={(event) => void submit(event)}
+          onSubmit={(event) => submit(event)}
         >
           <div className="flex items-center justify-between gap-2">
-            <h4 className="text-sm font-semibold">{actions[selected].label}</h4>
+            <h4 className="text-sm font-semibold">{labels[selected]}</h4>
             <Button
               type="button"
               variant="ghost"
@@ -217,7 +208,7 @@ export function AttendancePanel({
             </Button>
           </div>
 
-          {actions[selected].needsRepo && (
+          {selected !== 'clockOut' && (
             <div className="grid gap-3 sm:grid-cols-2">
               <Label className="grid gap-1.5">
                 <span>場域名稱</span>
@@ -239,7 +230,7 @@ export function AttendancePanel({
             </div>
           )}
 
-          {actions[selected].needsRepo && !writable.length && (
+          {selected !== 'clockOut' && !writable.length && (
             <p className="text-xs text-muted-foreground">
               尚未有可寫入的組織儲存庫作為工作場域，請先於「儲存庫」建立或取得寫入權限。
             </p>
@@ -248,146 +239,182 @@ export function AttendancePanel({
           <div>
             <Button
               className="h-10 shrink-0 px-4 whitespace-nowrap"
-              disabled={busy || (actions[selected].needsRepo && !writable.length)}
+              disabled={busy || (selected !== 'clockOut' && !writable.length)}
               type="submit"
             >
-              {busy ? '處理中' : '確認' + actions[selected].label}
+              {busy ? '處理中' : '確認' + labels[selected]}
             </Button>
           </div>
         </form>
       )}
 
       {canAdmin && (
-        <details className="text-sm">
-          <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
-            工作場域定位政策
-          </summary>
-          <div className="mt-3 grid gap-3 rounded-lg border border-border bg-muted/20 p-4">
-            <NativeSelect
-              aria-label="設定場域"
-              value={policyRepo}
-              disabled={busy}
-              className="w-full"
-              onChange={async (event) => {
-                const repositoryName = event.target.value
-                setPolicyRepo(repositoryName)
-                setPolicy(null)
-                if (!repositoryName) return
-                setOutcome({ kind: 'busy' })
-                try {
-                  setPolicy(await loadPolicy(repositoryName))
-                  setOutcome({ kind: 'idle' })
-                } catch {
-                  setOutcome({ kind: 'error', message: '無法載入定位政策' })
-                }
-              }}
-            >
-              <NativeSelectOption value="">選擇場域</NativeSelectOption>
-              {writable.map((repo) => (
-                <NativeSelectOption key={repo.name} value={repo.name}>
-                  {repo.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            {policy && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <NativeSelect
-                  aria-label="定位政策"
-                  value={policy.mode}
-                  disabled={busy}
-                  className="w-full"
-                  onChange={(event) =>
-                    setPolicy({ ...policy, mode: event.target.value as LocationPolicyDto['mode'] })
-                  }
-                >
-                  <NativeSelectOption value="unrestricted">遠端／不要求定位</NativeSelectOption>
-                  <NativeSelectOption value="location_required">要求定位</NativeSelectOption>
-                  <NativeSelectOption value="geofence_required">地理圍欄</NativeSelectOption>
-                </NativeSelect>
-                {policy.mode !== 'unrestricted' && (
-                  <Label className="grid gap-1.5">
-                    <span>最大定位誤差（公尺）</span>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={10000}
-                      className="tabular-nums"
-                      value={policy.maxAccuracy}
-                      onChange={(event) =>
-                        setPolicy({ ...policy, maxAccuracy: Number(event.target.value) })
-                      }
-                    />
-                  </Label>
-                )}
-                {policy.mode === 'geofence_required' && (
-                  <>
-                    <div className="grid gap-1.5">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={async () => {
-                          setOutcome({ kind: 'busy' })
-                          try {
-                            const location = await captureLocation()
-                            setPolicy({
-                              ...policy,
-                              latitude: location.latitude,
-                              longitude: location.longitude,
-                              radius: policy.radius ?? 150,
-                            })
-                            setOutcome({ kind: 'idle' })
-                          } catch {
-                            setOutcome({ kind: 'error', message: '無法取得場域定位' })
-                          }
-                        }}
-                      >
-                        使用目前位置設定場域中心
-                      </Button>
-                      <p className="text-xs text-muted-foreground">
-                        {policy.latitude === undefined ? '尚未設定中心' : '已設定場域中心'}
-                      </p>
-                    </div>
-                    <Label className="grid gap-1.5">
-                      <span>圍欄半徑（公尺）</span>
-                      <Input
-                        type="number"
-                        min={1}
-                        max={100000}
-                        className="tabular-nums"
-                        value={policy.radius ?? 150}
-                        onChange={(event) =>
-                          setPolicy({ ...policy, radius: Number(event.target.value) })
-                        }
-                      />
-                    </Label>
-                  </>
-                )}
-                <div className="sm:col-span-2">
-                  <Button
-                    type="button"
-                    disabled={
-                      busy || (policy.mode === 'geofence_required' && policy.latitude === undefined)
-                    }
-                    onClick={async () => {
-                      setOutcome({ kind: 'busy' })
-                      try {
-                        setPolicy(await configurePolicy(policyRepo, policy))
-                        setOutcome({ kind: 'success', message: '定位政策已儲存' })
-                        onReload()
-                      } catch {
-                        setOutcome({ kind: 'error', message: '定位政策儲存失敗' })
-                      }
-                    }}
-                  >
-                    儲存定位政策
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        </details>
+        <PolicyEditor
+          key={organizationId}
+          organizationId={organizationId}
+          writable={writable}
+          loadPolicy={loadPolicy}
+          configurePolicy={configurePolicy}
+          onReload={onReload}
+        />
       )}
     </section>
+  )
+}
+class LocationFailure extends Error {}
+function PolicyEditor({
+  organizationId,
+  writable,
+  loadPolicy,
+  configurePolicy,
+  onReload,
+}: {
+  organizationId: string
+  writable: ReadonlyArray<{ name: string }>
+  onReload: () => void
+  loadPolicy: (repositoryName: string) => Promise<LocationPolicyDto>
+  configurePolicy: (repositoryName: string, policy: LocationPolicyDto) => Promise<LocationPolicyDto>
+}) {
+  const [policyRepo, setPolicyRepo] = useState('')
+  const [draft, setPolicy] = useState<LocationPolicyDto | null>(null)
+  const read = useQuery({
+    queryKey: ['workspace', 'attendance-policy', organizationId, policyRepo],
+    queryFn: () => loadPolicy(policyRepo),
+    enabled: !!policyRepo,
+    gcTime: 0,
+    staleTime: 0,
+  })
+  const policy = draft ?? read.data
+  const locate = useMutation({
+    gcTime: 0,
+    mutationFn: captureLocation,
+    onSuccess: (location) => {
+      if (policy)
+        setPolicy({
+          ...policy,
+          latitude: location.latitude,
+          longitude: location.longitude,
+          radius: policy.radius ?? 150,
+        })
+    },
+  })
+  const save = useMutation({
+    gcTime: 0,
+    mutationFn: (next: LocationPolicyDto) => configurePolicy(policyRepo, next),
+    onSuccess: (next) => {
+      setPolicy(next)
+      onReload()
+    },
+  })
+  const busy = read.isFetching || locate.isPending || save.isPending
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
+        工作場域定位政策
+      </summary>
+      <div className="mt-3 grid gap-3 rounded-lg border border-border bg-muted/20 p-4">
+        <NativeSelect
+          aria-label="設定場域"
+          value={policyRepo}
+          disabled={busy}
+          className="w-full"
+          onChange={(event) => {
+            setPolicyRepo(event.target.value)
+            setPolicy(null)
+            locate.reset()
+            save.reset()
+          }}
+        >
+          <NativeSelectOption value="">選擇場域</NativeSelectOption>
+          {writable.map((repo) => (
+            <NativeSelectOption key={repo.name} value={repo.name}>
+              {repo.name}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+
+        {read.isError && (
+          <p role="alert">
+            無法載入定位政策<Button onClick={() => void read.refetch()}>重試</Button>
+          </p>
+        )}
+        {save.isError && <p role="alert">定位政策儲存失敗</p>}
+        {locate.isError && <p role="alert">無法取得場域定位</p>}
+        {save.isSuccess && <p role="status">定位政策已儲存</p>}
+        {policy && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <NativeSelect
+              aria-label="定位政策"
+              value={policy.mode}
+              disabled={busy}
+              className="w-full"
+              onChange={(event) =>
+                setPolicy({ ...policy, mode: event.target.value as LocationPolicyDto['mode'] })
+              }
+            >
+              <NativeSelectOption value="unrestricted">遠端／不要求定位</NativeSelectOption>
+              <NativeSelectOption value="location_required">要求定位</NativeSelectOption>
+              <NativeSelectOption value="geofence_required">地理圍欄</NativeSelectOption>
+            </NativeSelect>
+            {policy.mode !== 'unrestricted' && (
+              <Label className="grid gap-1.5">
+                <span>最大定位誤差（公尺）</span>
+                <Input
+                  type="number"
+                  min={1}
+                  max={10000}
+                  className="tabular-nums"
+                  value={policy.maxAccuracy}
+                  onChange={(event) =>
+                    setPolicy({ ...policy, maxAccuracy: Number(event.target.value) })
+                  }
+                />
+              </Label>
+            )}
+            {policy.mode === 'geofence_required' && (
+              <>
+                <div className="grid gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => locate.mutate()}
+                  >
+                    使用目前位置設定場域中心
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    {policy.latitude === undefined ? '尚未設定中心' : '已設定場域中心'}
+                  </p>
+                </div>
+                <Label className="grid gap-1.5">
+                  <span>圍欄半徑（公尺）</span>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={100000}
+                    className="tabular-nums"
+                    value={policy.radius ?? 150}
+                    onChange={(event) =>
+                      setPolicy({ ...policy, radius: Number(event.target.value) })
+                    }
+                  />
+                </Label>
+              </>
+            )}
+            <div className="sm:col-span-2">
+              <Button
+                type="button"
+                disabled={
+                  busy || (policy.mode === 'geofence_required' && policy.latitude === undefined)
+                }
+                onClick={() => save.mutate(policy)}
+              >
+                儲存定位政策
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+    </details>
   )
 }
