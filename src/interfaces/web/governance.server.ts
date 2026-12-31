@@ -1,7 +1,7 @@
 import { resolveGovernanceAuditAction } from './governance-audit.server'
 import { parseGovernance } from './workspace-contract'
 import { sessionPort } from './session.server'
-import { capPermission } from '../../modules/collaboration/application/collaboration-repository.queries'
+import { permissionReview } from '../../modules/collaboration/application/collaboration-repository.queries'
 import { handleCollaborationGovernance } from '../../modules/collaboration/adapters/collaboration-governance.inbound'
 import { prepareDeparture } from '../../modules/collaboration/application/collaboration-repository.commands'
 import type { RepositoryInput } from '../../modules/collaboration/application/collaboration-repository.commands'
@@ -25,6 +25,7 @@ import { handleOrganizationGovernance } from '../../modules/organization/adapter
 import {
   accessQuery,
   assertOrganizationOwnerCoverage,
+  organizationUsers,
   teamNames,
 } from '../../modules/organization/application/organization-access.queries'
 import { login } from '../../modules/organization/domain/organization-login.value-objects'
@@ -206,15 +207,17 @@ export async function manage(token: string, raw: unknown) {
           actor,
           input,
         )
-        const affiliation = await enterpriseScope.resolve(access.scope(input.org ?? ''), actor)
         if (!('members' in data)) throw Error('Denied')
-        const max = affiliation?.policy?.maxBasePermission ?? 'write'
-        const review = data.readIssues
-          ? []
-          : (await repositories.owned('organization:' + access.scope(input.org ?? ''))).map(
-              (r) => r.name,
-            )
-        return { ...data, review, max, effective: capPermission(data.base, max) }
+        return {
+          ...data,
+          ...(await permissionReview(
+            repositories,
+            enterpriseScope,
+            access.scope(input.org ?? ''),
+            actor,
+            data,
+          )),
+        }
       }
       if (op === 'enterprise') {
         const result = await handleEnterpriseGovernance(
@@ -223,16 +226,7 @@ export async function manage(token: string, raw: unknown) {
             access,
             eligible,
             directory,
-            organizationMembers: async (org) => {
-              const members: Array<string> = []
-              let cursor = ''
-              do {
-                const page = await organizations.list('org', org, cursor)
-                members.push(...page.map((member) => member.userId))
-                cursor = page.length === 25 ? org + '_' + page[page.length - 1].userId : ''
-              } while (cursor)
-              return members
-            },
+            organizationMembers: (org) => organizationUsers(organizations, org),
           },
           actor,
           input,
@@ -291,42 +285,31 @@ export async function manage(token: string, raw: unknown) {
           const targetOwnerSeg = safeSummarySegment(input.targetOwnerId)
           if (rawAction === 'transfer' && targetOwnerSeg) summary.to = targetOwnerSeg
           const sourceScope = repositoryAuditScope(input, actor)
-          recordAudit(
-            audit,
-            request,
-            {
-              id: crypto.randomUUID(),
-              channel: 'web',
-              scope: sourceScope,
-              action: auditAction,
-              outcome: 'allowed',
-              target: { kind: 'repository', id: repoName },
-              summary: Object.keys(summary).length > 0 ? summary : undefined,
-            },
-            now,
-          )
+          const scopes = [sourceScope]
           if (rawAction === 'transfer' && input.targetKind === 'organization') {
             const targetScope = scopeFromOrg(input.targetOwnerId)
             if (
               targetScope.kind === 'organization' &&
               (sourceScope.kind !== 'organization' || sourceScope.id !== targetScope.id)
             ) {
-              recordAudit(
-                audit,
-                request,
-                {
-                  id: crypto.randomUUID(),
-                  channel: 'web',
-                  scope: targetScope,
-                  action: auditAction,
-                  outcome: 'allowed',
-                  target: { kind: 'repository', id: repoName },
-                  summary: Object.keys(summary).length > 0 ? summary : undefined,
-                },
-                now,
-              )
+              scopes.push(targetScope)
             }
           }
+          for (const scope of scopes)
+            recordAudit(
+              audit,
+              request,
+              {
+                id: crypto.randomUUID(),
+                channel: 'web',
+                scope,
+                action: auditAction,
+                outcome: 'allowed',
+                target: { kind: 'repository', id: repoName },
+                summary: Object.keys(summary).length > 0 ? summary : undefined,
+              },
+              now,
+            )
         }
         return result
       }

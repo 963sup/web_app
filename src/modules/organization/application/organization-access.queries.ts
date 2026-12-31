@@ -7,10 +7,7 @@ export function accessQuery(repo: Registry): OrganizationAccess {
   return {
     scope: login,
     async staffing(org) {
-      const users: Array<string> = []
-      for await (const page of membershipPages(repo, 'org', org))
-        users.push(...page.map((m) => m.userId))
-      return { users, teams: await teamNames(repo, org) }
+      return { users: await organizationUsers(repo, org), teams: await teamNames(repo, org) }
     },
     async generation(org, slug) {
       return (await repo.teams(org).generation?.(teamSlug(slug))) ?? null
@@ -245,4 +242,11 @@ export async function assertOrganizationOwnerCoverage(
     }
     if (!otherActive) throw Error('Last active owner')
   }
+}
+
+export async function organizationUsers(repo: Registry, org: string) {
+  const users: Array<string> = []
+  for await (const page of membershipPages(repo, 'org', org))
+    users.push(...page.map((m) => m.userId))
+  return users
 }

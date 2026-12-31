@@ -324,7 +324,8 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         return false
       }
 
-      if (parsed.kind === 'groupBinding') {
+      type Command = ReturnType<typeof parseBotCommand>
+      async function bindingSummary() {
         const ctx = await getContext()
         const lines: Array<string> = []
         let hidden = 0
@@ -427,8 +428,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         if (hidden > 0) lines.push('（另有 ' + hidden + ' 個槽位因權限隱藏）')
         return ['目前群組已綁定槽位：', ...lines].join('\n')
       }
-
-      if (parsed.kind === 'bindSlot') {
+      async function bind(command: Extract<Command, { kind: 'bindSlot' }>) {
         if (!groupKey) throw Error('Denied')
         const ctx = { ...(await getContext()) }
         const binding = { boundBy: actor, updatedAt: now }
@@ -436,13 +436,13 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
           bots.saveGroupContext(groupKey, ctx)
           return remember(reply)
         }
-        if (parsed.slot === 'repository') {
-          const resolved = await resolveOwner(parsed.owner)
+        if (command.slot === 'repository') {
+          const resolved = await resolveOwner(command.owner)
           const detail = await requireManagedRepository(
             repoAccess,
             resolved.kind,
             resolved.targetId,
-            parsed.repo,
+            command.repo,
           )
           ctx.repository = {
             ownerKind: resolved.kind,
@@ -459,15 +459,15 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
               '\n之後可直接用 @Bot 開單 標題、@Bot #編號、@Bot 發起討論 標題',
           )
         }
-        if (parsed.slot === 'project') {
-          const resolved = await resolveOwner(parsed.owner)
+        if (command.slot === 'project') {
+          const resolved = await resolveOwner(command.owner)
           const existing = await requireManagedProject(
             projects,
             access,
             resolved.kind,
             resolved.targetId,
             actor,
-            parsed.number,
+            command.number,
           )
           ctx.project = {
             ownerKind: resolved.kind,
@@ -484,32 +484,32 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
               '\n之後可直接用 @Bot 專案 草稿 標題、@Bot 專案 加入 owner/repo#編號',
           )
         }
-        if (parsed.slot === 'organization') {
+        if (command.slot === 'organization') {
           const { org: orgScope } = await requireManagedOrganization(
             organizations,
             access,
             actor,
-            parsed.org,
+            command.org,
           )
           ctx.organization = { org: orgScope, ...binding }
           return saveBinding('已綁定 Organization 槽位：orgs/' + orgScope)
         }
-        if (parsed.slot === 'enterprise') {
+        if (command.slot === 'enterprise') {
           const { key: entKey } = await requireManagedEnterprise(
             enterprises,
             actor,
-            parsed.enterprise,
+            command.enterprise,
           )
           ctx.enterprise = { slug: entKey, ...binding }
           return saveBinding('已綁定 Enterprise 槽位：enterprises/' + entKey)
         }
-        if (parsed.teamKind === 'org') {
+        if (command.teamKind === 'org') {
           const { org: orgScope, team: tSlug } = await requireManagedOrganization(
             organizations,
             access,
             actor,
-            parsed.scope,
-            parsed.team,
+            command.scope,
+            command.team,
           )
           if (!tSlug) throw Error('Not found')
           ctx.team = { kind: 'org', org: orgScope, team: tSlug, ...binding }
@@ -518,8 +518,8 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         const { key: entKey, team: eTeam } = await requireManagedEnterprise(
           enterprises,
           actor,
-          parsed.scope,
-          parsed.team,
+          command.scope,
+          command.team,
         )
         if (eTeam === undefined) throw Error('Not found')
         ctx.team = {
@@ -530,19 +530,18 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         }
         return saveBinding('已綁定 Enterprise Team 槽位：enterprises/' + entKey + '/teams/' + eTeam)
       }
-
-      if (parsed.kind === 'unbindSlot') {
+      async function unbind(command: Extract<Command, { kind: 'unbindSlot' }>) {
         if (!groupKey) throw Error('Denied')
         const ctx = { ...(await getContext()) }
         const targets: Array<'enterprise' | 'organization' | 'team' | 'project' | 'repository'> =
-          parsed.slot === 'all'
+          command.slot === 'all'
             ? ['enterprise', 'organization', 'team', 'project', 'repository']
-            : [parsed.slot]
+            : [command.slot]
         const present = targets.filter((slot) => Boolean(ctx[slot]))
         if (!present.length) {
-          return parsed.slot === 'all'
+          return command.slot === 'all'
             ? '此群組目前未綁定任何資源槽位。'
-            : '此群組目前未綁定 ' + parsed.slot + ' 槽位。'
+            : '此群組目前未綁定 ' + command.slot + ' 槽位。'
         }
         const removed: Array<string> = []
         const denied: Array<string> = []
@@ -559,210 +558,236 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         const suffix = denied.length ? '\n（另有 ' + denied.join(', ') + ' 因權限不足未移除）' : ''
         return remember('已解除綁定槽位：' + removed.join(', ') + suffix)
       }
-
-      if (parsed.kind === 'viewIssue') {
-        const target = await resolveRepo(parsed.owner, parsed.repo)
-        const res = await runIssue({ ...target, action: 'view', number: parsed.number })
-        if (!('issue' in res)) throw Error('Not found')
-        const ref = target.ownerHandle + '/' + target.name + '#' + res.issue.number
-        const url = makeUrl(
-          origin,
-          '/' + target.ownerHandle + '/' + target.name + '/issues/' + res.issue.number,
-        )
-        if (input.chatType === 'group') {
-          return '非公開議題 ' + ref + '，請點連結查看或於 1:1 對話查詢\n' + url
-        }
-        const authorLabel = await displayUser(res.issue.author)
-        const lines = [
-          ref + ' [' + (res.issue.state === 'open' ? '開啟' : '已結案') + ']',
-          '標題：' + res.issue.title,
-          '建立者：' + authorLabel + '｜留言：' + res.comments.length,
-        ]
-        if (res.issue.labels.length) lines.push('標籤：' + res.issue.labels.join(', '))
-        if (res.issue.body.trim()) lines.push('', clip(res.issue.body, 300))
-        lines.push(url)
-        return lines.join('\n')
-      }
-
-      if (parsed.kind === 'listIssues') {
-        const target = await resolveRepo(parsed.owner, parsed.repo)
-        const res = await runIssue({ ...target, action: 'list' })
-        if (!('items' in res)) throw Error('Not found')
-        const url = makeUrl(origin, '/' + target.ownerHandle + '/' + target.name + '/issues')
-        if (input.chatType === 'group') {
-          return (
-            '非公開議題清單（' +
-            target.ownerHandle +
-            '/' +
-            target.name +
-            '），請點連結查看或於 1:1 對話查詢\n' +
-            url
+      async function issueReply(
+        command: Extract<
+          Command,
+          {
+            kind:
+              | 'viewIssue'
+              | 'listIssues'
+              | 'createIssue'
+              | 'commentIssue'
+              | 'closeIssue'
+              | 'reopenIssue'
+          }
+        >,
+      ) {
+        if (command.kind === 'viewIssue') {
+          const target = await resolveRepo(command.owner, command.repo)
+          const res = await runIssue({ ...target, action: 'view', number: command.number })
+          if (!('issue' in res)) throw Error('Not found')
+          const ref = target.ownerHandle + '/' + target.name + '#' + res.issue.number
+          const url = makeUrl(
+            origin,
+            '/' + target.ownerHandle + '/' + target.name + '/issues/' + res.issue.number,
           )
+          if (input.chatType === 'group') {
+            return '非公開議題 ' + ref + '，請點連結查看或於 1:1 對話查詢\n' + url
+          }
+          const authorLabel = await displayUser(res.issue.author)
+          const lines = [
+            ref + ' [' + (res.issue.state === 'open' ? '開啟' : '已結案') + ']',
+            '標題：' + res.issue.title,
+            '建立者：' + authorLabel + '｜留言：' + res.comments.length,
+          ]
+          if (res.issue.labels.length) lines.push('標籤：' + res.issue.labels.join(', '))
+          if (res.issue.body.trim()) lines.push('', clip(res.issue.body, 300))
+          lines.push(url)
+          return lines.join('\n')
         }
-        if (!res.items.length) {
-          return '目前沒有議題（' + target.ownerHandle + '/' + target.name + '）\n' + url
+
+        if (command.kind === 'listIssues') {
+          const target = await resolveRepo(command.owner, command.repo)
+          const res = await runIssue({ ...target, action: 'list' })
+          if (!('items' in res)) throw Error('Not found')
+          const url = makeUrl(origin, '/' + target.ownerHandle + '/' + target.name + '/issues')
+          if (input.chatType === 'group') {
+            return (
+              '非公開議題清單（' +
+              target.ownerHandle +
+              '/' +
+              target.name +
+              '），請點連結查看或於 1:1 對話查詢\n' +
+              url
+            )
+          }
+          if (!res.items.length) {
+            return '目前沒有議題（' + target.ownerHandle + '/' + target.name + '）\n' + url
+          }
+          const top = res.items
+            .slice(0, 8)
+            .map(
+              (item) =>
+                '#' +
+                item.number +
+                ' [' +
+                (item.state === 'open' ? '開' : '結') +
+                '] ' +
+                item.title,
+            )
+          return [
+            target.ownerHandle + '/' + target.name + ' 議題（共 ' + res.items.length + ' 筆）：',
+            ...top,
+            url,
+          ].join('\n')
         }
-        const top = res.items
-          .slice(0, 8)
-          .map(
-            (item) =>
-              '#' + item.number + ' [' + (item.state === 'open' ? '開' : '結') + '] ' + item.title,
+
+        if (command.kind === 'createIssue') {
+          const target = await resolveRepo(command.owner, command.repo)
+          const created = await runIssue({
+            ...target,
+            action: 'create',
+            title: command.title,
+            body: command.body,
+          })
+          if (!('number' in created) || typeof created.number !== 'number') throw Error('Failed')
+          const ref = target.ownerHandle + '/' + target.name + '#' + created.number
+          const url = makeUrl(
+            origin,
+            '/' + target.ownerHandle + '/' + target.name + '/issues/' + created.number,
           )
-        return [
-          target.ownerHandle + '/' + target.name + ' 議題（共 ' + res.items.length + ' 筆）：',
-          ...top,
-          url,
-        ].join('\n')
-      }
+          return remember('已建立議題 ' + ref + '\n' + url)
+        }
 
-      if (parsed.kind === 'createIssue') {
-        const target = await resolveRepo(parsed.owner, parsed.repo)
-        const created = await runIssue({
-          ...target,
-          action: 'create',
-          title: parsed.title,
-          body: parsed.body,
-        })
-        if (!('number' in created) || typeof created.number !== 'number') throw Error('Failed')
-        const ref = target.ownerHandle + '/' + target.name + '#' + created.number
-        const url = makeUrl(
-          origin,
-          '/' + target.ownerHandle + '/' + target.name + '/issues/' + created.number,
-        )
-        return remember('已建立議題 ' + ref + '\n' + url)
-      }
+        if (command.kind === 'commentIssue') {
+          const target = await resolveRepo(command.owner, command.repo)
+          await runIssue({
+            ...target,
+            action: 'comment',
+            number: command.number,
+            body: command.body,
+          })
+          const ref = target.ownerHandle + '/' + target.name + '#' + command.number
+          const url = makeUrl(
+            origin,
+            '/' + target.ownerHandle + '/' + target.name + '/issues/' + command.number,
+          )
+          return remember('已留言於議題 ' + ref + '\n' + url)
+        }
 
-      if (parsed.kind === 'commentIssue') {
-        const target = await resolveRepo(parsed.owner, parsed.repo)
-        await runIssue({ ...target, action: 'comment', number: parsed.number, body: parsed.body })
-        const ref = target.ownerHandle + '/' + target.name + '#' + parsed.number
-        const url = makeUrl(
-          origin,
-          '/' + target.ownerHandle + '/' + target.name + '/issues/' + parsed.number,
-        )
-        return remember('已留言於議題 ' + ref + '\n' + url)
-      }
-
-      if (parsed.kind === 'closeIssue' || parsed.kind === 'reopenIssue') {
-        const target = await resolveRepo(parsed.owner, parsed.repo)
+        const target = await resolveRepo(command.owner, command.repo)
         await runIssue({
           ...target,
           action: 'state',
-          number: parsed.number,
-          state: parsed.kind === 'closeIssue' ? 'closed' : 'open',
-          reason: parsed.kind === 'closeIssue' ? parsed.reason : undefined,
+          number: command.number,
+          state: command.kind === 'closeIssue' ? 'closed' : 'open',
+          reason: command.kind === 'closeIssue' ? command.reason : undefined,
         })
-        const ref = target.ownerHandle + '/' + target.name + '#' + parsed.number
+        const ref = target.ownerHandle + '/' + target.name + '#' + command.number
         const url = makeUrl(
           origin,
-          '/' + target.ownerHandle + '/' + target.name + '/issues/' + parsed.number,
+          '/' + target.ownerHandle + '/' + target.name + '/issues/' + command.number,
         )
-        return remember((parsed.kind === 'closeIssue' ? '已結案 ' : '已重開 ') + ref + '\n' + url)
+        return remember((command.kind === 'closeIssue' ? '已結案 ' : '已重開 ') + ref + '\n' + url)
       }
-
-      if (parsed.kind === 'viewDiscussion') {
-        const target = await resolveRepo(parsed.owner, parsed.repo)
-        const res = await runDiscussion({
-          action: 'view',
-          ...target,
-          number: parsed.number,
-        })
-        if (!('discussion' in res)) throw Error('Not found')
-        const ref = target.ownerHandle + '/' + target.name + ' 討論 #' + res.discussion.number
-        const url = makeUrl(
-          origin,
-          '/' + target.ownerHandle + '/' + target.name + '/discussions/' + res.discussion.number,
-        )
-        if (input.chatType === 'group') {
-          return '非公開討論 ' + ref + '，請點連結查看或於 1:1 對話查詢\n' + url
-        }
-        const authorLabel = await displayUser(res.discussion.author)
-        const lines = [
-          ref + ' [' + res.discussion.category + ']' + (res.discussion.locked ? ' [已鎖定]' : ''),
-          '標題：' + res.discussion.title,
-          '發起者：' + authorLabel + '｜回覆：' + res.comments.length,
-        ]
-        if (res.discussion.body.trim()) lines.push('', clip(res.discussion.body, 300))
-        lines.push(url)
-        return lines.join('\n')
-      }
-
-      if (parsed.kind === 'listDiscussions') {
-        const target = await resolveRepo(parsed.owner, parsed.repo)
-        const res = await runDiscussion({
-          action: 'list',
-          ...target,
-        })
-        if (!('items' in res)) throw Error('Not found')
-        const url = makeUrl(origin, '/' + target.ownerHandle + '/' + target.name + '/discussions')
-        if (input.chatType === 'group') {
-          return (
-            '非公開討論清單（' +
-            target.ownerHandle +
-            '/' +
-            target.name +
-            '），請點連結查看或於 1:1 對話查詢\n' +
-            url
+      async function discussionReply(
+        command: Extract<
+          Command,
+          { kind: 'viewDiscussion' | 'listDiscussions' | 'createDiscussion' | 'commentDiscussion' }
+        >,
+      ) {
+        if (command.kind === 'viewDiscussion') {
+          const target = await resolveRepo(command.owner, command.repo)
+          const res = await runDiscussion({
+            action: 'view',
+            ...target,
+            number: command.number,
+          })
+          if (!('discussion' in res)) throw Error('Not found')
+          const ref = target.ownerHandle + '/' + target.name + ' 討論 #' + res.discussion.number
+          const url = makeUrl(
+            origin,
+            '/' + target.ownerHandle + '/' + target.name + '/discussions/' + res.discussion.number,
           )
+          if (input.chatType === 'group') {
+            return '非公開討論 ' + ref + '，請點連結查看或於 1:1 對話查詢\n' + url
+          }
+          const authorLabel = await displayUser(res.discussion.author)
+          const lines = [
+            ref + ' [' + res.discussion.category + ']' + (res.discussion.locked ? ' [已鎖定]' : ''),
+            '標題：' + res.discussion.title,
+            '發起者：' + authorLabel + '｜回覆：' + res.comments.length,
+          ]
+          if (res.discussion.body.trim()) lines.push('', clip(res.discussion.body, 300))
+          lines.push(url)
+          return lines.join('\n')
         }
-        if (!res.items.length) {
-          return '目前沒有討論（' + target.ownerHandle + '/' + target.name + '）\n' + url
-        }
-        const top = res.items
-          .slice(0, 8)
-          .map(
-            (item) =>
-              '#' +
-              item.number +
-              ' [' +
-              item.category +
-              '] ' +
-              item.title +
-              (item.answered ? ' ✓' : ''),
-          )
-        return [
-          target.ownerHandle + '/' + target.name + ' 討論（共 ' + res.items.length + ' 筆）：',
-          ...top,
-          url,
-        ].join('\n')
-      }
 
-      if (parsed.kind === 'createDiscussion') {
-        const target = await resolveRepo(parsed.owner, parsed.repo)
-        const created = await runDiscussion({
-          action: 'create',
-          ...target,
-          title: parsed.title,
-          body: parsed.body,
-        })
-        if (!('number' in created) || typeof created.number !== 'number') throw Error('Failed')
-        const url = makeUrl(
-          origin,
-          '/' + target.ownerHandle + '/' + target.name + '/discussions/' + created.number,
-        )
-        return remember(
-          '已發起討論 ' +
-            target.ownerHandle +
-            '/' +
-            target.name +
-            ' #' +
-            created.number +
-            '\n' +
+        if (command.kind === 'listDiscussions') {
+          const target = await resolveRepo(command.owner, command.repo)
+          const res = await runDiscussion({
+            action: 'list',
+            ...target,
+          })
+          if (!('items' in res)) throw Error('Not found')
+          const url = makeUrl(origin, '/' + target.ownerHandle + '/' + target.name + '/discussions')
+          if (input.chatType === 'group') {
+            return (
+              '非公開討論清單（' +
+              target.ownerHandle +
+              '/' +
+              target.name +
+              '），請點連結查看或於 1:1 對話查詢\n' +
+              url
+            )
+          }
+          if (!res.items.length) {
+            return '目前沒有討論（' + target.ownerHandle + '/' + target.name + '）\n' + url
+          }
+          const top = res.items
+            .slice(0, 8)
+            .map(
+              (item) =>
+                '#' +
+                item.number +
+                ' [' +
+                item.category +
+                '] ' +
+                item.title +
+                (item.answered ? ' ✓' : ''),
+            )
+          return [
+            target.ownerHandle + '/' + target.name + ' 討論（共 ' + res.items.length + ' 筆）：',
+            ...top,
             url,
-        )
-      }
+          ].join('\n')
+        }
 
-      if (parsed.kind === 'commentDiscussion') {
-        const target = await resolveRepo(parsed.owner, parsed.repo)
+        if (command.kind === 'createDiscussion') {
+          const target = await resolveRepo(command.owner, command.repo)
+          const created = await runDiscussion({
+            action: 'create',
+            ...target,
+            title: command.title,
+            body: command.body,
+          })
+          if (!('number' in created) || typeof created.number !== 'number') throw Error('Failed')
+          const url = makeUrl(
+            origin,
+            '/' + target.ownerHandle + '/' + target.name + '/discussions/' + created.number,
+          )
+          return remember(
+            '已發起討論 ' +
+              target.ownerHandle +
+              '/' +
+              target.name +
+              ' #' +
+              created.number +
+              '\n' +
+              url,
+          )
+        }
+
+        const target = await resolveRepo(command.owner, command.repo)
         await runDiscussion({
           action: 'comment',
           ...target,
-          number: parsed.number,
-          body: parsed.body,
+          number: command.number,
+          body: command.body,
         })
         const url = makeUrl(
           origin,
-          '/' + target.ownerHandle + '/' + target.name + '/discussions/' + parsed.number,
+          '/' + target.ownerHandle + '/' + target.name + '/discussions/' + command.number,
         )
         return remember(
           '已回覆討論 ' +
@@ -770,25 +795,56 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
             '/' +
             target.name +
             ' #' +
-            parsed.number +
+            command.number +
             '\n' +
             url,
         )
       }
+      async function projectReply(
+        command: Extract<Command, { kind: 'projectAddIssue' | 'projectAddDraft' }>,
+      ) {
+        if (command.kind === 'projectAddIssue') {
+          const projTarget = await resolveProjectTarget(command.projectOwner, command.projectNumber)
+          const issueTarget = await resolveRepo(command.issueOwner, command.issueRepo)
+          await runProject({
+            action: 'addIssue',
+            ownerKind: projTarget.kind,
+            ownerId: projTarget.targetId,
+            number: projTarget.number,
+            issueOwnerKind: issueTarget.kind,
+            issueOwnerId: issueTarget.ownerId,
+            issueOwnerHandle: issueTarget.ownerHandle,
+            issueRepo: issueTarget.name,
+            issueNumber: command.issueNumber,
+          })
+          const projPath =
+            (projTarget.kind === 'organization' ? '/orgs/' : '/users/') +
+            projTarget.slug +
+            '/projects/' +
+            projTarget.number
+          return remember(
+            '已將 ' +
+              issueTarget.ownerHandle +
+              '/' +
+              issueTarget.name +
+              '#' +
+              command.issueNumber +
+              ' 加入專案 ' +
+              projTarget.slug +
+              '#' +
+              projTarget.number +
+              '\n' +
+              makeUrl(origin, projPath),
+          )
+        }
 
-      if (parsed.kind === 'projectAddIssue') {
-        const projTarget = await resolveProjectTarget(parsed.projectOwner, parsed.projectNumber)
-        const issueTarget = await resolveRepo(parsed.issueOwner, parsed.issueRepo)
+        const projTarget = await resolveProjectTarget(command.projectOwner, command.projectNumber)
         await runProject({
-          action: 'addIssue',
+          action: 'addDraft',
           ownerKind: projTarget.kind,
           ownerId: projTarget.targetId,
           number: projTarget.number,
-          issueOwnerKind: issueTarget.kind,
-          issueOwnerId: issueTarget.ownerId,
-          issueOwnerHandle: issueTarget.ownerHandle,
-          issueRepo: issueTarget.name,
-          issueNumber: parsed.issueNumber,
+          title: command.title,
         })
         const projPath =
           (projTarget.kind === 'organization' ? '/orgs/' : '/users/') +
@@ -796,13 +852,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
           '/projects/' +
           projTarget.number
         return remember(
-          '已將 ' +
-            issueTarget.ownerHandle +
-            '/' +
-            issueTarget.name +
-            '#' +
-            parsed.issueNumber +
-            ' 加入專案 ' +
+          '已新增草稿至專案 ' +
             projTarget.slug +
             '#' +
             projTarget.number +
@@ -810,28 +860,29 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
             makeUrl(origin, projPath),
         )
       }
-
-      const projTarget = await resolveProjectTarget(parsed.projectOwner, parsed.projectNumber)
-      await runProject({
-        action: 'addDraft',
-        ownerKind: projTarget.kind,
-        ownerId: projTarget.targetId,
-        number: projTarget.number,
-        title: parsed.title,
-      })
-      const projPath =
-        (projTarget.kind === 'organization' ? '/orgs/' : '/users/') +
-        projTarget.slug +
-        '/projects/' +
-        projTarget.number
-      return remember(
-        '已新增草稿至專案 ' +
-          projTarget.slug +
-          '#' +
-          projTarget.number +
-          '\n' +
-          makeUrl(origin, projPath),
-      )
+      switch (parsed.kind) {
+        case 'groupBinding':
+          return bindingSummary()
+        case 'bindSlot':
+          return bind(parsed)
+        case 'unbindSlot':
+          return unbind(parsed)
+        case 'viewIssue':
+        case 'listIssues':
+        case 'createIssue':
+        case 'commentIssue':
+        case 'closeIssue':
+        case 'reopenIssue':
+          return issueReply(parsed)
+        case 'viewDiscussion':
+        case 'listDiscussions':
+        case 'createDiscussion':
+        case 'commentDiscussion':
+          return discussionReply(parsed)
+        case 'projectAddIssue':
+        case 'projectAddDraft':
+          return projectReply(parsed)
+      }
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : ''

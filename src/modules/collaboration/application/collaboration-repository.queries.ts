@@ -498,3 +498,18 @@ export async function homeRepositories(
     ),
   }
 }
+
+export async function permissionReview(
+  repo: Catalog,
+  enterprise: EnterpriseScope,
+  scope: string,
+  actor: string,
+  settings: { readIssues: boolean; base: BasePermission },
+) {
+  const affiliation = await enterprise.resolve(scope, actor)
+  const max = affiliation?.policy?.maxBasePermission ?? defaultPolicy.maxBasePermission
+  const review = settings.readIssues
+    ? []
+    : (await repo.owned('organization:' + scope)).map((r) => r.name)
+  return { review, max, effective: capPermission(settings.base, max) }
+}
