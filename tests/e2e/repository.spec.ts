@@ -248,8 +248,11 @@ for (const ownerKind of ['personal', 'organization']) {
             sources: [],
             grants,
             grantChoices: {
-              members: org ? [{ userId: 'alex-id', label: '@alex' }] : [],
-              teams: ['design'],
+              members:
+                org && !grants.some((g) => g.type === 'user')
+                  ? [{ userId: 'alex-id', label: '@alex' }]
+                  : [],
+              teams: grants.some((g) => g.type === 'team') ? [] : ['design'],
               enterpriseTeams: [],
             },
           },
@@ -264,13 +267,17 @@ for (const ownerKind of ['personal', 'organization']) {
         if (
           (o.action === 'grant' && o.target === (org ? 'alex-id' : '@alex')) ||
           (org && o.action === 'team' && o.target === 'design')
-        )
-          grants.push({
-            type: o.action === 'grant' ? 'user' : 'team',
-            target: o.target,
-            label: o.action === 'grant' ? '@alex' : o.target,
-            level: o.level,
-          })
+        ) {
+          const current = grants.find((g) => g.target === o.target)
+          if (current) current.level = o.level
+          else
+            grants.push({
+              type: o.action === 'grant' ? 'user' : 'team',
+              target: o.target,
+              label: o.action === 'grant' ? '@alex' : o.target,
+              level: o.level,
+            })
+        }
       }
       return route.fulfill({ json: [] })
     })
@@ -297,6 +304,18 @@ for (const ownerKind of ['personal', 'organization']) {
       await button('授權').click()
       await button('確認變更').click()
       await expect(page.getByLabel('變更 design 的角色')).toHaveValue('triage')
+      for (const [type, label] of [
+        ['成員', '@alex'],
+        ['團隊', 'design'],
+      ] as const) {
+        await button('添加' + type).click()
+        await expect(page.getByLabel('選擇授權' + type).locator('option')).toHaveCount(1)
+        await button('添加' + type).click()
+        const existing = page.getByLabel('變更 ' + label + ' 的角色')
+        await existing.selectOption('read')
+        await button('確認變更').click()
+        await expect(existing).toHaveValue('read')
+      }
     }
   })
 }

@@ -182,7 +182,7 @@ test('repository ownership, direct and inherited access, revocation', async () =
     await expect(choices(a.token)).resolves.toMatchObject({ grantChoices: { members: [] } })
     await join()
     await expect(choices(a.token)).resolves.toMatchObject({
-      grantChoices: { members: [{ userId: b.userId }] },
+      grantChoices: { members: [] },
     })
     await expect(choices(b.token)).resolves.toMatchObject({ grantChoices: { members: [] } })
     expect(await op(b.token, 'view')).toMatchObject({ relationship: 'collaborator' })
@@ -191,6 +191,9 @@ test('repository ownership, direct and inherited access, revocation', async () =
     await team(a.token, 'add', 'child')
     await team(a.token, 'promote', 'child')
     await op(a.token, 'team', 'root', 'write')
+    await expect(choices(a.token)).resolves.toMatchObject({
+      grantChoices: { teams: ['child'], members: [] },
+    })
     expect(await op(b.token, 'view')).toMatchObject({ permission: 'write' })
     expect(await op(b.token, 'list')).toEqual([
       expect.objectContaining({ name: 'roadmap', permission: 'write' }),
@@ -200,6 +203,9 @@ test('repository ownership, direct and inherited access, revocation', async () =
     await op(a.token, 'edit')
     await expect(op(b.token, 'team', 'child')).rejects.toThrow()
     await op(a.token, 'unteam', 'root')
+    await expect(choices(a.token)).resolves.toMatchObject({
+      grantChoices: { teams: expect.arrayContaining(['root', 'child']) },
+    })
     expect(await op(b.token, 'view')).toMatchObject({ permission: 'read', description: 'Ready' })
     await expect(feed()).resolves.toMatchObject({ items: [{ owner: org }] })
     await expect(trending()).resolves.toEqual({ items: [weekly(2)] })
@@ -282,6 +288,9 @@ test('repository ownership, direct and inherited access, revocation', async () =
     await expect(star(true)).rejects.toThrow()
     await expect(op(b.token, 'view')).rejects.toThrow()
     await op(a.token, 'team', 'root', 'write')
+    await expect(choices(a.token)).resolves.toMatchObject({
+      grantChoices: { members: [{ userId: b.userId }], teams: ['child'] },
+    })
     await team(a.token, 'move', 'child', '')
     await expect(op(b.token, 'view')).rejects.toThrow()
     await team(a.token, 'delete', 'root')

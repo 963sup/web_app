@@ -916,6 +916,8 @@ async function executeWorkspace(
             publicRepo.ownerKind === 'personal'
               ? ownerId === actor
               : Boolean(await access.role(ownerId, actor))
+          const direct = new Set(publicRepo.grants.map((g) => g.type + ':' + g.target))
+          const { teams, enterpriseTeams } = publicRepo.grantChoices
           const members: Array<{ userId: string; label: string }> = []
           if (
             publicRepo.ownerKind === 'organization' &&
@@ -926,7 +928,9 @@ async function executeWorkspace(
             let cursor = ''
             for (;;) {
               const page = await organizations.list('org', ownerId, cursor)
-              const candidates = page.filter((m) => m.role === 'member' && m.userId !== actor)
+              const candidates = page.filter(
+                (m) => m.role === 'member' && m.userId !== actor && !direct.has('user:' + m.userId),
+              )
               const choices = await Promise.all(
                 candidates.map(async ({ userId }) =>
                   (await eligible(userId))
@@ -947,7 +951,11 @@ async function executeWorkspace(
           ])
           return {
             ...publicRepo,
-            grantChoices: { ...publicRepo.grantChoices, members },
+            grantChoices: {
+              members,
+              teams: teams.filter((t) => !direct.has('team:' + t)),
+              enterpriseTeams: enterpriseTeams.filter((t) => !direct.has('enterprise:' + t)),
+            },
             ...(publicRepo.canAdmin ? { repositoryId } : {}),
             ...(await repositories.starSummary(actor, repositoryId)),
             subscription: repoSubs.find((item) => item.accountId === actor)?.state ?? null,
