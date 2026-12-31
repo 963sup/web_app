@@ -4,6 +4,8 @@
 
 > **AI Agent 與開發者導覽**：操作規範見 [`AGENTS.md`](AGENTS.md)，系統架構與業務邊界見 [`ARCHITECTURE.md`](ARCHITECTURE.md)，機器執行的路徑與相依白名單見 [`architecture.config.mjs`](architecture.config.mjs)。
 
+[Workforce 職位與任職設計草案](src/modules/workforce/SPEC.md) 涵蓋組織與企業編制、兼任、代理及匯報關係。目前僅供設計審閱。
+
 ## 環境需求與初次使用
 
 - **Node.js**：`26.15.0`（見 `.node-version`）
@@ -139,3 +141,5 @@ Bot 權限一律依發言者已綁定的個人帳號即時驗證。於 LINE 或 
 - 上線前先檢查目標專案現有索引，保留其他索引，建立 firestore.indexes.json 所列的 notifications 複合索引並等候就緒，然後才發布應用程式。模擬器通過無法證明正式索引已就緒。
 - 收件匣按 updatedAt 降序與 id 升序翻頁，條件變更從第一頁開始。每次請求重新驗證存取權。未讀總數仍需讀取未讀集合，稀疏搜尋可能掃描多頁。
 - pnpm agent focus notification 會列出原生 AST 宣告、候選測試與 Intent 摘要。建置、型別檢查與瀏覽器測試依序執行，避免同時寫入翻譯產物。
+
+[薪資帶矩陣草案](src/modules/compensation/SPEC.md#salary-matrix) 涵蓋職系、雙軌、版本核准和舊制相容性。

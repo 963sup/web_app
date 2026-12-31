@@ -358,6 +358,10 @@ AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage�
   - 收件匣讀取、未讀數與活動扇出皆透過 `collaboration/repository-access.ports` 即時重驗儲存庫讀權，避免撤權私人庫資訊外洩；外部通道（LINE / Telegram）透過 `identity/channel-binding.ports` 查核綁定並經 `platform/execution/outbox.contract` 寫入 `outboxEvents`。
 - **驗證**：`tests/oracles/notifications.test.ts`。
 
+### Workforce 職位與任職設計草案
+
+[完整規格](src/modules/workforce/SPEC.md) 記錄組織職位、任職有效期間、企業資格、匯報與分階段驗收。僅登錄於 `draftContexts`，尚未加入正式依賴圖。組織與企業保有治理權；職位不授予任何系統角色。既有 Workforce Workspace 持續組合出勤、薪酬及結算。
+
 ## 新增業務與目錄治理
 
 ### 新增 Context 流程
@@ -400,3 +404,7 @@ orders: {
 - **跨模組契約**：`modules/A` 僅可引用已登錄 `consumes` 的 `modules/B` `*.ports.ts` 與 `*.events.ts`；消費者在內部轉換外部契約，禁止在自己的 `*.ports.ts`、`*.dtos.ts` 或 `*.events.ts` 轉匯其他模組的契約。
 - **動態載入與服務綁定**：手寫 TypeScript 禁止計算式模組路徑、`require` 與 `import.meta.glob`；需要延遲載入時以靜態鍵映射字面匯入（例如 `{ details: () => import('./details') }`）。`interfaces/{web,messaging,line,telegram}/*.server.ts` 依 `architecture.config.mjs` 的 `serverScopes` 採具名靜態匯入與具名函式宣告提供操作，Oxlint 追蹤 `getServices()` 綁定（含別名），禁止轉匯、預設匯出或直接回傳服務／SDK 實例。
 - **治理驗證**：`pnpm check:architecture` 依序執行檔案白名單、dependency-cruiser、`ARCHITECTURE.md` 同步核對、Oracle Oxlint 及暫存目錄隔離正反例與變異測試。
+
+### 薪資帶矩陣（設計草案）
+
+[職務分類與任職事實](src/modules/workforce/SPEC.md) 由 Workforce 提供。[矩陣、版本與個人費率](src/modules/compensation/SPEC.md#salary-matrix) 由 Compensation 決定。未來僅由 Compensation 查詢 Workforce。既有 payroll 依賴及正式 contexts 不變。

@@ -42,3 +42,9 @@ Payroll MUST NOT 直接存取 `attendance`、`compensation` 或 `finance` 的 Re
 - Firestore Collection 名稱 MUST 維持為 `operationsSettlements`，文件 ID 為 `attendanceId`。
 - 付款交易識別碼格式 MUST 維持為 `settlement-${attendanceId}`。
 - 對外操作名稱（`proposeSettlement`、`decideSettlement`、`paySettlement`）與稽核動作前綴（`workforce.*`）維持不變。
+
+## Workforce · 設計草案
+
+離任不阻擋歷史工時結算。任職異動不改寫薪酬快照。 [Workforce SPEC](../workforce/SPEC.md)
+
+[矩陣草案](../compensation/SPEC.md#salary-matrix) 不改變歷史費率解析。結算不可直接讀取當前薪資帶或任職資料。

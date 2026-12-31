@@ -17,6 +17,7 @@ import { dirname, join, resolve } from 'node:path'
 import {
   allowed,
   compositionRouteRule,
+  contexts,
   guidance,
   routeUiRule,
   shadcnControlRule,
@@ -1054,9 +1055,26 @@ await test('finance, attendance, compensation, and payroll are separate activate
   assert.equal(allowed('src/modules/documents/AGENTS.md'), true)
   assert.equal(allowed('src/modules/documents/SPEC.md'), true)
   assert.equal(allowed('src/modules/documents/domain/documents-document.aggregates.ts'), true)
-  for (const id of ['operations', 'workforce', 'information', 'knowledge', 'ledger']) {
+  for (const id of ['operations', 'information', 'knowledge', 'ledger']) {
     assert.equal(allowed('src/modules/' + id + '/AGENTS.md'), false, id)
     assert.equal(allowed('src/modules/' + id + '/SPEC.md'), false, id)
+  }
+})
+
+await test('workforce is a documentation-only draft', () => {
+  const root = 'src/modules/workforce/'
+  assert.equal(Object.hasOwn(contexts, 'workforce'), false)
+  assert.deepEqual(readdirSync(root).sort(), ['AGENTS.md', 'SPEC.md'])
+  for (const file of ['AGENTS.md', 'SPEC.md']) {
+    assert.equal(allowed(root + file), true)
+    assert.ok(readFileSync(root + file, 'utf8').trim())
+  }
+  for (const file of [
+    'README.md',
+    'domain/workforce-position.aggregates.ts',
+    'application/workforce-assignment.commands.ts',
+  ]) {
+    assert.equal(allowed(root + file), false)
   }
 })
 

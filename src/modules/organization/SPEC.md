@@ -67,3 +67,7 @@ Enterprise 的 maxBasePermission 只限制基本授權來源。設定頁並列�
 | P3-01 | 調整基本權限可預覽和取消。驗證企業上限、外部協作者排除及 None 保留其他授權             |
 | P3-02 | 五項限制可獨立收緊。庫 Admin 不能自行解除，撤銷後待寫入作業受阻                        |
 | P4-O  | 手機與桌面結果一致，授權來源、實際操作及稽核可核對，查詢失敗不顯示為空清單             |
+
+## Workforce · 設計草案
+
+成員資格、團隊與角色仍由 Organization 管理。職位與匯報關係不自動改變權限。 [Workforce SPEC](../workforce/SPEC.md)

@@ -25,6 +25,8 @@ Own enterprise ownership, organization affiliations, and cross-organization ente
 - Enterprise team seats require uninterrupted source organization membership and affiliation revisions; legacy revisionless seats retain their original marker, while rejoining acquires a new revision.
 - `collaboration` owns all repository visibility and grant decisions.
 
+- [Workforce draft](../workforce/SPEC.md) requires explicit enterprise eligibility before assigning positions. Affiliation alone never confers a position or a grant.
+
 ## Rejected Transitions
 - Creating more than one pending or active affiliation for the same organization.
 - Approving a stale/mismatched affiliation revision or skipping either owner role recheck.
@@ -39,3 +41,5 @@ Own enterprise ownership, organization affiliations, and cross-organization ente
 - `tests/integration/enterprise.test.ts`
 - `tests/e2e/repository.spec.ts`
 - `pnpm test` and `pnpm firebase:exec 'pnpm test:integration'`
+
+集團薪酬範本僅供匯入，須由各組織獨立核准。參見[矩陣草案](../compensation/SPEC.md#salary-matrix)。

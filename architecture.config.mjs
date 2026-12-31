@@ -1,5 +1,5 @@
 // Draft contexts permit documentation only; activation requires an explicit registry entry.
-export const draftContexts = []
+export const draftContexts = ['workforce']
 
 // Only activated business contexts belong here. See ARCHITECTURE.md.
 export const contexts = {

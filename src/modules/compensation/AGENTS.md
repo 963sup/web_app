@@ -33,3 +33,5 @@ Own job grades, salary bands, salary band version proposals, and approved member
 - Unit tests: `tests/unit/salary-band.test.ts`, `tests/unit/compensation.test.ts`.
 - Oracle tests: `tests/oracles/workforce.test.ts`.
 - Architecture & collection ownership: `tests/contracts/architecture.test.mjs`.
+
+See the [salary matrix proposal](../compensation/SPEC.md#salary-matrix). Classification belongs to Workforce, grade eligibility and pay to Compensation. No runtime dependency until activation.

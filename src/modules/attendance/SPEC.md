@@ -15,3 +15,7 @@ Migrated from the retired `operations` module. Normative keywords follow BCP 14 
 3. **Qualification Revision**: `membershipRevision` is captured at clock-in and preserved unchanged through transfer and clock-out; historical attendance records are never invalidated by later membership changes.
 4. **Location Verification**: Repositories support `unrestricted`, `location_required`, and `geofence_required` policies. When required, accuracy MUST satisfy `accuracy <= maxAccuracy`, timestamp MUST fall within `[now - 60000, now + 10000]`, and geofenced samples MUST satisfy `distance + accuracy <= radius`.
 5. **Compatibility**: Preserve `operationsAttendances`, `operationsActiveAttendances`, `operationsAttendanceLocationPolicies`, `operationsAttendanceLocationEvidence`, and audit action names (`workforce.clock-in`, `workforce.transfer-attendance`, `workforce.clock-out`, `workforce.configure-location-policy`).
+
+## Workforce · 設計草案
+
+An assignment does not replace membershipRevision or change clock-out eligibility. [Workforce SPEC](../workforce/SPEC.md)
