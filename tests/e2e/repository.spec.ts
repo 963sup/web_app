@@ -122,7 +122,9 @@ test('outside collaborator opens a direct share with read-only controls', async 
   await expect(page.getByRole('alert')).toContainText('無法更新儲存庫通知')
   await expect(select).toHaveValue('participating')
   await expect(page.getByRole('button', { name: '儲存' })).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: '協作權限授權' })).toHaveCount(0)
+  await page.goto('/studio/roadmap?section=settings')
+  await expect(page.getByRole('heading', { name: '權限與設定' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /添加成員|添加團隊/ })).toHaveCount(0)
 })
 
 test('enterprise member reads across organizations without admin controls', async ({ page }) => {
@@ -210,3 +212,84 @@ test('enterprise member reads across organizations without admin controls', asyn
   await expect(page.getByText('Quarterly brief')).toBeVisible()
   await expect(page.getByRole('button', { name: /儲存|切換為/ })).toHaveCount(0)
 })
+
+for (const ownerKind of ['personal', 'organization']) {
+  test(ownerKind + ' repository grants by owner type', async ({ page }) => {
+    const org = ownerKind === 'organization'
+    const grants: Array<{ type: string; target: string; label: string; level: string }> = []
+    await page.route('**/api/identity', async (route) => {
+      const { action, operation: o } = route.request().postDataJSON()
+      if (action === 'current')
+        return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
+      if (o?.op === 'home')
+        return route.fulfill({
+          json: {
+            userId: 'demo',
+            handle: 'demo',
+            organizations: [],
+            personalRepos: [],
+            sharedRepos: [],
+            personalProjects: [],
+            enterprises: [],
+          },
+        })
+      if (o?.op === 'repo')
+        return route.fulfill({
+          json: {
+            ownerKind,
+            ownerHandle: 'studio',
+            name: 'roadmap',
+            permission: 'admin',
+            visibility: 'private',
+            canAdmin: true,
+            canWrite: true,
+            revision: 1,
+            repositoryId: 'demo',
+            sources: [],
+            grants,
+            grantChoices: { teams: ['design'], enterpriseTeams: [] },
+          },
+        })
+      if (
+        o?.op === 'repository' &&
+        o.kind === ownerKind &&
+        o.confirmed &&
+        o.repositoryId === 'demo' &&
+        o.revision === 1
+      ) {
+        if (
+          (o.action === 'grant' && o.target === '@alex') ||
+          (org && o.action === 'team' && o.target === 'design')
+        )
+          grants.push({
+            type: o.action === 'grant' ? 'user' : 'team',
+            target: o.target,
+            label: o.target,
+            level: o.level,
+          })
+      }
+      return route.fulfill({ json: [] })
+    })
+    await page.goto('/studio/roadmap?section=settings')
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    await button(org ? '添加成員' : '添加協作者').click()
+    await expect(button(org ? '添加協作者' : '添加成員')).toHaveCount(0)
+    await expect(button('添加團隊')).toHaveCount(org ? 1 : 0)
+    const role = page.getByLabel('儲存庫角色')
+    await expect(role.locator('option')).toHaveCount(org ? 6 : 2)
+    await page.getByPlaceholder(org ? '成員 @handle' : '協作者 @handle').fill('@alex')
+    await role.selectOption('write')
+    await button('授權').click()
+    await button('確認變更').click()
+    await expect(page.getByLabel('變更 @alex 的角色')).toHaveValue('write')
+    if (org) {
+      await page.setViewportSize({ width: 360, height: 800 })
+      await button('添加團隊').click()
+      await page.getByLabel('選擇授權團隊').selectOption('design')
+      await role.selectOption('triage')
+      await button('授權').click()
+      await button('確認變更').click()
+      await expect(page.getByLabel('變更 design 的角色')).toHaveValue('triage')
+    }
+  })
+}

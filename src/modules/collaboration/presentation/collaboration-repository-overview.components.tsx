@@ -79,7 +79,8 @@ export function CollaborationRepositoryOverview({
     level?: string
     label?: string
   } | null>(null)
-  const [grantType, setGrantType] = useState('grant')
+  const organization = data.ownerKind === 'organization'
+  const [grantType, setGrantType] = useState<'grant' | 'team' | 'enterpriseTeam' | null>(null)
   const [pendingArchive, setPendingArchive] = useState(false)
   const [pendingTransfer, setPendingTransfer] = useState<{
     targetKind: 'personal' | 'organization'
@@ -105,7 +106,33 @@ export function CollaborationRepositoryOverview({
     }
   }
 
+  function grantButton(type: NonNullable<typeof grantType>, label: string) {
+    return (
+      <Button
+        size="sm"
+        variant={grantType === type ? 'default' : 'outline'}
+        aria-pressed={grantType === type}
+        disabled={busy}
+        onClick={() => {
+          setChange(null)
+          setGrantType(grantType === type ? null : type)
+        }}
+      >
+        {label}
+      </Button>
+    )
+  }
   if (section === 'settings') {
+    const roleOptions = (
+      organization
+        ? ['read', 'triage', 'moderate', 'write', 'maintain', 'admin']
+        : ['read', 'write']
+    ).map((role) => (
+      <NativeSelectOption key={role} value={role}>
+        {permissionLabels[role]}
+      </NativeSelectOption>
+    ))
+
     return (
       <div className="grid gap-5">
         <header className="flex min-h-11 items-center gap-2 border-b border-border pb-2.5">
@@ -198,7 +225,7 @@ export function CollaborationRepositoryOverview({
 
         {data.canAdmin && !isArchived && (
           <section className="grid gap-3 border-b border-border pb-5">
-            <h2 className="text-sm font-semibold">Manage access · 協作權限授權</h2>
+            <h2 className="text-sm font-semibold">{organization ? '團隊與成員' : '協作者'}</h2>
             {data.ownerKind === 'organization' && (
               <details className="text-sm">
                 <summary className="cursor-pointer py-2">繼承來源 · 基本權限 {data.base}</summary>
@@ -275,14 +302,7 @@ export function CollaborationRepositoryOverview({
                         })
                       }
                     >
-                      {(data.ownerKind === 'organization'
-                        ? ['read', 'triage', 'moderate', 'write', 'maintain', 'admin']
-                        : ['read', 'write']
-                      ).map((role) => (
-                        <NativeSelectOption key={role} value={role}>
-                          {permissionLabels[role]}
-                        </NativeSelectOption>
-                      ))}
+                      {roleOptions}
                     </NativeSelect>
                     <Button
                       type="button"
@@ -311,80 +331,60 @@ export function CollaborationRepositoryOverview({
             ) : (
               <p className="text-sm text-muted-foreground">尚無額外授權。</p>
             )}
-            <form
-              className="flex flex-wrap gap-2"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const form = e.currentTarget
-                setChange({
-                  action: formValue(form, 'grantType'),
-                  target: formValue(form, 'target'),
-                  level: formValue(form, 'level'),
-                })
-                form.reset()
-              }}
-            >
-              <NativeSelect
-                name="grantType"
-                value={grantType}
-                onChange={(event) => setGrantType(event.target.value)}
+            <div className="flex flex-wrap gap-2">
+              {grantButton('grant', organization ? '添加成員' : '添加協作者')}
+              {organization && grantButton('team', '添加團隊')}
+              {organization && data.affiliated && grantButton('enterpriseTeam', '添加企業團隊')}
+            </div>
+            {grantType && (
+              <form
+                key={grantType}
+                className="flex flex-wrap gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const form = e.currentTarget
+                  setChange({
+                    action: grantType,
+                    target: formValue(form, 'target'),
+                    level: formValue(form, 'level'),
+                  })
+                  setGrantType(null)
+                }}
               >
-                <NativeSelectOption value="grant">個人（@handle 或 UUID）</NativeSelectOption>
-                {data.ownerKind === 'organization' && (
-                  <NativeSelectOption value="team">組織團隊</NativeSelectOption>
+                {grantType === 'grant' ? (
+                  <Input
+                    name="target"
+                    required
+                    placeholder={organization ? '成員 @handle' : '協作者 @handle'}
+                    className="min-w-0 flex-1"
+                  />
+                ) : (
+                  <NativeSelect
+                    name="target"
+                    required
+                    defaultValue=""
+                    aria-label="選擇授權團隊"
+                    className="w-full"
+                  >
+                    <NativeSelectOption value="">選擇團隊</NativeSelectOption>
+                    {(grantType === 'team'
+                      ? data.grantChoices.teams
+                      : data.grantChoices.enterpriseTeams
+                    ).map((team) => (
+                      <NativeSelectOption key={team} value={team}>
+                        {team}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
                 )}
-                {data.affiliated && (
-                  <NativeSelectOption value="enterpriseTeam">企業團隊</NativeSelectOption>
-                )}
-              </NativeSelect>
-              {grantType === 'grant' ? (
-                <Input
-                  key="person"
-                  name="target"
-                  required
-                  placeholder="協作者 @handle"
-                  className="min-w-0 flex-1"
-                />
-              ) : (
-                <NativeSelect
-                  key={grantType}
-                  name="target"
-                  required
-                  defaultValue=""
-                  aria-label="選擇授權團隊"
-                  className="w-full"
-                >
-                  <NativeSelectOption value="">選擇團隊</NativeSelectOption>
-                  {(grantType === 'team'
-                    ? data.grantChoices.teams
-                    : data.grantChoices.enterpriseTeams
-                  ).map((team) => (
-                    <NativeSelectOption key={team} value={team}>
-                      {team}
-                    </NativeSelectOption>
-                  ))}
+                <NativeSelect aria-label="儲存庫角色" name="level">
+                  {roleOptions}
                 </NativeSelect>
-              )}
-              <NativeSelect aria-label="儲存庫角色" name="level">
-                <NativeSelectOption value="read">Read · 讀取</NativeSelectOption>
-                {data.ownerKind === 'organization' && (
-                  <NativeSelectOption value="triage">Triage · 分類</NativeSelectOption>
-                )}
-                {data.ownerKind === 'organization' && (
-                  <NativeSelectOption value="moderate">Moderate · 審核</NativeSelectOption>
-                )}
-                <NativeSelectOption value="write">Write · 寫入</NativeSelectOption>
-                {data.ownerKind === 'organization' && (
-                  <NativeSelectOption value="maintain">Maintain · 維護</NativeSelectOption>
-                )}
-                {data.ownerKind === 'organization' && (
-                  <NativeSelectOption value="admin">Admin · 管理</NativeSelectOption>
-                )}
-              </NativeSelect>
-              <Button type="submit" size="sm" disabled={busy}>
-                授權
-              </Button>
-            </form>
+                <Button type="submit" size="sm" disabled={busy}>
+                  授權
+                </Button>
+              </form>
+            )}
           </section>
         )}
 
