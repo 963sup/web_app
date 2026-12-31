@@ -12,3 +12,5 @@ export type UserDirectoryPort = {
   resolveUserTarget: (raw?: unknown) => Promise<string>
   resolveMentions: (text?: string) => Promise<Array<string>>
 }
+
+export type ReserveOrganizationHandle = (slug: string) => Promise<void>

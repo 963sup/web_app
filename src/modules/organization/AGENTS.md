@@ -6,7 +6,6 @@ Govern organizations, memberships, invitations, and hierarchical teams.
 ## Owns
 - Concepts: `organization`, `membership`, `invitation`, `team`, `team-membership`.
 - `organizations` — keyed by immutable lowercase login slug.
-- `handles` — shared unique slug/handle reservation namespace (also used by `identity`).
 - `memberships` — keyed by `(org, accountId)` with `membershipRevision`.
 - `invitations` — latest invitation per `(org, accountId)` (7-day expiry).
 - `organizations/{org}/teams` — keyed by normalized team slug with single `parent` slug (`""` for root).
@@ -18,7 +17,7 @@ Govern organizations, memberships, invitations, and hierarchical teams.
 - `team` — hierarchy updates, deletion preconditions, and maintainer/member assignments.
 
 ## Consumes
-- `identity/directory.ports`
+- `identity/directory.ports` — reserve the canonical organization handle alongside the first membership.
 
 ## Invariants
 - Creation atomically writes the first `owner`; active account checks execute inside the same Firestore transaction.

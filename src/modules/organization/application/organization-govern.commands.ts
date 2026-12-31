@@ -1,3 +1,4 @@
+import type { ReserveOrganizationHandle } from '../../identity/ports/identity-directory.ports'
 import { uuidV4 } from '../../../shared/primitives/values'
 import { manageTeam } from './organization-team.commands'
 import type { TeamInput } from './organization-team.commands'
@@ -27,6 +28,21 @@ export type Input = TeamInput & {
   confirmed?: boolean
   readIssues?: boolean
 }
+export async function createOrganization(
+  repo: Registry,
+  reserve: ReserveOrganizationHandle,
+  actor: string,
+  input: Pick<Input, 'org' | 'name'>,
+) {
+  const org = login(input.org ?? '')
+  if (await repo.load(org)) throw Error('Already exists')
+  const organization = create(org, input.name)
+  await reserve(org)
+  repo.save(organization)
+  repo.join({ org, userId: actor, revision: crypto.randomUUID(), role: 'owner' })
+  return { org }
+}
+
 export async function govern(
   repo: Registry,
   actor: string,
@@ -39,13 +55,6 @@ export async function govern(
     return directory(repo, actor, op, input.org ?? '', cursor, eligible)
   const org = login(input.org ?? '')
   const record = await repo.load(org)
-  if (op === 'create') {
-    if (record || (await repo.handleTaken(org))) throw Error('Already exists')
-    repo.claimHandle(org)
-    repo.save(create(org, input.name))
-    repo.join({ org, userId: actor, revision: crypto.randomUUID(), role: 'owner' })
-    return { org }
-  }
   if (!record) throw Error('Denied')
   const self = await repo.member(org, actor)
   if (op === 'accept' || op === 'decline') {

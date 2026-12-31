@@ -10,6 +10,7 @@ import {
   guidance,
   shadcnControlRule,
   suites,
+  validateCollectionAccess,
   validateRegistry,
   validateUsage,
 } from '../../architecture.config.mjs'
@@ -509,6 +510,8 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['interfaces/web/view', 'interfaces/routes/details', 'route-direction'],
     ['infrastructure/ai/chat.server', '@tanstack/ai-openai', null],
     ['interfaces/web/ai.server', 'infrastructure/ai/chat.server', null],
+    ['interfaces/web/ai.server', 'infrastructure/firebase/ai-usage.server', null],
+    ['interfaces/web/ai.server', 'infrastructure/firebase/runtime.server', 'server-scope-ai'],
     ['interfaces/web/ai.server', 'infrastructure/firebase/admin.server', 'server-scope-ai'],
     ['infrastructure/telegram/bot.server', '@tanstack/ai-openai', 'sdk-ai'],
     ['infrastructure/telegram/bridge.client', 'grammy', 'bot-server-only'],
@@ -1051,4 +1054,28 @@ await test('Home, Owner and Explore compose module views without owning forms, w
     ['index', '$owner.index', 'explore'].map((name) => 'src/interfaces/routes/' + name + '.tsx'),
   )
   assert.equal(result.status, 0, result.stdout + result.stderr)
+})
+
+await test('technical ledger and canonical handle index each have one owner', () => {
+  const identity = 'src/modules/identity/adapters/identity-account.outbound.ts'
+  const org = 'src/modules/organization/adapters/organization-organization.outbound.ts'
+  const ledger = 'src/infrastructure/firebase/ai-usage.server.ts'
+  for (const [name, owner] of [
+    ['handles', identity],
+    ['aiUsage', ledger],
+    ['aiReservations', ledger],
+  ]) {
+    const call = 'db.collection("' + name + '")'
+    assert.doesNotThrow(() => validateCollectionAccess(owner, call))
+    for (const path of [
+      org,
+      'src/interfaces/web/ai.server.ts',
+      owner === ledger ? identity : ledger,
+    ]) {
+      assert.throws(() => validateCollectionAccess(path, call))
+      assert.throws(() => validateCollectionAccess(path, 'db.doc("' + name + '/id")'))
+    }
+  }
+  assert.throws(() => validateCollectionAccess(org, 'db.collection(key)'))
+  assert.doesNotThrow(() => validateCollectionAccess(org, "db.collection('organizations')"))
 })

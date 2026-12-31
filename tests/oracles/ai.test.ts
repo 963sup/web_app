@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { answer, nextReservation } from '../../src/interfaces/web/ai.server'
+import { nextReservation } from '../../src/infrastructure/firebase/ai-usage.server'
+import { answer } from '../../src/interfaces/web/ai.server'
 import { identityRequest } from '../../src/interfaces/web/http.server'
 
 function request(content = 'hello') {

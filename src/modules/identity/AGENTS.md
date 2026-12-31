@@ -7,7 +7,7 @@ Own canonical account eligibility, external identity bindings, and `@handle` own
 - Concepts: `account`, `identity-binding`.
 - `accounts` — `Account` aggregate roots with up to 20 owner-synced shortcuts, keyed by UUID v4 `AccountId`.
 - `identities` — unique external identity lookup index (commits atomically with `accounts`).
-- `handles` — shared unique `@handle` reservation namespace (also checked by `organization`).
+- `handles` — exclusive writer for user and organization slugs; reserve in the caller transaction.
 - `proofs` — single-use external proof consumption receipts (5-minute TTL).
 - `links` — single-use cross-device binding codes (2-minute TTL).
 - (Browser `sessions` belong to `platform/session`, not `identity`.)

@@ -1,5 +1,5 @@
 import { respond } from '../../infrastructure/ai/chat.server'
-import { firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
+import { reserveUsage } from '../../infrastructure/firebase/ai-usage.server'
 
 import type { Meter } from '../../infrastructure/ai/chat.server'
 
@@ -13,7 +13,6 @@ const profiles = {
   general: ['low', 1024],
 } as const
 // Standard short-context USD per million, expressed in tenths of a microdollar per token.
-const unitsPerCent = 100000
 function charge(u: Meter) {
   return (u.input - u.cached - u.written) * 80 + u.cached * 4 + u.written * 100 + u.output * 400
 }
@@ -21,73 +20,6 @@ const minimumCents = 1
 function cents(raw: string | undefined) {
   if (!raw || !/^\d{1,2}(?:\.\d{1,2})?$/.test(raw)) return 0
   return Math.round(Number(raw) * 100)
-}
-export function nextReservation(used: unknown, limit: number, amount: number) {
-  if (
-    typeof used !== 'number' ||
-    !Number.isSafeInteger(used) ||
-    used < 0 ||
-    !Number.isSafeInteger(limit) ||
-    !Number.isSafeInteger(amount) ||
-    amount <= 0 ||
-    used + amount > limit
-  )
-    return null
-  return used + amount
-}
-async function reserve(
-  day: number | null,
-  month: number,
-  task: string,
-  effort: string,
-  maxTokens: number,
-  bytes: number,
-) {
-  const id = crypto.randomUUID()
-  const date = new Date().toISOString().slice(0, 10)
-  const periods = day === null ? [date.slice(0, 7)] : [date.slice(0, 7), date]
-  // One bounded prompt, instruction and framing allowance, plus maximum output.
-  const hold = (bytes + 512) * 100 + maxTokens * 400
-  const accepted = await firebaseTransaction(async (db, tx) => {
-    const refs = periods.map((period) => db.collection('aiReservations').doc(period))
-    const rows = await tx.getAll(...refs)
-    const totals = rows.map((row, i) =>
-      nextReservation(
-        row.exists ? (row.get('units') ?? row.get('cents') * unitsPerCent) : 0,
-        (i === 0 ? month : (day ?? 0)) * unitsPerCent,
-        hold,
-      ),
-    )
-    if (totals.includes(null)) return false
-    refs.forEach((ref, i) => tx.set(ref, { units: totals[i] }))
-    tx.create(db.collection('aiUsage').doc(id), {
-      task,
-      effort,
-      maxTokens,
-      date,
-      hold,
-      status: 'pending',
-      createdAt: Date.now(),
-    })
-    return true
-  })
-  if (!accepted) return null
-  return (usage: Meter) =>
-    firebaseTransaction(async (db, tx) => {
-      const ref = db.collection('aiUsage').doc(id)
-      const entry = await tx.get(ref)
-      if (entry.get('status') !== 'pending') return
-      const cost = charge(usage)
-      const rows = await tx.getAll(
-        ...periods.map((period) => db.collection('aiReservations').doc(period)),
-      )
-      for (const row of rows) {
-        const total = row.get('units')
-        if (!Number.isSafeInteger(total) || total < hold) throw Error('Invalid ledger')
-        tx.update(row.ref, { units: total - hold + cost })
-      }
-      tx.update(ref, { ...usage, cost, settledAt: Date.now() })
-    })
 }
 async function readPrompt(request: Request) {
   const reader = request.body?.getReader()
@@ -163,14 +95,9 @@ export async function answer(request: Request) {
   )
     return new Response(null, { status: 503 })
   const maxTokens = Math.min(ceiling, cap)
-  const settle = await reserve(
-    day,
-    month,
-    task,
-    effort,
-    maxTokens,
-    new TextEncoder().encode(prompt).length,
-  )
-  if (!settle) return new Response(null, { status: 429 })
+  const hold = (new TextEncoder().encode(prompt).length + 512) * 100 + maxTokens * 400
+  const commitUsage = await reserveUsage(day, month, task, effort, maxTokens, hold)
+  if (!commitUsage) return new Response(null, { status: 429 })
+  const settle = (usage: Meter) => commitUsage(usage, charge(usage))
   return respond({ provider: 'openai', model, key, maxTokens, effort, settle }, prompt)
 }

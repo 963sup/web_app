@@ -322,6 +322,11 @@ test('offline navigation serves the public guide without caching private respons
     '/workspace-192.png',
     '/workspace-512.png',
   ])
+  // Chromium can still serve the worker's network fetch when only the page goes offline.
+  // Fail that network leg too. The real worker must supply the cached guide.
+  await context.route('**/notifications', (route) =>
+    route.request().serviceWorker() ? route.abort('internetdisconnected') : route.continue(),
+  )
   await context.setOffline(true)
   await page.goto('/notifications')
   await expect(page.getByRole('heading', { name: '目前離線' })).toBeVisible()

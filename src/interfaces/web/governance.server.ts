@@ -15,7 +15,10 @@ import {
   handleAccountSessions,
   isEligibleAccount,
 } from '../../modules/identity/application/identity-account.services'
-import { createUserDirectory } from '../../modules/identity/application/identity-directory.services'
+import {
+  createUserDirectory,
+  organizationHandles,
+} from '../../modules/identity/application/identity-directory.services'
 import { handleOrganizationGovernance } from '../../modules/organization/adapters/organization-governance.inbound'
 import {
   accessQuery,
@@ -296,6 +299,7 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
         async (slug) => (await organizations.load(login(slug))) ?? null,
       )
 
+      const reserve = organizationHandles(accounts)
       const rawAction =
         'action' in input && typeof input.action === 'string' ? input.action : undefined
       const auditAction = resolveGovernanceAuditAction(op, rawAction)
@@ -304,7 +308,7 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
         denial = { requestId: request.requestId, principal: { userId: actor }, action: auditAction }
       if (op === 'roleSettings') {
         const data = await handleOrganizationGovernance(
-          { organizations, access, eligible, directory },
+          { organizations, access, eligible, directory, reserve },
           actor,
           input,
         )
@@ -438,6 +442,7 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
           access,
           eligible,
           directory,
+          reserve,
           discussionSource: async (org, name) => {
             if (!/^[-a-z0-9_.]{1,100}$/.test(name)) throw Error('Invalid repository')
             const source = await repositories.load('organization:' + org, name)

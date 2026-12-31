@@ -4,7 +4,11 @@ import { claimHandle } from '../domain/identity-account.aggregates'
 import type { Account } from '../domain/identity-account.aggregates'
 import { accountId } from '../domain/identity-account-id.value-objects'
 import type { AccountId } from '../domain/identity-account-id.value-objects'
-import type { OrganizationLookupPort, UserDirectoryPort } from '../ports/identity-directory.ports'
+import type {
+  OrganizationLookupPort,
+  ReserveOrganizationHandle,
+  UserDirectoryPort,
+} from '../ports/identity-directory.ports'
 
 export type HandleDirectoryStore = {
   load: (id: AccountId) => Promise<Account | null>
@@ -107,6 +111,16 @@ export function createUserDirectory(
       }
       return ids
     },
+  }
+}
+
+export function organizationHandles(
+  accounts: Pick<HandleDirectoryStore, 'resolveHandle' | 'claimHandle'>,
+): ReserveOrganizationHandle {
+  return async (slug) => {
+    const key = handle(slug)
+    if (await accounts.resolveHandle(key)) throw Error('Already exists')
+    accounts.claimHandle(key, 'organization', key)
   }
 }
 

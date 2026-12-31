@@ -1,4 +1,9 @@
 import { expect, test } from 'vitest'
+import { workspace } from '../../src/interfaces/web/workspace.server'
+import { accounts } from '../../src/modules/identity/adapters/identity-account.outbound'
+import { organizationHandles } from '../../src/modules/identity/application/identity-directory.services'
+import { registry } from '../../src/modules/organization/adapters/organization-organization.outbound'
+import { createOrganization } from '../../src/modules/organization/application/organization-govern.commands'
 import { current, exchange } from '../../src/interfaces/web/identity.server'
 import { changeStatus, manage } from '../../src/interfaces/web/governance.server'
 import { salaryBandOperation, workforceOperation } from '../../src/interfaces/web/operations.server'
@@ -215,3 +220,64 @@ test('transactional membership and account lifecycle', async () => {
     await db.collection('handles').doc(org).delete()
   }
 }, 60000)
+
+test('canonical user and organization claims compete; aborted creation leaves all three documents absent', async () => {
+  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
+  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
+  const db = connectFirebase('demo-web-app').firestore
+  const slug = 'race' + crypto.randomUUID().replaceAll('-', '')
+  const { token, userId } = await exchange(
+    'register',
+    {
+      provider: 'firebase',
+      issuer: 'demo',
+      subject: crypto.randomUUID(),
+      proof: crypto.randomUUID(),
+    },
+    null,
+  )
+  const key = db.collection('handles').doc(slug)
+  const org = db.collection('organizations').doc(slug)
+  const member = db.collection('memberships').doc(slug + '_' + userId)
+  const account = db.collection('accounts').doc(userId)
+  try {
+    await expect(
+      db.runTransaction(async (tx) => {
+        await createOrganization(registry(db, tx), organizationHandles(accounts(db, tx)), userId, {
+          org: slug,
+          name: 'Race',
+        })
+        throw Error('abort after staging')
+      }),
+    ).rejects.toThrow('abort after staging')
+    for (const snapshot of await db.getAll(key, org, member)) expect(snapshot.exists).toBe(false)
+    const results = await Promise.allSettled([
+      manage(token, { op: 'create', org: slug.toUpperCase(), name: 'Race' }),
+      workspace(token, { op: 'claimHandle', handle: '@' + slug }),
+    ])
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const organizationWon = results[0].status === 'fulfilled'
+    expect((await key.get()).data()).toEqual(
+      organizationWon
+        ? { kind: 'organization', targetId: slug }
+        : { kind: 'user', targetId: userId },
+    )
+    expect((await org.get()).exists).toBe(organizationWon)
+    expect((await member.get()).get('role')).toBe(organizationWon ? 'owner' : undefined)
+    expect((await account.get()).get('handle')).toBe(organizationWon ? undefined : slug)
+    if (organizationWon)
+      await expect(workspace(token, { op: 'claimHandle', handle: slug })).rejects.toThrow(
+        'Handle already taken',
+      )
+    else
+      await expect(manage(token, { op: 'create', org: slug, name: 'Race' })).rejects.toThrow(
+        'Already exists',
+      )
+  } finally {
+    await Promise.all([key, org, member, account].map((ref) => ref.delete()))
+    for (const name of ['sessions', 'identities', 'proofs']) {
+      const rows = await db.collection(name).where('userId', '==', userId).get()
+      await Promise.all(rows.docs.map((row) => row.ref.delete()))
+    }
+  }
+}, 30000)

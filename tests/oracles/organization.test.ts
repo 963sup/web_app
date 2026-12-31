@@ -49,8 +49,6 @@ test('organization blocks removing the sole active owner when co-owner is suspen
   const repo: Registry = {
     load: () => Promise.resolve(record),
     save: () => {},
-    handleTaken: () => Promise.resolve(true),
-    claimHandle: () => {},
     member: (_org, userId) => Promise.resolve(members.find((m) => m.userId === userId)),
     join: () => {},
     remove: () => {

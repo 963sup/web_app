@@ -1,6 +1,6 @@
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { OrganizationAccess } from '../ports/organization-access.ports'
-import { govern } from '../application/organization-govern.commands'
+import { createOrganization, govern } from '../application/organization-govern.commands'
 import type { Input as OrganizationGovernanceInput } from '../application/organization-govern.commands'
 
 async function resolveOptionalHandle(directory: UserDirectoryPort, raw?: string) {
@@ -11,6 +11,7 @@ async function resolveOptionalHandle(directory: UserDirectoryPort, raw?: string)
 export async function handleOrganizationGovernance(
   deps: {
     organizations: Parameters<typeof govern>[0]
+    reserve: Parameters<typeof createOrganization>[1]
     access: OrganizationAccess
     eligible: Parameters<typeof govern>[3]
     directory: UserDirectoryPort
@@ -20,6 +21,8 @@ export async function handleOrganizationGovernance(
   actor: string,
   input: OrganizationGovernanceInput,
 ) {
+  if (input.op === 'create')
+    return createOrganization(deps.organizations, deps.reserve, actor, input)
   if (input.op === 'roleSettings') {
     const data = await govern(deps.organizations, actor, input, deps.eligible)
     if (!('members' in data) || !data.members) throw Error('Denied')

@@ -80,7 +80,7 @@ export const contexts = {
   },
   identity: {
     purpose: 'Own account eligibility and login methods',
-    owns: ['account', 'identity-binding'],
+    owns: ['account', 'identity-binding', 'handle'],
     decides: ['exchange', 'lifecycle'],
     consumes: [],
   },
@@ -218,7 +218,7 @@ const moduleInfraRoles = 'config|di|migrations'
 export const serverScopes = {
   'src/interfaces/web/ai.server.ts': [
     'src/infrastructure/ai/chat.server.ts',
-    'src/infrastructure/firebase/runtime.server.ts',
+    'src/infrastructure/firebase/ai-usage.server.ts',
   ],
   'src/interfaces/web/identity.server.ts': [
     'src/infrastructure/firebase/rate-limit.server.ts',
@@ -890,4 +890,23 @@ export const compositionRouteRule = {
       },
     ],
   },
+}
+
+const protectedCollections = new Map([
+  ['handles', 'src/modules/identity/adapters/identity-account.outbound.ts'],
+  ['aiUsage', 'src/infrastructure/firebase/ai-usage.server.ts'],
+  ['aiReservations', 'src/infrastructure/firebase/ai-usage.server.ts'],
+])
+export function validateCollectionAccess(path, source) {
+  for (const match of source.matchAll(/\.\s*(collection(?:Group)?|doc)\s*\(\s*([^)]*)/g)) {
+    const collectionName = /^['"\x60]([^/'"\x60]+)(?:\/|['"\x60])/.exec(match[2])?.[1]
+    if (
+      match[1] !== 'doc' &&
+      (!collectionName || collectionName.includes('$') || path.startsWith('src/interfaces/'))
+    )
+      throw Error('Direct or dynamic collection access: ' + path)
+    const owner = protectedCollections.get(collectionName)
+    if (owner && owner !== path)
+      throw Error(collectionName + ' owned by ' + owner + ', found in ' + path)
+  }
 }

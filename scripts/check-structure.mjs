@@ -1,11 +1,18 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
-import { allowed, shadcnControlRule, validateUsage } from '../architecture.config.mjs'
+import {
+  allowed,
+  shadcnControlRule,
+  validateCollectionAccess,
+  validateUsage,
+} from '../architecture.config.mjs'
 
 for (const root of ['src', 'tests']) {
   for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
     if (entry.isDirectory()) continue
     const path = (entry.parentPath + '/' + entry.name).replaceAll('\\', '/')
+    if (root === 'src' && !entry.isSymbolicLink() && /[.]tsx?$/.test(path))
+      validateCollectionAccess(path, readFileSync(path, 'utf8'))
     if (entry.isSymbolicLink() || !allowed(path)) {
       console.error('Unregistered path or invalid filename: ' + path)
       process.exitCode = 1

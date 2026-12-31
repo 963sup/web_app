@@ -4,6 +4,7 @@
 Firebase Admin and Web SDK connections plus platform port implementations (`admin.server.ts`, `auth.client.ts`, `session.server.ts`, `sequence.server.ts`, `bot.server.ts`).
 
 ## Owns
+- `ai-usage.server.ts` exclusively persists technical AI reservations and usage. Unknown provider cost retains the hold; terminal settlement is idempotent.
 - Named Admin App lifecycle (`runtime.server.ts`, `admin.server.ts`), WIF/ADC credentials, `demo-web-app` emulator wiring, and Firebase Web SDK browser auth (`auth.client.ts`).
 
 ## Decides

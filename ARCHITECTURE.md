@@ -244,11 +244,13 @@ tooling/oracle-lint/
 - 讀取端由 `adapters/outbound` 透過 `shared/primitives/snapshot.ts` 驗證文件鍵、欄位與值物件，再交由聚合及政策判斷；**損壞的紀錄不得視為不存在**。
 - 授權對象與可見性在領域中使用可區辨聯集（discriminated union），僅由 adapter 轉換儲存格式；讀取投影不充當寫入授權。
 
-## 九大 Context 邊界與交易
+AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage。Web 提供計價與預算；日、月額度與收據同交易更新。供應商未確認用量時保留預扣，已結算收據不得再次扣款。
+
+## Context 邊界與交易
 
 ### 1. Identity (`src/modules/identity`)
 
-- **擁有事實與集合**：`accounts`（`Account` 聚合根，UUID v4 `AccountId`）、`identities`（唯一索引）、`handles`（個人 `@handle` 唯一預留）、`proofs`（外部交換收據）、`links`（短效跨裝置綁定碼）。公開查詢契約：`identity/channel-binding.ports`、`identity/directory.ports`。Platform 的 `SessionStore` 於 `sessions` 僅存憑證雜湊指向的快照。
+- **擁有事實與集合**：`accounts`（`Account` 聚合根，UUID v4 `AccountId`）、`identities`（唯一索引）、`handles`（個人與組織共用，僅 Identity 可讀寫）、`proofs`（外部交換收據）、`links`（短效跨裝置綁定碼）。公開查詢契約：`identity/channel-binding.ports`、`identity/directory.ports`。Platform 的 `SessionStore` 於 `sessions` 僅存憑證雜湊指向的快照。
 - **核心規則與交易**：
   - 外部身分以 `(provider, issuer, subject)` 完整比較（`issuer` 為 Firebase 專案、LINE Login Channel 或 Telegram Bot ID）。不同來源即使顯示名稱或信箱相同亦不自動合併；僅本人明確註冊時建立帳號。
   - Server Composition 在同一 Firestore 交易內讀取資格、寫入索引與聚合、消耗證明、輪替 Session。重送同一證明失敗；新的有效證明可登入同一帳號；停權阻止讀取與綁定。
@@ -260,10 +262,10 @@ tooling/oracle-lint/
 
 ### 2. Organization (`src/modules/organization`)
 
-- **擁有事實與集合**：`organizations`、`handles`（組織代號唯一預留）、`memberships`、`invitations`，以及組織文件下的 `teams` 與 `teamMemberships`。消費：`identity/directory.ports`；公開查詢契約：`organization/access.ports`。
+- **擁有事實與集合**：`organizations`、`memberships`、`invitations`，以及組織文件下的 `teams` 與 `teamMemberships`。消費：`identity/directory.ports`；公開查詢契約：`organization/access.ports`。
 - **成員與邀請**：
   - 不可變小寫代號識別組織。Composition 於同一交易解析 Session、查核 Identity 有效帳號並注入受邀者資格查詢。
-  - 建立組織時原子寫入第一名 Owner；僅 Owner 可邀請、改角色與移除成員。
+  - 建立組織時透過 Identity Directory 預留名稱，同一交易寫入組織與第一名 Owner；僅 Owner 可邀請、改角色與移除成員。
   - 角色變更僅在 Owner 數量變動時更新組織，拒絕最後一名 Owner 降級或退出；帳號停權不自動移轉所有權。
   - 成員與邀請皆以 `(org, accountId)` 為鍵，每組保留最新邀請（重送有效邀請沿用識別，重新邀請另發識別）。僅受邀者於 7 天內可接受或拒絕；重複接受不改寫角色；移出成員後重送舊邀請不恢復資格。每次加入簽發新成員資格版本（`membershipRevision`），變更角色保留原版本。清單每頁 25 筆。
 - **組織內的團隊**：
