@@ -33,6 +33,22 @@ export type ProjectInput = {
   issueNumber?: number | string
 }
 
+async function projectOwnerRights(
+  access: OrganizationAccess,
+  kind: ProjectOwnerKind,
+  ownerId: string,
+  actor: string,
+) {
+  const ownerScope = kind === 'organization' ? access.scope(ownerId) : ownerId
+  const role =
+    kind === 'organization'
+      ? await access.role(ownerScope, actor)
+      : ownerScope === actor
+        ? 'owner'
+        : null
+  return { ownerScope, canWrite: !!role, canAdmin: role === 'owner' }
+}
+
 export async function canAccessProjectOwner(
   access: OrganizationAccess,
   kind: ProjectOwnerKind,
@@ -40,25 +56,34 @@ export async function canAccessProjectOwner(
   actor: string,
   admin = false,
 ) {
-  if (kind === 'personal') return ownerId === actor
-  const role = await access.role(ownerId, actor)
-  return admin ? role === 'owner' : Boolean(role)
+  const rights = await projectOwnerRights(access, kind, ownerId, actor)
+  return admin ? rights.canAdmin : rights.canWrite
 }
 
-async function authorizeOwner(
+export async function authorizeProjectOwner(
   access: OrganizationAccess,
   kind: ProjectOwnerKind,
   ownerId: string,
   actor: string,
 ) {
-  if (kind === 'personal') {
-    if (ownerId !== actor) throw Error('Denied')
-    return { canRead: true, canWrite: true, ownerScope: actor }
-  }
-  const org = access.scope(ownerId)
-  const role = await access.role(org, actor)
-  if (!role) throw Error('Denied')
-  return { canRead: true, canWrite: true, canAdmin: role === 'owner', ownerScope: org }
+  const rights = await projectOwnerRights(access, kind, ownerId, actor)
+  if (!rights.canWrite) throw Error('Denied')
+  return rights
+}
+
+export async function requireManagedProject(
+  store: ProjectStore,
+  access: OrganizationAccess,
+  kind: ProjectOwnerKind,
+  ownerId: string,
+  actor: string,
+  number: number,
+) {
+  const rights = await projectOwnerRights(access, kind, ownerId, actor)
+  if (!rights.canAdmin) throw Error('ADMIN_REQUIRED')
+  const existing = await store.byNumber(kind, rights.ownerScope, projectNumber(number))
+  if (!existing) throw Error('Not found')
+  return existing
 }
 
 export async function project(
@@ -71,7 +96,7 @@ export async function project(
   now: number,
 ) {
   const kind: ProjectOwnerKind = input.ownerKind === 'organization' ? 'organization' : 'personal'
-  const rights = await authorizeOwner(access, kind, input.ownerId ?? '', actor)
+  const rights = await authorizeProjectOwner(access, kind, input.ownerId ?? '', actor)
   const ownerId = rights.ownerScope
   const { action } = input
   if (action === 'list') {

@@ -61,9 +61,11 @@ import type { NotificationPreferencePatch } from '../../modules/notifications/do
 import { handleOrganizationTeamWorkspace } from '../../modules/organization/adapters/organization-workspace.inbound'
 import {
   accessQuery,
+  canManageOrganization,
   grantCandidates,
   memberCount,
   memberships,
+  organizationAuthority,
   searchDirectory,
   teamNames,
 } from '../../modules/organization/application/organization-access.queries'
@@ -523,7 +525,7 @@ async function executeWorkspace(
           }
         }
         const orgRecord = await organizations.load(login(resolved.targetId))
-        const role = await access.role(resolved.targetId, actor)
+        const { role, canAdmin } = await organizationAuthority(access, resolved.targetId, actor)
         if (!orgRecord || !role) throw Error('Denied')
         const repos = await ownerRepositories(
           repositories,
@@ -562,7 +564,7 @@ async function executeWorkspace(
           name: orgRecord.name,
           role,
           following: await social.followsOrg(actor, orgRecord.org),
-          canAdmin: role === 'owner',
+          canAdmin,
           basePermission: orgRecord.basePermission ?? 'none',
           memberCount: await memberCount(organizations, resolved.targetId),
           repos: repos.map((r) => ({ name: r.name, permission: r.permission })),
@@ -592,7 +594,11 @@ async function executeWorkspace(
         if (typeof input.active !== 'boolean' || typeof input.org !== 'string')
           throw Error('Invalid follow')
         const org = login(input.org)
-        if (input.active && (!(await access.role(org, actor)) || !(await organizations.load(org))))
+        if (
+          input.active &&
+          (!(await organizationAuthority(access, org, actor)).canRead ||
+            !(await organizations.load(org)))
+        )
           throw Error('Denied')
         await social.setOrgFollow(actor, org, input.active, now)
         return { following: input.active }
@@ -621,7 +627,7 @@ async function executeWorkspace(
         const sources = new Map<string, { owner: string; name: string; since: number }>()
         await Promise.all(
           orgs.map(async ({ org, since }) => {
-            if (!(await access.role(org, actor))) return
+            if (!(await organizationAuthority(access, org, actor)).canRead) return
             const id = (await organizations.load(login(org)))?.discussionRepositoryId
             const repo = id && byId.get(id)
             if (repo && repo.ownerKind === 'organization' && repo.ownerId === org)
@@ -796,7 +802,7 @@ async function executeWorkspace(
             throw Error('Denied')
           }
         } else {
-          if ((await access.role(scopeId, actor)) !== 'owner') {
+          if (!(await canManageOrganization(access, scopeId, actor))) {
             throw Error('Denied')
           }
         }

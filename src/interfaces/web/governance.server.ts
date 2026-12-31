@@ -19,6 +19,7 @@ import { createUserDirectory } from '../../modules/identity/application/identity
 import { handleOrganizationGovernance } from '../../modules/organization/adapters/organization-governance.inbound'
 import {
   accessQuery,
+  canManageOrganization,
   teamNames,
 } from '../../modules/organization/application/organization-access.queries'
 import type { Input } from '../../modules/organization/application/organization-govern.commands'
@@ -184,7 +185,7 @@ export async function changeStatus(userId: string, status: 'active' | 'suspended
       const organizations = registry(db, tx)
       const access = accessQuery(organizations)
       for (const orgSlug of await access.organizations(userId)) {
-        if ((await access.role(orgSlug, userId)) !== 'owner') continue
+        if (!(await canManageOrganization(access, orgSlug, userId))) continue
         let otherActive = false
         let cursor = ''
         for (;;) {

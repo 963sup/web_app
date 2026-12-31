@@ -15,7 +15,8 @@ Shared LINE and Telegram Bot command parsing, execution coordination, and reply 
 - Strictly registered dependencies in `architecture.config.mjs` (`serverScopes` for `bot.server.ts` and `bot-account.server.ts`).
 
 ## Invariants
-- Authorization stays in resource-owning modules.
+- Authorization stays in resource-owning modules. Web and messaging invoke the same Issue, Discussion and Project application commands. Resolve mentions through Identity inside authorized create and comment operations.
+- Mutations require a message ID. Scope the receipt to the external identity, chat type, chat ID and message ID. A group binding only supplies a target. Recheck the sender's current authority on each new operation.
 - Webhook verification stays in the owning channel (`line/webhook`, `telegram/webhook`).
 - Replay receipt writes commit atomically with the business mutation.
 

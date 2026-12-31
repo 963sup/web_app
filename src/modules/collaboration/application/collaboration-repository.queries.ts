@@ -392,6 +392,17 @@ export function accessibleRepositories(
   }
 }
 
+export async function requireManagedRepository(
+  access: AnyRepositoryAccess,
+  kind: Parameters<AnyRepositoryAccess>[0],
+  ownerId: string,
+  name: string,
+) {
+  const repo = await access(kind, ownerId, name)
+  if (!repo.abilities.admin || repo.archived) throw Error('ADMIN_REQUIRED')
+  return repo
+}
+
 export async function hasRepositoryAccess(
   access: AnyRepositoryAccess,
   kind: Parameters<AnyRepositoryAccess>[0],

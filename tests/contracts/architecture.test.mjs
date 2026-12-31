@@ -248,6 +248,7 @@ await test('context cycles and unused permissions fail even when files are acycl
 await test('real dependency graph rejects forbidden edges and accepts declared contracts', (t) => {
   const graphRegistry = {
     ...registry,
+    issues: { purpose: 'Issue operations', owns: ['issue'], decides: ['issue'], consumes: [] },
     collaboration: {
       purpose: 'Repository access',
       owns: ['repository'],
@@ -349,6 +350,12 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
       'interfaces/web/workspace.server',
       'modules/orders/domain/orders-order.entities',
       'server-scope-workspace',
+    ],
+    ['interfaces/messaging/bot.server', 'modules/issues/application/issues-issue.commands', null],
+    [
+      'interfaces/messaging/bot.server',
+      'modules/issues/adapters/issues-workspace.inbound',
+      'server-scope-bot',
     ],
     [
       'interfaces/messaging/bot.server',

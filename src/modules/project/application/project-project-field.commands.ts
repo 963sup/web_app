@@ -1,4 +1,5 @@
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
+import { authorizeProjectOwner } from './project-project.commands'
 import { projectNumber } from '../domain/project-project.aggregates'
 import type { ProjectOwnerKind } from '../domain/project-project.aggregates'
 import {
@@ -30,22 +31,6 @@ export type ProjectFieldInput = {
   iterationTitle?: string
   startDate?: number | string
   durationDays?: number | string
-}
-
-async function authorizeProjectOwner(
-  access: OrganizationAccess,
-  kind: ProjectOwnerKind,
-  ownerId: string,
-  actor: string,
-) {
-  if (kind === 'personal') {
-    if (ownerId !== actor) throw Error('Denied')
-    return { canWrite: true, ownerScope: actor }
-  }
-  const org = access.scope(ownerId)
-  const role = await access.role(org, actor)
-  if (!role) throw Error('Denied')
-  return { canWrite: true, ownerScope: org }
 }
 
 export async function projectField(

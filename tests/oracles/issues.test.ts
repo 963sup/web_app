@@ -10,7 +10,6 @@ import {
 } from '../../src/modules/identity/domain/identity-account.aggregates'
 import { accountId } from '../../src/modules/identity/domain/identity-account-id.value-objects'
 import { externalIdentity } from '../../src/modules/identity/domain/identity-external-identity.value-objects'
-import { executeResolvedIssue } from '../../src/modules/issues/adapters/issues-workspace.inbound'
 import { issue } from '../../src/modules/issues/application/issues-issue.commands'
 import { issueLookup } from '../../src/modules/issues/application/issues-issue-access.queries'
 import { issueRelation } from '../../src/modules/issues/application/issues-issue-relation.commands'
@@ -732,7 +731,7 @@ describe('unified handle & repository-scoped issues oracle', () => {
 test('resolved issue entry preserves repository authorization and shared command semantics', async () => {
   const issues = memoryIssues()
   const sequence = memorySequence()
-  const target = { kind: 'organization', targetId: 'acme', repo: 'app' } as const
+  const target = { kind: 'organization', ownerId: 'acme', name: 'app' } as const
   const repoAccess: AnyRepositoryAccess = (kind, owner, name) => {
     expect([kind, owner, name]).toEqual(['organization', 'acme', 'app'])
     return Promise.resolve({
@@ -743,14 +742,26 @@ test('resolved issue entry preserves repository authorization and shared command
       permission: 'write',
     })
   }
-  const deps = { issues, sequence, repoAccess }
-  await executeResolvedIssue(
-    deps,
-    '33333333-3333-4333-8333-333333333333',
-    target,
-    { action: 'create', title: 'Example' },
+  const actor = '33333333-3333-4333-8333-333333333333'
+  const events: Array<IssueActivityEvent> = []
+  const mentions: Array<string> = []
+  const hooks = {
+    resolveMentions: (body?: string) => {
+      mentions.push(body ?? '')
+      return Promise.resolve([actor])
+    },
+    emitActivity: (event: IssueActivityEvent) => events.push(event),
+  }
+  await issue(
+    issues,
+    sequence,
+    repoAccess,
+    actor,
+    { ...target, action: 'create', title: 'Example', body: '@reader' },
     1,
+    hooks,
   )
+  expect(events[0].mentionedAccountIds).toEqual([actor])
   const list = await issue(
     issues,
     sequence,
@@ -761,12 +772,26 @@ test('resolved issue entry preserves repository authorization and shared command
   )
   expect(list).toMatchObject({ items: [{ number: 1, title: 'Example' }] })
   await expect(
-    executeResolvedIssue(
-      { ...deps, repoAccess: () => Promise.reject(Error('Denied')) },
-      '33333333-3333-4333-8333-333333333333',
-      target,
-      { action: 'list' },
+    issue(
+      issues,
+      sequence,
+      () => Promise.reject(Error('Denied')),
+      actor,
+      { ...target, action: 'list' },
       3,
     ),
   ).rejects.toThrow('Denied')
+  await expect(
+    issue(
+      issues,
+      sequence,
+      () => Promise.reject(Error('Denied')),
+      actor,
+      { ...target, action: 'create', body: 'private' },
+      4,
+      hooks,
+    ),
+  ).rejects.toThrow('Denied')
+  expect(mentions).toEqual(['@reader'])
+  expect(events).toHaveLength(1)
 })

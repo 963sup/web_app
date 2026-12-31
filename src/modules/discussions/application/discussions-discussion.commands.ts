@@ -1,3 +1,4 @@
+import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import type { DiscussionActivityEvent } from '../domain/discussions-discussion-activity.events'
@@ -23,10 +24,10 @@ export type DiscussionInput = {
   body?: string
   locked?: boolean
   commentId?: string | null
-  mentionedAccountIds?: ReadonlyArray<string>
 }
 
 export type DiscussionCommandHooks = Readonly<{
+  resolveMentions?: UserDirectoryPort['resolveMentions']
   emitActivity?: (event: DiscussionActivityEvent) => void
 }>
 
@@ -71,6 +72,7 @@ export async function discussion(
   if (action === 'create') {
     if (archived) throw Error('Repository archived')
     if (input.category === 'announcements' && !canModerate) throw Error('Denied')
+    const mentionedAccountIds = (await hooks?.resolveMentions?.(input.body)) ?? []
     const num = await sequence.next('repo:' + repo.repositoryId + ':discussion')
     const created = startDiscussion(
       crypto.randomUUID(),
@@ -94,7 +96,7 @@ export async function discussion(
       discussionNumber: created.number,
       title: created.title,
       actor,
-      mentionedAccountIds: input.mentionedAccountIds ?? [],
+      mentionedAccountIds,
       threadAuthor: actor,
       participantIds: [actor],
       summary: '發起了討論 #' + created.number,
@@ -123,6 +125,7 @@ export async function discussion(
   if (archived) throw Error('Repository archived')
   if (action === 'comment') {
     if (existing.locked && !canModerate) throw Error('Locked')
+    const mentionedAccountIds = (await hooks?.resolveMentions?.(input.body)) ?? []
     const existingComments = await store.comments(existing.id)
     const created = createDiscussionComment(
       crypto.randomUUID(),
@@ -146,7 +149,7 @@ export async function discussion(
       discussionNumber: existing.number,
       title: existing.title,
       actor,
-      mentionedAccountIds: input.mentionedAccountIds ?? [],
+      mentionedAccountIds,
       threadAuthor: existing.author,
       participantIds: participants,
       summary: '在討論 #' + existing.number + ' 新增了回覆',

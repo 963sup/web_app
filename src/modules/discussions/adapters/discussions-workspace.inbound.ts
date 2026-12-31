@@ -29,10 +29,6 @@ export async function handleDiscussionsWorkspace(
 ) {
   const { discussions, sequence, repoAccess, directory, emitActivity } = deps
   const resolved = await directory.resolveOwner(input.owner)
-  const mentionedAccountIds =
-    input.action === 'create' || input.action === 'comment'
-      ? await directory.resolveMentions(input.body)
-      : []
   const discussionResult = await discussion(
     discussions,
     sequence,
@@ -50,10 +46,9 @@ export async function handleDiscussionsWorkspace(
       body: input.body,
       locked: input.locked,
       commentId: input.commentId,
-      mentionedAccountIds,
     },
     now,
-    { emitActivity },
+    { emitActivity, resolveMentions: directory.resolveMentions },
   )
   if (input.action === 'list' && 'items' in discussionResult) {
     const list = discussionResult as {

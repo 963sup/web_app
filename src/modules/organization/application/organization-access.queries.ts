@@ -1,5 +1,5 @@
 import { login, teamSlug } from '../domain/organization-login.value-objects'
-import { ancestry } from '../domain/organization-team.aggregates'
+import { ancestry, permits } from '../domain/organization-team.aggregates'
 import type { Registry } from '../domain/organization-organization.repositories'
 import type { OrganizationAccess } from '../ports/organization-access.ports'
 
@@ -66,25 +66,54 @@ export function accessQuery(repo: Registry): OrganizationAccess {
   }
 }
 
-export async function directTeamRole(
-  repo: Registry,
+export async function canManageOrganization(
+  access: OrganizationAccess,
   org: string,
-  team: string,
-  user: string,
-): Promise<'member' | 'maintainer' | null> {
-  const entry = await repo.teams(login(org)).direct(teamSlug(team), user)
-  return entry?.role ?? null
+  actor: string,
+) {
+  return (await organizationAuthority(access, org, actor)).canAdmin
 }
 
-export async function canManageDirectTeam(
+export async function organizationAuthority(
+  access: OrganizationAccess,
+  org: string,
+  actor: string,
+) {
+  const role = await access.role(access.scope(org), actor)
+  return { role, canRead: !!role, canAdmin: role === 'owner' }
+}
+
+export async function teamAuthority(
   repo: Registry,
   access: OrganizationAccess,
   org: string,
   team: string,
   actor: string,
 ) {
-  if ((await access.role(org, actor)) === 'owner') return true
-  return (await repo.teams(org).direct(team, actor))?.role === 'maintainer'
+  const { role, canAdmin: isOwner } = await organizationAuthority(access, org, actor)
+  if (!role) return { isOwner: false, canManage: false }
+  const direct = isOwner ? undefined : await repo.teams(org).direct(team, actor)
+  return { isOwner, canManage: permits(role, direct?.role, 'add') }
+}
+
+export async function requireManagedOrganization(
+  repo: Registry,
+  access: OrganizationAccess,
+  actor: string,
+  raw: string,
+  rawTeam?: string,
+) {
+  const org = login(raw)
+  if (!(await repo.load(org))) throw Error('Not found')
+  if (rawTeam === undefined) {
+    if (!(await canManageOrganization(access, org, actor))) throw Error('ADMIN_REQUIRED')
+    return { org }
+  }
+  const team = teamSlug(rawTeam)
+  if (!(await repo.teams(org).find(team))) throw Error('Not found')
+  if (!(await teamAuthority(repo, access, org, team, actor)).canManage)
+    throw Error('ADMIN_REQUIRED')
+  return { org, team }
 }
 
 async function* membershipPages(repo: Registry, field: 'userId' | 'org', value: string) {

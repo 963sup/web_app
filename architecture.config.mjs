@@ -415,7 +415,7 @@ export const serverScopes = {
     'src/modules/identity/domain/identity-external-identity.value-objects.ts',
     'src/modules/issues/adapters/issues-issue.outbound.ts',
     'src/modules/issues/application/issues-issue-access.queries.ts',
-    'src/modules/issues/adapters/issues-workspace.inbound.ts',
+    'src/modules/issues/application/issues-issue.commands.ts',
     'src/modules/organization/adapters/organization-organization.outbound.ts',
     'src/modules/organization/application/organization-access.queries.ts',
     'src/modules/organization/domain/organization-login.value-objects.ts',

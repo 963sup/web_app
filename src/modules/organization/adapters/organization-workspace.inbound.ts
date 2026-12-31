@@ -1,6 +1,6 @@
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { OrganizationAccess } from '../ports/organization-access.ports'
-import { directTeamRole } from '../application/organization-access.queries'
+import { teamAuthority } from '../application/organization-access.queries'
 import { govern } from '../application/organization-govern.commands'
 
 export type OrganizationTeamWorkspaceInput = {
@@ -28,10 +28,13 @@ export async function handleOrganizationTeamWorkspace(
     eligible,
   )) as Array<{ team: string; userId: string; role: 'member' | 'maintainer' }>
   const orgScope = access.scope(input.org ?? '')
-  const orgRole = await access.role(orgScope, actor)
-  const direct = await directTeamRole(organizations, orgScope, input.team ?? '', actor)
-  const isOwner = orgRole === 'owner'
-  const canManage = isOwner || direct === 'maintainer'
+  const { isOwner, canManage } = await teamAuthority(
+    organizations,
+    access,
+    orgScope,
+    input.team ?? '',
+    actor,
+  )
   return {
     isOwner,
     canManage,

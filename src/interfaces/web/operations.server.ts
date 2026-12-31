@@ -31,7 +31,11 @@ import {
   isEligibleAccount,
   loadCurrentAccountView,
 } from '../../modules/identity/application/identity-account.services'
-import { accessQuery } from '../../modules/organization/application/organization-access.queries'
+import {
+  accessQuery,
+  canManageOrganization,
+  organizationAuthority,
+} from '../../modules/organization/application/organization-access.queries'
 import { recordAudit } from '../../platform/audit/record.server'
 import type { AuditScope, AuditSummaryValue } from '../../platform/audit/sink.contract'
 import { digest } from '../../platform/session/session.server'
@@ -182,7 +186,7 @@ export async function workforceOperation(token: string, input: unknown) {
     }) {
       return (
         request.actorAccountId === actor &&
-        (await access.role(access.scope(request.organizationId), actor)) === 'owner' &&
+        (await canManageOrganization(access, request.organizationId, actor)) &&
         (!request.accountId ||
           ((await isEligibleAccount(accounts, request.accountId)) &&
             (await access.membership(request.organizationId, request.accountId)) ===
@@ -215,9 +219,9 @@ export async function workforceOperation(token: string, input: unknown) {
     switch (row.action) {
       case 'view': {
         const org = access.scope(str('organizationId'))
-        if (!(await access.membership(org, actor))) throw Error('Denied')
+        const { canRead, canAdmin: owner } = await organizationAuthority(access, org, actor)
+        if (!canRead) throw Error('Denied')
         const active = await attendances(db, tx).active(actor)
-        const owner = (await access.role(org, actor)) === 'owner'
         const members: Array<{ id: string; label: string }> = []
         if (owner) {
           let cursor = ''
@@ -333,7 +337,7 @@ export async function workforceOperation(token: string, input: unknown) {
           throw Error('Denied')
         const locations = attendanceLocations(db, tx)
         if (row.action === 'locationPolicy') return locations.policy(target.repositoryId)
-        if ((await access.role(org, actor)) !== 'owner') throw Error('Denied')
+        if (!(await canManageOrganization(access, org, actor))) throw Error('Denied')
         const result = locations.configure(target.repositoryId, row.policy)
         writeAudit('configureLocationPolicy', 'repository', target.repositoryId, org)
         return result

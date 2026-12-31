@@ -5,10 +5,11 @@ import type { DiscussionActivityEvent } from '../../modules/discussions/domain/d
 import {
   canAccessProjectOwner,
   project,
+  requireManagedProject,
 } from '../../modules/project/application/project-project.commands'
 import { discussion } from '../../modules/discussions/application/discussions-discussion.commands'
 import { issueLookup } from '../../modules/issues/application/issues-issue-access.queries'
-import { executeResolvedIssue } from '../../modules/issues/adapters/issues-workspace.inbound'
+import { issue } from '../../modules/issues/application/issues-issue.commands'
 import {
   canManageEnterprise,
   canReadEnterprise,
@@ -18,12 +19,16 @@ import {
 import {
   anyRepositoryAccess,
   hasRepositoryAccess,
+  requireManagedRepository,
 } from '../../modules/collaboration/application/collaboration-repository.queries'
 import {
   accessQuery,
-  canManageDirectTeam,
+  canManageOrganization,
+  organizationAuthority,
+  requireManagedOrganization,
+  teamAuthority,
 } from '../../modules/organization/application/organization-access.queries'
-import { login, teamSlug } from '../../modules/organization/domain/organization-login.value-objects'
+import { login } from '../../modules/organization/domain/organization-login.value-objects'
 import {
   loadActiveBoundAccount,
   registerBotAccount,
@@ -151,8 +156,11 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
   const identity = externalIdentity(input.provider, input.issuer, input.subject)
   const bindingKey = await digest(identity.key)
   const receiptKey =
-    input.messageId && input.messageId !== 'undefined'
-      ? await digest(input.provider + ':msg:' + input.messageId)
+    typeof input.messageId === 'string' &&
+    input.messageId.trim() &&
+    input.messageId !== 'undefined' &&
+    input.messageId !== 'null'
+      ? await digest(JSON.stringify([identity.key, input.chatType, input.chatId, input.messageId]))
       : null
   const groupKey =
     input.chatType === 'group' ? await digest(input.provider + ':grp:' + input.chatId) : null
@@ -170,6 +178,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
     parsed.kind === 'bindSlot' ||
     parsed.kind === 'unbindSlot'
 
+  if (isMutation && !receiptKey) return '缺少訊息識別碼，無法執行指令。'
   const now = Date.now()
 
   let enqueuedCount = 0
@@ -270,6 +279,17 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
           async (slug) => (await organizations.load(login(slug))) ?? null,
         )
 
+        const runIssue = (command: Parameters<typeof issue>[4]) =>
+          issue(issues, sequence, repoAccess, actor, command, now, {
+            resolveMentions,
+            emitActivity: (event) => issueEvents.push(event),
+          })
+        const runDiscussion = (command: Parameters<typeof discussion>[4]) =>
+          discussion(discussions, sequence, repoAccess, actor, command, now, {
+            resolveMentions,
+            emitActivity: (event) => discussionEvents.push(event),
+          })
+
         let cachedCtx: BotGroupContext | null = null
         async function getContext(): Promise<BotGroupContext> {
           if (cachedCtx) return cachedCtx
@@ -280,15 +300,20 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         async function resolveRepo(owner: string | null, repo: string | null) {
           if (owner && repo) {
             const resolved = await resolveOwner(owner)
-            return { ...resolved, repo: repo.toLowerCase() }
+            return {
+              kind: resolved.kind,
+              ownerId: resolved.targetId,
+              ownerHandle: resolved.slug,
+              name: repo.toLowerCase(),
+            }
           }
           const ctx = await getContext()
           if (!ctx.repository) throw Error('NO_REPO_BINDING')
           return {
             kind: ctx.repository.ownerKind,
-            targetId: ctx.repository.ownerId,
-            slug: ctx.repository.ownerSlug,
-            repo: ctx.repository.repo,
+            ownerId: ctx.repository.ownerId,
+            ownerHandle: ctx.repository.ownerSlug,
+            name: ctx.repository.repo,
           }
         }
 
@@ -311,23 +336,21 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
           slot: 'enterprise' | 'organization' | 'team' | 'project' | 'repository',
           ctx: BotGroupContext,
         ) {
+          if (ctx[slot]?.boundBy === actor) return true
           if (slot === 'enterprise' && ctx.enterprise) {
-            if (ctx.enterprise.boundBy === actor) return true
             return canManageEnterprise(enterprises, actor, ctx.enterprise.slug)
           }
           if (slot === 'organization' && ctx.organization) {
-            if (ctx.organization.boundBy === actor) return true
-            return (await access.role(ctx.organization.org, actor)) === 'owner'
+            return canManageOrganization(access, ctx.organization.org, actor)
           }
           if (slot === 'team' && ctx.team) {
-            if (ctx.team.boundBy === actor) return true
             if (ctx.team.kind === 'enterprise') {
               return canManageEnterprise(enterprises, actor, ctx.team.enterprise)
             }
-            return canManageDirectTeam(organizations, access, ctx.team.org, ctx.team.team, actor)
+            return (await teamAuthority(organizations, access, ctx.team.org, ctx.team.team, actor))
+              .canManage
           }
           if (slot === 'project' && ctx.project) {
-            if (ctx.project.boundBy === actor) return true
             return canAccessProjectOwner(
               access,
               ctx.project.ownerKind,
@@ -337,7 +360,6 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
             )
           }
           if (slot === 'repository' && ctx.repository) {
-            if (ctx.repository.boundBy === actor) return true
             return hasRepositoryAccess(
               repoAccess,
               ctx.repository.ownerKind,
@@ -365,7 +387,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
             } else hidden++
           }
           if (ctx.organization) {
-            if (await access.role(ctx.organization.org, actor)) {
+            if ((await organizationAuthority(access, ctx.organization.org, actor)).canRead) {
               lines.push(
                 '• Organization：orgs/' +
                   ctx.organization.org +
@@ -377,7 +399,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
           }
           if (ctx.team) {
             if (ctx.team.kind === 'org') {
-              if (await access.role(ctx.team.org, actor)) {
+              if ((await organizationAuthority(access, ctx.team.org, actor)).canRead) {
                 lines.push(
                   '• Team (Org)：orgs/' +
                     ctx.team.org +
@@ -456,20 +478,27 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         if (parsed.kind === 'bindSlot') {
           if (!groupKey) throw Error('Denied')
           const ctx = { ...(await getContext()) }
+          const binding = { boundBy: actor, updatedAt: now }
+          const saveBinding = (reply: string) => {
+            bots.saveGroupContext(groupKey, ctx)
+            return remember(reply)
+          }
           if (parsed.slot === 'repository') {
             const resolved = await resolveOwner(parsed.owner)
-            const detail = await repoAccess(resolved.kind, resolved.targetId, parsed.repo)
-            if (!detail.abilities.admin || detail.archived) throw Error('ADMIN_REQUIRED')
+            const detail = await requireManagedRepository(
+              repoAccess,
+              resolved.kind,
+              resolved.targetId,
+              parsed.repo,
+            )
             ctx.repository = {
               ownerKind: resolved.kind,
               ownerId: resolved.targetId,
               ownerSlug: resolved.slug,
               repo: detail.name,
-              boundBy: actor,
-              updatedAt: now,
+              ...binding,
             }
-            bots.saveGroupContext(groupKey, ctx)
-            return remember(
+            return saveBinding(
               '已綁定 Repository 槽位：' +
                 resolved.slug +
                 '/' +
@@ -479,30 +508,22 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
           }
           if (parsed.slot === 'project') {
             const resolved = await resolveOwner(parsed.owner)
-            const isAdmin = await canAccessProjectOwner(
+            const existing = await requireManagedProject(
+              projects,
               access,
               resolved.kind,
               resolved.targetId,
               actor,
-              true,
-            )
-            if (!isAdmin) throw Error('ADMIN_REQUIRED')
-            const existing = await projects.byNumber(
-              resolved.kind,
-              resolved.targetId,
               parsed.number,
             )
-            if (!existing) throw Error('Not found')
             ctx.project = {
               ownerKind: resolved.kind,
               ownerId: resolved.targetId,
               ownerSlug: resolved.slug,
               number: existing.number,
-              boundBy: actor,
-              updatedAt: now,
+              ...binding,
             }
-            bots.saveGroupContext(groupKey, ctx)
-            return remember(
+            return saveBinding(
               '已綁定 Project 槽位：' +
                 resolved.slug +
                 '#' +
@@ -511,13 +532,14 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
             )
           }
           if (parsed.slot === 'organization') {
-            const orgScope = login(parsed.org)
-            const orgRecord = await organizations.load(orgScope)
-            if (!orgRecord) throw Error('Not found')
-            if ((await access.role(orgScope, actor)) !== 'owner') throw Error('ADMIN_REQUIRED')
-            ctx.organization = { org: orgScope, boundBy: actor, updatedAt: now }
-            bots.saveGroupContext(groupKey, ctx)
-            return remember('已綁定 Organization 槽位：orgs/' + orgScope)
+            const { org: orgScope } = await requireManagedOrganization(
+              organizations,
+              access,
+              actor,
+              parsed.org,
+            )
+            ctx.organization = { org: orgScope, ...binding }
+            return saveBinding('已綁定 Organization 槽位：orgs/' + orgScope)
           }
           if (parsed.slot === 'enterprise') {
             const { key: entKey } = await requireManagedEnterprise(
@@ -525,20 +547,22 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
               actor,
               parsed.enterprise,
             )
-            ctx.enterprise = { slug: entKey, boundBy: actor, updatedAt: now }
-            bots.saveGroupContext(groupKey, ctx)
-            return remember('已綁定 Enterprise 槽位：enterprises/' + entKey)
+            ctx.enterprise = { slug: entKey, ...binding }
+            return saveBinding('已綁定 Enterprise 槽位：enterprises/' + entKey)
           }
           if (parsed.teamKind === 'org') {
-            const orgScope = login(parsed.scope)
-            const tSlug = teamSlug(parsed.team)
-            const found = await organizations.teams(orgScope).find(tSlug)
-            if (!found) throw Error('Not found')
-            if (!(await canManageDirectTeam(organizations, access, orgScope, tSlug, actor)))
-              throw Error('ADMIN_REQUIRED')
-            ctx.team = { kind: 'org', org: orgScope, team: tSlug, boundBy: actor, updatedAt: now }
-            bots.saveGroupContext(groupKey, ctx)
-            return remember('已綁定 Organization Team 槽位：orgs/' + orgScope + '/teams/' + tSlug)
+            const { org: orgScope, team: tSlug } = await requireManagedOrganization(
+              organizations,
+              access,
+              actor,
+              parsed.scope,
+              parsed.team,
+            )
+            if (!tSlug) throw Error('Not found')
+            ctx.team = { kind: 'org', org: orgScope, team: tSlug, ...binding }
+            return saveBinding(
+              '已綁定 Organization Team 槽位：orgs/' + orgScope + '/teams/' + tSlug,
+            )
           }
           const { key: entKey, team: eTeam } = await requireManagedEnterprise(
             enterprises,
@@ -551,11 +575,11 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
             kind: 'enterprise',
             enterprise: entKey,
             team: eTeam,
-            boundBy: actor,
-            updatedAt: now,
+            ...binding,
           }
-          bots.saveGroupContext(groupKey, ctx)
-          return remember('已綁定 Enterprise Team 槽位：enterprises/' + entKey + '/teams/' + eTeam)
+          return saveBinding(
+            '已綁定 Enterprise Team 槽位：enterprises/' + entKey + '/teams/' + eTeam,
+          )
         }
 
         if (parsed.kind === 'unbindSlot') {
@@ -591,21 +615,12 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
 
         if (parsed.kind === 'viewIssue') {
           const target = await resolveRepo(parsed.owner, parsed.repo)
-          const res = await executeResolvedIssue(
-            { issues, sequence, repoAccess },
-            actor,
-            target,
-            {
-              action: 'view',
-              number: parsed.number,
-            },
-            now,
-          )
+          const res = await runIssue({ ...target, action: 'view', number: parsed.number })
           if (!('issue' in res) || !res.issue) throw Error('Not found')
-          const ref = target.slug + '/' + target.repo + '#' + res.issue.number
+          const ref = target.ownerHandle + '/' + target.name + '#' + res.issue.number
           const url = makeUrl(
             origin,
-            '/' + target.slug + '/' + target.repo + '/issues/' + res.issue.number,
+            '/' + target.ownerHandle + '/' + target.name + '/issues/' + res.issue.number,
           )
           if (input.chatType === 'group') {
             return '非公開議題 ' + ref + '，請點連結查看或於 1:1 對話查詢\n' + url
@@ -624,29 +639,21 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
 
         if (parsed.kind === 'listIssues') {
           const target = await resolveRepo(parsed.owner, parsed.repo)
-          const res = await executeResolvedIssue(
-            { issues, sequence, repoAccess },
-            actor,
-            target,
-            {
-              action: 'list',
-            },
-            now,
-          )
+          const res = await runIssue({ ...target, action: 'list' })
           if (!('items' in res) || !res.items) throw Error('Not found')
-          const url = makeUrl(origin, '/' + target.slug + '/' + target.repo + '/issues')
+          const url = makeUrl(origin, '/' + target.ownerHandle + '/' + target.name + '/issues')
           if (input.chatType === 'group') {
             return (
               '非公開議題清單（' +
-              target.slug +
+              target.ownerHandle +
               '/' +
-              target.repo +
+              target.name +
               '），請點連結查看或於 1:1 對話查詢\n' +
               url
             )
           }
           if (!res.items.length) {
-            return '目前沒有議題（' + target.slug + '/' + target.repo + '）\n' + url
+            return '目前沒有議題（' + target.ownerHandle + '/' + target.name + '）\n' + url
           }
           const top = res.items
             .slice(0, 8)
@@ -660,7 +667,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
                 item.title,
             )
           return [
-            target.slug + '/' + target.repo + ' 議題（共 ' + res.items.length + ' 筆）：',
+            target.ownerHandle + '/' + target.name + ' 議題（共 ' + res.items.length + ' 筆）：',
             ...top,
             url,
           ].join('\n')
@@ -668,95 +675,61 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
 
         if (parsed.kind === 'createIssue') {
           const target = await resolveRepo(parsed.owner, parsed.repo)
-          const created = await executeResolvedIssue(
-            { issues, sequence, repoAccess },
-            actor,
-            { ...target, ownerHandle: target.slug },
-            {
-              action: 'create',
-              title: parsed.title,
-              body: parsed.body,
-              mentionedAccountIds: await resolveMentions(parsed.body),
-            },
-            now,
-            { emitActivity: (event) => issueEvents.push(event) },
-          )
+          const created = await runIssue({
+            ...target,
+            action: 'create',
+            title: parsed.title,
+            body: parsed.body,
+          })
           if (!('number' in created) || typeof created.number !== 'number') throw Error('Failed')
-          const ref = target.slug + '/' + target.repo + '#' + created.number
+          const ref = target.ownerHandle + '/' + target.name + '#' + created.number
           const url = makeUrl(
             origin,
-            '/' + target.slug + '/' + target.repo + '/issues/' + created.number,
+            '/' + target.ownerHandle + '/' + target.name + '/issues/' + created.number,
           )
           return remember('已建立議題 ' + ref + '\n' + url)
         }
 
         if (parsed.kind === 'commentIssue') {
           const target = await resolveRepo(parsed.owner, parsed.repo)
-          await executeResolvedIssue(
-            { issues, sequence, repoAccess },
-            actor,
-            { ...target, ownerHandle: target.slug },
-            {
-              action: 'comment',
-              number: parsed.number,
-              body: parsed.body,
-              mentionedAccountIds: await resolveMentions(parsed.body),
-            },
-            now,
-            { emitActivity: (event) => issueEvents.push(event) },
-          )
-          const ref = target.slug + '/' + target.repo + '#' + parsed.number
+          await runIssue({ ...target, action: 'comment', number: parsed.number, body: parsed.body })
+          const ref = target.ownerHandle + '/' + target.name + '#' + parsed.number
           const url = makeUrl(
             origin,
-            '/' + target.slug + '/' + target.repo + '/issues/' + parsed.number,
+            '/' + target.ownerHandle + '/' + target.name + '/issues/' + parsed.number,
           )
           return remember('已留言於議題 ' + ref + '\n' + url)
         }
 
         if (parsed.kind === 'closeIssue' || parsed.kind === 'reopenIssue') {
           const target = await resolveRepo(parsed.owner, parsed.repo)
-          await executeResolvedIssue(
-            { issues, sequence, repoAccess },
-            actor,
-            { ...target, ownerHandle: target.slug },
-            {
-              action: 'state',
-              number: parsed.number,
-              state: parsed.kind === 'closeIssue' ? 'closed' : 'open',
-              reason: parsed.kind === 'closeIssue' ? parsed.reason : undefined,
-            },
-            now,
-            { emitActivity: (event) => issueEvents.push(event) },
-          )
-          const ref = target.slug + '/' + target.repo + '#' + parsed.number
+          await runIssue({
+            ...target,
+            action: 'state',
+            number: parsed.number,
+            state: parsed.kind === 'closeIssue' ? 'closed' : 'open',
+            reason: parsed.kind === 'closeIssue' ? parsed.reason : undefined,
+          })
+          const ref = target.ownerHandle + '/' + target.name + '#' + parsed.number
           const url = makeUrl(
             origin,
-            '/' + target.slug + '/' + target.repo + '/issues/' + parsed.number,
+            '/' + target.ownerHandle + '/' + target.name + '/issues/' + parsed.number,
           )
           return remember((parsed.kind === 'closeIssue' ? '已結案 ' : '已重開 ') + ref + '\n' + url)
         }
 
         if (parsed.kind === 'viewDiscussion') {
           const target = await resolveRepo(parsed.owner, parsed.repo)
-          const res = await discussion(
-            discussions,
-            sequence,
-            repoAccess,
-            actor,
-            {
-              action: 'view',
-              kind: target.kind,
-              ownerId: target.targetId,
-              name: target.repo,
-              number: parsed.number,
-            },
-            now,
-          )
+          const res = await runDiscussion({
+            action: 'view',
+            ...target,
+            number: parsed.number,
+          })
           if (!('discussion' in res) || !res.discussion) throw Error('Not found')
-          const ref = target.slug + '/' + target.repo + ' 討論 #' + res.discussion.number
+          const ref = target.ownerHandle + '/' + target.name + ' 討論 #' + res.discussion.number
           const url = makeUrl(
             origin,
-            '/' + target.slug + '/' + target.repo + '/discussions/' + res.discussion.number,
+            '/' + target.ownerHandle + '/' + target.name + '/discussions/' + res.discussion.number,
           )
           if (input.chatType === 'group') {
             return '非公開討論 ' + ref + '，請點連結查看或於 1:1 對話查詢\n' + url
@@ -774,33 +747,24 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
 
         if (parsed.kind === 'listDiscussions') {
           const target = await resolveRepo(parsed.owner, parsed.repo)
-          const res = await discussion(
-            discussions,
-            sequence,
-            repoAccess,
-            actor,
-            {
-              action: 'list',
-              kind: target.kind,
-              ownerId: target.targetId,
-              name: target.repo,
-            },
-            now,
-          )
+          const res = await runDiscussion({
+            action: 'list',
+            ...target,
+          })
           if (!('items' in res) || !res.items) throw Error('Not found')
-          const url = makeUrl(origin, '/' + target.slug + '/' + target.repo + '/discussions')
+          const url = makeUrl(origin, '/' + target.ownerHandle + '/' + target.name + '/discussions')
           if (input.chatType === 'group') {
             return (
               '非公開討論清單（' +
-              target.slug +
+              target.ownerHandle +
               '/' +
-              target.repo +
+              target.name +
               '），請點連結查看或於 1:1 對話查詢\n' +
               url
             )
           }
           if (!res.items.length) {
-            return '目前沒有討論（' + target.slug + '/' + target.repo + '）\n' + url
+            return '目前沒有討論（' + target.ownerHandle + '/' + target.name + '）\n' + url
           }
           const top = res.items
             .slice(0, 8)
@@ -815,7 +779,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
                 (item.answered ? ' ✓' : ''),
             )
           return [
-            target.slug + '/' + target.repo + ' 討論（共 ' + res.items.length + ' 筆）：',
+            target.ownerHandle + '/' + target.name + ' 討論（共 ' + res.items.length + ' 筆）：',
             ...top,
             url,
           ].join('\n')
@@ -823,60 +787,50 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
 
         if (parsed.kind === 'createDiscussion') {
           const target = await resolveRepo(parsed.owner, parsed.repo)
-          const created = await discussion(
-            discussions,
-            sequence,
-            repoAccess,
-            actor,
-            {
-              action: 'create',
-              kind: target.kind,
-              ownerId: target.targetId,
-              ownerHandle: target.slug,
-              name: target.repo,
-              title: parsed.title,
-              body: parsed.body,
-              mentionedAccountIds: await resolveMentions(parsed.body),
-            },
-            now,
-            { emitActivity: (event) => discussionEvents.push(event) },
-          )
+          const created = await runDiscussion({
+            action: 'create',
+            ...target,
+            title: parsed.title,
+            body: parsed.body,
+          })
           if (!('number' in created) || typeof created.number !== 'number') throw Error('Failed')
           const url = makeUrl(
             origin,
-            '/' + target.slug + '/' + target.repo + '/discussions/' + created.number,
+            '/' + target.ownerHandle + '/' + target.name + '/discussions/' + created.number,
           )
           return remember(
-            '已發起討論 ' + target.slug + '/' + target.repo + ' #' + created.number + '\n' + url,
+            '已發起討論 ' +
+              target.ownerHandle +
+              '/' +
+              target.name +
+              ' #' +
+              created.number +
+              '\n' +
+              url,
           )
         }
 
         if (parsed.kind === 'commentDiscussion') {
           const target = await resolveRepo(parsed.owner, parsed.repo)
-          await discussion(
-            discussions,
-            sequence,
-            repoAccess,
-            actor,
-            {
-              action: 'comment',
-              kind: target.kind,
-              ownerId: target.targetId,
-              ownerHandle: target.slug,
-              name: target.repo,
-              number: parsed.number,
-              body: parsed.body,
-              mentionedAccountIds: await resolveMentions(parsed.body),
-            },
-            now,
-            { emitActivity: (event) => discussionEvents.push(event) },
-          )
+          await runDiscussion({
+            action: 'comment',
+            ...target,
+            number: parsed.number,
+            body: parsed.body,
+          })
           const url = makeUrl(
             origin,
-            '/' + target.slug + '/' + target.repo + '/discussions/' + parsed.number,
+            '/' + target.ownerHandle + '/' + target.name + '/discussions/' + parsed.number,
           )
           return remember(
-            '已回覆討論 ' + target.slug + '/' + target.repo + ' #' + parsed.number + '\n' + url,
+            '已回覆討論 ' +
+              target.ownerHandle +
+              '/' +
+              target.name +
+              ' #' +
+              parsed.number +
+              '\n' +
+              url,
           )
         }
 
@@ -895,9 +849,9 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
               ownerId: projTarget.targetId,
               number: projTarget.number,
               issueOwnerKind: issueTarget.kind,
-              issueOwnerId: issueTarget.targetId,
-              issueOwnerHandle: issueTarget.slug,
-              issueRepo: issueTarget.repo,
+              issueOwnerId: issueTarget.ownerId,
+              issueOwnerHandle: issueTarget.ownerHandle,
+              issueRepo: issueTarget.name,
               issueNumber: parsed.issueNumber,
             },
             now,
@@ -909,9 +863,9 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
             projTarget.number
           return remember(
             '已將 ' +
-              issueTarget.slug +
+              issueTarget.ownerHandle +
               '/' +
-              issueTarget.repo +
+              issueTarget.name +
               '#' +
               parsed.issueNumber +
               ' 加入專案 ' +

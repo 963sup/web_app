@@ -1,3 +1,4 @@
+import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import { canonicalSlug, uuidV4 } from '../../../shared/primitives/values'
 import type {
   AnyRepositoryAccess,
@@ -39,11 +40,11 @@ export type IssueInput = {
   assignees?: ReadonlyArray<string>
   assignee?: string
   milestoneNumber?: number | string | null
-  mentionedAccountIds?: ReadonlyArray<string>
 }
 
 export type IssueCommandHooks = Readonly<{
   assigneeEligible?: RepositoryAssigneeEligibility
+  resolveMentions?: UserDirectoryPort['resolveMentions']
   emitActivity?: (event: IssueActivityEvent) => void
 }>
 
@@ -180,6 +181,7 @@ export async function issue(
       if (!ms) throw Error('Milestone not found')
     }
     const labels = await selectedLabels()
+    const mentionedAccountIds = (await hooks?.resolveMentions?.(input.body)) ?? []
     const num = await sequence.next('repo:' + repo.repositoryId + ':issue')
     const created = openIssue(
       crypto.randomUUID(),
@@ -206,7 +208,7 @@ export async function issue(
       title: created.title,
       actor,
       assignees: created.assignees,
-      mentionedAccountIds: input.mentionedAccountIds ?? [],
+      mentionedAccountIds,
       threadAuthor: actor,
       participantIds: [actor],
       summary: '建立了議題 #' + created.number,
@@ -252,6 +254,7 @@ export async function issue(
     return { kind: reaction, active: input.active }
   }
   if (action === 'comment') {
+    const mentionedAccountIds = (await hooks?.resolveMentions?.(input.body)) ?? []
     const existingComments = await store.comments(existing.id)
     const created = createComment(crypto.randomUUID(), existing.id, actor, input.body, now)
     store.addComment(created)
@@ -271,7 +274,7 @@ export async function issue(
       title: existing.title,
       actor,
       assignees: existing.assignees,
-      mentionedAccountIds: input.mentionedAccountIds ?? [],
+      mentionedAccountIds,
       threadAuthor: existing.author,
       participantIds: participants,
       summary: '在議題 #' + existing.number + ' 新增了留言',
