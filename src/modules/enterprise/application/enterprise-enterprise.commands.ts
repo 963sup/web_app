@@ -25,6 +25,12 @@ export type EnterpriseInput = {
   allowOutsideCollaborators?: boolean
   maxBasePermission?: string
 }
+export async function myEnterprises(repo: GroupStore, access: OrganizationAccess, actor: string) {
+  const result = new Set(await repo.owned(actor))
+  for (const link of await affiliations(repo, access, actor))
+    if (link?.active || link?.requester === actor) result.add(link.enterprise)
+  return [...result]
+}
 export async function enterprise(
   repo: GroupStore,
   access: OrganizationAccess,
@@ -33,12 +39,7 @@ export async function enterprise(
   eligible: (user: string) => Promise<boolean>,
 ) {
   const { action, id = '', target = '' } = input
-  if (action === 'mine') {
-    const result = new Set(await repo.owned(actor))
-    for (const link of await affiliations(repo, access, actor))
-      if (link?.active || link?.requester === actor) result.add(link.enterprise)
-    return [...result]
-  }
+  if (action === 'mine') return myEnterprises(repo, access, actor)
   if (action === 'details')
     return (await enterpriseDetails(repo, access, actor, eligible, input.enterprise)).detail
   const key = slug(input.enterprise ?? '')

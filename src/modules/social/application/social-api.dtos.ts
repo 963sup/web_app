@@ -1,18 +1,7 @@
-import type { SocialListDto, SocialSummaryDto } from './social-follow.dtos'
-import { endpoint, flag, list, numeric, one, shape, text } from '../../../shared/primitives/schema'
-import type { Check } from '../../../shared/primitives/schema'
+import { readSocialListDto, readSocialSummaryDto } from './social-follow.dtos'
 
-const readSocialSummaryDto: Check<SocialSummaryDto> = shape({
-  targetHandle: text,
-  followerCount: numeric,
-  followingCount: numeric,
-  isFollowing: flag,
-  isSelf: flag,
-})
-const readSocialListDto: Check<SocialListDto> = shape({
-  kind: one('followers', 'following'),
-  items: list(shape({ accountId: text, handle: text, isSelf: flag, isFollowing: flag })),
-})
+import { endpoint, flag, numeric, shape, text } from '../../../shared/primitives/schema'
+
 const target = { target: text }
 const following = shape({ following: flag, followerCount: numeric })
 export const socialApi = {

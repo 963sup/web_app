@@ -10,6 +10,19 @@ export type TeamInput = {
   target?: string
   cursor?: string
 }
+export async function listTeams(repo: Registry, self: Membership) {
+  const { org, userId, role } = self
+  const teams = repo.teams(org)
+
+  const nodes = await teams.all()
+  const tree = new Map(nodes.map((n) => [n.team, n.parent]))
+  const roles = await effective(tree, await teams.assignments(userId))
+  return nodes.map((node) => ({
+    ...node,
+    role: roles.get(node.team) ?? null,
+    owner: role === 'owner',
+  }))
+}
 export async function manageTeam(
   repo: Registry,
   self: Membership,
@@ -19,16 +32,7 @@ export async function manageTeam(
   const { org, userId, role } = self
   const teams = repo.teams(org)
   const { action, target = '', cursor = '' } = input
-  if (action === 'list') {
-    const nodes = await teams.all()
-    const tree = new Map(nodes.map((n) => [n.team, n.parent]))
-    const roles = await effective(tree, await teams.assignments(userId))
-    return nodes.map((node) => ({
-      ...node,
-      role: roles.get(node.team) ?? null,
-      owner: role === 'owner',
-    }))
-  }
+  if (action === 'list') return listTeams(repo, self)
   const team = teamSlug(input.team ?? '')
   const existing = await teams.find(team)
   if (action === 'create' || action === 'move' || action === 'delete') {

@@ -247,6 +247,19 @@ await test('context cycles and unused permissions fail even when files are acycl
 
 await test('real dependency graph rejects forbidden edges and accepts declared contracts', (t) => {
   const graphRegistry = {
+    organization: {
+      purpose: 'Organization access',
+      owns: ['access'],
+      decides: ['access'],
+      consumes: [],
+    },
+    project: { purpose: 'Project listings', owns: ['project'], decides: ['project'], consumes: [] },
+    achievements: {
+      purpose: 'Achievement grants',
+      owns: ['grant'],
+      decides: ['grant'],
+      consumes: [],
+    },
     ...registry,
     issues: { purpose: 'Issue operations', owns: ['issue'], decides: ['issue'], consumes: [] },
     collaboration: {
@@ -342,6 +355,42 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
       null,
     ],
     ['interfaces/web/workspace.server', 'interfaces/web/workspace-context.server', null],
+    ['interfaces/web/workspace-context.server', 'platform/authorization/gate.server', null],
+    [
+      'interfaces/web/workspace-context.server',
+      'modules/issues/adapters/issues-issue.outbound',
+      'server-scope-workspace-context',
+    ],
+    [
+      'interfaces/web/workspace-access.server',
+      'modules/organization/application/organization-access.queries',
+      null,
+    ],
+    [
+      'interfaces/web/workspace-access.server',
+      'infrastructure/firebase/outbox.server',
+      'server-scope-workspace-access',
+    ],
+    [
+      'interfaces/web/workspace-overview.server',
+      'modules/project/application/project-project.commands',
+      null,
+    ],
+    [
+      'interfaces/web/workspace-overview.server',
+      'infrastructure/firebase/sequence.server',
+      'server-scope-workspace-overview',
+    ],
+    [
+      'interfaces/web/workspace-directory.server',
+      'modules/achievements/adapters/achievements-grant.outbound',
+      null,
+    ],
+    [
+      'interfaces/web/workspace-directory.server',
+      'modules/project/adapters/project-project.outbound',
+      'server-scope-workspace-directory',
+    ],
     [
       'interfaces/web/workspace.server',
       'modules/collaboration/application/collaboration-repository.queries',

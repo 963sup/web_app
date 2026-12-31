@@ -68,6 +68,18 @@ async function filterAccessibleNotifications(
   return visible
 }
 
+export async function unreadNotifications(
+  store: NotificationStore,
+  repoAccess: AnyRepositoryAccess,
+  actor: string,
+) {
+  const actorId = uuidV4(actor)
+
+  const all = await store.unreadForRecipient(actorId)
+  const activeUnread = all.filter((item) => item.doneAt === null && item.readAt === null)
+  const accessible = await filterAccessibleNotifications(activeUnread, repoAccess)
+  return { unreadCount: accessible.length }
+}
 export async function notification(
   store: NotificationStore,
   repoAccess: AnyRepositoryAccess,
@@ -205,12 +217,7 @@ export async function notification(
     }
   }
 
-  if (action === 'unreadCount') {
-    const all = await store.unreadForRecipient(actorId)
-    const activeUnread = all.filter((item) => item.doneAt === null && item.readAt === null)
-    const accessible = await filterAccessibleNotifications(activeUnread, repoAccess)
-    return { unreadCount: accessible.length }
-  }
+  if (action === 'unreadCount') return unreadNotifications(store, repoAccess, actor)
 
   if (action === 'markAllRead') {
     const scopeRepoId =

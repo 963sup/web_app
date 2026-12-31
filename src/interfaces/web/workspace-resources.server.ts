@@ -1,3 +1,14 @@
+import {
+  issueLookup,
+  issueWorkQuery,
+  openIssueCount,
+} from '../../modules/issues/application/issues-issue-access.queries'
+import { notificationStore as notificationRepository } from '../../modules/notifications/adapters/notifications-notification.outbound'
+import { projectStore } from '../../modules/project/adapters/project-project.outbound'
+import { discussionStore } from '../../modules/discussions/adapters/discussions-discussion.outbound'
+import { issueStore } from '../../modules/issues/adapters/issues-issue.outbound'
+import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
+import { repositoryAccess } from './workspace-access.server'
 import { handleCollaborationWorkspace } from '../../modules/collaboration/adapters/collaboration-workspace.inbound'
 import {
   accessibleRepositories,
@@ -5,10 +16,6 @@ import {
 } from '../../modules/collaboration/application/collaboration-repository.queries'
 import { discussionWorkQuery } from '../../modules/discussions/application/discussions-discussion-access.queries'
 import { affiliatedTeams } from '../../modules/enterprise/application/enterprise-scope.queries'
-import {
-  issueWorkQuery,
-  openIssueCount,
-} from '../../modules/issues/application/issues-issue-access.queries'
 import { handleMyWorkWorkspace } from '../../modules/my-work/adapters/my-work-workspace.inbound'
 import { handleNotificationsWorkspace } from '../../modules/notifications/adapters/notifications-workspace.inbound'
 import { repositorySubscriptions } from '../../modules/notifications/application/notifications-notification.commands'
@@ -18,47 +25,11 @@ import {
   teamNames,
 } from '../../modules/organization/application/organization-access.queries'
 import { handleProjectWorkspace } from '../../modules/project/adapters/project-workspace.inbound'
-import type { WorkspaceContext } from './workspace-context.server'
+import type { WorkspaceContext, WorkspaceTransaction } from './workspace-context.server'
 
 export async function dispatchResources(
-  {
-    organizations,
-    repositories,
-    enterprises,
-    issues,
-    projects,
-    sequence,
-    discussions,
-    notifications,
-    now,
-    eligible,
-    actor,
-    access,
-    enterpriseScope,
-    repoAccess,
-    lookupIssue,
-    directory,
-    ownerHandle,
-  }: Pick<
-    WorkspaceContext,
-    | 'organizations'
-    | 'repositories'
-    | 'enterprises'
-    | 'issues'
-    | 'projects'
-    | 'sequence'
-    | 'discussions'
-    | 'notifications'
-    | 'now'
-    | 'eligible'
-    | 'actor'
-    | 'access'
-    | 'enterpriseScope'
-    | 'repoAccess'
-    | 'lookupIssue'
-    | 'directory'
-    | 'ownerHandle'
-  >,
+  transaction: WorkspaceTransaction,
+  { actor, now }: WorkspaceContext,
   input: Extract<
     WorkspaceRequest,
     {
@@ -78,6 +49,18 @@ export async function dispatchResources(
   >,
 ) {
   const { op } = input
+  const {
+    organizations,
+    repositories,
+    enterprises,
+    access,
+    enterpriseScope,
+    repoAccess,
+    directory,
+    eligible,
+    ownerHandle,
+  } = repositoryAccess(transaction, actor)
+
   if (op === 'myWork') {
     return handleMyWorkWorkspace(
       {
@@ -87,8 +70,8 @@ export async function dispatchResources(
           actor,
           enterpriseScope,
         ),
-        queryIssues: issueWorkQuery(issues),
-        queryDiscussions: discussionWorkQuery(discussions),
+        queryIssues: issueWorkQuery(issueStore(...transaction)),
+        queryDiscussions: discussionWorkQuery(discussionStore(...transaction)),
         directory,
       },
       actor,
@@ -116,10 +99,12 @@ export async function dispatchResources(
           grantCandidates(organizations, org, actor, excluded, eligible, (id) =>
             directory.displayUser(id),
           ),
-        subscriptions: (id) => repositorySubscriptions(notifications, id, actor),
-        openIssues: (id) => openIssueCount(issues, id),
-        discussionCount: async (id) => (await discussions.list(id)).length,
-        projectCount: async (kind, owner) => (await projects.list(kind, owner)).length,
+        subscriptions: (id) =>
+          repositorySubscriptions(notificationRepository(...transaction), id, actor),
+        openIssues: (id) => openIssueCount(issueStore(...transaction), id),
+        discussionCount: async (id) => (await discussionStore(...transaction).list(id)).length,
+        projectCount: async (kind, owner) =>
+          (await projectStore(...transaction).list(kind, owner)).length,
         organizationTeams: (org) => teamNames(organizations, org),
         enterpriseTeams: (org) => affiliatedTeams(enterprises, org),
       },
@@ -129,6 +114,10 @@ export async function dispatchResources(
   }
 
   if (op === 'repoProjects' || op === 'project' || op === 'projectField') {
+    const projects = projectStore(...transaction)
+    const sequence = sequenceStore(...transaction)
+    const lookupIssue = issueLookup(issueStore(...transaction), repoAccess)
+
     return handleProjectWorkspace(
       { projects, sequence, access, repoAccess, lookupIssue, directory },
       actor,
@@ -137,5 +126,10 @@ export async function dispatchResources(
     )
   }
 
-  return handleNotificationsWorkspace({ notifications, repoAccess, directory }, actor, input, now)
+  return handleNotificationsWorkspace(
+    { notifications: notificationRepository(...transaction), repoAccess, directory },
+    actor,
+    input,
+    now,
+  )
 }

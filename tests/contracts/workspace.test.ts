@@ -1,3 +1,4 @@
+import type { WorkspaceContext } from '../../src/interfaces/web/workspace-context.server'
 import { expect, expectTypeOf, test } from 'vitest'
 import {
   parseWorkspace,
@@ -68,4 +69,39 @@ test('workforce validates decisions and returned identifiers', () => {
   expect(() => parseWorkforce({ ...input, rate: 2 })).toThrow()
   expect(validateWorkforceResult(command, { id: 'a' })).toEqual({ id: 'a' })
   expect(() => validateWorkforceResult(command, { id: 1 })).toThrow()
+})
+
+test('workspace session exposes only identity and the transaction timestamp', () => {
+  expectTypeOf<keyof WorkspaceContext>().toEqualTypeOf<'actor' | 'now'>()
+})
+
+test('my work validates filter values and the facets of each feed', () => {
+  const input = { op: 'myWork', kind: 'issues', sort: 'updated', scope: 'assigned', state: 'open' }
+  const request = parseWorkspace(input)
+  const page = {
+    kind: 'issues',
+    items: [],
+    nextCursor: null,
+    facets: { repositories: [], labels: [], authors: [], assignees: [] },
+  }
+  expect(validateWorkspaceResult(request, page)).toEqual(page)
+  expect(() => parseWorkspace({ ...input, sort: 'recent' })).toThrow()
+  expect(() => validateWorkspaceResult(request, { ...page, kind: 'discussions' })).toThrow()
+})
+
+test('social and achievement lists reject incomplete nested rows', () => {
+  const social = parseWorkspace({ op: 'social', action: 'followers', target: 'a' })
+  const badges = parseWorkspace({ op: 'achievements', target: 'a' })
+  expect(validateWorkspaceResult(social, { kind: 'followers', items: [] })).toEqual({
+    kind: 'followers',
+    items: [],
+  })
+  expect(() =>
+    validateWorkspaceResult(social, { kind: 'followers', items: [{ handle: 'a' }] }),
+  ).toThrow()
+  expect(validateWorkspaceResult(badges, { handle: 'a', badges: [] })).toEqual({
+    handle: 'a',
+    badges: [],
+  })
+  expect(() => validateWorkspaceResult(badges, { handle: 'a', badges: [{ tier: 1 }] })).toThrow()
 })

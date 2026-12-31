@@ -1,122 +1,49 @@
-import { object } from '../../shared/primitives/schema'
+import { socialStore } from '../../modules/social/adapters/social-follow.outbound'
+import { notificationStore as notificationRepository } from '../../modules/notifications/adapters/notifications-notification.outbound'
+import { projectStore } from '../../modules/project/adapters/project-project.outbound'
+import { discussionStore } from '../../modules/discussions/adapters/discussions-discussion.outbound'
+import { repositoryAccess } from './workspace-access.server'
 import {
   accessibleRepositories,
   homeRepositories,
   ownerRepositories,
 } from '../../modules/collaboration/application/collaboration-repository.queries'
-import { enterprise } from '../../modules/enterprise/application/enterprise-enterprise.commands'
+import { myEnterprises } from '../../modules/enterprise/application/enterprise-enterprise.commands'
 import { accountId } from '../../modules/identity/domain/identity-account-id.value-objects'
-import { notification } from '../../modules/notifications/application/notifications-notification.commands'
+import { unreadNotifications } from '../../modules/notifications/application/notifications-notification.commands'
 import type { WorkspaceRequest } from './workspace-contract'
 import {
   memberCount,
   memberships,
   organizationAuthority,
 } from '../../modules/organization/application/organization-access.queries'
-import { govern } from '../../modules/organization/application/organization-govern.commands'
+import { listTeams } from '../../modules/organization/application/organization-team.commands'
 import { login } from '../../modules/organization/domain/organization-login.value-objects'
-import { project } from '../../modules/project/application/project-project.commands'
-import type { WorkspaceContext } from './workspace-context.server'
-
-function narrowProjects(raw: unknown) {
-  if (!object(raw) || typeof raw.canCreate !== 'boolean' || !Array.isArray(raw.projects))
-    throw Error('Invalid project projection')
-  const projects = raw.projects.map((item) => {
-    if (
-      !object(item) ||
-      typeof item.number !== 'number' ||
-      typeof item.title !== 'string' ||
-      typeof item.closed !== 'boolean'
-    ) {
-      throw Error('Invalid project projection')
-    }
-    return {
-      number: item.number,
-      title: item.title,
-      description: typeof item.description === 'string' ? item.description : '',
-      closed: item.closed,
-    }
-  })
-  return { projects, canCreate: raw.canCreate }
-}
-
-function narrowStringList(raw: unknown): Array<string> {
-  if (!Array.isArray(raw) || !raw.every((item) => typeof item === 'string')) {
-    throw Error('Invalid list projection')
-  }
-  return raw
-}
-
-function narrowUnreadCount(raw: unknown): number {
-  if (!object(raw) || typeof raw.unreadCount !== 'number') {
-    throw Error('Invalid notification projection')
-  }
-  return raw.unreadCount
-}
-
-function narrowTeams(
-  raw: unknown,
-): Array<{ team: string; parent: string; role: string | null; owner: boolean }> {
-  if (!Array.isArray(raw)) throw Error('Invalid team projection')
-  return raw.map((item) => {
-    if (
-      !object(item) ||
-      typeof item.team !== 'string' ||
-      typeof item.parent !== 'string' ||
-      (item.role !== null && typeof item.role !== 'string') ||
-      typeof item.owner !== 'boolean'
-    ) {
-      throw Error('Invalid team projection')
-    }
-    return { team: item.team, parent: item.parent, role: item.role, owner: item.owner }
-  })
-}
+import { listProjects } from '../../modules/project/application/project-project.commands'
+import type { WorkspaceContext, WorkspaceTransaction } from './workspace-context.server'
 
 export async function dispatchOverview(
-  {
+  transaction: WorkspaceTransaction,
+  { actor, now }: WorkspaceContext,
+  input: Extract<WorkspaceRequest, { op: 'home' | 'owner' | 'activityFeed' }>,
+) {
+  const { op } = input
+  const {
     accounts,
     organizations,
     repositories,
     enterprises,
-    projects,
-    sequence,
-    discussions,
-    notifications,
-    social,
-    now,
-    eligible,
-    actor,
     access,
     enterpriseScope,
     repoAccess,
-    lookupIssue,
     directory,
     ownerHandle,
-  }: Pick<
-    WorkspaceContext,
-    | 'accounts'
-    | 'organizations'
-    | 'repositories'
-    | 'enterprises'
-    | 'projects'
-    | 'sequence'
-    | 'discussions'
-    | 'notifications'
-    | 'social'
-    | 'now'
-    | 'eligible'
-    | 'actor'
-    | 'access'
-    | 'enterpriseScope'
-    | 'repoAccess'
-    | 'lookupIssue'
-    | 'directory'
-    | 'ownerHandle'
-  >,
-  input: Extract<WorkspaceRequest, { op: 'home' | 'owner' | 'activityFeed' }>,
-) {
-  const { op } = input
+  } = repositoryAccess(transaction, actor)
+
   if (op === 'home') {
+    const projects = projectStore(...transaction)
+    const notifications = notificationRepository(...transaction)
+
     const account = await accounts.load(accountId(actor))
     const [orgs, homeRepos] = await Promise.all([
       memberships(organizations, actor),
@@ -129,23 +56,16 @@ export async function dispatchOverview(
         ownerHandle,
       ),
     ])
-    const personalProjects = narrowProjects(
-      await project(
-        projects,
-        sequence,
-        access,
-        lookupIssue,
-        actor,
-        { action: 'list', ownerKind: 'personal', ownerId: actor },
-        now,
-      ),
-    ).projects.map(({ number, title, closed }) => ({ number, title, closed }))
-    const enterpriseList = narrowStringList(
-      await enterprise(enterprises, access, actor, { action: 'mine' }, eligible),
-    )
-    const unreadCount = narrowUnreadCount(
-      await notification(notifications, repoAccess, actor, { action: 'unreadCount' }, now),
-    )
+    const [{ projects: personal }, enterpriseList, { unreadCount }] = await Promise.all([
+      listProjects(projects, access, actor, 'personal', actor),
+      myEnterprises(enterprises, access, actor),
+      unreadNotifications(notifications, repoAccess, actor),
+    ])
+    const personalProjects = personal.map(({ number, title, closed }) => ({
+      number,
+      title,
+      closed,
+    }))
     const target = process.env.WEB_APP_FEEDBACK_REPOSITORY?.trim().split('/')
     let feedback: { owner: string; repo: string } | undefined
     if (target?.length === 2 && target[0] && target[1]) {
@@ -171,6 +91,20 @@ export async function dispatchOverview(
   }
 
   if (op === 'owner') {
+    const projects = projectStore(...transaction)
+
+    async function ownerProjects(kind: 'personal' | 'organization', id: string) {
+      const result = await listProjects(projects, access, actor, kind, id)
+      return {
+        canCreate: result.canCreate,
+        projects: result.projects.map(({ number, title, description, closed }) => ({
+          number,
+          title,
+          description,
+          closed,
+        })),
+      }
+    }
     const resolved = await directory.resolveOwner(input.owner)
     if (resolved.kind === 'personal') {
       const isSelf = resolved.targetId === actor
@@ -183,17 +117,7 @@ export async function dispatchOverview(
         resolved.targetId,
       )
       const proj = isSelf
-        ? narrowProjects(
-            await project(
-              projects,
-              sequence,
-              access,
-              lookupIssue,
-              actor,
-              { action: 'list', ownerKind: 'personal', ownerId: resolved.targetId },
-              now,
-            ),
-          )
+        ? await ownerProjects(resolved.kind, resolved.targetId)
         : { canCreate: false, projects: [] }
       return {
         kind: 'user' as const,
@@ -217,25 +141,17 @@ export async function dispatchOverview(
       resolved.kind,
       resolved.targetId,
     )
-    const teams = narrowTeams(
-      await govern(
-        organizations,
-        actor,
-        { op: 'team', org: resolved.targetId, action: 'list' },
-        eligible,
-      ),
+    const self = await organizations.member(orgRecord.org, actor)
+    if (!self) throw Error('Denied')
+    const teams = (await listTeams(organizations, self)).map(
+      ({ team, parent, role: teamRole, owner }) => ({
+        team,
+        parent,
+        role: teamRole,
+        owner,
+      }),
     )
-    const proj = narrowProjects(
-      await project(
-        projects,
-        sequence,
-        access,
-        lookupIssue,
-        actor,
-        { action: 'list', ownerKind: 'organization', ownerId: resolved.targetId },
-        now,
-      ),
-    )
+    const proj = await ownerProjects(resolved.kind, resolved.targetId)
     const source = orgRecord.discussionRepositoryId
       ? await repositories.sourceName(orgRecord.org, orgRecord.discussionRepositoryId)
       : undefined
@@ -245,7 +161,7 @@ export async function dispatchOverview(
       org: orgRecord.org,
       name: orgRecord.name,
       role,
-      following: await social.followsOrg(actor, orgRecord.org),
+      following: await socialStore(...transaction).followsOrg(actor, orgRecord.org),
       canAdmin,
       canCreateRepository: canAdmin,
       canCreateProject: proj.canCreate,
@@ -257,6 +173,7 @@ export async function dispatchOverview(
     }
   }
 
+  const social = socialStore(...transaction)
   const [follows, orgs] = await Promise.all([
     social.listFollowing(actor),
     social.followedOrgs(actor),
@@ -287,7 +204,9 @@ export async function dispatchOverview(
         sources.set(repo.repositoryId, { owner: org, name: repo.name, since })
     }),
   )
-  const threads = sources.size ? await discussions.listByRepositories([...sources.keys()]) : []
+  const threads = sources.size
+    ? await discussionStore(...transaction).listByRepositories([...sources.keys()])
+    : []
   const posts = threads.flatMap((thread) => {
     const source = sources.get(thread.repositoryId)
     if (!source || thread.createdAt < source.since || thread.createdAt > now) return []

@@ -10,7 +10,7 @@ import type { WorkspaceRequest } from './workspace-contract'
 import { digest } from '../../platform/session/session.server'
 import { firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
 import { workspaceContext } from './workspace-context.server'
-import type { WorkspaceContext } from './workspace-context.server'
+import type { WorkspaceContext, WorkspaceTransaction } from './workspace-context.server'
 import { dispatchOverview } from './workspace-overview.server'
 import { dispatchTracking } from './workspace-tracking.server'
 import { dispatchDirectory } from './workspace-directory.server'
@@ -40,10 +40,11 @@ async function executeWorkspace(
   const now = Date.now()
 
   const { result, enqueuedCount } = await firebaseTransaction(async (db, tx) => {
-    const deps = await workspaceContext(key, now, db, tx)
+    const transaction: WorkspaceTransaction = [db, tx]
+    const session = await workspaceContext(key, now, transaction)
     // Each transaction attempt owns its event count. Only the committed attempt is drained.
     let count = 0
-    const value = await dispatch(deps, input, phase, context, (n) => {
+    const value = await dispatch(transaction, session, input, phase, context, (n) => {
       count += n
     })
     const intermediate =
@@ -67,7 +68,8 @@ async function executeWorkspace(
   return result
 }
 function dispatch(
-  deps: WorkspaceContext,
+  transaction: WorkspaceTransaction,
+  session: WorkspaceContext,
   input: WorkspaceRequest,
   phase: WorkflowPhase,
   context: ManualExecution,
@@ -79,11 +81,11 @@ function dispatch(
     case 'milestone':
     case 'issueRelation':
     case 'discussion':
-      return dispatchTracking(deps, input, phase, context, enqueue)
+      return dispatchTracking(transaction, session, input, phase, context, enqueue)
     case 'home':
     case 'owner':
     case 'activityFeed':
-      return dispatchOverview(deps, input)
+      return dispatchOverview(transaction, session, input)
     case 'updatePublicProfile':
     case 'pins':
     case 'claimHandle':
@@ -94,7 +96,7 @@ function dispatch(
     case 'audit':
     case 'team':
     case 'enterprise':
-      return dispatchDirectory(deps, input)
+      return dispatchDirectory(transaction, session, input)
     case 'myWork':
     case 'star':
     case 'weeklyTrending':
@@ -106,7 +108,7 @@ function dispatch(
     case 'projectField':
     case 'notification':
     case 'subscription':
-      return dispatchResources(deps, input)
+      return dispatchResources(transaction, session, input)
     default:
       input satisfies never
       throw Error('Unknown workspace operation')

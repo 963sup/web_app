@@ -1,52 +1,30 @@
+import { discussionStore } from '../../modules/discussions/adapters/discussions-discussion.outbound'
+import { issueStore } from '../../modules/issues/adapters/issues-issue.outbound'
+import { outboxWriter } from '../../infrastructure/firebase/outbox.server'
+import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
+import { repositoryAccess } from './workspace-access.server'
 import { workflows } from '../../modules/automation/application/automation-workflow.services'
 import type {
   ManualExecution,
   WorkflowPhase,
 } from '../../modules/automation/application/automation-workflow.services'
 import { milestoneTracking } from '../../modules/issues/application/issues-milestone-tracking.services'
-import { enqueueClosure } from './actions.server'
+import { actionsStore, enqueueClosure } from './actions.server'
 import { enqueueCommittedActivity } from './activity.server'
-import { workflowApproval } from '../../modules/collaboration/application/collaboration-repository.queries'
+import {
+  repositoryAssigneeEligibility,
+  workflowApproval,
+} from '../../modules/collaboration/application/collaboration-repository.queries'
 import { handleDiscussionsWorkspace } from '../../modules/discussions/adapters/discussions-workspace.inbound'
 import type { DiscussionActivityEvent } from '../../modules/discussions/domain/discussions-discussion-activity.events'
 import { handleIssuesWorkspace } from '../../modules/issues/adapters/issues-workspace.inbound'
 import type { IssueActivityEvent } from '../../modules/issues/domain/issues-issue-activity.events'
 import type { WorkspaceRequest } from './workspace-contract'
-import type { WorkspaceContext } from './workspace-context.server'
+import type { WorkspaceContext, WorkspaceTransaction } from './workspace-context.server'
 
 export async function dispatchTracking(
-  {
-    repositories,
-    issues,
-    sequence,
-    discussions,
-    outbox,
-    actions,
-    now,
-    eligible,
-    actor,
-    access,
-    enterpriseScope,
-    repoAccess,
-    assigneeEligible,
-    directory,
-  }: Pick<
-    WorkspaceContext,
-    | 'repositories'
-    | 'issues'
-    | 'sequence'
-    | 'discussions'
-    | 'outbox'
-    | 'actions'
-    | 'now'
-    | 'eligible'
-    | 'actor'
-    | 'access'
-    | 'enterpriseScope'
-    | 'repoAccess'
-    | 'assigneeEligible'
-    | 'directory'
-  >,
+  transaction: WorkspaceTransaction,
+  { actor, now }: WorkspaceContext,
   input: Extract<
     WorkspaceRequest,
     { op: 'actions' | 'issue' | 'milestone' | 'issueRelation' | 'discussion' }
@@ -56,6 +34,17 @@ export async function dispatchTracking(
   enqueue: (count: number) => void,
 ) {
   const { op } = input
+  const { repositories, access, enterpriseScope, repoAccess, directory, eligible } =
+    repositoryAccess(transaction, actor)
+  const sequence = sequenceStore(...transaction)
+  const outbox = outboxWriter(...transaction)
+  const assigneeEligible = repositoryAssigneeEligibility(
+    repositories,
+    access,
+    enterpriseScope,
+    eligible,
+  )
+
   const pendingIssueEvents: Array<IssueActivityEvent> = []
   const pendingDiscussionEvents: Array<DiscussionActivityEvent> = []
   const emitIssue = (event: IssueActivityEvent) => {
@@ -80,6 +69,9 @@ export async function dispatchTracking(
     return async (by: string, scope: string) => !!(await resolve(by, scope))
   }
   if (op === 'actions') {
+    const issues = issueStore(...transaction)
+    const actions = actionsStore(...transaction)
+
     context.step = 'inspect'
     const owner = await directory.resolveOwner(input.owner)
     const target = {
@@ -124,7 +116,7 @@ export async function dispatchTracking(
   if (op !== 'discussion') {
     response = await handleIssuesWorkspace(
       {
-        issues,
+        issues: issueStore(...transaction),
         sequence,
         repoAccess,
         directory,
@@ -133,7 +125,7 @@ export async function dispatchTracking(
           const owner = await directory.resolveOwner(input.owner)
           enqueue(
             await enqueueClosure(
-              actions,
+              actionsStore(...transaction),
               outbox,
               {
                 repository: repoKey,
@@ -160,7 +152,7 @@ export async function dispatchTracking(
   } else {
     response = await handleDiscussionsWorkspace(
       {
-        discussions,
+        discussions: discussionStore(...transaction),
         sequence,
         repoAccess,
         directory,

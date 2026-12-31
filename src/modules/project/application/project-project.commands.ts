@@ -87,6 +87,29 @@ export async function requireManagedProject(
   return existing
 }
 
+export async function listProjects(
+  store: ProjectStore,
+  access: OrganizationAccess,
+  actor: string,
+  kind: ProjectOwnerKind,
+  id: string,
+) {
+  const rights = await authorizeProjectOwner(access, kind, id, actor)
+  const ownerId = rights.ownerScope
+
+  const rows = await store.list(kind, ownerId)
+  rows.sort((a, b) => b.number - a.number)
+  return {
+    canCreate: rights.canWrite,
+    projects: rows.map((p) => ({
+      id: p.id,
+      number: p.number,
+      title: p.title,
+      description: p.description,
+      closed: p.closed,
+    })),
+  }
+}
 export async function project(
   store: ProjectStore,
   sequence: SequenceStore,
@@ -97,23 +120,11 @@ export async function project(
   now: number,
 ) {
   const kind: ProjectOwnerKind = input.ownerKind === 'organization' ? 'organization' : 'personal'
+  if (input.action === 'list') return listProjects(store, access, actor, kind, input.ownerId ?? '')
   const rights = await authorizeProjectOwner(access, kind, input.ownerId ?? '', actor)
   const ownerId = rights.ownerScope
   const { action } = input
-  if (action === 'list') {
-    const rows = await store.list(kind, ownerId)
-    rows.sort((a, b) => b.number - a.number)
-    return {
-      canCreate: rights.canWrite,
-      projects: rows.map((p) => ({
-        id: p.id,
-        number: p.number,
-        title: p.title,
-        description: p.description,
-        closed: p.closed,
-      })),
-    }
-  }
+
   if (action === 'create') {
     const num = await sequence.next('owner:' + kind + ':' + ownerId + ':project')
     const created = createProject(

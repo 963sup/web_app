@@ -1,3 +1,16 @@
+import { achievementStore } from '../../modules/achievements/adapters/achievements-grant.outbound'
+import {
+  accessQuery,
+  canManageOrganization,
+  organizationAuthority,
+  searchDirectory,
+} from '../../modules/organization/application/organization-access.queries'
+import { socialStore } from '../../modules/social/adapters/social-follow.outbound'
+import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.outbound'
+import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
+import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
+import { auditReader } from '../../infrastructure/firebase/audit.server'
+import { directoryAccess } from './workspace-access.server'
 import { handleAchievementsWorkspace } from '../../modules/achievements/adapters/achievements-workspace.inbound'
 import { internalRepositories } from '../../modules/collaboration/application/collaboration-repository.queries'
 import { handleEnterpriseWorkspace } from '../../modules/enterprise/adapters/enterprise-workspace.inbound'
@@ -10,46 +23,13 @@ import {
 import { claimUserHandle } from '../../modules/identity/application/identity-directory.services'
 import type { WorkspaceRequest } from './workspace-contract'
 import { handleOrganizationTeamWorkspace } from '../../modules/organization/adapters/organization-workspace.inbound'
-import {
-  canManageOrganization,
-  organizationAuthority,
-  searchDirectory,
-} from '../../modules/organization/application/organization-access.queries'
 import { login } from '../../modules/organization/domain/organization-login.value-objects'
 import { handleSocialWorkspace } from '../../modules/social/adapters/social-workspace.inbound'
-import type { WorkspaceContext } from './workspace-context.server'
+import type { WorkspaceContext, WorkspaceTransaction } from './workspace-context.server'
 
 export async function dispatchDirectory(
-  {
-    accounts,
-    organizations,
-    repositories,
-    enterprises,
-    social,
-    achievements,
-    audit,
-    now,
-    eligible,
-    actor,
-    access,
-    lookupOrg,
-    directory,
-  }: Pick<
-    WorkspaceContext,
-    | 'accounts'
-    | 'organizations'
-    | 'repositories'
-    | 'enterprises'
-    | 'social'
-    | 'achievements'
-    | 'audit'
-    | 'now'
-    | 'eligible'
-    | 'actor'
-    | 'access'
-    | 'lookupOrg'
-    | 'directory'
-  >,
+  transaction: WorkspaceTransaction,
+  { actor, now }: WorkspaceContext,
   input: Extract<
     WorkspaceRequest,
     {
@@ -68,11 +48,21 @@ export async function dispatchDirectory(
   >,
 ) {
   const { op } = input
-  if (op === 'updatePublicProfile') return updatePublicProfile(accounts, actor, input.profile)
+
+  if (op === 'updatePublicProfile')
+    return updatePublicProfile(accountStore(...transaction), actor, input.profile)
   if (op === 'pins') {
     if (input.expectedUser !== actor) throw Error('Denied')
-    return accountPins(accounts, actor, input.action, input.target, input.adjacent)
+    return accountPins(
+      accountStore(...transaction),
+      actor,
+      input.action,
+      input.target,
+      input.adjacent,
+    )
   }
+  const { accounts, organizations, eligible, lookupOrg, directory } = directoryAccess(transaction)
+
   if (op === 'claimHandle') {
     return claimUserHandle(accounts, lookupOrg, actor, input.handle)
   }
@@ -85,6 +75,9 @@ export async function dispatchDirectory(
       async (id) => (await loadCurrentAccountView(accounts, id))?.handle,
     )
   if (op === 'followOrganization') {
+    const access = accessQuery(organizations)
+    const social = socialStore(...transaction)
+
     const org = login(input.org)
     if (
       input.active &&
@@ -97,18 +90,26 @@ export async function dispatchDirectory(
   }
   if (op === 'team') {
     return handleOrganizationTeamWorkspace(
-      { organizations, access, eligible, directory },
+      { organizations, access: accessQuery(organizations), eligible, directory },
       actor,
       input,
     )
   }
 
   if (op === 'social') {
-    return handleSocialWorkspace({ social, directory }, actor, input, now)
+    return handleSocialWorkspace(
+      { social: socialStore(...transaction), directory },
+      actor,
+      input,
+      now,
+    )
   }
 
   if (op === 'achievements') {
-    return handleAchievementsWorkspace({ achievements, directory }, input)
+    return handleAchievementsWorkspace(
+      { achievements: achievementStore(...transaction), directory },
+      input,
+    )
   }
 
   if (op === 'audit') {
@@ -116,15 +117,15 @@ export async function dispatchDirectory(
     const scopeId = input.scopeId.trim().toLowerCase()
     if (!scopeId) throw Error('Invalid audit scope')
     if (scopeKind === 'enterprise') {
-      if (!(await canManageEnterprise(enterprises, actor, scopeId))) {
+      if (!(await canManageEnterprise(groups(...transaction), actor, scopeId))) {
         throw Error('Denied')
       }
     } else {
-      if (!(await canManageOrganization(access, scopeId, actor))) {
+      if (!(await canManageOrganization(accessQuery(organizations), scopeId, actor))) {
         throw Error('Denied')
       }
     }
-    const entries = await audit.list({
+    const entries = await auditReader(...transaction).list({
       scopeKind,
       scopeId,
       limit: input.limit,
@@ -145,11 +146,11 @@ export async function dispatchDirectory(
 
   return handleEnterpriseWorkspace(
     {
-      enterprises,
-      access,
+      enterprises: groups(...transaction),
+      access: accessQuery(organizations),
       eligible,
       directory,
-      internalRepositories: (org, id) => internalRepositories(repositories, org, id),
+      internalRepositories: (org, id) => internalRepositories(catalog(...transaction), org, id),
     },
     actor,
     input,
