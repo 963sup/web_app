@@ -36,6 +36,7 @@ function OrganizationsBody({ account }: { account: LoginAccount }) {
 
   return (
     <OrganizationDirectory
+      userId={account.userId}
       creating={create === true}
       setCreating={(open) => void navigate({ search: open ? { create: true } : {}, replace: true })}
       organizations={organizations}

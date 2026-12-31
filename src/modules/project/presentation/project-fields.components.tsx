@@ -1,11 +1,9 @@
 import type { BoardCommand } from '../application/project-api.dtos'
 import type { ProjectView } from '../application/project-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, formValue } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { useState } from 'react'
-
-import { formValue } from './project-form.hooks'
 
 export function ProjectFields({
   fields,
@@ -14,7 +12,7 @@ export function ProjectFields({
 }: {
   fields: ProjectView['fields']
   busy: boolean
-  mutate: (payload: BoardCommand) => Promise<void>
+  mutate: (payload: BoardCommand) => void
 }) {
   const [fieldKind, setFieldKind] = useState('single_select')
   return (
@@ -29,7 +27,7 @@ export function ProjectFields({
             e.preventDefault()
             const form = e.currentTarget
             const rawOptions = formValue(form, 'options')
-            void mutate({
+            mutate({
               op: 'projectField',
               action: 'create',
               name: formValue(form, 'name'),
@@ -87,9 +85,7 @@ export function ProjectFields({
               <Button
                 type="button"
                 disabled={busy}
-                onClick={() =>
-                  void mutate({ op: 'projectField', action: 'delete', fieldId: field.id })
-                }
+                onClick={() => mutate({ op: 'projectField', action: 'delete', fieldId: field.id })}
                 className="text-rose-300 hover:underline"
               >
                 刪除
@@ -101,7 +97,7 @@ export function ProjectFields({
                 onSubmit={(e) => {
                   e.preventDefault()
                   const form = e.currentTarget
-                  void mutate({
+                  mutate({
                     op: 'projectField',
                     action: 'addIteration',
                     fieldId: field.id,
@@ -139,7 +135,7 @@ export function ProjectFields({
                 onSubmit={(e) => {
                   e.preventDefault()
                   const form = e.currentTarget
-                  void mutate({
+                  mutate({
                     op: 'projectField',
                     action: 'addOption',
                     fieldId: field.id,

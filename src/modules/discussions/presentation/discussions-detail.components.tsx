@@ -1,7 +1,8 @@
+import { useMutation } from '@tanstack/react-query'
 import type { DiscussionCommand } from '../application/discussions-api.dtos'
 import type { DiscussionDetailView } from '../application/discussions-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, formValue } from '@/interfaces/shadcn/input'
 import { MarkdownContent } from '@/interfaces/shadcn/markdown'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
@@ -15,11 +16,6 @@ const categoryLabel: Record<string, string> = {
   announcements: '公告',
 }
 
-function formValue(form: HTMLFormElement, name: string) {
-  const value = new FormData(form).get(name)
-  return typeof value === 'string' ? value.trim() : ''
-}
-
 export function DiscussionsDetail({
   owner,
   repo,
@@ -31,24 +27,8 @@ export function DiscussionsDetail({
   data: DiscussionDetailView
   onMutate: (payload: DiscussionCommand) => Promise<void>
 }) {
-  const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
-  const [note, setNote] = useState('')
-
-  async function act(payload: DiscussionCommand) {
-    setBusy(true)
-    setNote('')
-    try {
-      await onMutate(payload)
-      return true
-    } catch {
-      setNote('操作失敗，請確認權限或輸入內容。')
-      return false
-    } finally {
-      setBusy(false)
-    }
-  }
-
+  const { mutate: act, isPending: busy, isError } = useMutation({ mutationFn: onMutate })
   const item = data.discussion
 
   return (
@@ -80,7 +60,7 @@ export function DiscussionsDetail({
               variant="outline"
               disabled={busy}
               onClick={() =>
-                data.nextLocked !== null && void act({ action: 'lock', locked: data.nextLocked })
+                data.nextLocked !== null && act({ action: 'lock', locked: data.nextLocked })
               }
             >
               {item.locked ? '解除鎖定' : '鎖定討論'}
@@ -93,16 +73,18 @@ export function DiscussionsDetail({
         {editing && data.canEdit ? (
           <form
             className="grid gap-2"
-            onSubmit={async (e) => {
+            onSubmit={(e) => {
               e.preventDefault()
               const form = e.currentTarget
-              const ok = await act({
-                action: 'edit',
-                category: formValue(form, 'category'),
-                title: formValue(form, 'title'),
-                body: formValue(form, 'body'),
-              })
-              if (ok) setEditing(false)
+              act(
+                {
+                  action: 'edit',
+                  category: formValue(form, 'category'),
+                  title: formValue(form, 'title'),
+                  body: formValue(form, 'body'),
+                },
+                { onSuccess: () => setEditing(false) },
+              )
             }}
           >
             <div className="flex flex-wrap gap-2">
@@ -152,9 +134,9 @@ export function DiscussionsDetail({
         )}
       </article>
 
-      {note && (
+      {isError && (
         <p role="alert" className="text-xs text-destructive">
-          {note}
+          操作失敗，請確認權限或輸入內容。
         </p>
       )}
 
@@ -192,8 +174,7 @@ export function DiscussionsDetail({
                         variant="ghost"
                         disabled={busy}
                         onClick={() =>
-                          comment.answerAction &&
-                          void act({ action: 'answer', ...comment.answerAction })
+                          comment.answerAction && act({ action: 'answer', ...comment.answerAction })
                         }
                       >
                         {isAnswer ? '取消採納' : '標記為解答'}
@@ -213,11 +194,13 @@ export function DiscussionsDetail({
       {data.canComment ? (
         <form
           className="grid gap-2 rounded-xl border border-border bg-card p-4"
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault()
             const form = e.currentTarget
-            const ok = await act({ action: 'comment', body: formValue(form, 'body') })
-            if (ok) form.reset()
+            act(
+              { action: 'comment', body: formValue(form, 'body') },
+              { onSuccess: () => form.reset() },
+            )
           }}
         >
           <Textarea name="body" required rows={3} placeholder="輸入回覆…" />

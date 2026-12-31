@@ -1,3 +1,4 @@
+import { useMutation } from '@tanstack/react-query'
 import type { CatalogCommand } from '../application/issues-api.dtos'
 import type { IssueListView, MilestoneListView } from '../application/issues-workspace.dtos'
 import { LabelBadges, LabelFields } from './issues-labels.components'
@@ -24,21 +25,13 @@ export function IssueCatalog({
   const writable = labels ? data.canManageLabels : data.canWrite
   const entries: Array<Entry> = labels ? Object.keys(data.labelCatalog) : data.milestones
   const [edit, setEdit] = useState<Entry | null | undefined>()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const {
+    mutate: submit,
+    isPending: busy,
+    isError,
+    reset,
+  } = useMutation({ mutationFn: save, onSuccess: () => setEdit(undefined) })
   const milestone = typeof edit === 'object' ? edit : null
-  async function submit(payload: CatalogCommand) {
-    setBusy(true)
-    setError('')
-    try {
-      await save(payload)
-      setEdit(undefined)
-    } catch {
-      setError('操作失敗，請檢查名稱、權限或關聯議題。')
-    } finally {
-      setBusy(false)
-    }
-  }
   return (
     <section className="grid gap-4">
       <Link
@@ -56,7 +49,7 @@ export function IssueCatalog({
           <Button
             disabled={busy}
             onClick={() => {
-              setError('')
+              reset()
               setEdit(null)
             }}
           >
@@ -64,9 +57,9 @@ export function IssueCatalog({
           </Button>
         )}
       </header>
-      {error && (
+      {isError && (
         <p role="alert" className="text-sm text-destructive">
-          {error}
+          操作失敗，請檢查名稱、權限或關聯議題。
         </p>
       )}
       {writable && edit !== undefined && (
@@ -86,14 +79,14 @@ export function IssueCatalog({
             }
             if (labels) {
               const color = field('color')
-              void submit(
+              submit(
                 typeof edit === 'string'
                   ? { ...values, op: 'issue', action: 'editLabel', labels: edit, color }
                   : { ...values, op: 'issue', action: 'createLabel', color },
               )
             } else {
               const dueOn = field('dueOn') || null
-              void submit(
+              submit(
                 milestone
                   ? { ...values, op: 'milestone', action: 'edit', number: milestone.number, dueOn }
                   : { ...values, op: 'milestone', action: 'create', dueOn },
@@ -200,7 +193,7 @@ export function IssueCatalog({
                       disabled={busy}
                       onClick={() =>
                         ms.nextState &&
-                        void submit({
+                        submit({
                           op: 'milestone',
                           action: 'state',
                           number: ms.number,
@@ -216,7 +209,7 @@ export function IssueCatalog({
                     variant="outline"
                     disabled={busy}
                     onClick={() => {
-                      setError('')
+                      reset()
                       setEdit(entry)
                     }}
                   >
@@ -233,7 +226,7 @@ export function IssueCatalog({
                             '刪除「' + name + '」？' + (ms ? '' : '所有議題都會移除此標籤。'),
                           )
                         )
-                          void submit(
+                          submit(
                             ms
                               ? { op: 'milestone', action: 'delete', number: ms.number }
                               : { op: 'issue', action: 'deleteLabel', labels: name },

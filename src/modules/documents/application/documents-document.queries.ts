@@ -9,6 +9,13 @@ async function requireReadAuthority(access: OrganizationAccess, rawOrg: string, 
   return { organizationId, canEdit: role === 'owner' }
 }
 
+async function loadDocument(store: DocumentStore, organizationId: string, documentId: string) {
+  const document = await store.load(documentId)
+  if (!document) throw Error('Document not found')
+  if (document.organizationId !== organizationId) throw Error('Denied')
+  return document
+}
+
 /**
  * Lists all documents owned by an organization, ordered by most recently updated.
  */
@@ -37,9 +44,7 @@ export async function viewOrganizationDocument(
   documentId: string,
 ) {
   const { organizationId, canEdit } = await requireReadAuthority(access, rawOrg, actor)
-  const document = await store.load(documentId)
-  if (!document) throw Error('Document not found')
-  if (document.organizationId !== organizationId) throw Error('Denied')
+  const document = await loadDocument(store, organizationId, documentId)
   const revision = await store.loadRevision(document.id, document.currentVersion)
   if (!revision || revision.organizationId !== organizationId) {
     throw Error('Missing current document revision')
@@ -58,9 +63,7 @@ export async function listDocumentRevisions(
   documentId: string,
 ) {
   const { organizationId, canEdit } = await requireReadAuthority(access, rawOrg, actor)
-  const document = await store.load(documentId)
-  if (!document) throw Error('Document not found')
-  if (document.organizationId !== organizationId) throw Error('Denied')
+  const document = await loadDocument(store, organizationId, documentId)
   const revisions = (await store.listRevisions(document.id))
     .map((rev) => {
       if (rev.organizationId !== organizationId || rev.documentId !== document.id) {
@@ -86,9 +89,7 @@ export async function viewDocumentRevision(
 ) {
   const { organizationId, canEdit } = await requireReadAuthority(access, rawOrg, actor)
   const validVersion = validateRevisionVersion(version)
-  const document = await store.load(documentId)
-  if (!document) throw Error('Document not found')
-  if (document.organizationId !== organizationId) throw Error('Denied')
+  const document = await loadDocument(store, organizationId, documentId)
   const revision = await store.loadRevision(document.id, validVersion)
   if (!revision) throw Error('Document revision not found')
   if (revision.organizationId !== organizationId || revision.documentId !== document.id) {

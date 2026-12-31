@@ -5,17 +5,12 @@ import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
 import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, formValue } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Separator } from '@/interfaces/shadcn/separator'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-
-function formValue(form: HTMLFormElement, name: string) {
-  const value = new FormData(form).get(name)
-  return typeof value === 'string' ? value.trim() : ''
-}
 
 export function CollaborationRepositoryOverview({
   data,

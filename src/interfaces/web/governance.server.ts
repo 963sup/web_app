@@ -29,7 +29,12 @@ import {
   teamNames,
 } from '../../modules/organization/application/organization-access.queries'
 import { login } from '../../modules/organization/domain/organization-login.value-objects'
-import { recordAudit } from '../../platform/audit/record.server'
+import {
+  auditSegment,
+  recordAudit,
+  safeAuditId,
+  scopeFromOrg,
+} from '../../platform/audit/record.server'
 import type { AuditScope, AuditSummaryValue } from '../../platform/audit/sink.contract'
 import { digest } from '../../platform/session/session.server'
 import { authorizeRequest } from '../../platform/authorization/gate.server'
@@ -41,29 +46,6 @@ import { sessions } from '../../infrastructure/firebase/session.server'
 import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
 import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
 import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.outbound'
-
-function safeAuditId(raw: unknown, fallback = 'unknown'): string {
-  if (typeof raw !== 'string') return fallback
-  const clean = raw.trim()
-  if (!clean || clean.length > 160 || clean.includes('/') || clean.includes('\0')) return fallback
-  return clean
-}
-
-function scopeFromOrg(org: unknown): AuditScope {
-  if (typeof org !== 'string') return { kind: 'system' }
-  const clean = org.trim()
-  if (!clean || clean.length > 160 || clean.includes('/') || clean.includes('\0')) {
-    return { kind: 'system' }
-  }
-  return { kind: 'organization', id: clean }
-}
-
-function safeSummarySegment(raw: unknown): string | undefined {
-  if (typeof raw !== 'string') return undefined
-  const clean = raw.trim()
-  if (!clean || clean.length > 160 || clean.includes('/') || clean.includes('\0')) return undefined
-  return clean
-}
 
 function repositoryAuditDetails(
   input: RepositoryInput,
@@ -79,9 +61,9 @@ function repositoryAuditDetails(
       if (typeof value === 'string' || value === null) summary[k] = value
     }
   }
-  const levelSeg = safeSummarySegment(input.level)
+  const levelSeg = auditSegment(input.level)
   if (levelSeg) summary.level = levelSeg
-  const targetOwnerSeg = safeSummarySegment(input.targetOwnerId)
+  const targetOwnerSeg = auditSegment(input.targetOwnerId)
   if (rawAction === 'transfer' && targetOwnerSeg) summary.to = targetOwnerSeg
   const sourceScope = repositoryAuditScope(input, actor)
   const scopes = [sourceScope]
@@ -266,8 +248,8 @@ export async function manage(token: string, raw: unknown) {
         if (auditAction) {
           const entId = safeAuditId(input.enterprise?.toLowerCase(), '')
           const summary: Record<string, AuditSummaryValue> = {}
-          const orgSeg = safeSummarySegment(input.org)
-          const teamSeg = safeSummarySegment('team' in input ? input.team : undefined)
+          const orgSeg = auditSegment(input.org)
+          const teamSeg = auditSegment('team' in input ? input.team : undefined)
           if (orgSeg) summary.org = orgSeg
           if (teamSeg) summary.team = teamSeg
           if (entId) {
@@ -348,7 +330,7 @@ export async function manage(token: string, raw: unknown) {
       )
       if (auditAction) {
         const orgScope = scopeFromOrg(input.org)
-        const teamSeg = safeSummarySegment('team' in input ? input.team : undefined)
+        const teamSeg = auditSegment('team' in input ? input.team : undefined)
         const targetId =
           teamSeg ?? (orgScope.kind === 'organization' ? orgScope.id : safeAuditId(op, actor))
         recordAudit(

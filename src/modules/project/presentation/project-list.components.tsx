@@ -1,10 +1,8 @@
 import { useMutation } from '@tanstack/react-query'
 import type { OwnerProjectItem, RepoProjectsView } from '../application/project-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, formValue } from '@/interfaces/shadcn/input'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
-import { formValue } from './project-form.hooks'
 
 export function ProjectRepoList({
   data,
@@ -13,8 +11,8 @@ export function ProjectRepoList({
   data: RepoProjectsView
   onCreate: (payload: { title: string; description: string }) => Promise<{ number: number }>
 }) {
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState('')
+  const { mutate, isPending: busy, isError, data: created } = useMutation({ mutationFn: onCreate })
+  const note = isError ? '建立專案失敗。' : created ? '已建立專案 #' + created.number : ''
 
   if (!data.canViewOwnerProjects) {
     return (
@@ -28,23 +26,13 @@ export function ProjectRepoList({
     <div className="grid gap-4">
       <form
         className="flex flex-wrap gap-2 rounded-xl border border-border bg-card p-4"
-        onSubmit={async (e) => {
+        onSubmit={(e) => {
           e.preventDefault()
           const form = e.currentTarget
-          setBusy(true)
-          setNote('')
-          try {
-            const res = await onCreate({
-              title: formValue(form, 'title'),
-              description: formValue(form, 'description'),
-            })
-            form.reset()
-            setNote(`已建立專案 #${res.number}`)
-          } catch {
-            setNote('建立專案失敗。')
-          } finally {
-            setBusy(false)
-          }
+          mutate(
+            { title: formValue(form, 'title'), description: formValue(form, 'description') },
+            { onSuccess: () => form.reset() },
+          )
         }}
       >
         <Input

@@ -2,7 +2,7 @@ import { readInvites, readMembers } from '../application/organization-workspace.
 import type { InviteRow, MemberRow } from '../application/organization-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, formValue } from '@/interfaces/shadcn/input'
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/interfaces/shadcn/item'
 import { Separator } from '@/interfaces/shadcn/separator'
 import { Link } from '@tanstack/react-router'
@@ -16,7 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/interfaces/shadcn/table'
-import { useInfiniteQuery, useMutation } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import {
   createColumnHelper,
   createSortedRowModel,
@@ -40,11 +40,6 @@ const statusLabels: Record<string, string> = {
   revoked: '已撤銷',
 }
 
-function field(data: FormData, key: string) {
-  const value = data.get(key)
-  return typeof value === 'string' ? value.trim() : ''
-}
-
 function formatInviteStatus(row: InviteRow) {
   if (row.expired) return '已到期'
   return statusLabels[row.status] ?? row.status
@@ -52,6 +47,7 @@ function formatInviteStatus(row: InviteRow) {
 
 /** GitHub-style organization directory: primary tap enters `/$org` directly. */
 export function OrganizationDirectory({
+  userId,
   creating,
   setCreating,
   organizations,
@@ -59,6 +55,7 @@ export function OrganizationDirectory({
   onMutated,
   post,
 }: {
+  userId: string
   creating: boolean
   setCreating: (open: boolean) => void
   organizations: ReadonlyArray<{ org: string; role: string }>
@@ -67,56 +64,41 @@ export function OrganizationDirectory({
   post: GovernancePost
 }) {
   const [showInbox, setShowInbox] = useState(false)
-  const [invites, setInvites] = useState<Array<InviteRow>>([])
-  const [busy, setBusy] = useState(false)
+  const inbox = useQuery({
+    queryKey: ['workspace', 'organization-invites', userId],
+    enabled: false,
+    gcTime: 0,
+    queryFn: async () => {
+      const page = await post({ op: 'inbox', cursor: '' })
+      if (!readInvites(page)) throw Error('Invalid inbox')
+      return page
+    },
+  })
+  const invites = inbox.data ?? []
   const [note, setNote] = useState('')
-
-  async function loadInbox() {
-    setBusy(true)
-    setNote('')
-    try {
-      const page = await post({ op: 'inbox', cursor: '' })
-      if (!readInvites(page)) throw Error('Invalid inbox')
-      setInvites(page)
-    } catch {
-      setNote('無法載入邀請，請稍後再試。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function createOrg(org: string, name: string) {
-    setBusy(true)
-    setNote('')
-    try {
-      await post({ op: 'create', org, name })
-      setCreating(false)
-      setNote('已建立組織')
-      onMutated()
-    } catch {
-      setNote('建立失敗，請確認代號格式（英數與連字號）是否重複。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function respondInvite(op: 'accept' | 'decline', invite: InviteRow) {
-    setBusy(true)
-    setNote('')
-    try {
-      await post({ op, org: invite.org, id: invite.id, target: '' })
-      const page = await post({ op: 'inbox', cursor: '' })
-      if (!readInvites(page)) throw Error('Invalid inbox')
-      setInvites(page)
-      if (op === 'accept') onMutated()
-      setNote(op === 'accept' ? '已接受邀請' : '已拒絕邀請')
-    } catch {
-      setNote('操作未完成，請確認邀請是否仍在效期內。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
+  const change = useMutation({
+    mutationFn: async (
+      input:
+        | { op: 'create'; org: string; name: string }
+        | { op: 'accept' | 'decline'; org: string; id: string; target: string },
+    ) => {
+      await post(input)
+      if (input.op !== 'create') await inbox.refetch({ throwOnError: true })
+    },
+    onMutate: () => setNote(''),
+    onSuccess: (_, { op }) => {
+      if (op === 'create') setCreating(false)
+      if (op !== 'decline') onMutated()
+      setNote({ create: '已建立組織', accept: '已接受邀請', decline: '已拒絕邀請' }[op])
+    },
+    onError: (_, { op }) =>
+      setNote(
+        op === 'create'
+          ? '建立失敗，請確認代號格式（英數與連字號）是否重複。'
+          : '操作未完成，請確認邀請是否仍在效期內。',
+      ),
+  })
+  const busy = inbox.isFetching || change.isPending
   return (
     <div className="grid min-w-0 gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -129,7 +111,12 @@ export function OrganizationDirectory({
             onClick={() => {
               const next = !showInbox
               setShowInbox(next)
-              if (next) void loadInbox()
+              if (next) {
+                setNote('')
+                void inbox
+                  .refetch({ throwOnError: true })
+                  .catch(() => setNote('無法載入邀請，請稍後再試。'))
+              }
             }}
           >
             收到的邀請
@@ -157,8 +144,10 @@ export function OrganizationDirectory({
           onSubmit={(e) => {
             e.preventDefault()
             const form = e.currentTarget
-            const data = new FormData(form)
-            void createOrg(field(data, 'org'), field(data, 'name')).then(() => form.reset())
+            change.mutate(
+              { op: 'create', org: formValue(form, 'org'), name: formValue(form, 'name') },
+              { onSettled: () => form.reset() },
+            )
           }}
         >
           <Input name="org" required maxLength={39} placeholder="組織代號（英數與連字號）" />
@@ -187,23 +176,20 @@ export function OrganizationDirectory({
                   </span>
                   {invite.canRespond && (
                     <div className="flex gap-1.5">
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => void respondInvite('accept', invite)}
-                      >
-                        接受
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void respondInvite('decline', invite)}
-                      >
-                        拒絕
-                      </Button>
+                      {(['accept', 'decline'] as const).map((op) => (
+                        <Button
+                          key={op}
+                          type="button"
+                          size="sm"
+                          variant={op === 'decline' ? 'outline' : 'default'}
+                          disabled={busy}
+                          onClick={() =>
+                            change.mutate({ op, org: invite.org, id: invite.id, target: '' })
+                          }
+                        >
+                          {op === 'accept' ? '接受' : '拒絕'}
+                        </Button>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -432,7 +418,7 @@ function Invitations({ org, post }: { org: string; post: GovernancePost }) {
         onSubmit={(e) => {
           e.preventDefault()
           const form = e.currentTarget
-          const target = field(new FormData(form), 'target')
+          const target = formValue(form, 'target')
           if (target)
             change.mutate({ op: 'invite', org, target }, { onSuccess: () => form.reset() })
         }}

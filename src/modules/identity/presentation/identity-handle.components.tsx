@@ -1,11 +1,6 @@
+import { useMutation } from '@tanstack/react-query'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input } from '@/interfaces/shadcn/input'
-import { useState } from 'react'
-
-function formValue(form: HTMLFormElement, name: string) {
-  const value = new FormData(form).get(name)
-  return typeof value === 'string' ? value.trim() : ''
-}
+import { Input, formValue } from '@/interfaces/shadcn/input'
 
 function IdentityHandleForm({
   currentHandle,
@@ -14,8 +9,12 @@ function IdentityHandleForm({
   currentHandle: string | null
   onClaim: (nextHandle: string) => Promise<{ handle: string }>
 }) {
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState('')
+  const { mutate, isPending: busy, isError, data } = useMutation({ mutationFn: onClaim })
+  const note = isError
+    ? '代號已被使用或為系統保留字，請換一個。'
+    : data
+      ? '已設定個人代號 @' + data.handle
+      : ''
 
   return (
     <>
@@ -24,7 +23,7 @@ function IdentityHandleForm({
       </label>
       <form
         className="flex gap-2"
-        onSubmit={async (e) => {
+        onSubmit={(e) => {
           e.preventDefault()
           const next = formValue(e.currentTarget, 'handle')
           if (busy || !next) return
@@ -40,16 +39,7 @@ function IdentityHandleForm({
             )
           )
             return
-          setBusy(true)
-          setNote('')
-          try {
-            const res = await onClaim(next)
-            setNote('已設定個人代號 @' + res.handle)
-          } catch {
-            setNote('代號已被使用或為系統保留字，請換一個。')
-          } finally {
-            setBusy(false)
-          }
+          mutate(next)
         }}
       >
         <Input

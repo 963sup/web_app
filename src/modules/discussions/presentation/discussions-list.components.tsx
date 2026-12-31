@@ -3,7 +3,7 @@ import type { DiscussionListView } from '../application/discussions-workspace.dt
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import type { IconName } from '@/interfaces/shadcn/icon'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, formValue } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption, SelectFilter } from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
 import { useHotkey } from '@tanstack/react-hotkeys'
@@ -25,11 +25,6 @@ const categoryIcon: Record<string, IconName> = {
   qna: 'circle-dot',
   ideas: 'zap',
   announcements: 'bell',
-}
-
-function formValue(form: HTMLFormElement, name: string) {
-  const value = new FormData(form).get(name)
-  return typeof value === 'string' ? value.trim() : ''
 }
 
 type Filters = { q?: string; filter?: string; unansweredOnly?: boolean; authorFilter?: string }

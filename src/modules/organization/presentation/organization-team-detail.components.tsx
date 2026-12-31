@@ -2,14 +2,8 @@ import { useMutation } from '@tanstack/react-query'
 import type { OwnerTeamItem, TeamView } from '../application/organization-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, formValue } from '@/interfaces/shadcn/input'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
-
-function formValue(form: HTMLFormElement, name: string) {
-  const value = new FormData(form).get(name)
-  return typeof value === 'string' ? value.trim() : ''
-}
 
 export function OrganizationTeamDetail({
   team,
@@ -20,21 +14,11 @@ export function OrganizationTeamDetail({
   data: TeamView | null
   onMutate: (action: string, target: string) => Promise<void>
 }) {
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState('')
-
-  async function act(action: string, target: string) {
-    setBusy(true)
-    setNote('')
-    try {
-      await onMutate(action, target)
-    } catch {
-      setNote('操作失敗，請確認目標帳號已加入組織且您具管理權限。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
+  const {
+    mutate: act,
+    isPending: busy,
+    isError,
+  } = useMutation({ mutationFn: ([action, target]: [string, string]) => onMutate(action, target) })
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -45,20 +29,22 @@ export function OrganizationTeamDetail({
             variant="destructive"
             size="sm"
             disabled={busy}
-            onClick={() => void act('delete', '')}
+            onClick={() => act(['delete', ''])}
           >
             刪除空團隊
           </Button>
         )}
       </div>
-      {note && <p className="text-sm text-amber-300">{note}</p>}
+      {isError && (
+        <p className="text-sm text-amber-300">操作失敗，請確認目標帳號已加入組織且您具管理權限。</p>
+      )}
       {data?.canManage && (
         <form
           className="flex gap-2 rounded-xl border border-border bg-card p-4"
           onSubmit={(e) => {
             e.preventDefault()
             const form = e.currentTarget
-            void act('add', formValue(form, 'target'))
+            act(['add', formValue(form, 'target')])
             form.reset()
           }}
         >
@@ -106,7 +92,7 @@ export function OrganizationTeamDetail({
                       size="sm"
                       variant="outline"
                       disabled={busy}
-                      onClick={() => m.roleAction && void act(m.roleAction, m.userId)}
+                      onClick={() => m.roleAction && act([m.roleAction, m.userId])}
                     >
                       {m.role === 'maintainer' ? '降為成員' : '升為維護者'}
                     </Button>
@@ -117,7 +103,7 @@ export function OrganizationTeamDetail({
                     variant="ghost"
                     className="text-destructive hover:text-destructive"
                     disabled={busy}
-                    onClick={() => void act('drop', m.userId)}
+                    onClick={() => act(['drop', m.userId])}
                   >
                     移出
                   </Button>

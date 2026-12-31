@@ -182,17 +182,7 @@ export async function issueRelation(
     number: targetIssue.number,
   }
 
-  if (action === 'addSubIssue') {
-    if (!canIssueRelation(targetRepo.abilities.write)) throw Error('Denied')
-    const existingParent = await store.sublinkByChild(targetIssue.id)
-    if (existingParent) throw Error('Issue already has a parent')
-    const [ancestors, existingChildren] = await Promise.all([
-      collectAncestors(store, current.id),
-      store.sublinksByParent(current.id),
-    ])
-    assertSubissueValid(current.id, targetIssue.id, ancestors, existingChildren.length)
-    const link = createSublink(currentRef, targetRef, actor, now)
-    store.saveSublink(link)
+  const announce = (label: string) =>
     emitActivity?.({
       eventId: crypto.randomUUID(),
       type: 'issues.relation-changed',
@@ -208,9 +198,21 @@ export async function issueRelation(
       mentionedAccountIds: [],
       threadAuthor: current.author,
       participantIds: [current.author],
-      summary: '新增子議題 ' + targetOwnerHandle + '/' + targetRepo.name + '#' + targetIssue.number,
+      summary: label + targetOwnerHandle + '/' + targetRepo.name + '#' + targetIssue.number,
       occurredAt: now,
     })
+  if (action === 'addSubIssue') {
+    if (!canIssueRelation(targetRepo.abilities.write)) throw Error('Denied')
+    const existingParent = await store.sublinkByChild(targetIssue.id)
+    if (existingParent) throw Error('Issue already has a parent')
+    const [ancestors, existingChildren] = await Promise.all([
+      collectAncestors(store, current.id),
+      store.sublinksByParent(current.id),
+    ])
+    assertSubissueValid(current.id, targetIssue.id, ancestors, existingChildren.length)
+    const link = createSublink(currentRef, targetRef, actor, now)
+    store.saveSublink(link)
+    announce('新增子議題 ')
     return { parentIssueId: current.id, childIssueId: targetIssue.id }
   }
 
@@ -231,25 +233,7 @@ export async function issueRelation(
     assertDependencyValid(current.id, targetIssue.id, existingBlockedBy.length, reachable)
     const dep = createDependency(currentRef, targetRef, actor, now)
     store.saveDependency(dep)
-    emitActivity?.({
-      eventId: crypto.randomUUID(),
-      type: 'issues.relation-changed',
-      repositoryId: repo.repositoryId,
-      ownerKind: kind,
-      ownerId,
-      ownerHandle,
-      repoName: repo.name,
-      issueNumber: current.number,
-      title: current.title,
-      actor,
-      assignees: current.assignees,
-      mentionedAccountIds: [],
-      threadAuthor: current.author,
-      participantIds: [current.author],
-      summary:
-        '新增依賴：受阻於 ' + targetOwnerHandle + '/' + targetRepo.name + '#' + targetIssue.number,
-      occurredAt: now,
-    })
+    announce('新增依賴：受阻於 ')
     return { id: dep.id }
   }
 

@@ -1,3 +1,4 @@
+import { useMutation } from '@tanstack/react-query'
 import type { PublicProfile } from '../application/identity-workspace.dtos'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Button } from '@/interfaces/shadcn/button'
@@ -44,12 +45,13 @@ export function PublicEditor({
   const [statusEmoji, setEmoji] = useState(profile?.statusEmoji ?? '')
   const [statusMessage, setMessage] = useState(profile?.statusMessage ?? '')
   const [avatar, setAvatar] = useState(profile?.avatar ?? '')
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState('')
+  const { mutate, isPending: busy, isError, isSuccess } = useMutation({ mutationFn: onSave })
+  const note = isError ? '無法儲存，請檢查欄位或稍後再試。' : isSuccess ? '已儲存公開資料' : ''
+
   return (
     <form
       className="grid gap-4 px-4 pb-6"
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault()
         if (busy) return
         const data = new FormData(e.currentTarget)
@@ -57,25 +59,16 @@ export function PublicEditor({
           const v = data.get(key)
           return typeof v === 'string' ? v.trim() : ''
         }
-        setBusy(true)
-        setNote('')
-        try {
-          await onSave({
-            avatar,
-            statusEmoji,
-            statusMessage: statusMessage.trim(),
-            displayName: get('displayName'),
-            bio: get('bio'),
-            company: get('company'),
-            location: get('location'),
-            website: get('website'),
-          })
-          setNote('已儲存公開資料')
-        } catch {
-          setNote('無法儲存，請檢查欄位或稍後再試。')
-        } finally {
-          setBusy(false)
-        }
+        mutate({
+          avatar,
+          statusEmoji,
+          statusMessage: statusMessage.trim(),
+          displayName: get('displayName'),
+          bio: get('bio'),
+          company: get('company'),
+          location: get('location'),
+          website: get('website'),
+        })
       }}
     >
       <fieldset className="grid gap-4" disabled={busy}>

@@ -36,17 +36,22 @@ const outcomes = new Set(['allowed', 'denied'])
 const maxSummaryKeys = 16
 const maxSummaryStringLength = 256
 
+export function auditSegment(raw: unknown) {
+  const id = typeof raw === 'string' ? raw.trim() : ''
+  if (!id || id.length > 160 || id.includes('/') || id.includes('\0')) return undefined
+  return id
+}
+export function safeAuditId(raw: unknown, fallback = 'unknown') {
+  return auditSegment(raw) ?? fallback
+}
+export function scopeFromOrg(org: unknown): AuditScope {
+  const id = auditSegment(org)
+  return id ? { kind: 'organization', id } : { kind: 'system' }
+}
 function safeId(value: string, label: string) {
-  const trimmed = value.trim()
-  if (
-    !trimmed ||
-    trimmed !== value ||
-    trimmed.length > 160 ||
-    trimmed.includes('/') ||
-    trimmed.includes('\0')
-  )
-    throw new Error('Invalid ' + label)
-  return trimmed
+  const id = auditSegment(value)
+  if (!id || id !== value) throw new Error('Invalid ' + label)
+  return id
 }
 
 function normalizeScope(scope: AuditScope): AuditScope {

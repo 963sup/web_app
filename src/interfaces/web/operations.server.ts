@@ -34,8 +34,8 @@ import {
   settlements,
 } from '../../modules/payroll/adapters/payroll-settlement.outbound'
 import { executePayroll } from '../../modules/payroll/application/payroll-settlement.commands'
-import { recordAudit } from '../../platform/audit/record.server'
-import type { AuditScope, AuditSummaryValue } from '../../platform/audit/sink.contract'
+import { recordAudit, safeAuditId, scopeFromOrg } from '../../platform/audit/record.server'
+import type { AuditSummaryValue } from '../../platform/audit/sink.contract'
 import { digest } from '../../platform/session/session.server'
 import { resolvePrincipal } from '../../platform/session/principal.server'
 import { auditSink } from '../../infrastructure/firebase/audit.server'
@@ -47,25 +47,9 @@ import { catalog } from '../../modules/collaboration/adapters/collaboration-cata
 import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.outbound'
 import { parseWorkforce, validateWorkforceResult } from './workspace-contract'
 
-function safeAuditId(raw: unknown, fallback = 'unknown'): string {
-  if (typeof raw !== 'string') return fallback
-  const clean = raw.trim()
-  if (!clean || clean.length > 160 || clean.includes('/') || clean.includes('\0')) return fallback
-  return clean
-}
-
 function toAuditActionSegment(value: string): string {
   const kebab = value.replaceAll(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
   return /^[a-z][a-z0-9-]*$/.test(kebab) ? kebab : 'unknown'
-}
-
-function scopeFromOrg(org: unknown): AuditScope {
-  if (typeof org !== 'string') return { kind: 'system' }
-  const clean = org.trim()
-  if (!clean || clean.length > 160 || clean.includes('/') || clean.includes('\0')) {
-    return { kind: 'system' }
-  }
-  return { kind: 'organization', id: clean }
 }
 
 // Trusted server entry only; no public route exposes issuance.

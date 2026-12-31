@@ -1,3 +1,4 @@
+import { useMutation } from '@tanstack/react-query'
 import type { IssueCommand } from '../application/issues-api.dtos'
 import type {
   IssueDetailView,
@@ -8,18 +9,13 @@ import type {
 } from '../application/issues-workspace.dtos'
 import { IssueLabels, LabelBadges } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, formValue } from '@/interfaces/shadcn/input'
 import { MarkdownContent } from '@/interfaces/shadcn/markdown'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-
-function formValue(form: HTMLFormElement, name: string) {
-  const value = new FormData(form).get(name)
-  return typeof value === 'string' ? value.trim() : ''
-}
 
 function parseIssueRef(raw: string, fallbackOwner: string, fallbackRepo: string) {
   const trimmed = raw.trim()
@@ -58,23 +54,16 @@ export function IssuesDetail({
   onMutate: (payload: IssueCommand) => Promise<void>
 }) {
   const [relationScope, setRelationScope] = useState('local')
-  const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
   const [note, setNote] = useState('')
-
-  async function act(payload: IssueCommand) {
-    setBusy(true)
-    setNote('')
-    try {
-      await onMutate(payload)
+  const { mutate: act, isPending: busy } = useMutation({
+    mutationFn: onMutate,
+    onMutate: () => setNote(''),
+    onSuccess: (_, payload) => {
       if (payload.action !== 'react') setEditing(false)
-    } catch {
-      setNote('操作失敗，請確認目標、權限或防環限制。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
+    },
+    onError: () => setNote('操作失敗，請確認目標、權限或防環限制。'),
+  })
   function removeButton({ removeAction, ref }: RelationItem) {
     if (!removeAction) return null
     return (
@@ -83,7 +72,7 @@ export function IssuesDetail({
         disabled={busy}
         onClick={() =>
           ref &&
-          void act({
+          act({
             op: 'issueRelation',
             action: removeAction,
             targetOwner: ref.ownerHandle,
@@ -154,7 +143,7 @@ export function IssuesDetail({
               aria-pressed={active}
               aria-label={(kind === 'heart' ? '愛心' : '讚') + ' ' + count}
               disabled={busy || !data.canComment}
-              onClick={() => void act({ action: 'react', reaction: kind, active: !active })}
+              onClick={() => act({ action: 'react', reaction: kind, active: !active })}
             >
               <span aria-hidden="true">{kind === 'heart' ? '❤️' : '👍'}</span>
               {count}
@@ -181,7 +170,7 @@ export function IssuesDetail({
                 disabled={busy}
                 onClick={() =>
                   data.stateAction &&
-                  void act({
+                  act({
                     action: 'state',
                     ...data.stateAction,
                   })
@@ -209,7 +198,7 @@ export function IssuesDetail({
                     variant="ghost"
                     disabled={busy}
                     className="h-5 px-1 text-muted-foreground hover:text-destructive"
-                    onClick={() => void act({ action: 'unassign', assignee: entry.id })}
+                    onClick={() => act({ action: 'unassign', assignee: entry.id })}
                   >
                     ×
                   </Button>
@@ -228,7 +217,7 @@ export function IssuesDetail({
                 const form = e.currentTarget
                 const target = formValue(form, 'assignee')
                 if (!target) return
-                void act({ action: 'assign', assignee: target })
+                act({ action: 'assign', assignee: target })
                 form.reset()
               }}
             >
@@ -250,7 +239,7 @@ export function IssuesDetail({
               disabled={busy}
               value={current.milestoneNumber ?? ''}
               onChange={(e) =>
-                void act({
+                act({
                   action: 'setMilestone',
                   milestoneNumber: e.target.value ? Number(e.target.value) : null,
                 })
@@ -278,7 +267,7 @@ export function IssuesDetail({
           onSubmit={(e) => {
             e.preventDefault()
             const form = e.currentTarget
-            void act({
+            act({
               action: 'edit',
               title: formValue(form, 'title'),
               body: formValue(form, 'body'),
@@ -357,7 +346,7 @@ export function IssuesDetail({
                 }
                 const relAction =
                   formValue(form, 'relAction') === 'addBlockedBy' ? 'addBlockedBy' : 'addSubIssue'
-                void act({ op: 'issueRelation', action: relAction, ...parsed })
+                act({ op: 'issueRelation', action: relAction, ...parsed })
                 form.reset()
               }}
             >
@@ -438,7 +427,7 @@ export function IssuesDetail({
             onSubmit={(e) => {
               e.preventDefault()
               const form = e.currentTarget
-              void act({ action: 'comment', body: formValue(form, 'body') })
+              act({ action: 'comment', body: formValue(form, 'body') })
               form.reset()
             }}
           >

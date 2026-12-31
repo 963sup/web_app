@@ -1,9 +1,9 @@
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query'
 import { ProjectFields } from './project-fields.components'
-import { formValue } from './project-form.hooks'
 import type { BoardCommand } from '../application/project-api.dtos'
 import type { ProjectFieldView, ProjectView } from '../application/project-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, formValue } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import {
   Table,
@@ -50,23 +50,22 @@ export function ProjectBoard({
   const [adding, setAdding] = useState<'draft' | 'issue' | null>(null)
   const [external, setExternal] = useState(false)
   const [repoIndex, setRepoIndex] = useState('')
-  const [issueChoices, setIssueChoices] = useState<Array<{ number: number; title: string }>>([])
   const [viewMode, setViewMode] = useState<'board' | 'table'>('board')
-  const [busy, setBusy] = useState(false)
+  const chosen = repoIndex ? repositories[Number(repoIndex)] : undefined
+  const issues = useQuery({
+    queryKey: ['workspace', 'project-issues', chosen?.owner, chosen?.name],
+    queryFn: chosen ? () => loadIssues(chosen.owner, chosen.name) : skipToken,
+    gcTime: 0,
+    staleTime: 0,
+  })
+  const issueChoices = issues.data ?? []
   const [note, setNote] = useState('')
-
-  async function mutate(payload: BoardCommand) {
-    setBusy(true)
-    setNote('')
-    try {
-      await onMutate(payload)
-    } catch {
-      setNote('操作失敗，請確認格式、週期不重疊與存取權限。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
+  const { mutate, isPending } = useMutation({
+    mutationFn: onMutate,
+    onMutate: () => setNote(''),
+    onError: () => setNote('操作失敗，請確認格式、週期不重疊與存取權限。'),
+  })
+  const busy = isPending || issues.isFetching
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -115,7 +114,7 @@ export function ProjectBoard({
               disabled={busy}
               onClick={() =>
                 data.nextState &&
-                void mutate({
+                mutate({
                   action: 'state',
                   state: data.nextState,
                 })
@@ -155,7 +154,7 @@ export function ProjectBoard({
               onSubmit={(e) => {
                 e.preventDefault()
                 const form = e.currentTarget
-                void mutate({ action: 'addDraft', title: formValue(form, 'title') })
+                mutate({ action: 'addDraft', title: formValue(form, 'title') })
                 form.reset()
               }}
             >
@@ -183,7 +182,7 @@ export function ProjectBoard({
                     setNote('請使用 owner/repo#編號')
                     return
                   }
-                  void mutate({
+                  mutate({
                     action: 'addIssue',
                     issueOwner: match[1],
                     issueRepo: match[2],
@@ -191,10 +190,9 @@ export function ProjectBoard({
                   })
                   return
                 }
-                const chosen = repoIndex ? repositories[Number(repoIndex)] : undefined
                 const number = Number(formValue(form, 'issueNumber'))
                 if (!chosen || !issueChoices.some((issue) => issue.number === number)) return
-                void mutate({
+                mutate({
                   action: 'addIssue',
                   issueOwner: chosen.owner,
                   issueRepo: chosen.name,
@@ -214,21 +212,7 @@ export function ProjectBoard({
                     aria-label="選擇儲存庫"
                     value={repoIndex}
                     disabled={busy}
-                    onChange={async (event) => {
-                      const index = event.target.value
-                      setRepoIndex(index)
-                      setIssueChoices([])
-                      if (!index) return
-                      const chosen = repositories[Number(index)]
-                      setBusy(true)
-                      try {
-                        setIssueChoices(await loadIssues(chosen.owner, chosen.name))
-                      } catch {
-                        setNote('無法載入議題。')
-                      } finally {
-                        setBusy(false)
-                      }
-                    }}
+                    onChange={(event) => setRepoIndex(event.target.value)}
                     className="w-full"
                   >
                     <NativeSelectOption value="">選擇儲存庫</NativeSelectOption>
@@ -253,9 +237,9 @@ export function ProjectBoard({
                         (issue) =>
                           !data.items.some(
                             (item) =>
-                              item.issueRef?.ownerHandle ===
-                                repositories[Number(repoIndex)]?.owner &&
-                              item.issueRef.repo === repositories[Number(repoIndex)]?.name &&
+                              item.issueRef &&
+                              item.issueRef.ownerHandle === chosen?.owner &&
+                              item.issueRef.repo === chosen.name &&
                               item.issueRef.number === issue.number,
                           ),
                       )
@@ -281,7 +265,9 @@ export function ProjectBoard({
 
       {data.canWrite && <ProjectFields fields={data.fields} busy={busy} mutate={mutate} />}
 
-      {note && <p className="text-sm text-amber-300">{note}</p>}
+      {(note || issues.isError) && (
+        <p className="text-sm text-amber-300">{note || '無法載入議題。'}</p>
+      )}
 
       {viewMode === 'board' ? (
         <div className="grid gap-4 md:grid-cols-3">
@@ -342,7 +328,7 @@ export function ProjectBoard({
                               disabled={busy}
                               className="h-7 px-2 text-xs"
                               onClick={() =>
-                                void mutate({
+                                mutate({
                                   action: 'moveItem',
                                   itemId: item.id,
                                   status: target.key,
@@ -358,7 +344,7 @@ export function ProjectBoard({
                           variant="ghost"
                           disabled={busy}
                           className="h-7 px-2 text-xs text-destructive hover:text-destructive"
-                          onClick={() => void mutate({ action: 'removeItem', itemId: item.id })}
+                          onClick={() => mutate({ action: 'removeItem', itemId: item.id })}
                         >
                           移除
                         </Button>
@@ -404,7 +390,7 @@ export function ProjectBoard({
                           disabled={busy}
                           value={String(item.fieldValues[field.id] ?? '')}
                           onChange={(e) =>
-                            void mutate({
+                            mutate({
                               action: 'setItemField',
                               itemId: item.id,
                               fieldId: field.id,

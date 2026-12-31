@@ -2,7 +2,7 @@ import type { IssueListView, MilestoneListView } from '../application/issues-wor
 import { IssueLabels, LabelBadges } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, formValue } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption, SelectFilter } from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
 import { useForm, useStore } from '@tanstack/react-form'
@@ -11,11 +11,6 @@ import { useDebouncedValue } from '@tanstack/react-pacer'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { formatRelativeAge } from '@/interfaces/shadcn/format'
-
-function formValue(form: HTMLFormElement, name: string) {
-  const value = new FormData(form).get(name)
-  return typeof value === 'string' ? value.trim() : ''
-}
 
 type Filters = {
   q?: string

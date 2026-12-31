@@ -1,16 +1,17 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { readAffiliationCandidates } from '../application/enterprise-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, formValue } from '@/interfaces/shadcn/input'
 import { Item, ItemContent, ItemGroup, ItemTitle } from '@/interfaces/shadcn/item'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Separator } from '@/interfaces/shadcn/separator'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
-import { formValue } from './enterprise-form.hooks'
 /** GitHub-style enterprise directory: primary tap enters `/enterprises/$enterprise` directly. */
 export function EnterpriseDirectory({
+  userId,
   creating,
   setCreating,
   enterprises,
@@ -18,6 +19,7 @@ export function EnterpriseDirectory({
   onMutate,
   onLoadOrgCandidates,
 }: {
+  userId: string
   creating: boolean
   setCreating: (open: boolean) => void
   enterprises: ReadonlyArray<string>
@@ -31,43 +33,27 @@ export function EnterpriseDirectory({
     setRequesting(next === 'request')
     if (creating !== (next === 'create')) setCreating(next === 'create')
   }
-  const [orgCandidates, setOrgCandidates] = useState<Array<string>>([])
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState('')
-
-  async function toggleRequest() {
-    if (mode === 'request') {
-      setMode(null)
-      return
-    }
-    setMode('request')
-    setNote('')
-    setBusy(true)
-    try {
+  const candidates = useQuery({
+    queryKey: ['workspace', 'affiliationCandidates', userId],
+    enabled: mode === 'request',
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: async () => {
       const rows = await onLoadOrgCandidates()
       if (!readAffiliationCandidates(rows)) throw Error('Invalid candidates')
-      setOrgCandidates(rows)
-    } catch {
-      setOrgCandidates([])
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function submit(payload: Record<string, string>, successMessage: string) {
-    setBusy(true)
-    setNote('')
-    try {
-      await onMutate(payload)
-      setMode(null)
-      setNote(successMessage)
-    } catch {
-      setNote('無法完成操作，請確認代號格式、所屬權限與歸屬狀態。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
+      return rows
+    },
+  })
+  const orgCandidates = candidates.isError ? [] : (candidates.data ?? [])
+  const change = useMutation({ mutationFn: onMutate, onSuccess: () => setMode(null) })
+  const busy = candidates.isFetching || change.isPending
+  const note = change.isError
+    ? '無法完成操作，請確認代號格式、所屬權限與歸屬狀態。'
+    : change.isSuccess
+      ? change.variables.action === 'create'
+        ? '已建立企業'
+        : '已送出組織歸屬申請'
+      : ''
   return (
     <div className="grid min-w-0 gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -77,7 +63,10 @@ export function EnterpriseDirectory({
             type="button"
             size="sm"
             variant={mode === 'request' ? 'default' : 'outline'}
-            onClick={() => void toggleRequest()}
+            onClick={() => {
+              if (mode !== 'request') change.reset()
+              setMode(mode === 'request' ? null : 'request')
+            }}
           >
             申請組織歸屬
           </Button>
@@ -107,9 +96,7 @@ export function EnterpriseDirectory({
             const enterprise = formValue(form, 'slug').toLowerCase()
             const name = formValue(form, 'name')
             if (!enterprise || !name) return
-            void submit({ action: 'create', enterprise, name }, '已建立企業').then(() =>
-              form.reset(),
-            )
+            change.mutate({ action: 'create', enterprise, name }, { onSettled: () => form.reset() })
           }}
         >
           <Input name="slug" required maxLength={39} placeholder="企業代號（英數與連字號）" />
@@ -129,9 +116,7 @@ export function EnterpriseDirectory({
             const enterprise = formValue(form, 'enterprise').toLowerCase()
             const org = formValue(form, 'org')
             if (!enterprise || !org) return
-            void submit({ action: 'request', enterprise, org }, '已送出組織歸屬申請').then(() =>
-              form.reset(),
-            )
+            change.mutate({ action: 'request', enterprise, org }, { onSettled: () => form.reset() })
           }}
         >
           <Input name="enterprise" required placeholder="目標企業代號" />

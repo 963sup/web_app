@@ -33,6 +33,7 @@ function EnterprisesBody({ account }: { account: LoginAccount }) {
 
   return (
     <EnterpriseDirectory
+      userId={account.userId}
       creating={create === true}
       setCreating={(open) => void navigate({ search: open ? { create: true } : {}, replace: true })}
       enterprises={enterprises}

@@ -17,3 +17,8 @@ function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
 }
 
 export { Input }
+
+export function formValue(form: HTMLFormElement, name: string) {
+  const value = new FormData(form).get(name)
+  return typeof value === 'string' ? value.trim() : ''
+}
