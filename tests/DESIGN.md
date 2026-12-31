@@ -37,6 +37,6 @@
 
 ## 人力編制
 
-positions.test.ts 驗證目錄、編制、多人共用代碼、版本競爭與歷史。governance.test.ts 驗證獨立核准及薪資帶版本。
+positions.test.ts 驗證目錄、編制、多人共用代碼、版本競爭與歷史。governance.test.ts 驗證獨立核准及薪資政策版本。
 
 沿用 governance.test.ts 的雙 Owner 情境測試核准交易，workforce.spec.ts 驗證選格提案及個人核薪的請求欄位。沿用既有競爭版本神諭。

@@ -1,119 +1,131 @@
-import type { CatalogReader, JobReader } from '../../workforce/ports/workforce-job.ports'
-import { decideCompensation, proposeCompensation } from '../domain/compensation-record.aggregates'
-import type { Compensation } from '../domain/compensation-record.aggregates'
-import type {
-  CompensationAuthorization,
-  CompensationStore,
-} from '../ports/compensation-record.ports'
-import type { SalaryBandStore } from '../ports/compensation-salary-band.ports'
+import { availablePositions, parseJob } from '../../../shared/kernel/job-code'
+import type { CatalogEntry } from '../../../shared/kernel/job-code'
+import type { CompensationStore } from '../ports/compensation-record.ports'
 import type { CompensationRatePort } from '../ports/compensation-rate.ports'
+import { hourlyRate } from '../domain/compensation-policy.aggregates'
+import type { Policy } from '../domain/compensation-policy.aggregates'
 
-export function compensationOperations(
-  store: CompensationStore & CatalogReader & JobReader,
-  bands: SalaryBandStore,
-  authorize: CompensationAuthorization,
-  actorAccountId: string,
+export function activePolicy(policies: ReadonlyArray<Policy>) {
+  const approved = policies.filter((v) => v.approval.status === 'approved')
+  const replaced = new Set(approved.map((v) => v.previous))
+  const heads = approved.filter((v) => !replaced.has(v.id))
+  if (approved.length && heads.length !== 1) throw Error('Policy conflict')
+  return heads.at(0)
+}
+export async function assignmentPay(
+  store: CompensationStore,
+  actor: string,
+  job: {
+    org: string
+    user: string
+    membership: string
+    id: string
+    jobCode: string
+    start: number
+    end: number
+  },
+  quote?: { policyId: string; previousRate: number; rate: number; consent: string },
 ) {
-  async function permit(
-    organizationId: string,
-    action: 'propose' | 'decide',
-    accountId?: string,
-    membershipRevision?: string,
-  ) {
-    if (
-      !actorAccountId.trim() ||
-      !(await authorize({
-        actorAccountId,
-        organizationId,
-        action,
-        ...(accountId ? { accountId, membershipRevision } : {}),
-      }))
-    )
-      throw Error('Denied')
+  const { org, user, membership, id, jobCode, start, end } = job
+  const policy = activePolicy(await store.policies(org))
+  if (!policy) {
+    if (quote) throw Error('Stale policy')
+    return
   }
-  async function resolve(
-    input: Pick<
-      Compensation,
-      'organizationId' | 'accountId' | 'membershipRevision' | 'effectiveFrom'
-    >,
-  ) {
-    const { organizationId: org, accountId, membershipRevision, effectiveFrom } = input
-    const job = await store.basis(org, accountId, membershipRevision, effectiveFrom)
-    if (!job) throw Error('No active classified assignment')
-    const band = await bands.load(org, job.jobCode)
-    if (!band || band.jobCode !== job.jobCode) throw Error('Invalid compensation reference')
-    return { band, basis: job }
+  const previous = (await store.rates(org, user)).find((v) => v.membershipRevision === membership)
+  const at = end || start
+  if (previous && previous.effectiveFrom >= at) throw Error('Rate conflict')
+  if (end) {
+    if (!previous) return
+    if (previous.ended || previous.assignmentId !== id) throw Error('Assignment conflict')
+    store.append({
+      ...previous,
+      id: crypto.randomUUID(),
+      effectiveFrom: end,
+      ended: true,
+      actor,
+      consent: '',
+    })
+    return
   }
+  const rate = hourlyRate(policy, jobCode)
+  if (
+    !quote ||
+    quote.policyId !== policy.id ||
+    quote.previousRate !== (previous?.rate ?? 0) ||
+    quote.rate !== rate
+  )
+    throw Error('Stale pay preview')
+  if (rate < quote.previousRate && !quote.consent.trim()) throw Error('Consent required')
+  store.append({
+    organizationId: org,
+    accountId: user,
+    membershipRevision: membership,
+    id: crypto.randomUUID(),
+    assignmentId: id,
+    jobCode,
+    rate,
+    policyId: policy.id,
+    effectiveFrom: start,
+    actor,
+    consent: quote.consent.trim(),
+    ended: false,
+  })
+}
+export function compensationRatePort(
+  store: Pick<CompensationStore, 'rates'>,
+): CompensationRatePort {
   return {
-    async propose(
-      input: Omit<Compensation, 'approval' | 'band' | 'jobCode' | 'basis'>,
-      at: number,
-    ) {
-      await permit(input.organizationId, 'propose', input.accountId, input.membershipRevision)
-      const { band, basis } = await resolve(input)
-      if (await store.load(input.id)) throw Error('Duplicate compensation')
-      const { jobCode, ...snapshot } = basis
-      const value = proposeCompensation(
-        { ...input, jobCode, basis: snapshot },
-        band,
-        actorAccountId,
-        at,
+    async resolveForWindow({ organizationId, accountId, membershipRevision, startAt, endAt }) {
+      const versions = (await store.rates(organizationId, accountId)).filter(
+        (v) => v.membershipRevision === membershipRevision,
       )
-      store.create(value)
-      return value
-    },
-    async decide(id: string, status: 'approved' | 'rejected', at: number, reason: string) {
-      const value = await store.load(id)
-      if (!value) throw Error('Compensation not found')
-      await permit(value.organizationId, 'decide', value.accountId, value.membershipRevision)
-      const versions = await store.versions(value.organizationId, value.accountId)
+      const effective = versions.find((v) => v.effectiveFrom <= startAt)
       if (
-        status === 'approved' &&
-        versions.some(
-          (v) =>
-            v.id !== id &&
-            v.membershipRevision === value.membershipRevision &&
-            v.approval.status === 'approved' &&
-            v.effectiveFrom === value.effectiveFrom,
-        )
+        !effective ||
+        effective.ended ||
+        versions.some((v) => v.effectiveFrom > startAt && v.effectiveFrom < endAt)
       )
-        throw Error('Effective version conflict')
-      if (status === 'approved') {
-        const { basis, band } = await resolve(value)
-        if (
-          basis.assignmentId !== value.basis.assignmentId ||
-          basis.revision !== value.basis.revision ||
-          basis.jobCode !== value.jobCode
-        )
-          throw Error('Stale assignment')
-        if (band.versionId !== value.band.versionId) throw Error('Stale compensation proposal')
-      }
-      const next = decideCompensation(value, status, actorAccountId, at, reason)
-      store.save(next)
-      return next
+        return null
+      const { id, rate, effectiveFrom } = effective
+      return { id, organizationId, accountId, membershipRevision, rate, effectiveFrom }
     },
   }
 }
-
-export function compensationRatePort(store: CompensationStore): CompensationRatePort {
+export function matrix(policy: Policy, catalog: ReadonlyArray<CatalogEntry>) {
+  const families = new Set(policy.bases.map((b) => b.family))
+  return availablePositions(catalog, '')
+    .filter((r) => families.has(parseJob(r.code + '1').family))
+    .flatMap((r) =>
+      Array.from({ length: r.maxGrade }, (_, i) => {
+        const jobCode = r.code + (i + 1)
+        return { jobCode, rate: hourlyRate(policy, jobCode) }
+      }),
+    )
+}
+export async function rosterPay(
+  store: CompensationStore,
+  org: string,
+  catalog: ReadonlyArray<CatalogEntry>,
+  people: ReadonlyArray<{ id: string; label: string }>,
+  membership: (user: string) => Promise<string | null>,
+) {
+  const policy = activePolicy(await store.policies(org))
+  if (!policy) return {}
+  const rates = await store.rates(org)
   return {
-    async resolveForWindow({ organizationId, accountId, membershipRevision, startAt, endAt }) {
-      const versions = (await store.versions(organizationId, accountId))
-        .filter(
-          (v) => v.approval.status === 'approved' && v.membershipRevision === membershipRevision,
-        )
-        .sort((a, b) => b.effectiveFrom - a.effectiveFrom)
-      const effective = versions.find((v) => v.effectiveFrom <= startAt)
-      if (!effective || versions.some((v) => v.effectiveFrom > startAt && v.effectiveFrom < endAt))
-        return null
-      return {
-        id: effective.id,
-        organizationId: effective.organizationId,
-        accountId: effective.accountId,
-        membershipRevision: effective.membershipRevision,
-        rate: effective.rate,
-        effectiveFrom: effective.effectiveFrom,
-      }
-    },
+    policyId: policy.id,
+    quotes: matrix(policy, catalog),
+    people: await Promise.all(
+      people.map(async (person) => {
+        const revision = await membership(person.id)
+        return {
+          ...person,
+          previousRate:
+            rates.find((r) => r.accountId === person.id && r.membershipRevision === revision)
+              ?.rate ?? 0,
+        }
+      }),
+    ),
   }
 }

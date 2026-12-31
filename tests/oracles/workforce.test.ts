@@ -1,40 +1,16 @@
 import { availablePositions, parseJob } from '../../src/shared/kernel/job-code'
 import { classification } from '../../src/modules/workforce/domain/workforce-job.aggregates'
 import { expect, test } from 'vitest'
-import { salaryBandVersionOperations } from '../../src/modules/compensation/application/compensation-salary-band-version.services'
-import type { SalaryBandVersion } from '../../src/modules/compensation/domain/compensation-salary-band-version.aggregates'
-import type { SalaryBand } from '../../src/modules/compensation/domain/compensation-salary-band.aggregates'
+import { hourlyRate } from '../../src/modules/compensation/domain/compensation-policy.aggregates'
 
-test('a competing salary policy cannot overwrite a newer approved version', async () => {
-  const versions = new Map<string, SalaryBandVersion>()
-  let current: SalaryBand | null = null
-  const store = {
-    load: (id: string) => Promise.resolve(versions.get(id) ?? null),
-    create: (v: SalaryBandVersion) => {
-      versions.set(v.id, v)
-    },
-    save: (v: SalaryBandVersion) => {
-      versions.set(v.id, v)
-    },
-  }
-  const bands = {
-    load: () => Promise.resolve(current),
-    list: () => Promise.resolve(current ? [current] : []),
-    save: (v: SalaryBand) => {
-      current = v
-    },
-  }
-  const jobs = { available: () => Promise.resolve(true) }
-  const a = salaryBandVersionOperations(store, bands, jobs, () => Promise.resolve(true), 'a')
-  const b = salaryBandVersionOperations(store, bands, jobs, () => Promise.resolve(true), 'b')
-  const band = { organizationId: 'o', jobCode: 'ENG11', minimum: 10, midpoint: 20, maximum: 30 }
-  await a.propose('v1', band, 1)
-  await a.propose('v2', { ...band, maximum: 40 }, 2)
-  await b.decide('v2', 'approved', 3, 'ok')
-  await expect(b.decide('v1', 'approved', 4, 'ok')).rejects.toThrow('Stale')
-  expect(await bands.load()).toMatchObject({ versionId: 'v2', maximum: 40 })
+test('a promotion may reduce the rate and an override can preserve a higher grade', () => {
+  const rules = { bases: [{ family: 'ENG', base: 40000 }], positionBps: 2500, gradeBps: 500 }
+  expect(hourlyRate(rules, 'ENG39')).toBe(92341)
+  expect(hourlyRate(rules, 'ENG41')).toBe(78125)
+  expect(hourlyRate(rules, 'ENG42')).toBe(82031)
+  expect(hourlyRate(rules, 'ENG32')).toBe(65625)
+  expect(() => hourlyRate(rules, 'HR32')).toThrow()
 })
-
 test('the catalog and the server admit the same job codes', () => {
   const family = { code: 'ENG', active: true, revision: 1, name: '工程', maxGrade: 0 }
   const role = { ...family, code: 'ENG3', name: '資深', maxGrade: 2 }

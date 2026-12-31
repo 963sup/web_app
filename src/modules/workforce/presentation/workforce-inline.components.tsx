@@ -23,7 +23,7 @@ export type Item = {
   person: string
   status: string
   count: number
-  band: string
+  hourly: string
 }
 type Props = {
   org: string
@@ -105,7 +105,7 @@ function ChoiceField({
             onChange={(e) => {
               setRole(e.target.value)
               search('')
-              change('')
+              change(e.target.value ? e.target.value + '1' : '')
             }}
           >
             <NativeSelectOption value="">全部職位</NativeSelectOption>
@@ -481,7 +481,7 @@ export function EditRow({
             </TableCell>
           </>
         )}
-        {p && view.owner && <TableCell>{item.band}</TableCell>}
+        {p && view.owner && <TableCell>{item.hourly}</TableCell>}
         {p && view.owner && <TableCell>{!draft && !saving && children}</TableCell>}
       </TableRow>
       {error && (

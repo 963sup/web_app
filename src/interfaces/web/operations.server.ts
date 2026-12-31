@@ -7,18 +7,12 @@ import {
 } from '../../modules/attendance/adapters/attendance-record.outbound'
 import { recordAttendance } from '../../modules/attendance/application/attendance-record.services'
 import { anyRepositoryAccess } from '../../modules/collaboration/application/collaboration-repository.queries'
+import { compensations } from '../../modules/compensation/adapters/compensation-record.outbound'
 import {
-  compensations,
-  pendingCompensations,
-} from '../../modules/compensation/adapters/compensation-record.outbound'
-import {
-  pendingSalaryBands,
-  salaryBandVersions,
-} from '../../modules/compensation/adapters/compensation-salary-band-version.outbound'
-import { salaryBands } from '../../modules/compensation/adapters/compensation-salary-band.outbound'
-import { executeCompensation } from '../../modules/compensation/application/compensation-compensation.commands'
+  executeCompensation,
+  payView,
+} from '../../modules/compensation/application/compensation-compensation.commands'
 import { compensationRatePort } from '../../modules/compensation/application/compensation-record.services'
-import { manageSalaryBand } from '../../modules/compensation/application/compensation-salary-band.commands'
 import { scopeQuery } from '../../modules/enterprise/application/enterprise-scope.queries'
 import { wallets } from '../../modules/finance/adapters/finance-wallet.outbound'
 import {
@@ -111,22 +105,6 @@ export async function issueContribution(token: string, transactionId: string, am
   })
 }
 
-// Salary bands use the same verified session and organization authority in one transaction.
-export async function salaryBandOperation(token: string, input: unknown) {
-  const key = await digest(token)
-  return firebaseTransaction(async (db, tx) => {
-    const principal = resolvePrincipal(await sessions(db, tx).read(key), Date.now())
-    if (!principal || !(await isEligibleAccount(accountStore(db, tx), principal.userId)))
-      throw Error('Denied')
-    return manageSalaryBand(
-      salaryBands(db, tx),
-      accessQuery(registry(db, tx)),
-      principal.userId,
-      input,
-    )
-  })
-}
-
 function str(value: string) {
   if (!value.trim() || value.length > 2000) throw Error('Invalid input')
   return value
@@ -169,18 +147,7 @@ export async function workforceOperation(token: string, input: unknown) {
     const organizations = registry(db, tx)
     const access = accessQuery(organizations)
     const compensationStore = { ...compensations(db, tx), ...jobReader(db, tx) }
-    const checkMemberCompensation = async (request: {
-      actorAccountId: string
-      organizationId: string
-      accountId?: string
-      membershipRevision?: string
-    }) =>
-      request.actorAccountId === actor &&
-      (await canManageOrganization(access, request.organizationId, actor)) &&
-      (!request.accountId ||
-        ((await isEligibleAccount(accounts, request.accountId)) &&
-          (await access.membership(request.organizationId, request.accountId)) ===
-            request.membershipRevision))
+    const eligible = (user: string) => isEligibleAccount(accounts, user)
 
     async function execute() {
       switch (row.action) {
@@ -214,34 +181,10 @@ export async function workforceOperation(token: string, input: unknown) {
           const completed = owner ? await completedAttendanceChoices(db, tx, org) : []
           const labels = new Map(members.map((member) => [member.id, member.label]))
           const memberLabel = (id: string) => labels.get(id) ?? id
+          const { jobs, ...payment } = owner
+            ? await payView(compensationStore, org, access, eligible, now, actor)
+            : { jobs: null }
           const settled = new Set(rows.map((entry) => entry.attendanceId))
-          const compensationRequests = owner
-            ? (
-                await Promise.all(
-                  (await pendingCompensations(db, tx, org, actor)).map(async (request) => {
-                    if (
-                      !(await checkMemberCompensation({
-                        actorAccountId: actor,
-                        organizationId: org,
-                        accountId: request.accountId,
-                        membershipRevision: request.membershipRevision,
-                      }))
-                    )
-                      return null
-                    const { id, accountId, jobCode, rate, effectiveFrom } = request
-                    return {
-                      id,
-                      accountId,
-                      ...(request.title ? { title: request.title } : {}),
-                      label: memberLabel(accountId),
-                      jobCode,
-                      rate,
-                      effectiveFrom,
-                    }
-                  }),
-                )
-              ).filter((request) => request !== null)
-            : []
           return {
             settlementRows: rows.map((entry) => ({
               attendanceId: entry.attendanceId,
@@ -258,21 +201,10 @@ export async function workforceOperation(token: string, input: unknown) {
                 clockInAt: entry.clockInAt,
                 clockOutAt: entry.clockOutAt,
               })),
-            members: await Promise.all(
-              members.map(async (member) => {
-                const membership = await access.membership(org, member.id)
-                const job =
-                  membership && (await isEligibleAccount(accounts, member.id))
-                    ? await compensationStore.basis(org, member.id, membership, now)
-                    : null
-                return job
-                  ? {
-                      ...member,
-                      job: { jobCode: job.jobCode, title: job.title },
-                    }
-                  : member
-              }),
-            ),
+            members: members.map((m) => {
+              const job = jobs?.get(m.id)
+              return job ? { ...m, job } : m
+            }),
             ...(owner
               ? {
                   catalog: await compensationStore.catalog(org),
@@ -284,9 +216,7 @@ export async function workforceOperation(token: string, input: unknown) {
             attendance: active
               ? { organizationId: active.organizationId, clockInAt: active.clockInAt }
               : null,
-            bands: owner ? await salaryBands(db, tx).list(org) : [],
-            salaryRequests: owner ? await pendingSalaryBands(db, tx, org, actor) : [],
-            compensationRequests,
+            ...payment,
           }
         }
         case 'locationPolicy':
@@ -341,20 +271,25 @@ export async function workforceOperation(token: string, input: unknown) {
           })
           return result
         }
-        case 'proposeSalaryBand':
-        case 'decideSalaryBand':
-        case 'proposeCompensation':
-        case 'decideCompensation':
-          return executeCompensation(row, {
-            actor,
+        case 'proposePolicy':
+        case 'decidePolicy': {
+          const result = await executeCompensation(
+            row,
+            compensationStore,
             access,
+            eligible,
+            actor,
             now,
-            store: compensationStore,
-            bands: salaryBands(db, tx),
-            versions: salaryBandVersions(db, tx),
-            permitted: checkMemberCompensation,
-            writeAudit,
-          })
+          )
+          writeAudit(
+            row.action,
+            'pay-policy',
+            result.id,
+            access.scope(row.organizationId),
+            row.action === 'decidePolicy' ? { decision: row.status } : {},
+          )
+          return result
+        }
         case 'proposeSettlement':
         case 'decideSettlement':
         case 'paySettlement':

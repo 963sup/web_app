@@ -49,5 +49,5 @@ export type PositionStore = {
   current: (id: string) => Promise<Assignment>
   primary: (user: string) => Promise<string | null>
   receipt: (key: string) => Promise<{ signature: string; revision: number } | null>
-  commit: (p: Seat, key: string, signature: string, a?: Assignment) => void
+  commit: (p: Seat, key: string, signature: string, a?: Assignment, prior?: Assignment) => void
 }

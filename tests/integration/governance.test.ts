@@ -6,7 +6,7 @@ import { registry } from '../../src/modules/organization/adapters/organization-o
 import { createOrganization } from '../../src/modules/organization/application/organization-govern.commands'
 import { current, exchange } from '../../src/interfaces/web/identity.server'
 import { changeStatus, manage } from '../../src/interfaces/web/governance.server'
-import { salaryBandOperation, workforceOperation } from '../../src/interfaces/web/operations.server'
+import { workforceOperation } from '../../src/interfaces/web/operations.server'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('transactional membership and account lifecycle', async () => {
@@ -31,18 +31,16 @@ test('transactional membership and account lifecycle', async () => {
     const results = await Promise.allSettled([run(a.token, 'create'), run(a.token, 'create')])
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
     await expect(run(b.token, 'members')).rejects.toThrow()
-    const band = {
+    const policy = {
+      action: 'proposePolicy',
       organizationId: org,
-      jobCode: 'ENG11',
-      minimum: 10,
-      midpoint: 20,
-      maximum: 30,
+      previous: '',
+      bases: [{ family: 'ENG', base: 40000 }],
+      positionBps: 2500,
+      gradeBps: 500,
     }
-    await expect(salaryBandOperation(b.token, { ...band, action: 'set' })).rejects.toThrow('Denied')
-    await expect(salaryBandOperation(a.token, { ...band, action: 'get' })).resolves.toEqual({
-      band: null,
-    })
-    await expect(salaryBandOperation(a.token, { ...band, action: 'set' })).rejects.toThrow()
+    await expect(workforceOperation(b.token, policy)).rejects.toThrow()
+    await expect(workforceOperation(a.token, policy)).rejects.toThrow()
     await expect(
       workforceOperation(a.token, {
         action: 'createGrade',
@@ -52,7 +50,7 @@ test('transactional membership and account lifecycle', async () => {
         rank: 1,
       }),
     ).rejects.toThrow()
-    for (const code of ['ENG', 'ENG1'])
+    for (const code of ['ENG', 'ENG3', 'ENG4'])
       await workspace(a.token, {
         org,
         op: 'positions',
@@ -60,7 +58,7 @@ test('transactional membership and account lifecycle', async () => {
         code,
         name: code,
         active: true,
-        maxGrade: code === 'ENG' ? 0 : 2,
+        maxGrade: code === 'ENG' ? 0 : 9,
         key: crypto.randomUUID(),
         revision: 0,
       })
@@ -69,26 +67,27 @@ test('transactional membership and account lifecycle', async () => {
     ).resolves.toMatchObject({
       attendance: null,
       members: [{ id: a.userId, label: a.userId }],
-      salaryRequests: [],
-      compensationRequests: [],
-      catalog: [{ code: 'ENG' }, { code: 'ENG1' }],
+      pendingPolicies: [],
+      pay: [],
+      catalog: [{ code: 'ENG' }, { code: 'ENG3' }, { code: 'ENG4' }],
     })
     await expect(
       workforceOperation(b.token, { action: 'view', organizationId: org }),
     ).rejects.toThrow('Denied')
-    const proposal = (await workforceOperation(a.token, {
-      ...band,
-      action: 'proposeSalaryBand',
-    })) as { id: string }
-    await expect(
-      workforceOperation(a.token, {
-        action: 'decideSalaryBand',
-        id: proposal.id,
-        status: 'approved',
-        reason: 'ok',
-      }),
-    ).rejects.toThrow()
-    expect(await salaryBandOperation(a.token, { ...band, action: 'get' })).toEqual({ band: null })
+    const propose = async (data: object) =>
+      ((await workforceOperation(a.token, data)) as { id: string }).id
+    const id1 = await propose(policy),
+      stale = await propose(policy)
+    const decision = {
+      action: 'decidePolicy',
+      organizationId: org,
+      id: id1,
+      status: 'approved',
+      reason: 'reviewed',
+      consent: '',
+      review: [],
+    }
+    await expect(workforceOperation(a.token, decision)).rejects.toThrow()
 
     const { id } = (await run(a.token, 'invite', b.userId)) as { id: string }
     expect(await run(b.token, 'inbox')).toHaveLength(1)
@@ -114,154 +113,69 @@ test('transactional membership and account lifecycle', async () => {
     ).resolves.toMatchObject({
       attendance: null,
       members: [],
-      salaryRequests: [],
-      compensationRequests: [],
     })
     await run(a.token, 'owner', b.userId)
-    await expect(
-      workforceOperation(b.token, { action: 'view', organizationId: org }),
-    ).resolves.toMatchObject({
-      salaryRequests: [
-        { id: proposal.id, jobCode: 'ENG11', minimum: 10, midpoint: 20, maximum: 30 },
-      ],
+    const view = async () =>
+      (await workforceOperation(b.token, { action: 'view', organizationId: org })) as {
+        pay: Array<{ accountId: string; rate: number; assignmentId: string; jobCode: string }>
+        pendingPolicies: Array<{ id: string }>
+      }
+    expect((await view()).pendingPolicies).toHaveLength(2)
+    await workforceOperation(b.token, decision)
+    await expect(workforceOperation(b.token, { ...decision, id: stale })).rejects.toThrow('Stale')
+    await expect(workforceOperation(b.token, decision)).rejects.toThrow()
+    const position = (action: string, revision: number, extra: object) => ({
+      op: 'positions',
+      action,
+      org,
+      code: 'P1',
+      key: crypto.randomUUID(),
+      revision,
+      ...extra,
     })
+    await workspace(a.token, position('create', 0, { jobCode: 'ENG39', team: '' }))
+    const assign = position('assign', 1, { user: b.userId })
+    await expect(workspace(a.token, assign)).rejects.toThrow()
+    const start = { ...assign, quote: { policyId: id1, previousRate: 0, rate: 92341, consent: '' } }
+    await workspace(a.token, start)
+    await workspace(a.token, start)
+    const initial = (await view()).pay
+    expect(initial).toMatchObject([{ rate: 92341, jobCode: 'ENG39' }])
+    const change = position('transfer', 2, { jobCode: 'ENG41', reason: '升職' })
+    const quote = { policyId: id1, previousRate: 92341, rate: 78125, consent: '' }
+    await expect(workspace(a.token, { ...change, quote })).rejects.toThrow()
     await expect(
-      workforceOperation(a.token, { action: 'view', organizationId: org }),
-    ).resolves.toMatchObject({ salaryRequests: [] })
-    await workforceOperation(b.token, {
-      action: 'decideSalaryBand',
-      id: proposal.id,
-      status: 'approved',
-      reason: 'ok',
-    })
-    expect(await salaryBandOperation(a.token, { ...band, action: 'get' })).toEqual({
-      band: { ...band, versionId: proposal.id },
-    })
-    await expect(
-      workspace(a.token, { op: 'positions', action: 'list', org }),
-    ).resolves.toMatchObject({
-      bands: [{ jobCode: 'ENG11', minimum: 10, midpoint: 20, maximum: 30 }],
-    })
-    await expect(
-      workforceOperation(b.token, {
-        action: 'decideSalaryBand',
-        id: proposal.id,
-        status: 'approved',
-        reason: 'again',
-      }),
+      workspace(a.token, { ...change, quote: { ...quote, previousRate: 1 } }),
     ).rejects.toThrow()
-    const pay = {
-      action: 'proposeCompensation',
-      organizationId: org,
-      accountId: b.userId,
-      rate: 20,
-      effectiveFrom: Date.now() + 120000,
-    }
-    await expect(workforceOperation(a.token, pay)).rejects.toThrow()
-    const personnel = { op: 'positions', org }
-    const position = (action: string, revision: number, extra: Record<string, string> = {}) =>
-      workspace(a.token, {
-        ...personnel,
-        action,
-        revision,
-        key: crypto.randomUUID(),
-        code: 'P1',
-        ...extra,
-      })
-    await position('create', 0, { jobCode: 'ENG11', team: '' })
-    await position('assign', 1, { user: b.userId })
-    await expect(workforceOperation(a.token, { ...pay, jobCode: 'ENG11' })).rejects.toThrow()
-    const compensation = (await workforceOperation(a.token, {
-      action: 'proposeCompensation',
-      organizationId: org,
-      accountId: b.userId,
-      rate: 20,
-      effectiveFrom: Date.now() + 60000,
-    })) as { id: string }
+    expect((await view()).pay).toEqual(initial)
+    const approved = { ...change, quote: { ...quote, consent: 'HR-01' } }
+    await workspace(a.token, approved)
+    await workspace(a.token, approved)
+    const changed = (await view()).pay
+    expect(changed).toMatchObject([{ rate: 78125, jobCode: 'ENG41' }])
+    expect(changed[0].assignmentId).not.toBe(initial[0].assignmentId)
+    const id2 = await propose({ ...policy, previous: id1, bases: [{ family: 'ENG', base: 32000 }] })
+    const update = { ...decision, id: id2, review: changed }
     await expect(
-      workforceOperation(b.token, { action: 'view', organizationId: org }),
-    ).resolves.toMatchObject({
-      compensationRequests: [
-        { id: compensation.id, accountId: b.userId, jobCode: 'ENG11', rate: 20 },
-      ],
-    })
-    await workforceOperation(b.token, {
-      action: 'decideCompensation',
-      id: compensation.id,
-      status: 'approved',
-      reason: 'ok',
-    })
+      workforceOperation(b.token, { ...update, review: initial, consent: 'HR-02' }),
+    ).rejects.toThrow()
+    await expect(workforceOperation(b.token, update)).rejects.toThrow()
+    await workforceOperation(b.token, { ...update, consent: 'HR-02' })
+    expect((await view()).pay).toMatchObject([{ rate: 62500 }])
+    await workspace(a.token, position('end', 3, { reason: '離任' }))
+    expect((await view()).pay).toEqual([])
+    const history = (
+      await db.collection('operationsCompensations').where('organizationId', '==', org).get()
+    ).docs
+      .map((d) => d.data())
+      .sort((x, y) => x.effectiveFrom - y.effectiveFrom)
+    expect(history).toMatchObject([
+      { policyId: id1, rate: 92341 },
+      { policyId: id1, rate: 78125, consent: 'HR-01' },
+      { policyId: id2, rate: 62500 },
+      { ended: true },
+    ])
 
-    const propose = async (jobCode: string) =>
-      (
-        (await workforceOperation(a.token, {
-          ...band,
-          action: 'proposeSalaryBand',
-          jobCode,
-          minimum: 25,
-          midpoint: 35,
-          maximum: 45,
-        })) as { id: string }
-      ).id
-    const approve = (proposalId: string) =>
-      workforceOperation(b.token, {
-        action: 'decideSalaryBand',
-        id: proposalId,
-        status: 'approved',
-        reason: 'checked',
-      })
-    await expect(propose('ENG13')).rejects.toThrow()
-    const previous = (await workforceOperation(a.token, pay)) as { id: string }
-    await approve(await propose('ENG11'))
-    await expect(
-      workforceOperation(b.token, {
-        action: 'decideCompensation',
-        id: previous.id,
-        status: 'approved',
-        reason: 'stale',
-      }),
-    ).rejects.toThrow()
-    await expect(workforceOperation(a.token, pay)).rejects.toThrow()
-    await expect(
-      workforceOperation(a.token, { action: 'view', organizationId: org }),
-    ).resolves.toMatchObject({ bands: [{ jobCode: 'ENG11', minimum: 25 }] })
-    const pending = (await workforceOperation(a.token, { ...pay, rate: 35 })) as { id: string }
-    await position('end', 2, { reason: '異動' })
-    await position('assign', 3, { user: b.userId })
-    await expect(
-      workforceOperation(b.token, {
-        action: 'decideCompensation',
-        id: pending.id,
-        status: 'approved',
-        reason: 'stale',
-      }),
-    ).rejects.toThrow()
-    const currentPay = (await workforceOperation(a.token, { ...pay, rate: 35 })) as { id: string }
-    await workforceOperation(b.token, {
-      action: 'decideCompensation',
-      id: currentPay.id,
-      status: 'approved',
-      reason: 'ok',
-    })
-    await expect(workspace(a.token, { ...personnel, action: 'list' })).resolves.toMatchObject({
-      bands: [{ jobCode: 'ENG11', minimum: 25 }],
-    })
-    const history = db.collection('operationsCompensations').doc(compensation.id)
-    const snapshot = (await history.get()).data()
-    expect(snapshot).toMatchObject({
-      jobCode: 'ENG11',
-      rate: 20,
-      band: { versionId: proposal.id },
-      basis: { seat: 'P1' },
-    })
-    await expect(
-      salaryBandOperation(a.token, { ...band, action: 'get', jobCode: 'ENG12' }),
-    ).resolves.toEqual({ band: null })
-    await approve(await propose('ENG12'))
-    await expect(salaryBandOperation(a.token, { ...band, action: 'get' })).resolves.toMatchObject({
-      band: { jobCode: 'ENG11', minimum: 25 },
-    })
-    expect((await history.get()).data()).toEqual(snapshot)
     const race = await Promise.allSettled([
       run(a.token, 'member', a.userId),
       run(b.token, 'member', b.userId),
@@ -318,10 +232,9 @@ test('transactional membership and account lifecycle', async () => {
     }
     for (const d of (await db.collection('invitations').where('org', '==', org).get()).docs)
       await d.ref.delete()
-    await db
-      .collection('operationsSalaryBands')
-      .doc(org + ':L1')
-      .delete()
+    for (const name of ['operationsPayPolicies', 'operationsCompensations'])
+      for (const doc of (await db.collection(name).where('organizationId', '==', org).get()).docs)
+        await doc.ref.delete()
     await db.collection('organizations').doc(org).delete()
     await db.collection('handles').doc(org).delete()
   }

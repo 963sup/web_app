@@ -24,4 +24,4 @@ Fail closed on unavailable authority. Distinguish unknown eligibility from vacan
 ## Verification
 Run `pnpm check:architecture` and the positions integration suite. Implement the scenario matrix in SPEC.md before activating each feature.
 
-See the [salary matrix](../compensation/SPEC.md#salary-matrix). Workforce owns job families and positions. Compensation reads workforce/job.ports and owns band and pay decisions.
+See the [salary matrix](../compensation/SPEC.md#salary-matrix). Workforce owns job families and positions. Compensation reads workforce/job.ports and owns policy and pay decisions.

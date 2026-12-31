@@ -29,6 +29,7 @@ test('position races, replay, revoked membership and history', async () => {
           eligible: () => Promise.resolve(true),
           directory: { displayUser: (id) => Promise.resolve(id) },
           audit: () => {},
+          pay: () => Promise.resolve(),
         },
         actor,
         input,

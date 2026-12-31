@@ -25,17 +25,19 @@ const row = shape({
   teamValid: flag,
 })
 const view = shape({
-  bands: optional(
-    list(shape({ jobCode: text, minimum: numeric, midpoint: numeric, maximum: numeric })),
-  ),
+  policyId: optional(text),
+  quotes: optional(list(shape({ jobCode: text, rate: numeric }))),
   owner: flag,
   catalog: list(shape(entry)),
   rows: list(row),
-  people: list(shape({ id: text, label: text })),
+  people: list(shape({ id: text, label: text, previousRate: optional(numeric) })),
   teams: list(text),
 })
 const result = shape({ revision: numeric })
 const write = { org: text, code: text, revision: numeric, key: text }
+const quote = optional(
+  shape({ policyId: text, previousRate: numeric, rate: numeric, consent: text }, true),
+)
 export const positionsApi = {
   positions: {
     saveEntry: endpoint({ ...write, name: text, active: flag, maxGrade: numeric }, result),
@@ -57,7 +59,8 @@ export const positionsApi = {
     ),
     create: endpoint({ jobCode: text, ...write, team: text }, result),
     update: endpoint({ jobCode: text, ...write, team: text }, result),
-    assign: endpoint({ ...write, user: text }, result),
+    assign: endpoint({ ...write, user: text, quote }, result),
+    transfer: endpoint({ ...write, jobCode: text, reason: text, quote }, result),
     end: endpoint({ ...write, reason: text }, result),
     freeze: endpoint(write, result),
     resume: endpoint(write, result),

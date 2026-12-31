@@ -1,4 +1,8 @@
-import { salaryBands } from '../../modules/compensation/adapters/compensation-salary-band.outbound'
+import { compensations } from '../../modules/compensation/adapters/compensation-record.outbound'
+import {
+  assignmentPay,
+  rosterPay,
+} from '../../modules/compensation/application/compensation-record.services'
 import { setRepositoryStar } from '../../modules/collaboration/application/collaboration-repository.commands'
 import {
   issueLookup,
@@ -133,9 +137,11 @@ export async function dispatchResources(
 
   if (op === 'positions') {
     const org = access.scope(input.org)
+    const pay = compensations(...transaction)
     const result = await handlePositions(
       {
         store: positionStore(...transaction, org),
+        pay: (job, quote) => assignmentPay(pay, actor, job, quote),
         access,
         directory,
         eligible,
@@ -172,9 +178,9 @@ export async function dispatchResources(
     if ('owner' in result && result.owner)
       return {
         ...result,
-        bands: (await salaryBands(...transaction).list(org)).map(
-          ({ jobCode, minimum, midpoint, maximum }) => ({ jobCode, minimum, midpoint, maximum }),
-        ),
+        ...(await rosterPay(pay, org, result.catalog, result.people, (user) =>
+          access.membership(org, user),
+        )),
       }
     return result
   }

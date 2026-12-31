@@ -72,7 +72,15 @@ test('workflow run only exposes a finished result or a rejection', () => {
 })
 
 test('workforce validates decisions and returned identifiers', () => {
-  const input = { action: 'decideSalaryBand', id: 'a', status: 'approved', reason: 'ok' }
+  const input = {
+    action: 'decidePolicy',
+    organizationId: 'org',
+    consent: '',
+    review: [],
+    id: 'a',
+    status: 'approved',
+    reason: 'ok',
+  }
   const command = parseWorkforce(input)
   expect(() => parseWorkforce({ ...input, status: 'draft' })).toThrow()
   expect(() => parseWorkforce({ ...input, rate: 2 })).toThrow()

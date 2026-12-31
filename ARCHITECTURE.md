@@ -312,9 +312,9 @@ AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage�
   - **核心規則**：每個帳號同時至多一筆進行中出勤，保存連續儲存庫工時段並綁定 `membershipRevision`；支援 `unrestricted`、`location_required`、`geofence_required` 定位驗證與證據紀錄。
   - **驗證**：`tests/unit/attendance-location.test.ts`、`tests/integration/attendance.test.ts`。
 - **Compensation (`src/modules/compensation`)**：
-  - **擁有事實與集合**：`operationsCompensations`（唯一寫入者：`adapters/compensation-record.outbound.ts`）、`operationsSalaryBands`（`adapters/compensation-salary-band.outbound.ts`）、`operationsSalaryBandVersions`（`adapters/compensation-salary-band-version.outbound.ts`）。消費：`organization/access.ports`、`workforce/job.ports`。對外契約：`compensation/rate.ports`。詳見 `src/modules/compensation/SPEC.md`。
-  - **核心規則**：薪資帶滿足 `0 <= minimum <= midpoint <= maximum`，版本提案須獨立核准並檢查 `baseVersionId`；個人薪酬須落於現行薪資帶並綁定 `membershipRevision` 與獨立核准。保留既有 `salaryBandOperation` 唯讀／管理相容入口。
-  - **驗證**：`tests/unit/salary-band.test.ts`、`tests/unit/compensation.test.ts`、`tests/oracles/workforce.test.ts`。
+  - **擁有事實與集合**：operationsPayPolicies 與 operationsCompensations 由 compensation-record.outbound.ts 寫入。
+  - **核心規則**：另一位 Owner 核准政策。職系基薪與兩組增幅決定時薪，降薪須有同意紀錄參照。歷史費率不可覆寫。
+  - **驗證**：tests/unit/pay-policy.test.ts、tests/unit/compensation.test.ts、tests/oracles/workforce.test.ts。
 - **Payroll (`src/modules/payroll`)**：
   - **擁有事實與集合**：`operationsSettlements`（唯一寫入者：`adapters/payroll-settlement.outbound.ts`）。消費：`attendance/settlement-source.ports`、`compensation/rate.ports`、`finance/transfer.ports`。詳見 `src/modules/payroll/SPEC.md`。
   - **核心規則**：僅接受已完成出勤且區間內具單一核准薪酬，以 `BigInt` 向下取整計算應付金額；經獨立核准後於同一 Firestore 交易透過 `FinanceTransferPort` 以 `settlement-${attendanceId}` 執行轉帳與結算付款更新。
@@ -436,7 +436,7 @@ orders: {
 |---|---|---|---|---|---|---|---|
 | 職系與職等（workforce） | 擬 查看適用分類 | 擬 標準範本 | 現 組織分類、擬 職涯軌道 | — | — | — | — |
 | 職位、職稱與任職（workforce） | 擬 任職與歷史 | 擬 集團編制 | 現 即時主職、擬 兼任 | 擬 配置 | 現 配置 | 擬 授權展示 | 擬 授權展示 |
-| 薪資帶（compensation）        | —               | 擬 對照範本     | 現 職位與職等矩陣        | —           | —           | —           | —                           |
+| 薪資政策（compensation）        | —               | 擬 對照範本     | 現 職位與職等矩陣        | —           | —           | —           | —                           |
 | 個人費率（compensation） | 現 計酬對象 | — | 現 提案及獨立核准 | — | — | — | — |
 | 出勤與定位（attendance） | 現 打卡及轉場 | 擬 彙總 | 現 管理出勤 | 擬 授權彙總 | 擬 授權彙總 | — | 現 工作區段及定位政策的對象 |
 | 薪資結算（payroll） | 現 收款對象 | 擬 彙總 | 現 結算與付款 | — | — | — | 擬 成本歸屬 |
@@ -492,7 +492,7 @@ orders: {
 
 - 同一成員加入兩個團隊，兩隊都可讀同一庫。撤回第一隊後仍能透過第二隊讀，撤回最後來源後拒絕。測試另含企業席位失效、目的組織重新隸屬以及個人庫隔離。
 - 同一組織的工程師在甲庫 5 小時、乙庫 3 小時，核准時薪 500 Contribution。現有 Attendance 保存連續兩段，Payroll 依單一適用費率結算 4,000，Finance 付款一次。未來成本投影分列 2,500 和 1,500，分攤總額須與結算一致，不能重複扣款或暴露個人費率。
-- 集團修改範本後，組織須明確採用並核准新版本。任職變更不調薪。兩項均為[薪資矩陣規格](src/modules/compensation/SPEC.md#salary-matrix)的驗收情境。
+- 集團修改範本後，組織須明確採用並核准新版本。任職變更依已核准政策調薪。兩項均為[薪資矩陣規格](src/modules/compensation/SPEC.md#salary-matrix)的驗收情境。
 - 新功能逐項記錄資料所有者、決策者、生效範圍、參與者、工作資源與可見投影。各模組只接受合法組合。先重用既有契約和授權查詢，不建立通用 Scope 引擎、七套 CRUD、成本模組或額外持久化副本。
 
 ## 五種責任如何落在同一流程

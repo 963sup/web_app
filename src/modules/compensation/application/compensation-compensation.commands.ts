@@ -1,147 +1,168 @@
-import type { CatalogReader, JobReader } from '../../workforce/ports/workforce-job.ports'
-import { compensationOperations } from './compensation-record.services'
-import { salaryBandVersionOperations } from './compensation-salary-band-version.services'
+import { decideApproval, requestApproval } from '../domain/compensation-approval.value-objects'
+import { hourlyRate, validateRules } from '../domain/compensation-policy.aggregates'
+import type { Policy } from '../domain/compensation-policy.aggregates'
+import type { CompensationStore } from '../ports/compensation-record.ports'
+import type { JobReader } from '../../workforce/ports/workforce-job.ports'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
-import type {
-  CompensationAuthorization,
-  CompensationStore,
-} from '../ports/compensation-record.ports'
-import type { SalaryBandStore } from '../ports/compensation-salary-band.ports'
-import type { SalaryBandVersionStore } from '../ports/compensation-salary-band-version.ports'
+import type { PayCommand } from './compensation-api.dtos'
+import { activePolicy, matrix } from './compensation-record.services'
+import type { CatalogEntry } from '../../../shared/kernel/job-code'
 
-export type CompensationCommand =
-  | {
-      action: 'proposeSalaryBand'
-      organizationId: string
-      jobCode: string
-      minimum: number
-      midpoint: number
-      maximum: number
-    }
-  | {
-      action: 'decideSalaryBand'
-      organizationId?: string
-      id: string
-      status: 'approved' | 'rejected'
-      reason: string
-    }
-  | {
-      action: 'proposeCompensation'
-      organizationId: string
-      accountId: string
-      rate: number
-      effectiveFrom: number
-    }
-  | {
-      action: 'decideCompensation'
-      organizationId?: string
-      id: string
-      status: 'approved' | 'rejected'
-      reason: string
-    }
+type Store = CompensationStore &
+  JobReader & { catalog: (org: string) => Promise<ReadonlyArray<CatalogEntry>> }
 
-function num(value: number) {
-  if (!Number.isSafeInteger(value) || value < 0) throw Error('Invalid input')
-  return value
+function project(v: Policy, catalog: ReadonlyArray<CatalogEntry>) {
+  const { id, previous, bases, positionBps, gradeBps } = v
+  return {
+    id,
+    previous,
+    bases,
+    positionBps,
+    gradeBps,
+    rates: matrix(v, catalog),
+    requestedBy: v.approval.requestedBy,
+  }
 }
-function str(value: string) {
-  if (!value.trim() || value.length > 2000) throw Error('Invalid input')
-  return value
+async function people(
+  store: Store,
+  org: string,
+  access: OrganizationAccess,
+  eligible: (user: string) => Promise<boolean>,
+  now: number,
+) {
+  const rates = await store.rates(org)
+  if (!access.staffing) throw Error('Missing staffing')
+  const { users } = await access.staffing(org)
+  const rows = await Promise.all(
+    users.map(async (accountId) => {
+      const revision = await access.membership(org, accountId)
+      if (!revision || !(await eligible(accountId))) return null
+      const job = await store.basis(org, accountId, revision, now)
+      if (!job) return null
+      const previous = rates.find(
+        (r) => r.accountId === accountId && r.membershipRevision === revision,
+      )
+      return {
+        accountId,
+        title: job.title,
+        assignmentId: job.assignmentId,
+        jobCode: job.jobCode,
+        rate: previous?.rate ?? 0,
+        membershipRevision: revision,
+        at: previous?.effectiveFrom ?? 0,
+      }
+    }),
+  )
+  return rows.filter((r) => r !== null).sort((a, b) => a.accountId.localeCompare(b.accountId))
+}
+export async function payView(
+  store: Store,
+  org: string,
+  access: OrganizationAccess,
+  eligible: (user: string) => Promise<boolean>,
+  now: number,
+  actor: string,
+) {
+  const policies = await store.policies(org)
+  const current = activePolicy(policies)
+  const catalog = await store.catalog(org)
+  const roster = await people(store, org, access, eligible, now)
+  const pay = roster.map(({ accountId, assignmentId, jobCode, rate }) => ({
+    accountId,
+    assignmentId,
+    jobCode,
+    rate,
+  }))
+  const jobs = new Map(roster.map((r) => [r.accountId, { jobCode: r.jobCode, title: r.title }]))
+  return {
+    jobs,
+    ...(current ? { policy: project(current, catalog) } : {}),
+    pendingPolicies: policies
+      .filter((v) => v.approval.status === 'pending' && v.approval.requestedBy !== actor)
+      .map((v) => project(v, catalog)),
+    pay,
+  }
 }
 
 export async function executeCompensation(
-  row: CompensationCommand,
-  {
-    actor,
-    access,
-    now,
-    store,
-    bands,
-    versions,
-    permitted,
-    writeAudit,
-  }: {
-    actor: string
-    access: OrganizationAccess
-    now: number
-    store: CompensationStore & CatalogReader & JobReader
-    bands: SalaryBandStore
-    versions: SalaryBandVersionStore
-    permitted: CompensationAuthorization
-    writeAudit: (
-      action: CompensationCommand['action'],
-      kind: string,
-      id: string,
-      org?: string,
-      summary?: { decision: string } | { rate: number },
-    ) => void
-  },
+  input: PayCommand,
+  store: Store,
+  access: OrganizationAccess,
+  eligible: (user: string) => Promise<boolean>,
+  actor: string,
+  now: number,
 ) {
-  const compensation = compensationOperations(store, bands, permitted, actor)
-  switch (row.action) {
-    case 'proposeSalaryBand':
-    case 'decideSalaryBand': {
-      const operations = salaryBandVersionOperations(
-        versions,
-        bands,
-        store,
-        (org) => permitted({ actorAccountId: actor, organizationId: org, action: 'band' }),
-        actor,
-      )
-      if (row.action === 'decideSalaryBand') {
-        const id = str(row.id)
-        const result = await operations.decide(id, row.status, now, str(row.reason))
-        writeAudit('decideSalaryBand', 'salary-band', id, result.band.organizationId, {
-          decision: row.status,
-        })
-        return result
-      }
-      const org = access.scope(str(row.organizationId))
-      const id = crypto.randomUUID()
-      const result = await operations.propose(
-        id,
-        {
-          organizationId: org,
-          jobCode: str(row.jobCode),
-          minimum: num(row.minimum),
-          midpoint: num(row.midpoint),
-          maximum: num(row.maximum),
-        },
-        now,
-      )
-      writeAudit('proposeSalaryBand', 'salary-band', id, org)
-      return result
-    }
-    case 'proposeCompensation': {
-      const org = access.scope(str(row.organizationId))
-      const targetAccountId = str(row.accountId)
-      if (!(await permitted({ actorAccountId: actor, organizationId: org, action: 'propose' })))
-        throw Error('Denied')
-      const membershipRevision = await access.membership(org, targetAccountId)
-      if (!membershipRevision) throw Error('Denied')
-      const id = crypto.randomUUID()
-      const rate = num(row.rate)
-      const result = await compensation.propose(
-        {
-          id,
-          organizationId: org,
-          accountId: targetAccountId,
-          membershipRevision,
-          rate,
-          effectiveFrom: num(row.effectiveFrom),
-        },
-        now,
-      )
-      writeAudit('proposeCompensation', 'compensation', id, org, { rate })
-      return result
-    }
-    case 'decideCompensation': {
-      const id = str(row.id)
-      const result = await compensation.decide(id, row.status, now, str(row.reason))
-      writeAudit('decideCompensation', 'compensation', id, result.organizationId, {
-        decision: row.status,
-      })
-      return result
-    }
+  const org = access.scope(input.organizationId)
+  if ((await access.role(org, actor)) !== 'owner') throw Error('Denied')
+  const policies = await store.policies(org),
+    current = activePolicy(policies)
+  const previous = current?.id ?? ''
+  if (input.action === 'decidePolicy' && input.status === 'rejected') {
+    const v = policies.find((p) => p.id === input.id)
+    if (!v) throw Error('Unknown policy')
+    store.save({
+      ...v,
+      approval: decideApproval(v.approval, input.status, actor, now, input.reason),
+    })
+    return { id: v.id }
   }
+  const rules = input.action === 'proposePolicy' ? input : policies.find((p) => p.id === input.id)
+  if (!rules || rules.previous !== previous) throw Error('Stale policy')
+  validateRules(rules)
+  const families = (await store.catalog(org)).filter((e) => !e.maxGrade && e.active)
+  if (
+    families.length !== rules.bases.length ||
+    !families.every((e) => rules.bases.some((b) => b.family === e.code))
+  )
+    throw Error('Family coverage changed')
+  if (input.action === 'proposePolicy') {
+    const { bases, positionBps, gradeBps } = input,
+      id = crypto.randomUUID()
+    store.save({
+      id,
+      bases,
+      positionBps,
+      gradeBps,
+      organizationId: org,
+      previous,
+      consent: '',
+      approval: requestApproval(actor, now),
+    })
+    return { id }
+  }
+  if (!('approval' in rules)) throw Error('Unknown policy')
+  const approval = decideApproval(rules.approval, input.status, actor, now, input.reason)
+  const rows = await people(store, org, access, eligible, now)
+  if (rows.length !== input.review.length) throw Error('Stale review')
+  const consent = input.consent.trim()
+  for (const [i, row] of rows.entries()) {
+    const seen = input.review[i]
+    if (
+      row.accountId !== seen.accountId ||
+      row.assignmentId !== seen.assignmentId ||
+      row.jobCode !== seen.jobCode ||
+      row.rate !== seen.rate ||
+      row.at >= now
+    )
+      throw Error('Stale review')
+    const rate = hourlyRate(rules, row.jobCode)
+    if (rate < row.rate && !consent) throw Error('Consent required')
+    if (rate !== row.rate)
+      store.append({
+        id: crypto.randomUUID(),
+        organizationId: org,
+        accountId: row.accountId,
+        membershipRevision: row.membershipRevision,
+        assignmentId: row.assignmentId,
+        jobCode: row.jobCode,
+        policyId: rules.id,
+        rate,
+        effectiveFrom: now,
+        actor,
+        consent: rate < row.rate ? consent : '',
+        ended: false,
+      })
+  }
+  store.save({ ...rules, approval, consent })
+  return { id: rules.id }
 }

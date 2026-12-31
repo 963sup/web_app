@@ -4,27 +4,16 @@ import {
   clockOut,
   transferAttendance,
 } from '../../src/modules/attendance/domain/attendance-record.aggregates'
-import { salaryBand } from '../../src/modules/compensation/domain/compensation-salary-band.aggregates'
 import { contribution } from '../../src/modules/finance/domain/finance-contribution.value-objects'
 import { issue, transfer } from '../../src/modules/finance/domain/finance-transaction.aggregates'
 import { createWallet } from '../../src/modules/finance/domain/finance-wallet.aggregates'
 
 describe('split domain baseline', () => {
-  it('validates contribution and salary ranges', () => {
+  it('validates contributions', () => {
     expect(contribution(0)).toBe(0)
     for (const n of [-1, 0.5, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
       expect(() => contribution(n)).toThrow()
     }
-    const band = {
-      organizationId: 'org',
-      jobCode: 'ENG11',
-      versionId: 'v1',
-      minimum: 10,
-      midpoint: 20,
-      maximum: 30,
-    }
-    expect(salaryBand(band)).toEqual(band)
-    expect(() => salaryBand({ ...band, midpoint: 31 })).toThrow()
   })
   it('issues only to the designated platform wallet and conserves transfer amounts', () => {
     const platform = createWallet('platform', { kind: 'platform' })

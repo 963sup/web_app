@@ -6,7 +6,11 @@ import {
   attendanceEndpoints,
   readLocationPolicy,
 } from '../../modules/attendance/application/attendance-api.dtos'
-import { compensationEndpoints } from '../../modules/compensation/application/compensation-api.dtos'
+import {
+  compensationEndpoints,
+  memberPay,
+  policyView,
+} from '../../modules/compensation/application/compensation-api.dtos'
 import { payrollEndpoints } from '../../modules/payroll/application/payroll-api.dtos'
 import { automationApi } from '../../modules/automation/application/automation-api.dtos'
 import { collaborationApi } from '../../modules/collaboration/application/collaboration-api.dtos'
@@ -195,36 +199,9 @@ const readWorkforceView = shape({
     }),
   ),
   attendance: either(nil, shape({ organizationId: text, clockInAt: numeric })),
-  bands: optional(
-    list(
-      shape({
-        jobCode: text,
-        minimum: numeric,
-        midpoint: numeric,
-        maximum: numeric,
-      }),
-    ),
-  ),
-  salaryRequests: list(
-    shape({
-      id: text,
-      jobCode: text,
-      minimum: numeric,
-      midpoint: numeric,
-      maximum: numeric,
-    }),
-  ),
-  compensationRequests: list(
-    shape({
-      id: text,
-      accountId: text,
-      label: text,
-      title: optional(text),
-      jobCode: text,
-      rate: numeric,
-      effectiveFrom: numeric,
-    }),
-  ),
+  policy: optional(policyView),
+  pendingPolicies: optional(list(policyView)),
+  pay: optional(list(memberPay)),
 })
 
 const workforce = {

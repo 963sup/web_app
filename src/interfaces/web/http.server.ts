@@ -1,6 +1,6 @@
 import { answer } from './ai.server'
 import { manage } from './governance.server'
-import { salaryBandOperation, workforceOperation } from './operations.server'
+import { workforceOperation } from './operations.server'
 import { flushNotificationOutbox } from './notifications.server'
 import { workspace } from './workspace.server'
 import { current, enforceRateLimit, exchange, logout } from './identity.server'
@@ -92,7 +92,6 @@ export async function identityRequest(request: Request) {
       return await answer(request)
     }
     const { action, provider, credential, operation } = await request.json()
-    if (action === 'salaryBand' && token) return json(await salaryBandOperation(token, operation))
     if (action === 'workforce' && token) return json(await workforceOperation(token, operation))
     if (action === 'manage' && token) {
       if (!operation || typeof operation !== 'object') return json(null, 400)

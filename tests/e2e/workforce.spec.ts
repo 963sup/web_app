@@ -61,30 +61,48 @@ test('organization workforce uses existing transport and hides owner actions fro
             { code: 'ENG', name: '工程', maxGrade: 0, active: true, revision: 1 },
             { code: 'ENG1', name: '技師', maxGrade: 1, active: true, revision: 1 },
           ],
-          salaryRequests: [],
-          compensationRequests: [],
-          bands: owner ? [{ jobCode: 'ENG11', minimum: 10, midpoint: 20, maximum: 30 }] : [],
+          policy: {
+            id: 'p',
+            requestedBy: 'boss',
+            previous: '',
+            bases: [{ family: 'ENG', base: 20 }],
+            positionBps: 2500,
+            gradeBps: 500,
+            rates: [{ jobCode: 'ENG11', rate: 20 }],
+          },
+          pay: [{ accountId: 'member', assignmentId: 'job', rate: 20, jobCode: 'ENG11' }],
+          pendingPolicies: [
+            {
+              id: 'pending',
+              requestedBy: 'second',
+              previous: 'p',
+              bases: [{ family: 'ENG', base: 18 }],
+              positionBps: 2500,
+              gradeBps: 500,
+              rates: [{ jobCode: 'ENG11', rate: 18 }],
+            },
+          ],
         },
       })
-    if (operation.action === 'proposeCompensation') {
-      expect(operation).toEqual({
-        action: 'proposeCompensation',
-        organizationId: 'studio',
-        accountId: 'member',
-        rate: 21,
-        effectiveFrom: expect.any(Number),
+    if (operation.action === 'decidePolicy') {
+      expect(operation).toMatchObject({
+        id: 'pending',
+        status: 'approved',
+        consent: 'A12',
+        reason: 'confirmed',
+        review: [{ accountId: 'member', rate: 20, assignmentId: 'job' }],
       })
-      submitted = true
-      return route.fulfill({ json: { id: 'pay' } })
+      return route.fulfill({ json: { id: 'pending' } })
     }
     expect(operation).toEqual({
-      action: 'proposeSalaryBand',
+      action: 'proposePolicy',
+      previous: 'p',
       organizationId: 'studio',
-      jobCode: 'ENG11',
-      minimum: 10,
-      midpoint: 20,
-      maximum: 30,
+      bases: [{ family: 'ENG', base: 21 }],
+      positionBps: 2500,
+      gradeBps: 500,
     })
+    submitted = true
     return route.fulfill({ json: { id: 'proposal-1' } })
   })
   await page.goto('/studio')
@@ -95,30 +113,33 @@ test('organization workforce uses existing transport and hides owner actions fro
   await expect(page.getByRole('link', { name: /^薪資帶/ })).toHaveCount(0)
   await page.getByRole('link', { name: /^人力編制/ }).click()
   await page.getByRole('button', { name: '薪資矩陣' }).click()
-  await expect(page.getByText('200.0%', { exact: true })).toBeVisible()
   await page.getByLabel('篩選職系').selectOption('ENG')
-  await page.getByRole('button', { name: '編輯 ENG11 薪資帶' }).click()
-  await page.getByLabel('下限').fill('10')
-  await page.getByLabel('中點').fill('20')
-  await page.getByLabel('上限').fill('30')
-  await page.getByRole('button', { name: '確認申請薪資帶', exact: true }).click()
-  await expect(page.getByText('申請薪資帶完成')).toBeVisible()
+  await expect(page.getByText('20', { exact: true })).toBeVisible()
+  await page.getByLabel('ENG 基薪').fill('21')
+  await page.getByRole('button', { name: '提出薪資政策' }).click()
+  await expect(page.getByText(/薪資政策已送審/)).toBeVisible()
+  await expect(page.getByText(/差額 -2/)).toBeVisible()
+  await page.getByLabel('審核理由').fill('confirmed')
+  await page.getByRole('button', { name: '確認並立即生效' }).click()
+  await expect(page.getByText('請填寫降薪同意紀錄編號。')).toBeVisible()
+  await page.getByPlaceholder('同意紀錄編號').fill('A12')
+  await page.getByRole('button', { name: '確認並立即生效' }).click()
+  await expect(page.getByText('審核完成。')).toBeVisible()
   await page.getByRole('link', { name: '返回空間總覽' }).click()
   await page.getByRole('link', { name: /^薪酬/ }).click()
   await page.getByLabel('成員', { exact: true }).selectOption('member')
   await expect(page.getByText('技師 · ENG11')).toBeVisible()
   await expect(page.getByLabel('職等', { exact: true })).toHaveCount(0)
-  await page.getByLabel(/每小時費率/).fill('21')
-  await page.getByLabel('生效時間').fill('2035-05-10T08:00')
-  await page.getByRole('button', { name: '確認申請個人薪酬' }).click()
-  await expect(page.getByText(/個人薪酬已送審/)).toBeVisible()
+  await expect(page.getByLabel(/每小時費率/)).toHaveCount(0)
   expect(submitted).toBe(true)
   owner = false
   await page.goto('/studio?section=positions')
   await page.reload()
   await expect(page.getByRole('button', { name: '薪資矩陣' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: '人力編制', level: 1 })).toBeVisible()
-  await expect(page.getByRole('button', { name: /申請薪資帶|審核薪資帶|建立職等/ })).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: /提出薪資政策|確認並立即生效|建立職等/ }),
+  ).toHaveCount(0)
   await page.getByRole('link', { name: '返回空間總覽' }).click()
   await expect(page.getByRole('heading', { name: 'Studio', level: 1 })).toBeVisible()
   await expect(page.getByRole('link', { name: /^薪資帶/ })).toHaveCount(0)
@@ -158,8 +179,6 @@ test('settlement uses selected attendance and never asks for an internal ID', as
           attendance: null,
           members: [],
           catalog: [],
-          salaryRequests: [],
-          compensationRequests: [],
           settlementRows: [],
           completedAttendances: [
             { id: 'attendance-1', label: '@member', clockInAt: 1000, clockOutAt: 2000 },
@@ -397,7 +416,11 @@ test('positions create and appoint through the organization menu', async ({ page
                 ]
               : []),
           ],
-          bands: [{ jobCode: 'ENG32', minimum: 10, midpoint: 20, maximum: 30 }],
+          policyId: 'policy',
+          quotes: [
+            { jobCode: 'ENG32', rate: 65625 },
+            { jobCode: 'ENG31', rate: 62500 },
+          ],
           rows: revision
             ? [
                 {
@@ -415,7 +438,7 @@ test('positions create and appoint through the organization menu', async ({ page
                 },
               ]
             : [],
-          people: [{ id: 'person', label: '小明' }],
+          people: [{ id: 'person', label: '小明', previousRate: revision >= 3 ? 65625 : 0 }],
           teams: ['platform'],
         })
       expect(operation.revision).toBe(revision)
@@ -432,7 +455,17 @@ test('positions create and appoint through the organization menu', async ({ page
           return route.abort()
         }
         team = operation.team
-      } else expect(operation).toMatchObject({ action: 'assign', user: 'person' })
+      } else if (operation.action === 'transfer')
+        expect(operation).toMatchObject({
+          jobCode: 'ENG31',
+          quote: { previousRate: 65625, rate: 62500, consent: 'HR-01' },
+        })
+      else
+        expect(operation).toMatchObject({
+          action: 'assign',
+          user: 'person',
+          quote: { previousRate: 0, rate: 65625 },
+        })
       return reply({ revision: ++revision })
     }
     return reply({
@@ -501,7 +534,7 @@ test('positions create and appoint through the organization menu', async ({ page
   await page.getByLabel('職務代碼', { exact: true }).selectOption('ENG32')
   await page.getByLabel('編制代碼').fill('ENG')
   await page.getByLabel('編制代碼').press('Enter')
-  await expect(page.getByText(/10 \/ 20 \/ 30/)).toBeVisible()
+  await expect(page.getByText('65625', { exact: true })).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
   const teamCell = page.getByLabel('ENG 所屬團隊')
   await teamCell.selectOption('platform')
@@ -519,4 +552,13 @@ test('positions create and appoint through the organization menu', async ({ page
   await expect(page.getByText('已補實', { exact: true })).toBeVisible()
   await expect(page.getByText('小明', { exact: true })).toBeVisible()
   await expect(page.getByLabel('ENG 職務代碼')).toHaveCount(0)
+  await page.getByRole('button', { name: '調職調等' }).click()
+  await page.getByLabel('目標職等').selectOption('ENG31')
+  await expect(page.getByText(/差額 -3125/)).toBeVisible()
+  await page.getByLabel('異動原因').fill('調等')
+  await page.getByRole('button', { name: '確認', exact: true }).click()
+  expect(revision).toBe(3)
+  await page.getByLabel('降薪同意紀錄編號').fill('HR-01')
+  await page.getByRole('button', { name: '確認', exact: true }).click()
+  await expect.poll(() => revision).toBe(4)
 })

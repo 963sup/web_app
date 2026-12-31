@@ -1,16 +1,22 @@
-import type { Compensation } from '../domain/compensation-record.aggregates'
+import type { Policy } from '../domain/compensation-policy.aggregates'
 
-export type CompensationStore = {
-  load: (id: string) => Promise<Compensation | null>
-  create: (value: Compensation) => void
-  save: (value: Compensation) => void
-  versions: (organizationId: string, accountId: string) => Promise<ReadonlyArray<Compensation>>
-}
-
-export type CompensationAuthorization = (request: {
-  actorAccountId: string
+export type Rate = {
+  id: string
   organizationId: string
-  accountId?: string
-  membershipRevision?: string
-  action: 'band' | 'propose' | 'decide'
-}) => Promise<boolean>
+  accountId: string
+  membershipRevision: string
+  assignmentId: string
+  jobCode: string
+  policyId: string
+  rate: number
+  effectiveFrom: number
+  actor: string
+  consent: string
+  ended: boolean
+}
+export type CompensationStore = {
+  policies: (org: string) => Promise<Array<Policy>>
+  save: (value: Policy) => void
+  rates: (org: string, account?: string) => Promise<Array<Rate>>
+  append: (value: Rate) => void
+}

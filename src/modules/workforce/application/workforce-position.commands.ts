@@ -10,10 +10,11 @@ export type Staffing = {
   access: OrganizationAccess
   directory: Pick<UserDirectoryPort, 'displayUser'>
   eligible: (user: string) => Promise<boolean>
+  pay: (job: Assignment, quote: PositionInput['quote']) => Promise<void>
   audit: (action: string, id: string, revision: number) => void
 }
 export async function positions(
-  { store, access, directory, eligible, audit }: Staffing,
+  { store, access, directory, eligible, audit, pay }: Staffing,
   actor: string,
   input: PositionInput,
   now: number,
@@ -85,7 +86,10 @@ export async function positions(
     )
   if (!/^[a-f0-9-]{36}$/.test(input.key)) throw Error('Invalid operation')
   const key = actor + ':' + input.key
-  const signature = JSON.stringify(input, Object.keys(input).sort())
+  const signature = JSON.stringify(
+    input,
+    [...Object.keys(input), ...Object.keys(input.quote ?? {})].sort(),
+  )
   const prior = await store.receipt(key)
   if (prior) {
     if (prior.signature !== signature) throw Error('Operation conflict')
@@ -142,7 +146,7 @@ export async function positions(
     revision: input.revision + 1,
     updatedAt: now,
   }
-  let job: Assignment | undefined
+  let job: Assignment | undefined, priorJob: Assignment | undefined
   switch (input.action) {
     case 'create':
     case 'update': {
@@ -169,19 +173,46 @@ export async function positions(
       if (p.assignment) throw Error('Occupied')
       p.state = 'closed'
       break
+    case 'transfer':
     case 'assign': {
+      if (input.action === 'transfer') {
+        if (
+          !p.assignment ||
+          p.jobCode === input.jobCode ||
+          !input.reason.trim() ||
+          input.reason.length > 160
+        )
+          throw Error('Invalid transfer')
+        const current = await store.current(p.assignment)
+        if (
+          current.end ||
+          current.start >= now ||
+          current.code !== code ||
+          current.jobCode !== p.jobCode
+        )
+          throw Error('Assignment conflict')
+        priorJob = { ...current, end: now, endedBy: actor, reason: input.reason.trim() }
+        p.jobCode = input.jobCode
+      }
+
       const details = classification(await store.catalog(), p.jobCode)
       if (!details) throw Error('Invalid job')
-      const user = input.user
+      const user = priorJob?.user ?? input.user
       if (
-        p.assignment ||
+        !user ||
+        (!priorJob && p.assignment) ||
         p.state !== 'active' ||
         !(await eligible(user)) ||
         (p.team && (await access.generation?.(org, p.team)) !== p.generation)
       )
         throw Error('Denied')
       const membership = await access.membership(org, user)
-      if (!membership || (await store.primary(user))) throw Error('Primary conflict')
+      if (
+        !membership ||
+        (priorJob && membership !== priorJob.membership) ||
+        (await store.primary(user)) !== (priorJob?.id ?? null)
+      )
+        throw Error('Primary conflict')
       p.assignment = crypto.randomUUID()
       job = {
         org,
@@ -213,7 +244,8 @@ export async function positions(
       break
     }
   }
-  store.commit(p, key, signature, job)
+  if (job) await pay(job, input.quote)
+  store.commit(p, key, signature, job, priorJob)
   audit('position.' + input.action, code, p.revision)
   return { revision: p.revision }
 }

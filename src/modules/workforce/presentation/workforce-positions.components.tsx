@@ -1,4 +1,4 @@
-import { parseJob } from '../../../shared/kernel/job-code'
+import { availablePositions, parseJob } from '../../../shared/kernel/job-code'
 import { positionsApi } from '../application/workforce-api.dtos'
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -53,6 +53,7 @@ const features = tableFeatures({
 const helper = createColumnHelper<typeof features, Item>()
 const labels = {
   assign: '指派主職',
+  transfer: '調職調等',
   end: '結束任職',
   freeze: '凍結',
   resume: '解凍',
@@ -80,6 +81,14 @@ function Actions({
   const [intent, choose] = useState<Action>()
   const [error, fail] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [selected, pick] = useState('')
+  const [target, move] = useState(row.jobCode)
+  const changing = intent === 'assign' || intent === 'transfer'
+  const code = intent === 'transfer' ? target : row.jobCode
+  const rate = view.quotes?.find((q) => q.jobCode === code)?.rate ?? 0
+  const previousRate =
+    view.people.find((v) => v.id === (intent === 'transfer' ? row.holder : selected))
+      ?.previousRate ?? 0
   const history = useQuery<Array<HistoryRow>>({
     queryKey: ['workspace', 'positions-history', org, row.code, row.revision],
     enabled: intent === 'history',
@@ -113,6 +122,7 @@ function Actions({
             {row.occupied
               ? button('end')
               : row.state === 'active' && row.teamValid && button('assign')}
+            {row.holder && row.state === 'active' && row.teamValid && button('transfer')}
             {button(row.state === 'active' ? 'freeze' : 'resume')}
             {!row.occupied && button('close')}
           </>
@@ -158,7 +168,8 @@ function Actions({
       onSubmit={(event) => {
         event.preventDefault()
         const fd = new FormData(event.currentTarget)
-        const user = fd.get('user'),
+        const consent = fd.get('consent'),
+          user = fd.get('user'),
           reason = fd.get('reason')
         const command = {
           op: 'positions' as const,
@@ -167,14 +178,35 @@ function Actions({
           revision: row.revision,
           key: crypto.randomUUID(),
         }
+        const quote = view.policyId
+          ? {
+              policyId: view.policyId,
+              rate,
+              previousRate,
+              consent: typeof consent === 'string' ? consent : '',
+            }
+          : undefined
         setBusy(true)
         fail(false)
         void save(
           intent === 'assign'
-            ? { ...command, action: intent, user: typeof user === 'string' ? user : '' }
-            : intent === 'end'
-              ? { ...command, action: intent, reason: typeof reason === 'string' ? reason : '' }
-              : { ...command, action: intent },
+            ? {
+                ...command,
+                ...(quote ? { quote } : {}),
+                action: intent,
+                user: typeof user === 'string' ? user : '',
+              }
+            : intent === 'transfer'
+              ? {
+                  ...command,
+                  action: intent,
+                  jobCode: target,
+                  reason: typeof reason === 'string' ? reason : '',
+                  ...(quote ? { quote } : {}),
+                }
+              : intent === 'end'
+                ? { ...command, action: intent, reason: typeof reason === 'string' ? reason : '' }
+                : { ...command, action: intent },
         )
           .then(() => choose(undefined))
           .catch(() => fail(true))
@@ -183,7 +215,13 @@ function Actions({
     >
       <strong>{labels[intent]}</strong>
       {intent === 'assign' && (
-        <NativeSelect name="user" aria-label="任職成員" required defaultValue="">
+        <NativeSelect
+          name="user"
+          aria-label="任職成員"
+          required
+          value={selected}
+          onChange={(e) => pick(e.target.value)}
+        >
           <NativeSelectOption value="">選擇未任職成員</NativeSelectOption>
           {view.people
             .filter((person) => !view.rows.some((r) => r.holder === person.id))
@@ -194,16 +232,78 @@ function Actions({
             ))}
         </NativeSelect>
       )}
-      {intent === 'end' && (
+      {intent === 'transfer' && (
+        <>
+          <NativeSelect
+            aria-label="目標職位"
+            value={parseJob(target).position}
+            onChange={(e) => move(e.target.value + '1')}
+          >
+            {availablePositions(view.catalog, '').map((r) => (
+              <NativeSelectOption key={r.code} value={r.code}>
+                {r.code} · {r.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          <NativeSelect aria-label="目標職等" value={target} onChange={(e) => move(e.target.value)}>
+            {Array.from(
+              {
+                length:
+                  view.catalog.find((e) => e.code === parseJob(target).position)?.maxGrade ?? 0,
+              },
+              (_, i) => parseJob(target).position + (i + 1),
+            ).map((v) => (
+              <NativeSelectOption key={v} value={v}>
+                {v}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </>
+      )}
+      {changing &&
+        (view.policyId ? (
+          rate ? (
+            <div key={JSON.stringify([selected, code, previousRate, rate, view.policyId])}>
+              <p>
+                {code} 每小時 {previousRate || '未核定'} → {rate}（差額 {rate - previousRate}）
+              </p>
+              {rate < previousRate && (
+                <label>
+                  降薪，請先取得必要同意
+                  <Input
+                    name="consent"
+                    aria-label="降薪同意紀錄編號"
+                    required
+                    pattern=".*\S.*"
+                    placeholder="同意紀錄編號"
+                  />
+                </label>
+              )}
+            </div>
+          ) : (
+            <p>須先核准此職系的基薪。</p>
+          )
+        ) : (
+          <p>尚無生效政策，此次只記錄任職。</p>
+        ))}
+      {(intent === 'end' || intent === 'transfer') && (
         <Input
           name="reason"
-          aria-label="結束原因"
+          aria-label={intent === 'transfer' ? '異動原因' : '結束原因'}
           placeholder="結束原因"
           maxLength={160}
           required
         />
       )}
-      <Button size="sm" type="submit" disabled={busy}>
+      <Button
+        size="sm"
+        type="submit"
+        disabled={
+          busy ||
+          (changing && !!view.policyId && !rate) ||
+          (intent === 'transfer' && code === row.jobCode)
+        }
+      >
         確認
       </Button>
       {cancel}
@@ -236,7 +336,7 @@ function Grid({
   const [filter, search] = useState('')
 
   const catalog = tab === '職系' || tab === '職位'
-  const showBand = view.owner && !catalog
+  const showRate = view.owner && !catalog
   const columns = useMemo(
     () =>
       helper.columns([
@@ -256,16 +356,15 @@ function Grid({
               helper.accessor('person', { header: '任職人員' }),
               helper.accessor('status', { header: '狀態' }),
             ]),
-        ...(showBand
-          ? [helper.accessor('band', { header: '生效薪資帶（每小時）', enableSorting: false })]
+        ...(showRate
+          ? [helper.accessor('hourly', { header: '標準時薪', enableSorting: false })]
           : []),
       ]),
-    [catalog, showBand, tab],
+    [catalog, showRate, tab],
   )
   const data = useMemo(() => {
     function range(id: string) {
-      const band = view.bands?.find((b) => b.jobCode === id)
-      return band ? [band.minimum, band.midpoint, band.maximum].join(' / ') : '尚無生效薪資帶'
+      return String(view.quotes?.find((q) => q.jobCode === id)?.rate || '尚未核定')
     }
     const entries: Array<Item> = catalog
       ? view.catalog
@@ -284,7 +383,7 @@ function Grid({
                 (tab === '職位' ? parseJob(r.jobCode).position : parseJob(r.jobCode).family) ===
                   entry.code,
             ).length,
-            band: '',
+            hourly: '',
           }))
       : view.rows
           .filter((r) => tab !== '任職' || r.occupied)
@@ -310,7 +409,7 @@ function Grid({
                       : r.occupied
                         ? '待結案'
                         : '空缺',
-              band: range(r.jobCode),
+              hourly: range(r.jobCode),
             }
           })
     return entries.filter(

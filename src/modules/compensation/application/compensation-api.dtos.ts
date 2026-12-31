@@ -1,75 +1,45 @@
+import { endpoint, list, numeric, one, shape, text } from '../../../shared/primitives/schema'
+import type { Commands, Value } from '../../../shared/primitives/schema'
 import type { CatalogEntry } from '../../../shared/kernel/job-code'
-import type { Commands } from '../../../shared/primitives/schema'
-import { endpoint, numeric, one, optional, shape, text } from '../../../shared/primitives/schema'
 
-const org = { organizationId: text }
-const decision = {
-  organizationId: optional(text),
-  status: one('approved', 'rejected'),
-  reason: text,
+const rules = {
+  bases: list(shape({ family: text, base: numeric }, true)),
+  positionBps: numeric,
+  gradeBps: numeric,
 }
-const change = shape({ id: text })
-
+export const policyView = shape({
+  ...rules,
+  rates: list(shape({ jobCode: text, rate: numeric })),
+  id: text,
+  previous: text,
+  requestedBy: text,
+})
+export const memberPay = shape({
+  accountId: text,
+  assignmentId: text,
+  jobCode: text,
+  rate: numeric,
+})
+const result = shape({ id: text })
 export const compensationEndpoints = {
-  proposeSalaryBand: endpoint(
+  proposePolicy: endpoint({ organizationId: text, previous: text, ...rules }, result),
+  decidePolicy: endpoint(
     {
-      ...org,
-      jobCode: text,
-      minimum: numeric,
-      midpoint: numeric,
-      maximum: numeric,
+      organizationId: text,
+      id: text,
+      status: one('approved', 'rejected'),
+      reason: text,
+      consent: text,
+      review: list(memberPay),
     },
-    change,
+    result,
   ),
-  decideSalaryBand: endpoint({ ...decision, id: text }, change),
-  proposeCompensation: endpoint(
-    {
-      ...org,
-      accountId: text,
-      rate: numeric,
-      effectiveFrom: numeric,
-    },
-    change,
-  ),
-  decideCompensation: endpoint({ ...decision, id: text }, change),
 }
-
 export type PayCommand = Commands<typeof compensationEndpoints, never>
-export type CompensationViewProjection = Readonly<{
+export type CompensationViewProjection = {
   catalog?: ReadonlyArray<CatalogEntry>
-  members: ReadonlyArray<
-    Readonly<{
-      id: string
-      label: string
-      job?: { jobCode: string; title: string }
-    }>
-  >
-  bands?: ReadonlyArray<
-    Readonly<{
-      jobCode: string
-      minimum: number
-      midpoint: number
-      maximum: number
-    }>
-  >
-  salaryRequests: ReadonlyArray<
-    Readonly<{
-      id: string
-      jobCode: string
-      minimum: number
-      midpoint: number
-      maximum: number
-    }>
-  >
-  compensationRequests: ReadonlyArray<
-    Readonly<{
-      id: string
-      title?: string
-      accountId: string
-      label: string
-      jobCode: string
-      rate: number
-      effectiveFrom: number
-    }>
-  >
-}>
+  members: ReadonlyArray<{ id: string; label: string; job?: { jobCode: string; title: string } }>
+  policy?: Value<typeof policyView>
+  pendingPolicies?: ReadonlyArray<Value<typeof policyView>>
+  pay?: ReadonlyArray<Value<typeof memberPay>>
+}

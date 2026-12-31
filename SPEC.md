@@ -24,7 +24,7 @@
 
 ## 明確延後
 
-[Workforce](src/modules/workforce/SPEC.md) 已支援組織即時任免。[職系薪資帶](src/modules/compensation/SPEC.md#salary-matrix) 上線後才驗證任職分類如何選帶。現行出勤與費率以成員資格版本銜接，不要求先建職位。個人庫不作組織薪資結算場域。
+[Workforce](src/modules/workforce/SPEC.md) 管理任職。[薪資政策](src/modules/compensation/SPEC.md#salary-matrix) 依核准公式調整時薪，保留過去版本。
 
 ## 全域不變量與適用範圍
 

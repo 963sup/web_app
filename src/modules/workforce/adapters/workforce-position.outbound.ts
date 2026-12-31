@@ -1,4 +1,4 @@
-import type { CatalogReader, JobReader } from '../ports/workforce-job.ports'
+import type { JobReader } from '../ports/workforce-job.ports'
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
 import { assignment, entry, seat } from '../ports/workforce-position.ports'
 import type { PositionStore } from '../ports/workforce-position.ports'
@@ -90,7 +90,7 @@ export function positionStore(db: Database, tx: Transaction, org: string): Posit
       if (!shape({ signature: text, revision: numeric })(v)) throw Error('Invalid receipt')
       return v
     },
-    commit(p, key, signature, a) {
+    commit(p, key, signature, a, prior) {
       tx.set(positions.doc(ref(p.code)), p)
       tx.create(receipts.doc(ref(key)), { signature, revision: p.revision })
       if (a) {
@@ -101,7 +101,10 @@ export function positionStore(db: Database, tx: Transaction, org: string): Posit
           tx.delete(lock)
         } else {
           tx.create(job, a)
-          tx.create(lock, { id: a.id })
+          if (prior) {
+            tx.update(jobs.doc(ref(prior.id)), { ...prior })
+            tx.update(lock, { id: a.id })
+          } else tx.create(lock, { id: a.id })
         }
       }
     },
@@ -118,9 +121,6 @@ export function jobReader(db: Database, tx: Transaction) {
   }
   return {
     catalog,
-    async available(org, code) {
-      return !!classification(await catalog(org), code)
-    },
     async basis(org, user, membership, at) {
       const store = positionStore(db, tx, org)
       const id = await store.primary(user)
@@ -147,5 +147,5 @@ export function jobReader(db: Database, tx: Transaction) {
         jobCode: job.jobCode,
       }
     },
-  } satisfies CatalogReader & JobReader & { catalog: typeof catalog }
+  } satisfies JobReader & { catalog: typeof catalog }
 }
