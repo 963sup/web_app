@@ -97,6 +97,10 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     const first = await link(a.token, org)
     await repo(a.token, 'visibility', 'internal')
     const pending = (await ent(b.token, 'request', other)) as { id: string }
+    const details = (token: string) =>
+      workspace(token, { op: 'enterprise', action: 'details', enterprise: group })
+    await expect(details(b.token)).resolves.toMatchObject({ internalRepos: [], owners: [] })
+    await expect(details(c.token)).rejects.toThrow('Denied')
     await expect(ent(b.token, 'approve', other, pending.id)).rejects.toThrow()
     await expect(repo(b.token, 'view')).rejects.toThrow()
     const retries = await Promise.allSettled([
@@ -105,6 +109,26 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     ])
     expect(retries.filter((x) => x.status === 'fulfilled')).toHaveLength(1)
     await expect(repo(c.token, 'view')).rejects.toThrow()
+    const visible = {
+      internalRepos: [{ owner: org, name: 'plan' }],
+      owners: [],
+      links: expect.arrayContaining([{ org, active: true, id: null }]),
+    }
+    await expect(details(b.token)).resolves.toMatchObject(visible)
+    const policy = (allowInternalRepositories: boolean) =>
+      manage(a.token, {
+        op: 'enterprise',
+        action: 'policy',
+        enterprise: group,
+        allowInternalRepositories,
+      })
+    await policy(false)
+    await expect(details(b.token)).resolves.toMatchObject({
+      internalRepos: [],
+      policy: { allowInternalRepositories: false },
+    })
+    await policy(true)
+    await expect(details(b.token)).resolves.toMatchObject(visible)
     await repo(a.token, 'grant', c.userId)
     expect(await repo(c.token, 'view')).toMatchObject({
       relationship: 'outside',
@@ -157,7 +181,9 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     await ent(a.token, 'add', other)
     await repo(a.token, 'visibility', 'internal')
     await ent(a.token, 'detach', org, first)
+    await expect(details(b.token)).resolves.toMatchObject({ internalRepos: [] })
     await link(a.token, org)
+    await expect(details(b.token)).resolves.toMatchObject({ internalRepos: [] })
     await expect(repo(b.token, 'view')).rejects.toThrow()
     expect(await repo(b.token, 'list')).toEqual([])
     await expect(ent(a.token, 'removeOwner', org, '', a.userId)).rejects.toThrow('Last owner')

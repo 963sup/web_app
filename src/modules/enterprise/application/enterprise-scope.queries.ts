@@ -58,7 +58,7 @@ export function scopeQuery(repo: GroupStore, access: OrganizationAccess): Enterp
   }
 }
 
-export function hasActiveEnterpriseMembership(
+function hasActiveEnterpriseMembership(
   links: ReadonlyArray<{ active: boolean; org: string }>,
   organizations: ReadonlyArray<string>,
 ) {
@@ -102,4 +102,45 @@ export async function requireManagedEnterprise(
   if (!isEnterpriseOwner(group, actor)) throw Error('ADMIN_REQUIRED')
   if (team !== undefined && !(await repo.team(key, team))) throw Error('Not found')
   return { key, team }
+}
+
+export async function enterpriseDetails(
+  repo: GroupStore,
+  access: OrganizationAccess,
+  actor: string,
+  raw?: string,
+) {
+  const key = slug(raw ?? '')
+  const group = await repo.get(key)
+  if (!group) throw Error('Denied')
+  const admin = isEnterpriseOwner(group, actor)
+  const [links, mine] = await Promise.all([repo.links(key), access.organizations(actor)])
+  const insider = hasActiveEnterpriseMembership(links, mine)
+  const visible = []
+  for (const l of links) {
+    const owner = admin || (mine.includes(l.org) && (await access.role(l.org, actor)) === 'owner')
+    if (owner || (insider && l.active))
+      visible.push({ org: l.org, active: l.active, id: owner ? l.id : null })
+  }
+  if (!admin && !visible.length) throw Error('Denied')
+  const policy = normalizeEnterprisePolicy(group.policy)
+  return {
+    detail: {
+      name: group.name,
+      admin,
+      links: visible,
+      teams: admin || insider ? await repo.teams(key) : [],
+      owners: admin ? group.owners : [],
+      policy,
+    },
+    internalLinks:
+      insider && policy.allowInternalRepositories
+        ? links.filter((l) => l.active).map(({ org, id }) => ({ org, id }))
+        : [],
+  }
+}
+
+export async function affiliatedTeams(repo: GroupStore, org: string) {
+  const link = await repo.link(org)
+  return link?.active ? repo.teams(link.enterprise) : []
 }

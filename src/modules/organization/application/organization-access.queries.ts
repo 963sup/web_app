@@ -11,14 +11,7 @@ export function accessQuery(repo: Registry): OrganizationAccess {
       return m ? (m.revision ?? 'original') : null
     },
     async organizations(user) {
-      const result: Array<string> = []
-      let cursor = ''
-      for (;;) {
-        const page = await repo.list('userId', user, cursor)
-        for (const m of page) result.push(m.org)
-        if (page.length < 25) return result
-        cursor = page[24].org + '_' + user
-      }
+      return (await memberships(repo, user)).map((m) => m.org)
     },
     async role(org, user) {
       return (await repo.member(org, user))?.role ?? null
@@ -92,4 +85,86 @@ export async function canManageDirectTeam(
 ) {
   if ((await access.role(org, actor)) === 'owner') return true
   return (await repo.teams(org).direct(team, actor))?.role === 'maintainer'
+}
+
+async function* membershipPages(repo: Registry, field: 'userId' | 'org', value: string) {
+  let cursor = ''
+  for (;;) {
+    const page = await repo.list(field, value, cursor)
+    yield page
+    if (page.length < 25) return
+    const last = page[page.length - 1]
+    cursor = last.org + '_' + last.userId
+  }
+}
+
+export async function memberCount(repo: Registry, org: string) {
+  let count = 0
+  for await (const page of membershipPages(repo, 'org', org)) count += page.length
+  return count
+}
+
+export async function grantCandidates(
+  repo: Registry,
+  org: string,
+  actor: string,
+  excluded: ReadonlySet<string>,
+  eligible: (id: string) => Promise<boolean>,
+  display: (id: string) => Promise<string>,
+) {
+  const members = []
+  for await (const page of membershipPages(repo, 'org', org)) {
+    const candidates = page.filter(
+      (m) => m.role === 'member' && m.userId !== actor && !excluded.has(m.userId),
+    )
+    const choices = await Promise.all(
+      candidates.map(async ({ userId }) =>
+        (await eligible(userId)) ? { userId, label: await display(userId) } : null,
+      ),
+    )
+    members.push(...choices.filter((m) => m !== null))
+  }
+  return members
+}
+
+export async function searchDirectory(
+  repo: Registry,
+  actor: string,
+  search: unknown,
+  currentHandle: (id: string) => Promise<string | null | undefined>,
+) {
+  if (typeof search !== 'string' || !search.trim() || search.length > 80)
+    throw Error('Invalid search')
+  const term = search.trim().toLowerCase().replace(/^@/, '')
+  const teams: Array<{ org: string; team: string }> = []
+  const people = new Set<string>(),
+    visited = new Set<string>()
+  if (!term) return { people: [], teams }
+  for (const { org } of await memberships(repo, actor)) {
+    if (!(await repo.load(login(org)))) throw Error('Denied')
+    for (const { team } of await repo.teams(org).all())
+      if ((org + '/' + team).includes(term)) teams.push({ org, team })
+    for await (const page of membershipPages(repo, 'org', org)) {
+      const handles = await Promise.all(
+        page.flatMap(({ userId }) => {
+          if (visited.has(userId)) return []
+          visited.add(userId)
+          return [currentHandle(userId)]
+        }),
+      )
+      for (const handle of handles) if (handle?.includes(term)) people.add(handle)
+    }
+  }
+  return { people: [...people].sort(), teams }
+}
+
+export async function memberships(repo: Registry, user: string) {
+  const result = []
+  for await (const page of membershipPages(repo, 'userId', user))
+    for (const { org, role } of page) result.push({ org, role })
+  return result
+}
+
+export async function teamNames(repo: Registry, org: string) {
+  return (await repo.teams(org).all()).map((t) => t.team)
 }

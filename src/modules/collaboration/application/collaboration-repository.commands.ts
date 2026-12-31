@@ -12,7 +12,13 @@ import {
   unarchiveRepository,
 } from '../domain/collaboration-repository.aggregates'
 import { repositoryName } from '../domain/collaboration-repository-name.value-objects'
-import { authority, directory, view } from './collaboration-repository.queries'
+import {
+  accessGrants,
+  authority,
+  ownerRepositories,
+  sharedRepositories,
+  view,
+} from './collaboration-repository.queries'
 import type { Catalog } from '../domain/collaboration-repository.repositories'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 
@@ -39,16 +45,11 @@ export async function repository(
   enterprise: EnterpriseScope,
 ) {
   const { action, kind, ownerId = '', target = '', level } = input
-  if (action === 'shared')
-    return (await repo.assigned(encodeSubject({ kind: 'user', account: actor }))).map((g) => ({
-      owner: g.owner,
-      name: g.name,
-      permission: g.level,
-    }))
+  if (action === 'shared') return sharedRepositories(repo, actor)
+  if (action === 'list') return ownerRepositories(repo, access, actor, enterprise, kind, ownerId)
   const identity = repositoryOwner(kind, kind === 'organization' ? access.scope(ownerId) : ownerId)
   const { scope, key: owner } = identity
   const rights = await authority(access, actor, enterprise, identity)
-  if (action === 'list') return directory(repo, owner, rights)
   const name = repositoryName(input.name ?? '')
   if (action === 'create') {
     if (!rights.admin || (await repo.load(owner, name))) throw Error('Denied')
@@ -81,24 +82,7 @@ export async function repository(
     repo.save(unarchiveRepository(record))
     return { owner, name, archived: false }
   }
-  if (action === 'access') {
-    const grants = await repo.grants(owner, name)
-    return Promise.all(
-      grants
-        .map((g) => ({ ...g, subject: decodeSubject(g.subject) }))
-        .filter((g) => g.subject.kind !== 'enterprise' || g.subject.affiliation === rights.link)
-        .map(async (g) => {
-          const s = g.subject
-          const outside =
-            s.kind === 'user' && kind === 'organization' && !(await access.role(scope, s.account))
-          return {
-            type: outside ? 'outside' : s.kind,
-            target: s.kind === 'user' ? s.account : s.team,
-            level: g.level,
-          }
-        }),
-    )
-  }
+  if (action === 'access') return accessGrants(repo, access, identity, name, rights.link)
   assertNotArchived(record)
   if (action === 'transfer') {
     const nextKind = input.targetKind

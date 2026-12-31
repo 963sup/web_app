@@ -246,12 +246,21 @@ await test('context cycles and unused permissions fail even when files are acycl
 })
 
 await test('real dependency graph rejects forbidden edges and accepts declared contracts', (t) => {
+  const graphRegistry = {
+    ...registry,
+    collaboration: {
+      purpose: 'Repository access',
+      owns: ['repository'],
+      decides: ['repository'],
+      consumes: [],
+    },
+  }
   const cwd = mkdtempSync(join(tmpdir(), 'web-architecture-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   copyFileSync('tsconfig.json', join(cwd, 'tsconfig.json'))
   writeFileSync(
     join(cwd, 'rules.mjs'),
-    'export default ' + JSON.stringify({ ...config, forbidden: boundaries(registry) }),
+    'export default ' + JSON.stringify({ ...config, forbidden: boundaries(graphRegistry) }),
   )
   const domain = 'modules/orders/domain/orders-order.aggregates'
   const domainVo = 'modules/orders/domain/orders-order-id.value-objects'
@@ -325,6 +334,16 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
       'interfaces/web/governance.server',
       'modules/orders/domain/orders-order.entities',
       'server-scope-governance',
+    ],
+    [
+      'interfaces/web/workspace.server',
+      'modules/collaboration/application/collaboration-repository.queries',
+      null,
+    ],
+    [
+      'interfaces/web/workspace.server',
+      'modules/collaboration/application/collaboration-repository.commands',
+      'server-scope-workspace',
     ],
     [
       'interfaces/web/workspace.server',
@@ -489,7 +508,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
   const ext = (path) => (path.endsWith('.components') ? '.tsx' : '.ts')
   for (const [path, source] of files) {
     const file = 'src/' + path + ext(path)
-    assert.ok(allowed(file, registry), file)
+    assert.ok(allowed(file, graphRegistry), file)
     mkdirSync(dirname(join(cwd, file)), { recursive: true })
     writeFileSync(join(cwd, file), source + 'export type Value = string\n')
   }

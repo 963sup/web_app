@@ -333,7 +333,6 @@ export const serverScopes = {
     'src/infrastructure/firebase/session.server.ts',
     'src/modules/collaboration/adapters/collaboration-catalog.outbound.ts',
     'src/modules/collaboration/adapters/collaboration-workspace.inbound.ts',
-    'src/modules/collaboration/application/collaboration-repository.commands.ts',
     'src/modules/collaboration/application/collaboration-repository.queries.ts',
     'src/modules/discussions/adapters/discussions-discussion.outbound.ts',
     'src/modules/discussions/adapters/discussions-workspace.inbound.ts',

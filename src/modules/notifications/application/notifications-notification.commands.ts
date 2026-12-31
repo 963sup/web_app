@@ -281,3 +281,15 @@ export async function notification(
 
   throw Error('Unknown operation')
 }
+
+export async function repositorySubscriptions(
+  store: NotificationStore,
+  id: Parameters<NotificationStore['listSubscriptionsForRepository']>[0],
+  actor: string,
+) {
+  const subscriptions = await store.listSubscriptionsForRepository(id)
+  return {
+    subscription: subscriptions.find((item) => item.accountId === actor)?.state ?? null,
+    watchers: subscriptions.filter((item) => item.state === 'watching').length,
+  }
+}

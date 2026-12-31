@@ -1,24 +1,9 @@
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
-import type { Catalog } from '../domain/collaboration-repository.repositories'
+import type { WorkspaceCatalog } from '../domain/collaboration-repository.repositories'
 import { restoreGrant, restoreRepository } from './collaboration-catalog-mapper.outbound'
 import { readSnapshot, requiredSnapshot } from '../../../shared/primitives/snapshot'
 
-export function catalog(
-  db: Database,
-  tx: Transaction,
-): Catalog & {
-  sourceName: (org: string, repositoryId: string) => Promise<string | undefined>
-  starSummary: (
-    actor: string,
-    repositoryId: string,
-  ) => Promise<{ starred: boolean; starCount: number }>
-  setStar: (actor: string, repositoryId: string, active: boolean, now: number) => Promise<void>
-  weeklyStars: (
-    ids: ReadonlyArray<string>,
-    now: number,
-  ) => Promise<Map<string, { count: number; latest: number }>>
-  starsBy: (actor: string) => Promise<Map<string, number>>
-} {
+export function catalog(db: Database, tx: Transaction): WorkspaceCatalog {
   const stars = db.collection('repositoryStars')
   const star = (actor: string, id: string) => stars.doc(actor + ':' + id)
   const records = db.collection('repositories')

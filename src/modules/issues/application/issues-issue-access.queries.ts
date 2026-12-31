@@ -117,3 +117,7 @@ export function issueWorkQuery(store: IssueStore): IssueWorkQuery {
     }
   }
 }
+
+export async function openIssueCount(store: IssueStore, id: Parameters<IssueStore['list']>[0]) {
+  return (await store.list(id)).filter((item) => item.state === 'open').length
+}

@@ -1,9 +1,9 @@
-import { repositoryGrantChoices } from './collaboration-governance.inbound'
 import type { EnterpriseScope } from '../../enterprise/ports/enterprise-scope.ports'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
-import { repository } from '../application/collaboration-repository.commands'
-import type { view } from '../application/collaboration-repository.queries'
+import { repositoryOverview } from '../application/collaboration-repository.queries'
+
+type RepoId = Awaited<ReturnType<typeof repositoryOverview>>['detail']['repositoryId']
 
 export type CollaborationWorkspaceInput = {
   op: 'repo'
@@ -13,10 +13,17 @@ export type CollaborationWorkspaceInput = {
 
 export async function handleCollaborationWorkspace(
   deps: {
-    repositories: Parameters<typeof repository>[0]
+    repositories: Parameters<typeof repositoryOverview>[0]
+    members: (
+      org: string,
+      excluded: ReadonlySet<string>,
+    ) => Promise<Array<{ userId: string; label: string }>>
+    subscriptions: (id: RepoId) => Promise<{ subscription: string | null; watchers: number }>
+    openIssues: (id: RepoId) => Promise<number>
+    discussionCount: (id: RepoId) => Promise<number>
+    projectCount: (kind: 'personal' | 'organization', owner: string) => Promise<number>
     access: OrganizationAccess
     enterpriseScope: EnterpriseScope
-    eligible: Parameters<typeof repository>[4]
     directory: UserDirectoryPort
     organizationTeams: (org: string) => Promise<Array<string>>
     enterpriseTeams: (org: string) => Promise<Array<string>>
@@ -24,32 +31,17 @@ export async function handleCollaborationWorkspace(
   actor: string,
   input: CollaborationWorkspaceInput,
 ) {
-  const { repositories, access, enterpriseScope, eligible, directory } = deps
+  const { repositories, access, enterpriseScope, directory } = deps
   const resolved = await directory.resolveOwner(input.owner)
 
-  const detail = (await repository(
+  const { detail, rawGrants, stars, canViewProjects } = await repositoryOverview(
     repositories,
     access,
     actor,
-    { action: 'view', kind: resolved.kind, ownerId: resolved.targetId, name: input.repo },
-    eligible,
     enterpriseScope,
-  )) as Awaited<ReturnType<typeof view>>
-  const rawGrants = detail.abilities.admin
-    ? ((await repository(
-        repositories,
-        access,
-        actor,
-        {
-          action: 'access',
-          kind: resolved.kind,
-          ownerId: resolved.targetId,
-          name: input.repo,
-        },
-        eligible,
-        enterpriseScope,
-      )) as Array<{ type: string; target: string; level: string }>)
-    : []
+    resolved,
+    input.repo ?? '',
+  )
   const grants = await Promise.all(
     rawGrants.map(async (g) => ({
       ...g,
@@ -59,9 +51,32 @@ export async function handleCollaborationWorkspace(
           : g.target,
     })),
   )
+  const { kind, targetId } = resolved
+  const { repositoryId, abilities } = detail
+  const canChoose = kind === 'organization' && abilities.admin
+  const direct = new Set(grants.map((g) => g.type + ':' + g.target))
+  const excluded = new Set(grants.filter((g) => g.type === 'user').map((g) => g.target))
+  const [members, teams, enterpriseTeams, subscriptions, issues, discussions, projects] =
+    await Promise.all([
+      canChoose && canViewProjects && !detail.archived ? deps.members(targetId, excluded) : [],
+      canChoose ? deps.organizationTeams(targetId) : [],
+      canChoose ? deps.enterpriseTeams(targetId) : [],
+
+      deps.subscriptions(repositoryId),
+      deps.openIssues(repositoryId),
+      deps.discussionCount(repositoryId),
+      canViewProjects ? deps.projectCount(kind, targetId) : null,
+    ])
   return {
-    repositoryId: detail.repositoryId,
-    ownerId: resolved.targetId,
+    ...(abilities.admin ? { repositoryId } : {}),
+    ...stars,
+    subscription: subscriptions.subscription,
+    counts: {
+      issues,
+      discussions,
+      ...(projects !== null ? { projects } : {}),
+      watchers: subscriptions.watchers,
+    },
     ownerHandle: resolved.slug,
     ownerKind: resolved.kind,
     name: detail.name,
@@ -73,13 +88,11 @@ export async function handleCollaborationWorkspace(
     allowInternalRepositories: detail.allowInternalRepositories,
     allowOutsideCollaborators: detail.controls.outside,
     grants,
-    grantChoices: detail.abilities.admin
-      ? await repositoryGrantChoices(deps, actor, {
-          kind: resolved.kind,
-          ownerId: resolved.targetId,
-          name: input.repo,
-        })
-      : { teams: [], enterpriseTeams: [] },
+    grantChoices: {
+      members,
+      teams: teams.filter((t) => !direct.has('team:' + t)),
+      enterpriseTeams: enterpriseTeams.filter((t) => !direct.has('enterprise:' + t)),
+    },
     revision: detail.revision,
     base: detail.base,
     sources: await Promise.all(

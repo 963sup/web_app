@@ -55,7 +55,7 @@ export async function handleCollaborationGovernance(
   )
 }
 
-export async function repositoryGrantChoices(
+async function repositoryGrantChoices(
   deps: {
     repositories: Parameters<typeof repository>[0]
     access: OrganizationAccess

@@ -96,6 +96,28 @@ test('team hierarchy, scoped authority and departure', async () => {
       teams: [{ org, team: 'root' }],
       people: [handle],
     })
+    await expect(
+      workspace(b.token, { op: 'directorySearch', search: ' @ROOT ' }),
+    ).resolves.toMatchObject({ people: [handle] })
+    await expect(
+      workspace(b.token, { op: 'directorySearch', search: ' '.repeat(81) }),
+    ).rejects.toThrow('Invalid search')
+    const extra = Array.from({ length: 25 }, () => crypto.randomUUID())
+    const rows = db.collection('memberships')
+    const batch = db.batch()
+    for (const userId of extra)
+      batch.create(rows.doc(org + '_' + userId), { org, userId, role: 'member' })
+    await batch.commit()
+    try {
+      await expect(workspace(b.token, { op: 'owner', owner: org })).resolves.toMatchObject({
+        memberCount: 27,
+      })
+      await expect(search()).resolves.toMatchObject({ people: [handle] })
+    } finally {
+      const cleanup = db.batch()
+      for (const userId of extra) cleanup.delete(rows.doc(org + '_' + userId))
+      await cleanup.commit()
+    }
     await team(a.token, 'create', 'child', 'root')
     await expect(team(a.token, 'move', 'root', 'child')).rejects.toThrow()
     await expect(team(a.token, 'delete', 'root')).rejects.toThrow()

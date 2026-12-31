@@ -5,7 +5,10 @@ import { prepareDeparture } from '../../modules/collaboration/application/collab
 import type { RepositoryInput } from '../../modules/collaboration/application/collaboration-repository.commands'
 import { handleEnterpriseGovernance } from '../../modules/enterprise/adapters/enterprise-governance.inbound'
 import type { EnterpriseInput } from '../../modules/enterprise/application/enterprise-enterprise.commands'
-import { scopeQuery } from '../../modules/enterprise/application/enterprise-scope.queries'
+import {
+  affiliatedTeams,
+  scopeQuery,
+} from '../../modules/enterprise/application/enterprise-scope.queries'
 import {
   changeAccountStatus,
   handleAccountMethods,
@@ -14,7 +17,10 @@ import {
 } from '../../modules/identity/application/identity-account.services'
 import { createUserDirectory } from '../../modules/identity/application/identity-directory.services'
 import { handleOrganizationGovernance } from '../../modules/organization/adapters/organization-governance.inbound'
-import { accessQuery } from '../../modules/organization/application/organization-access.queries'
+import {
+  accessQuery,
+  teamNames,
+} from '../../modules/organization/application/organization-access.queries'
 import type { Input } from '../../modules/organization/application/organization-govern.commands'
 import { login } from '../../modules/organization/domain/organization-login.value-objects'
 import { recordAudit } from '../../platform/audit/record.server'
@@ -366,12 +372,8 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
             enterpriseScope,
             eligible,
             directory,
-            organizationTeams: async (org) =>
-              (await organizations.teams(org).all()).map((team) => team.team),
-            enterpriseTeams: async (org) => {
-              const link = await enterprises.link(org)
-              return link?.active ? enterprises.teams(link.enterprise) : []
-            },
+            organizationTeams: (org) => teamNames(organizations, org),
+            enterpriseTeams: (org) => affiliatedTeams(enterprises, org),
           },
           actor,
           input,

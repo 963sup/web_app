@@ -13,3 +13,17 @@ export type Catalog = {
   grant: (grant: Grant) => void
   revoke: (owner: string, name: string, subject: SubjectKey) => void
 }
+
+export type WorkspaceCatalog = Catalog & {
+  sourceName: (org: string, repositoryId: string) => Promise<string | undefined>
+  starSummary: (
+    actor: string,
+    repositoryId: string,
+  ) => Promise<{ starred: boolean; starCount: number }>
+  setStar: (actor: string, repositoryId: string, active: boolean, now: number) => Promise<void>
+  weeklyStars: (
+    ids: ReadonlyArray<string>,
+    now: number,
+  ) => Promise<Map<string, { count: number; latest: number }>>
+  starsBy: (actor: string) => Promise<Map<string, number>>
+}

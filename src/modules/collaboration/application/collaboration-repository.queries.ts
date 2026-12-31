@@ -10,11 +10,11 @@ import { repositoryName } from '../domain/collaboration-repository-name.value-ob
 import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
 import {
   capabilities,
+  permission as displayPermission,
   internalRead,
-  permission,
 } from '../domain/collaboration-repository.aggregates'
 import type { Level, Repository } from '../domain/collaboration-repository.aggregates'
-import type { Catalog } from '../domain/collaboration-repository.repositories'
+import type { Catalog, WorkspaceCatalog } from '../domain/collaboration-repository.repositories'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 
 type BasePermission = 'none' | 'read' | 'triage' | 'moderate' | 'write'
@@ -90,7 +90,7 @@ export async function view(
   const abilities = capabilities(levels)
   const permitted = (key: string) =>
     !record.archived && abilities.admin && (rights.admin || rights.limits.includes(key))
-  const level = permission(rights.admin, levels)
+  const level = displayPermission(rights.admin, levels)
   if (!level) throw Error('Denied')
   const direct = paths.some((g) => decodeSubject(g.subject).kind === 'user')
   const relationship = rights.admin
@@ -132,7 +132,7 @@ export async function view(
     allowOutsideCollaborators: rights.policy.allowOutsideCollaborators,
   } as const
 }
-export async function directory(
+async function directory(
   repo: Catalog,
   owner: string,
   rights: Awaited<ReturnType<typeof authority>>,
@@ -152,7 +152,11 @@ export async function directory(
       levels.set(g.name, [...(levels.get(g.name) ?? []), g.level])
     }
   }
-  return [...levels].map(([name, paths]) => ({ owner, name, permission: permission(false, paths) }))
+  return [...levels].map(([name, paths]) => {
+    const level = displayPermission(false, paths)
+    if (!level) throw Error('Invalid repository projection')
+    return { owner, name, permission: level }
+  })
 }
 
 export function anyRepositoryAccess(
@@ -367,7 +371,7 @@ export function accessibleRepositories(
     for (const [key, record] of records) {
       const entry = levels.get(key)
       if (!entry) continue
-      const level = permission(entry.admin, entry.paths)
+      const level = displayPermission(entry.admin, entry.paths)
       if (!level) continue
       const colon = record.owner.indexOf(':')
       const rawKind = colon > 0 ? record.owner.slice(0, colon) : ''
@@ -400,5 +404,187 @@ export async function hasRepositoryAccess(
     return !admin || detail.abilities.admin
   } catch {
     return false
+  }
+}
+
+export async function internalRepositories(repo: Catalog, org: string, link: string) {
+  return (await repo.internal(link))
+    .filter(
+      (r) =>
+        r.owner === 'organization:' + org &&
+        r.visibility.kind === 'internal' &&
+        r.visibility.affiliationId === link,
+    )
+    .map(({ name, description }) => ({ owner: org, name, description }))
+}
+
+export async function accessGrants(
+  repo: Catalog,
+  access: OrganizationAccess,
+  identity: ReturnType<typeof repositoryOwner>,
+  name: string,
+  link?: string,
+) {
+  const { kind, key: owner, scope } = identity
+
+  const grants = await repo.grants(owner, name)
+  return Promise.all(
+    grants
+      .map((g) => ({ ...g, subject: decodeSubject(g.subject) }))
+      .filter((g) => g.subject.kind !== 'enterprise' || g.subject.affiliation === link)
+      .map(async (g) => {
+        const s = g.subject
+        const outside =
+          s.kind === 'user' && kind === 'organization' && !(await access.role(scope, s.account))
+        return {
+          type: outside ? 'outside' : s.kind,
+          target: s.kind === 'user' ? s.account : s.team,
+          level: g.level,
+        }
+      }),
+  )
+}
+
+export async function repositoryOverview(
+  repo: WorkspaceCatalog,
+  access: OrganizationAccess,
+  actor: string,
+  enterprise: EnterpriseScope,
+  owner: { kind: 'personal' | 'organization'; targetId: string },
+  rawName: string,
+) {
+  const identity = repositoryOwner(
+    owner.kind,
+    owner.kind === 'organization' ? access.scope(owner.targetId) : owner.targetId,
+  )
+  const rights = await authority(access, actor, enterprise, identity)
+  const name = repositoryName(rawName)
+  const detail = await view(repo, identity.key, name, rights)
+  const [rawGrants, stars] = await Promise.all([
+    detail.abilities.admin ? accessGrants(repo, access, identity, name, rights.link) : [],
+    repo.starSummary(actor, detail.repositoryId),
+  ])
+  return {
+    detail,
+    rawGrants,
+    stars,
+    canViewProjects: owner.kind === 'personal' ? actor === owner.targetId : rights.member,
+  }
+}
+
+export async function repositoryDiscovery(
+  repositories: WorkspaceCatalog,
+  access: OrganizationAccess,
+  actor: string,
+  enterpriseScope: EnterpriseScope,
+  op: 'stars' | 'weeklyTrending' | 'recommendedRepos',
+  now: number,
+  handle: (id: string) => Promise<string>,
+) {
+  const handles = new Map<string, Promise<string>>()
+  function ownerLabel(kind: string, id: string) {
+    if (kind !== 'personal') return id
+    const label = handles.get(id) ?? handle(id)
+    handles.set(id, label)
+    return label
+  }
+  if (op === 'stars') {
+    const ids = await repositories.starsBy(actor)
+    if (!ids.size) return []
+    const visible = await accessibleRepositories(repositories, access, actor, enterpriseScope)()
+    return Promise.all(
+      visible
+        .filter((item) => ids.has(item.repositoryId))
+        .map(async ({ ownerKind, ownerId, name, permission }) => ({
+          owner: await ownerLabel(ownerKind, ownerId),
+          name,
+          permission,
+        })),
+    )
+  }
+
+  const stars = op === 'recommendedRepos' ? await repositories.starsBy(actor) : undefined
+  if (stars && !stars.size) return { items: [] }
+  const visible = await accessibleRepositories(repositories, access, actor, enterpriseScope)()
+  const totals = stars
+    ? new Map<string, { count: number; latest: number }>()
+    : await repositories.weeklyStars(
+        visible.map((repo) => repo.repositoryId),
+        now,
+      )
+  if (stars) {
+    for (const repo of visible) {
+      const time = stars.get(repo.repositoryId)
+      if (time === undefined) continue
+      const prior = totals.get(repo.owner)
+      totals.set(repo.owner, {
+        count: (prior?.count ?? 0) + 1,
+        latest: Math.max(prior?.latest ?? 0, time),
+      })
+    }
+  }
+  const top = visible
+    .flatMap((repo) => {
+      if (stars && (repo.archived || stars.has(repo.repositoryId))) return []
+      const stats = totals.get(stars ? repo.owner : repo.repositoryId)
+      return stats ? [{ repo, ...stats }] : []
+    })
+    .sort(
+      (a, b) =>
+        b.count - a.count ||
+        b.latest - a.latest ||
+        a.repo.repositoryId.localeCompare(b.repo.repositoryId),
+    )
+    .slice(0, stars ? 5 : 10)
+  const items = await Promise.all(
+    top.map(async ({ repo, count }) => ({
+      owner: await ownerLabel(repo.ownerKind, repo.ownerId),
+      name: repo.name,
+      ...(stars ? {} : { count }),
+    })),
+  )
+  return { items }
+}
+
+export async function ownerRepositories(
+  repo: Catalog,
+  access: OrganizationAccess,
+  actor: string,
+  enterprise: EnterpriseScope,
+  kind: string | undefined,
+  id: string,
+) {
+  const owner = repositoryOwner(kind, kind === 'organization' ? access.scope(id) : id)
+  return directory(repo, owner.key, await authority(access, actor, enterprise, owner))
+}
+
+export async function sharedRepositories(repo: Catalog, actor: string) {
+  return (await repo.assigned(encodeSubject({ kind: 'user', account: actor }))).map((g) => ({
+    owner: g.owner,
+    name: g.name,
+    permission: g.level,
+  }))
+}
+
+export async function homeRepositories(
+  repo: Catalog,
+  access: OrganizationAccess,
+  actor: string,
+  enterprise: EnterpriseScope,
+  slug: string,
+  handle: (id: string) => Promise<string>,
+) {
+  const [personal, shared] = await Promise.all([
+    ownerRepositories(repo, access, actor, enterprise, 'personal', actor),
+    sharedRepositories(repo, actor),
+  ])
+  return {
+    personalRepos: personal.map(({ name, permission }) => ({ owner: slug, name, permission })),
+    sharedRepos: await Promise.all(
+      shared.map(async ({ owner, name, permission }) => {
+        const [kind, id] = owner.split(':')
+        return { owner: kind === 'personal' ? await handle(id) : id, name, permission }
+      }),
+    ),
   }
 }

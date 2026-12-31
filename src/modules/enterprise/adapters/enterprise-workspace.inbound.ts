@@ -1,5 +1,6 @@
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
+import { enterpriseDetails } from '../application/enterprise-scope.queries'
 import { enterprise } from '../application/enterprise-enterprise.commands'
 
 export type EnterpriseWorkspaceInput = {
@@ -26,6 +27,10 @@ export async function handleEnterpriseWorkspace(
     access: OrganizationAccess
     eligible: Parameters<typeof enterprise>[4]
     directory: UserDirectoryPort
+    internalRepositories: (
+      org: string,
+      id: string,
+    ) => Promise<Array<{ owner: string; name: string; description: string }>>
   },
   actor: string,
   input: EnterpriseWorkspaceInput,
@@ -33,6 +38,21 @@ export async function handleEnterpriseWorkspace(
   const { enterprises, access, eligible, directory } = deps
   const action = typeof input.action === 'string' ? input.action : ''
   if (!readOnlyEnterpriseActions.has(action)) throw Error('Denied')
+  if (action === 'details') {
+    const { detail, internalLinks } = await enterpriseDetails(
+      enterprises,
+      access,
+      actor,
+      input.enterprise,
+    )
+    const [owners, groups] = await Promise.all([
+      Promise.all(
+        detail.owners.map(async (user) => ({ user, label: await directory.displayUser(user) })),
+      ),
+      Promise.all(internalLinks.map(({ org, id }) => deps.internalRepositories(org, id))),
+    ])
+    return { ...detail, owners, internalRepos: groups.flat() }
+  }
   const result = await enterprise(
     enterprises,
     access,
@@ -54,22 +74,6 @@ export async function handleEnterpriseWorkspace(
         label: await directory.displayUser(row.user),
       })),
     )
-  }
-  if (
-    action === 'details' &&
-    typeof result === 'object' &&
-    'admin' in result &&
-    'owners' in result &&
-    result.admin === true &&
-    Array.isArray(result.owners)
-  ) {
-    const owners = await Promise.all(
-      result.owners.map(async (user) => ({
-        user,
-        label: await directory.displayUser(user),
-      })),
-    )
-    return { ...result, owners }
   }
   return result
 }

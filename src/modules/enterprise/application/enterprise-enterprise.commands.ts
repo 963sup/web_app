@@ -9,7 +9,7 @@ import {
   slug,
   teamId,
 } from '../domain/enterprise-enterprise.aggregates'
-import { affiliations, hasActiveEnterpriseMembership, live } from './enterprise-scope.queries'
+import { affiliations, enterpriseDetails, live } from './enterprise-scope.queries'
 import type { GroupStore } from '../domain/enterprise-enterprise.repositories'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 
@@ -39,6 +39,8 @@ export async function enterprise(
       if (link?.active || link?.requester === actor) result.add(link.enterprise)
     return [...result]
   }
+  if (action === 'details')
+    return (await enterpriseDetails(repo, access, actor, input.enterprise)).detail
   const key = slug(input.enterprise ?? '')
   const group = await repo.get(key)
   if (action === 'create') {
@@ -50,26 +52,6 @@ export async function enterprise(
   if (!group) throw Error('Denied')
   const admin = isEnterpriseOwner(group, actor)
   const org = input.org ? access.scope(input.org) : ''
-  if (action === 'details') {
-    const links = await repo.links(key)
-    const mine = admin ? [] : await access.organizations(actor)
-    const member = admin || hasActiveEnterpriseMembership(links, mine)
-    const visible = []
-    for (const l of links) {
-      const owner = admin || (mine.includes(l.org) && (await access.role(l.org, actor)) === 'owner')
-      if (owner || (member && l.active))
-        visible.push({ org: l.org, active: l.active, id: owner ? l.id : null })
-    }
-    if (!admin && !visible.length) throw Error('Denied')
-    return {
-      name: group.name,
-      admin,
-      links: visible,
-      teams: member ? await repo.teams(key) : [],
-      owners: admin ? group.owners : [],
-      policy: normalizeEnterprisePolicy(group.policy),
-    }
-  }
   if (action === 'request' || action === 'approve' || action === 'detach') {
     if (!org) throw Error('Missing organization')
     const link = await repo.link(org)
