@@ -73,7 +73,7 @@ export function CollaborationRepositoryOverview({
   onMutate,
 }: {
   data: RepoDetailView
-  section?: 'settings' | null
+  section?: 'access' | 'settings' | null
   subscriptionSlot?: ReactNode
   onMutate: (payload: Record<string, string | number | undefined>) => Promise<void>
 }) {
@@ -126,7 +126,9 @@ export function CollaborationRepositoryOverview({
       </Button>
     )
   }
-  if (section === 'settings') {
+  const canAccess = data.canAdmin && !isArchived
+  const accessLabel = organization ? '團隊與成員' : '協作者'
+  if (section === 'settings' || (section === 'access' && canAccess)) {
     const roleOptions = (
       organization
         ? ['read', 'triage', 'moderate', 'write', 'maintain', 'admin']
@@ -158,7 +160,9 @@ export function CollaborationRepositoryOverview({
             <p className="truncate text-xs text-muted-foreground">
               {data.ownerHandle}/{data.name}
             </p>
-            <h1 className="text-xl font-semibold tracking-tight">權限與設定</h1>
+            <h1 className="text-xl font-semibold tracking-tight">
+              {section === 'access' ? accessLabel : '設定'}
+            </h1>
           </div>
         </header>
 
@@ -168,68 +172,72 @@ export function CollaborationRepositoryOverview({
           </p>
         )}
 
-        <section className="grid gap-3 border-b border-border pb-5">
-          {isArchived && (
-            <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-foreground">
-              此儲存庫已封存（唯讀）。解除封存後方可編輯簡介、異動授權或移轉擁有權。
-            </p>
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-            <span>
-              權限：{permissionLabels[data.permission] ?? data.permission} · 可見度：
-              {data.visibility === 'internal' ? '企業內可見' : '私有'}
-              {isArchived ? ' · 已封存' : ''}
-            </span>
-            {data.canVisibility &&
-              !isArchived &&
-              data.ownerKind === 'organization' &&
-              data.affiliated &&
-              (data.allowInternalRepositories !== false || data.visibility === 'internal') && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() =>
-                    void act({
-                      action: 'visibility',
-                      target: data.visibility === 'internal' ? 'private' : 'internal',
-                    })
-                  }
-                >
-                  切換為{data.visibility === 'internal' ? '私有' : '企業內可見'}
-                </Button>
-              )}
-          </div>
-          {data.ownerKind === 'organization' &&
-            data.affiliated &&
-            data.allowInternalRepositories === false && (
-              <p className="text-xs text-muted-foreground">企業政策目前停用企業內可見儲存庫。</p>
-            )}
-          {data.canWrite && (
-            <form
-              className="flex gap-2"
-              onSubmit={(e) => {
-                e.preventDefault()
-                void act({ action: 'edit', description: formValue(e.currentTarget, 'description') })
-              }}
-            >
-              <Input
-                name="description"
-                defaultValue={data.description}
-                placeholder="更新儲存庫簡介"
-                className="min-w-0 flex-1"
-              />
-              <Button type="submit" size="sm" disabled={busy}>
-                儲存
-              </Button>
-            </form>
-          )}
-        </section>
-
-        {data.canAdmin && !isArchived && (
+        {section === 'settings' && (
           <section className="grid gap-3 border-b border-border pb-5">
-            <h2 className="text-sm font-semibold">{organization ? '團隊與成員' : '協作者'}</h2>
+            {isArchived && (
+              <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-foreground">
+                此儲存庫已封存（唯讀）。解除封存後方可編輯簡介、異動授權或移轉擁有權。
+              </p>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+              <span>
+                權限：{permissionLabels[data.permission] ?? data.permission} · 可見度：
+                {data.visibility === 'internal' ? '企業內可見' : '私有'}
+                {isArchived ? ' · 已封存' : ''}
+              </span>
+              {data.canVisibility &&
+                !isArchived &&
+                data.ownerKind === 'organization' &&
+                data.affiliated &&
+                (data.allowInternalRepositories !== false || data.visibility === 'internal') && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      void act({
+                        action: 'visibility',
+                        target: data.visibility === 'internal' ? 'private' : 'internal',
+                      })
+                    }
+                  >
+                    切換為{data.visibility === 'internal' ? '私有' : '企業內可見'}
+                  </Button>
+                )}
+            </div>
+            {data.ownerKind === 'organization' &&
+              data.affiliated &&
+              data.allowInternalRepositories === false && (
+                <p className="text-xs text-muted-foreground">企業政策目前停用企業內可見儲存庫。</p>
+              )}
+            {data.canWrite && (
+              <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void act({
+                    action: 'edit',
+                    description: formValue(e.currentTarget, 'description'),
+                  })
+                }}
+              >
+                <Input
+                  name="description"
+                  defaultValue={data.description}
+                  placeholder="更新儲存庫簡介"
+                  className="min-w-0 flex-1"
+                />
+                <Button type="submit" size="sm" disabled={busy}>
+                  儲存
+                </Button>
+              </form>
+            )}
+          </section>
+        )}
+
+        {section === 'access' && (
+          <section className="grid gap-3 border-b border-border pb-5">
             {data.ownerKind === 'organization' && (
               <details className="text-sm">
                 <summary className="cursor-pointer py-2">繼承來源 · 基本權限 {data.base}</summary>
@@ -404,7 +412,7 @@ export function CollaborationRepositoryOverview({
           </section>
         )}
 
-        {data.canAdmin && (
+        {section === 'settings' && data.canAdmin && (
           <section className="grid gap-4">
             <h2 className="text-sm font-semibold">生命週期與危險操作</h2>
             {data.canTransfer && !isArchived && (
@@ -528,7 +536,7 @@ export function CollaborationRepositoryOverview({
   }
 
   const menuRows: ReadonlyArray<{
-    key: 'issues' | 'discussions' | 'actions' | 'projects' | 'settings'
+    key: 'issues' | 'discussions' | 'actions' | 'projects' | 'access' | 'settings'
     label: string
     icon: IconName
     tone: IconTone
@@ -550,8 +558,19 @@ export function CollaborationRepositoryOverview({
     },
     { key: 'actions', label: 'Actions', icon: 'zap', tone: 'blue' },
     { key: 'projects', label: '專案', icon: 'folder', tone: 'slate', count: data.counts.projects },
+    ...(canAccess
+      ? ([
+          {
+            key: 'access',
+            label: accessLabel,
+            icon: 'users',
+            tone: 'blue',
+            count: data.grants.length,
+          },
+        ] as const)
+      : []),
     ...(canManage
-      ? ([{ key: 'settings', label: '權限與設定', icon: 'settings', tone: 'zinc' }] as const)
+      ? ([{ key: 'settings', label: '設定', icon: 'settings', tone: 'zinc' }] as const)
       : []),
   ]
 
@@ -664,7 +683,7 @@ export function CollaborationRepositoryOverview({
                   <Link
                     to="/$owner/$repo"
                     params={{ owner: data.ownerHandle, repo: data.name }}
-                    search={{ section: 'settings' }}
+                    search={{ section: item.key }}
                   />
                 )
               }

@@ -122,8 +122,9 @@ test('outside collaborator opens a direct share with read-only controls', async 
   await expect(page.getByRole('alert')).toContainText('無法更新儲存庫通知')
   await expect(select).toHaveValue('participating')
   await expect(page.getByRole('button', { name: '儲存' })).toHaveCount(0)
-  await page.goto('/studio/roadmap?section=settings')
-  await expect(page.getByRole('heading', { name: '權限與設定' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /團隊與成員/ })).toHaveCount(0)
+  await page.goto('/studio/roadmap?section=access')
+  await expect(page.getByRole('heading', { name: 'roadmap' })).toBeVisible()
   await expect(page.getByRole('button', { name: /添加成員|添加團隊/ })).toHaveCount(0)
 })
 
@@ -219,6 +220,7 @@ for (const ownerKind of ['personal', 'organization']) {
     const grants: Array<{ type: string; target: string; label: string; level: string }> = []
     await page.route('**/api/identity', async (route) => {
       const { action, operation: o } = route.request().postDataJSON()
+      if (o?.op === 'pins') return route.fulfill({ json: { pins: [] } })
       if (action === 'current')
         return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
       if (o?.op === 'home')
@@ -237,6 +239,9 @@ for (const ownerKind of ['personal', 'organization']) {
         return route.fulfill({
           json: {
             ownerKind,
+            counts: { issues: 0, discussions: 0, projects: 0, watchers: 0 },
+            starCount: 0,
+            subscription: 'participating',
             ownerHandle: 'studio',
             name: 'roadmap',
             permission: 'admin',
@@ -281,7 +286,14 @@ for (const ownerKind of ['personal', 'organization']) {
       }
       return route.fulfill({ json: [] })
     })
-    await page.goto('/studio/roadmap?section=settings')
+    if (org) await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto('/studio/roadmap')
+    const accessLabel = org ? '團隊與成員' : '協作者'
+    const access = page.getByRole('link', { name: new RegExp('^' + accessLabel) })
+    await expect(access).toContainText('0')
+    await access.click()
+    await expect(page.getByRole('heading', { name: accessLabel, exact: true })).toBeVisible()
+    await expect(page.getByPlaceholder('更新儲存庫簡介')).toHaveCount(0)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await button(org ? '添加成員' : '添加協作者').click()
     await expect(button(org ? '添加協作者' : '添加成員')).toHaveCount(0)
@@ -297,7 +309,6 @@ for (const ownerKind of ['personal', 'organization']) {
     await button('確認變更').click()
     await expect(page.getByLabel('變更 @alex 的角色')).toHaveValue('write')
     if (org) {
-      await page.setViewportSize({ width: 360, height: 800 })
       await button('添加團隊').click()
       await page.getByLabel('選擇授權團隊').selectOption('design')
       await role.selectOption('triage')
@@ -317,5 +328,11 @@ for (const ownerKind of ['personal', 'organization']) {
         await expect(existing).toHaveValue('read')
       }
     }
+    await page.getByRole('link', { name: '返回儲存庫' }).click()
+    await expect(access).toContainText(org ? '2' : '1')
+    await page.getByRole('link', { name: '設定', exact: true }).click()
+    await expect(page.getByRole('heading', { name: '設定', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /添加成員|添加團隊|添加協作者/ })).toHaveCount(0)
+    await expect(page.getByLabel('變更 @alex 的角色')).toHaveCount(0)
   })
 }

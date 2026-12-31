@@ -12,11 +12,11 @@ import type { WatchersView } from '../../modules/notifications/presentation/noti
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 
-type RepoSection = 'settings' | 'watchers'
+type RepoSection = 'access' | 'settings' | 'watchers'
 
 export const Route = createFileRoute('/$owner/$repo/')({
   validateSearch: (search: Record<string, unknown>): { section?: RepoSection } =>
-    search.section === 'settings' || search.section === 'watchers'
+    search.section === 'access' || search.section === 'settings' || search.section === 'watchers'
       ? { section: search.section }
       : {},
   component: RepoIndexPage,
@@ -91,9 +91,9 @@ function RepoIndexPage() {
 
   return (
     <CollaborationRepositoryOverview
-      key={data.repositoryId + ':' + data.revision}
+      key={data.repositoryId + ':' + data.revision + ':' + section}
       data={data}
-      section={section === 'settings' ? section : null}
+      section={section === 'watchers' ? null : section}
       subscriptionSlot={
         <RepositoryWatchSettings
           state={data.subscription}
