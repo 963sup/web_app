@@ -6,10 +6,10 @@ import type { WorkflowRevision } from './automation-workflow.aggregates'
 export type FailureKind = 'retryable' | 'terminal' | 'uncertain'
 
 /** Lifecycle status of an automation run attempt. */
-export type RunStatus = 'queued' | 'in_progress' | 'needs_reconciliation' | 'completed'
+type RunStatus = 'queued' | 'in_progress' | 'needs_reconciliation' | 'completed'
 
 /** Lifecycle status of an individual persisted step execution record. */
-export type StepStatus = 'pending' | 'running' | 'completed' | 'skipped' | 'failed' | 'uncertain'
+type StepStatus = 'pending' | 'running' | 'completed' | 'skipped' | 'failed' | 'uncertain'
 
 /** Structured outcome emitted by the milestone check pipeline. */
 export type RunResult =
@@ -32,7 +32,7 @@ export type StepResult = {
 }
 
 /** Event context pinned when an event-triggered run is admitted. */
-export type RunEventContext = {
+type RunEventContext = {
   id: string
   kind: 'milestone.closed'
   transition: number
@@ -128,7 +128,14 @@ export function checkReceipt(value: unknown): TriggerReceipt {
 function checkStep(step: unknown) {
   const validIds = new Set(['inspect', 'track', 'summary'])
   const validActions = new Set(['issues/list@v1', 'issues/create@v1', 'summary/record@v1'])
-  const validStatuses = new Set(['pending', 'running', 'completed', 'skipped', 'failed', 'uncertain'])
+  const validStatuses = new Set([
+    'pending',
+    'running',
+    'completed',
+    'skipped',
+    'failed',
+    'uncertain',
+  ])
   if (
     !isRecord(step) ||
     typeof step.id !== 'string' ||
@@ -249,7 +256,9 @@ export function checkRun(value: unknown): Run {
       throw Error('Invalid run result')
     if (
       ['created', 'closed', 'existing'].includes(result.outcome)
-        ? typeof result.number !== 'number' || !Number.isSafeInteger(result.number) || result.number < 1
+        ? typeof result.number !== 'number' ||
+          !Number.isSafeInteger(result.number) ||
+          result.number < 1
         : result.number !== null
     )
       throw Error('Invalid run link')

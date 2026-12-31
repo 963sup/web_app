@@ -49,7 +49,14 @@ const approvalLabels: Record<Flow['approvalStatus'], string> = {
   blocked: '批准者目前無權執行',
 }
 
-type RunFilter = 'all' | 'active' | 'success' | 'failure' | 'needs_reconciliation' | 'manual' | 'event'
+type RunFilter =
+  | 'all'
+  | 'active'
+  | 'success'
+  | 'failure'
+  | 'needs_reconciliation'
+  | 'manual'
+  | 'event'
 
 const filterOptions: ReadonlyArray<{ id: RunFilter; label: string }> = [
   { id: 'all', label: '全部' },
@@ -207,8 +214,7 @@ function RunSummary({
       </p>
       <p className="text-sm text-muted-foreground">
         {run.event ? 'Milestone closed · Actions Bot · 觸發者 ' : '手動 · '}
-        {run.actor} · {new Date(run.started).toLocaleString()} ·{' '}
-        {run.preview ? '預覽' : '正式執行'}
+        {run.actor} · {new Date(run.started).toLocaleString()} · {run.preview ? '預覽' : '正式執行'}
       </p>
       {run.rerunOf && <p className="text-sm text-muted-foreground">重跑自前一次失敗紀錄</p>}
       {run.event && (
@@ -339,12 +345,7 @@ function WorkflowForm({
       </h2>
       <label className="block">
         名稱
-        <Input
-          required
-          maxLength={120}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
+        <Input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="block">
         Milestone
@@ -444,10 +445,7 @@ function WorkflowForm({
         ))}
       </fieldset>
       <div className="flex gap-2">
-        <Button
-          type="submit"
-          disabled={busy || !name.trim() || !milestone || selected.length > 10}
-        >
+        <Button type="submit" disabled={busy || !name.trim() || !milestone || selected.length > 10}>
           儲存
         </Button>
         <Button
@@ -730,7 +728,13 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
   function dispatch(target: Pick<Flow, 'id' | 'revision'>, read: boolean, key: string) {
     const requestId = key || crypto.randomUUID()
     setRequest(requestId)
-    void submit({ action: 'run', id: target.id, revision: target.revision, preview: read, requestId })
+    void submit({
+      action: 'run',
+      id: target.id,
+      revision: target.revision,
+      preview: read,
+      requestId,
+    })
   }
 
   const invalid =

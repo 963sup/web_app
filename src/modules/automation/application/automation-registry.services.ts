@@ -2,13 +2,13 @@ import type { MilestoneTracking } from '../../issues/ports/issues-milestone-trac
 import type { RunResult, StepResult } from '../domain/automation-run.aggregates'
 
 /** Static trigger specification decoupling automation orchestration from source module internals. */
-export type TriggerSpec<TFreshness extends string = 'current' | 'expired' | 'missing'> = {
+type TriggerSpec<TFreshness extends string = 'current' | 'expired' | 'missing'> = {
   kind: 'milestone.closed'
   checkFreshness: (targetId: string, transition: number) => Promise<TFreshness>
 }
 
 /** Static action specification declaring side-effect class, preview support, and executor. */
-export type ActionSpec<TInput, TOutput> = {
+type ActionSpec<TInput, TOutput> = {
   id: 'issues/list@v1' | 'issues/create@v1'
   sideEffect: 'read' | 'write'
   supportsPreview: boolean
@@ -16,7 +16,7 @@ export type ActionSpec<TInput, TOutput> = {
 }
 
 /** Typed input payload passed to the registered milestone inspection/tracking action. */
-export type MilestoneCheckInput = {
+type MilestoneCheckInput = {
   milestoneId: string
   labels: Array<string>
   write: boolean
@@ -59,7 +59,7 @@ export function createMilestoneRegistry(tracking: MilestoneTracking): Automation
 }
 
 /** Produces human-readable step outcome summaries stored directly in each Run's step ledger. */
-export function describeOutcome(result: RunResult): string {
+function describeOutcome(result: RunResult): string {
   switch (result.outcome) {
     case 'expired':
       return '關閉事件已過期，略過檢查'

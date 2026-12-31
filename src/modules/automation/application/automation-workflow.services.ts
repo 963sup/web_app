@@ -2,10 +2,7 @@ import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboratio
 import type { MilestoneTracking } from '../../issues/ports/issues-milestone-tracking.ports'
 import { checkGrant } from '../domain/automation-grant.aggregates'
 import type { Grant } from '../domain/automation-grant.aggregates'
-import {
-  AutomationError,
-  initialSteps,
-} from '../domain/automation-run.aggregates'
+import { AutomationError, initialSteps } from '../domain/automation-run.aggregates'
 import type { FailureKind, Run } from '../domain/automation-run.aggregates'
 import {
   MILESTONE_WORKFLOW_STEPS,
@@ -303,8 +300,7 @@ export async function toggleWorkflow(
   const current = await store.flow(key, id)
   if (!current || current.generation !== input.generation)
     return rejectWithAudit(store, key, actor, now, '版本已變更，請重新載入')
-  if (typeof input.active !== 'boolean')
-    return rejectWithAudit(store, key, actor, now, '無效狀態')
+  if (typeof input.active !== 'boolean') return rejectWithAudit(store, key, actor, now, '無效狀態')
   if (input.active === current.enabled) return { id }
 
   const updated = checkWorkflow({

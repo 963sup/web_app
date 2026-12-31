@@ -18,7 +18,7 @@ export const MILESTONE_WORKFLOW_STEPS: ReadonlyArray<WorkflowStepSpec> = [
 ]
 
 /** Event trigger configuration owned by an immutable workflow revision. */
-export type MilestoneClosedTrigger = {
+type MilestoneClosedTrigger = {
   kind: 'milestone.closed'
   milestone: string
   target: string

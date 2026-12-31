@@ -3,7 +3,7 @@ import type { Run, TriggerReceipt } from './automation-run.aggregates'
 import type { Workflow, WorkflowRevision } from './automation-workflow.aggregates'
 
 /** Audit metadata emitted atomically inside workflow, grant, and run transactions. */
-export type WorkflowAuditTarget = {
+type WorkflowAuditTarget = {
   id: string
   revision: number
   generation: number

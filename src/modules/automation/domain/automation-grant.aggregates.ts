@@ -1,7 +1,7 @@
 import { uuidV4 } from '../../../shared/primitives/values'
 
 /** Lifecycle state of an independent background execution authorization grant. */
-export type GrantStatus = 'active' | 'revoked'
+type GrantStatus = 'active' | 'revoked'
 
 /**
  * Independent authorization delegation allowing background Actions runs to write

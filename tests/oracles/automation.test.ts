@@ -22,7 +22,10 @@ import {
   AutomationError,
   checkRun,
 } from '../../src/modules/automation/domain/automation-run.aggregates'
-import type { Run, TriggerReceipt } from '../../src/modules/automation/domain/automation-run.aggregates'
+import type {
+  Run,
+  TriggerReceipt,
+} from '../../src/modules/automation/domain/automation-run.aggregates'
 import { checkWorkflow } from '../../src/modules/automation/domain/automation-workflow.aggregates'
 import type {
   Workflow,
@@ -61,7 +64,8 @@ function createMemoryStore() {
     receipt: (_, key) => Promise.resolve(receipts.get(key)),
     claim: (_, receipt) => receipts.set(receipt.key, receipt),
     audit: vi.fn(),
-    names: () => Promise.resolve([...flows.values()].map((f) => ({ id: f.id, name: f.definition.name }))),
+    names: () =>
+      Promise.resolve([...flows.values()].map((f) => ({ id: f.id, name: f.definition.name }))),
     list: () => Promise.resolve({ flows: [...flows.values()], runs: [...runs.values()] }),
   }
 
@@ -225,7 +229,15 @@ test.each(['queued', 'in_progress'] as const)(
     expect(getFlow().activeGrantId).toBe(firstGrantId)
     expect(grants.get(firstGrantId ?? '')?.status).toBe('active')
     await expect(
-      dispatchManual(store, tracking, repo, actor, { ...manualInput, requestId: uid() }, 8, 'accept'),
+      dispatchManual(
+        store,
+        tracking,
+        repo,
+        actor,
+        { ...manualInput, requestId: uid() },
+        8,
+        'accept',
+      ),
     ).resolves.toHaveProperty('error')
     await expect(
       dispatchManual(store, tracking, repo, actor, manualInput, 8, 'accept'),
@@ -332,7 +344,15 @@ test.each(['queued', 'in_progress'] as const)(
       executeManual(
         manualInput,
         async ({ phase }) => {
-          const response = await dispatchManual(store, tracking, repo, actor, manualInput, 13, phase)
+          const response = await dispatchManual(
+            store,
+            tracking,
+            repo,
+            actor,
+            manualInput,
+            13,
+            phase,
+          )
           if (phase === 'finish') throw Error('Lost response')
           return { actor, result: response }
         },
@@ -358,7 +378,13 @@ test.each(['queued', 'in_progress'] as const)(
       { repositoryId: key, id: flowId, generation: getFlow().generation, active: true },
       14,
     )
-    const uncertainInput = { repositoryId: key, id: flowId, revision: 2, requestId: uid(), preview: true }
+    const uncertainInput = {
+      repositoryId: key,
+      id: flowId,
+      revision: 2,
+      requestId: uid(),
+      preview: true,
+    }
     await expect(
       executeManual(
         uncertainInput,
@@ -388,9 +414,7 @@ test.each(['queued', 'in_progress'] as const)(
     expect(JSON.stringify(view)).not.toContain('owner:1')
     expect(view.flows[0].approvalStatus).toBe('active')
     // Memoized display lookup called once per unique id
-    expect(displaySpy.mock.calls.length).toBe(
-      new Set(displaySpy.mock.calls.map(([id]) => id)).size,
-    )
+    expect(displaySpy.mock.calls.length).toBe(new Set(displaySpy.mock.calls.map(([id]) => id)).size)
   },
 )
 
@@ -411,7 +435,8 @@ test('retryable error does not finalize run as failure', async () => {
     canApproveActions: true,
   }
   const tracking = {
-    options: () => Promise.resolve({ milestones: [{ id: milestone, number: 1, title: 'M' }], labels: [] }),
+    options: () =>
+      Promise.resolve({ milestones: [{ id: milestone, number: 1, title: 'M' }], labels: [] }),
     eligible: () => Promise.resolve(true),
     current: () => Promise.resolve('current' as const),
     inspect: () => Promise.resolve({ count: 0, outcome: 'clear' as const, number: null }),
@@ -520,7 +545,9 @@ test('reconcile resolves uncertain runs and rerun pins original revision without
     2,
   )
 
-  const history = await listWorkflowRevisions(store, key, id, (u) => Promise.resolve('U:' + u.slice(0, 4)))
+  const history = await listWorkflowRevisions(store, key, id, (u) =>
+    Promise.resolve('U:' + u.slice(0, 4)),
+  )
   expect('revisions' in history && history.revisions.map((r) => [r.revision, r.name])).toEqual([
     [2, 'V2'],
     [1, 'V1'],
@@ -571,7 +598,12 @@ test('reconcile resolves uncertain runs and rerun pins original revision without
       store,
       repo,
       operator,
-      { repositoryId: key, runId: firstRun.id, resolution: 'confirm_failure', note: '未產生追蹤單' },
+      {
+        repositoryId: key,
+        runId: firstRun.id,
+        resolution: 'confirm_failure',
+        note: '未產生追蹤單',
+      },
       5,
     ),
   ).resolves.toEqual({ runId: firstRun.id })

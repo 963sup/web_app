@@ -49,7 +49,10 @@ export async function listWorkflowRevisions(
       target: rev.config.target,
       labels: rev.config.labels,
       people: await Promise.all(
-        rev.config.assignees.map(async (userId) => ({ id: userId, label: await getDisplay(userId) })),
+        rev.config.assignees.map(async (userId) => ({
+          id: userId,
+          label: await getDisplay(userId),
+        })),
       ),
     })),
   )
@@ -92,7 +95,9 @@ export async function listWorkflowsView(
     tracking.options(),
   ])
 
-  const grantIds = [...new Set(flows.map((f) => f.activeGrantId).filter((id): id is string => !!id))]
+  const grantIds = [
+    ...new Set(flows.map((f) => f.activeGrantId).filter((id): id is string => !!id)),
+  ]
   const grantMap = new Map<string, Grant>()
   await Promise.all(
     grantIds.map(async (id) => {

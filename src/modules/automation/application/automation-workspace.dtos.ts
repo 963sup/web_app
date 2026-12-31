@@ -107,6 +107,5 @@ export const readRevisionHistory = shape({
 export type ActionsView = Value<typeof readActionsView>
 export type Flow = ActionsView['flows'][number]
 export type Run = ActionsView['runs'][number]
-export type Step = Run['steps'][number]
 export type Person = Flow['people'][number]
 export type RevisionItem = Value<typeof readRevisionHistory>['revisions'][number]
