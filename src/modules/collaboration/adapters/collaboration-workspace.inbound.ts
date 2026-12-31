@@ -1,3 +1,4 @@
+import type { RepoDetailView } from '../application/collaboration-workspace.dtos'
 import type { EnterpriseScope } from '../../enterprise/ports/enterprise-scope.ports'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
@@ -18,7 +19,9 @@ export async function handleCollaborationWorkspace(
       org: string,
       excluded: ReadonlySet<string>,
     ) => Promise<Array<{ userId: string; label: string }>>
-    subscriptions: (id: RepoId) => Promise<{ subscription: string | null; watchers: number }>
+    subscriptions: (
+      id: RepoId,
+    ) => Promise<{ subscription: RepoDetailView['subscription']; watchers: number }>
     openIssues: (id: RepoId) => Promise<number>
     discussionCount: (id: RepoId) => Promise<number>
     projectCount: (kind: 'personal' | 'organization', owner: string) => Promise<number>
@@ -34,7 +37,7 @@ export async function handleCollaborationWorkspace(
   const { repositories, access, enterpriseScope, directory } = deps
   const resolved = await directory.resolveOwner(input.owner)
 
-  const { detail, rawGrants, stars, canViewProjects } = await repositoryOverview(
+  const { detail, rawGrants, stars, actions, canViewProjects } = await repositoryOverview(
     repositories,
     access,
     actor,
@@ -101,9 +104,6 @@ export async function handleCollaborationWorkspace(
         target: s.kind === 'user' ? await directory.displayUser(s.target) : s.target,
       })),
     ),
-    canTransfer: detail.controls.transfer,
-    canVisibility: detail.controls.visibility,
-    canWrite: !detail.archived && detail.abilities.maintain,
-    canAdmin: detail.abilities.admin,
-  }
+    ...actions,
+  } satisfies RepoDetailView
 }

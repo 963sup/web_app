@@ -1,12 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { EnterpriseDetail } from '../../modules/enterprise/presentation/enterprise-detail.components'
 import type {
   EnterpriseAuditEntry,
   EnterpriseDetailView,
   EnterpriseRosterMember,
-  EnterpriseSection,
   EnterpriseTeamCandidate,
-} from '../../modules/enterprise/presentation/enterprise-detail.components'
+} from '../../modules/enterprise/application/enterprise-workspace.dtos'
+import { createFileRoute } from '@tanstack/react-router'
+import { EnterpriseDetail } from '../../modules/enterprise/presentation/enterprise-detail.components'
+import type { EnterpriseSection } from '../../modules/enterprise/presentation/enterprise-detail.components'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useWorkspace } from './-workspace'

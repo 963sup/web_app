@@ -1,3 +1,4 @@
+import type { MilestoneListView } from './issues-workspace.dtos'
 import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import {
@@ -55,16 +56,20 @@ export async function milestone(
     return {
       repositoryId: repo.repositoryId,
       canWrite,
-      canDelete: canWrite && repo.abilities.write,
+      assignable: milestones
+        .filter((m) => m.state === 'open')
+        .map(({ number, title }) => ({ number, title })),
       milestones: milestones.map((m) => {
         const stat = counts.get(m.number) ?? { open: 0, closed: 0 }
         return {
           ...m,
+          nextState: canWrite ? (m.state === 'open' ? 'closed' : 'open') : null,
+          canDelete: canWrite && repo.abilities.write && stat.open + stat.closed === 0,
           openIssues: stat.open,
           closedIssues: stat.closed,
         }
       }),
-    }
+    } satisfies MilestoneListView
   }
 
   if (archived) throw Error('Repository archived')

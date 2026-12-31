@@ -1,15 +1,6 @@
+import type { PreferenceView } from '../application/notifications-workspace.dtos'
 import { Checkbox } from '@/interfaces/shadcn/checkbox'
 import { Label } from '@/interfaces/shadcn/label'
-
-export type PreferenceView = {
-  webEnabled: boolean
-  lineEnabled: boolean
-  telegramEnabled: boolean
-  participatingOnly: boolean
-  muteSelf: boolean
-  quietHoursStart: number | null
-  quietHoursEnd: number | null
-}
 
 export function NotificationPreferences({
   prefs,

@@ -34,7 +34,9 @@ test('signed-in member opens an invitation and accepts only the displayed revisi
                 id: 'revision',
                 org: 'team',
                 status: accepted ? 'accepted' : 'pending',
-                expires: Date.now() + 60000,
+                canRespond: !accepted,
+                expired: false,
+                canRevoke: false,
               },
             ]
           : [],

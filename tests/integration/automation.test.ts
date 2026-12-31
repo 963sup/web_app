@@ -72,7 +72,13 @@ test('Actions pins versions, rechecks access and deduplicates dispatch and miles
       call('actions', 'create', { ...config, milestone: crypto.randomUUID() }),
     ).resolves.toHaveProperty('error')
     const { id } = (await call('actions', 'create', config)) as { id: string }
-    expect((await list()).runs).toEqual([])
+    expect(await list()).toMatchObject({
+      runs: [],
+      flows: [{ canRun: true, nextEnabled: false, approvalAction: null }],
+    })
+    await expect(call('actions', 'list', {}, b.token)).resolves.toMatchObject({
+      flows: [{ canRun: false, nextEnabled: null, approvalAction: null }],
+    })
     const run = (
       preview = false,
       requestId: string = crypto.randomUUID(),
@@ -252,7 +258,11 @@ test('Actions pins versions, rechecks access and deduplicates dispatch and miles
     expect(await items()).toHaveLength(6)
     await deniedRecovery(a.token, () => admin('archive'))
     await expect(run(false, crypto.randomUUID(), a.token, 2)).resolves.toHaveProperty('error')
-    expect(await list()).toMatchObject({ archived: true, canWrite: false })
+    const archived = await list()
+    expect(archived).toMatchObject({ archived: true, canWrite: false })
+    expect(archived.flows).toContainEqual(
+      expect.objectContaining({ canRun: false, approvalAction: null, nextEnabled: null }),
+    )
     expect(await items()).toHaveLength(6)
     expect(
       (await db.collection('auditLogs').where('scope.id', '==', repositoryId).get()).size,

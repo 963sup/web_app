@@ -1,3 +1,4 @@
+import type { DiscussionListView } from '../application/discussions-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import type { IconName } from '@/interfaces/shadcn/icon'
@@ -9,22 +10,6 @@ import { useDebouncedValue } from '@tanstack/react-pacer'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { formatRelativeAge } from '@/interfaces/shadcn/format'
-
-export type DiscussionListView = {
-  archived: boolean
-  repositoryId: string
-  canModerate: boolean
-  items: Array<{
-    id: string
-    number: number
-    category: 'general' | 'qna' | 'ideas' | 'announcements'
-    title: string
-    authorLabel: string
-    locked: boolean
-    answered: boolean
-    createdAt: number
-  }>
-}
 
 const categoryLabel: Record<string, string> = {
   all: '全部',
@@ -63,7 +48,7 @@ export function DiscussionsList({
     body: string
   }) => Promise<{ number: number }>
 }) {
-  const [creating, setCreating] = useState(compose && !data.archived)
+  const [creating, setCreating] = useState(compose && data.canCreate)
   const [searching, setSearching] = useState(false)
   const [filter, setFilter] = useState<'all' | 'general' | 'qna' | 'ideas' | 'announcements'>('all')
   const [authorFilter, setAuthorFilter] = useState('')
@@ -121,7 +106,7 @@ export function DiscussionsList({
           <Button
             type="button"
             size="icon"
-            disabled={data.archived || busy}
+            disabled={!data.canCreate || busy}
             variant={creating ? 'secondary' : 'ghost'}
             aria-label={creating ? '取消發起' : '發起討論'}
             className="size-10"
@@ -185,7 +170,7 @@ export function DiscussionsList({
         </Button>
       </div>
 
-      {creating && !data.archived && (
+      {creating && data.canCreate && (
         <form
           className="grid gap-2 rounded-xl border border-border bg-card p-4"
           onSubmit={async (e) => {

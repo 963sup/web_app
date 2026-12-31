@@ -82,7 +82,15 @@ test('Web, LINE and Telegram share repository authorization, replay isolation an
     await call('issue', 'create', { title: 'Fix', labels: 'bug', milestoneNumber: 1 })
     await expect(call('milestone', 'delete', { number: 1 })).rejects.toThrow()
     await expect(call('milestone', 'list')).resolves.toMatchObject({
-      milestones: [{ title: 'Release', description: 'Ship', openIssues: 1 }],
+      milestones: [
+        {
+          title: 'Release',
+          description: 'Ship',
+          openIssues: 1,
+          canDelete: false,
+          nextState: 'closed',
+        },
+      ],
     })
     const before = (await list()) as { items: Array<{ updatedAt: number }> }
     await call('issue', 'editLabel', {

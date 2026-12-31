@@ -9,7 +9,7 @@ import {
   slug,
   teamId,
 } from '../domain/enterprise-enterprise.aggregates'
-import { affiliations, enterpriseDetails, live } from './enterprise-scope.queries'
+import { affiliations, enterpriseDetails, live, requesterOwns } from './enterprise-scope.queries'
 import type { GroupStore } from '../domain/enterprise-enterprise.repositories'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 
@@ -40,7 +40,7 @@ export async function enterprise(
     return [...result]
   }
   if (action === 'details')
-    return (await enterpriseDetails(repo, access, actor, input.enterprise)).detail
+    return (await enterpriseDetails(repo, access, actor, eligible, input.enterprise)).detail
   const key = slug(input.enterprise ?? '')
   const group = await repo.get(key)
   if (action === 'create') {
@@ -70,14 +70,7 @@ export async function enterprise(
     }
     if (!link || link.enterprise !== key || link.id !== id) throw Error('Denied')
     if (action === 'approve') {
-      repo.save(
-        approve(
-          link,
-          id,
-          admin,
-          (await access.role(org, link.requester)) === 'owner' && (await eligible(link.requester)),
-        ),
-      )
+      repo.save(approve(link, id, admin, await requesterOwns(access, eligible, link)))
     } else {
       if (!admin && !owner) throw Error('Denied')
       repo.detach(org)

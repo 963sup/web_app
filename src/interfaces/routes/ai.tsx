@@ -1,11 +1,12 @@
+import type { RepoLinkItem } from '../../modules/collaboration/application/collaboration-workspace.dtos'
+import type { ProjectView } from '../../modules/project/application/project-workspace.dtos'
+import type { InboxView } from '../../modules/notifications/application/notifications-workspace.dtos'
+import type { EnterpriseDetailView } from '../../modules/enterprise/application/enterprise-workspace.dtos'
 import { useQuery } from '@tanstack/react-query'
 import { identitySessionQueryOptions } from '../../modules/identity/presentation/identity-session.query-options'
 import { sendIdentity } from '../web/identity-login'
 import * as labels from '../i18n/generated/messages.js'
-import type { EnterpriseDetailView } from '../../modules/enterprise/presentation/enterprise-detail.components'
-import type { ProjectView } from '../../modules/project/presentation/project-board.components'
 import type { MyWorkFeedDto } from '../../modules/my-work/application/my-work-feed.dtos'
-import type { InboxView } from '../../modules/notifications/presentation/notifications-inbox.components'
 import type { HomeSummary } from './-workspace'
 import { Input } from '../shadcn/input'
 import { callWorkspace } from '../web/workspace-api'
@@ -193,21 +194,17 @@ async function prepare(task: Task, query: string) {
         owner: match[1],
         number: match[2],
       })
-      const visible = board.items.filter((x) => !x.redacted)
-      const open = visible.filter((x) => x.status !== 'done')
-      const conflicts = visible.filter(
-        (x) => x.issueState && (x.issueState === 'closed') !== (x.status === 'done'),
-      )
+      const { risk } = board
       return [
         board.project.title.slice(0, 80),
         '可見項目 ' +
-          visible.length +
+          risk.visible +
           '，未完成 ' +
-          open.length +
+          risk.open +
           '，議題與看板狀態不符 ' +
-          conflicts.length,
-        ...(board.project.closed && open.length ? ['風險：專案已關閉但仍有未完成項目。'] : []),
-        ...open.slice(0, 5).map((x) => x.status + ' · ' + x.title.slice(0, 65)),
+          risk.conflicts,
+        ...(risk.closedWithOpen ? ['風險：專案已關閉但仍有未完成項目。'] : []),
+        ...risk.samples.map((x) => x.status + ' · ' + x.title.slice(0, 65)),
         '依可見資料提出風險及緩解建議，勿臆測期限。',
       ]
     }
@@ -219,7 +216,7 @@ async function prepare(task: Task, query: string) {
         enterprise: q,
       })
       if (!data.admin) throw Error('Denied')
-      const pending = data.links.filter((x) => !x.active && x.id)
+      const pending = data.links.filter((x) => x.canApprove)
       return [
         '待核准的組織歸屬 ' + pending.length + ' 筆',
         ...pending.slice(0, 6).map((x) => x.org),
@@ -231,7 +228,7 @@ async function prepare(task: Task, query: string) {
       const [issues, discussions, home] = await Promise.all([
         work('issues'),
         work('discussions'),
-        callWorkspace<HomeSummary>({ op: 'home' }),
+        callWorkspace<HomeSummary<RepoLinkItem>>({ op: 'home' }),
       ])
       const resources = [...home.personalRepos, ...home.sharedRepos]
         .map((x) => x.name)

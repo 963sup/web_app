@@ -70,6 +70,12 @@ export async function subscription(
       repositoryId: repo.repositoryId,
       repository: repoSub?.state ?? null,
       thread: threadSub,
+      nextThread:
+        input.threadKind !== undefined && input.threadNumber !== undefined
+          ? threadSub === 'watching'
+            ? 'ignored'
+            : 'watching'
+          : null,
     }
   }
 

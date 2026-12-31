@@ -70,6 +70,13 @@ test('six workspace drafts require review and never call the model automatically
     if (o.op === 'project')
       return route.fulfill({
         json: {
+          risk: {
+            visible: 1,
+            open: 1,
+            conflicts: 0,
+            closedWithOpen: true,
+            samples: [{ status: 'todo', title: 'Review' }],
+          },
           project: { title: 'Q1', closed: true },
           items: [
             { status: 'todo', title: 'Secret', redacted: true },
@@ -79,7 +86,10 @@ test('six workspace drafts require review and never call the model automatically
       })
     if (o.op === 'enterprise')
       return route.fulfill({
-        json: { admin, links: [{ org: 'studio', active: false, id: 'private-key' }] },
+        json: {
+          admin,
+          links: [{ org: 'studio', active: false, canApprove: admin, id: 'private-key' }],
+        },
       })
     if (o.op === 'home')
       return route.fulfill({

@@ -7,9 +7,7 @@ import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useWorkspace } from './-workspace'
 
-type EnterprisesHomeSummary = {
-  enterprises?: Array<string>
-}
+import type { HomeSummary } from './-workspace'
 
 export const Route = createFileRoute('/enterprises/')({
   validateSearch: (s: Record<string, unknown>): { create?: boolean } =>
@@ -32,8 +30,8 @@ function EnterprisesPage() {
 function EnterprisesBody({ account }: { account: LoginAccount }) {
   const { create } = Route.useSearch()
   const navigate = Route.useNavigate()
-  const home = useWorkspace<EnterprisesHomeSummary>('home:' + account.userId, () =>
-    callWorkspace<EnterprisesHomeSummary>({ op: 'home' }),
+  const home = useWorkspace<HomeSummary>('home:' + account.userId, () =>
+    callWorkspace<HomeSummary>({ op: 'home' }),
   )
   const enterprises = Array.isArray(home.data?.enterprises) ? home.data.enterprises : []
 

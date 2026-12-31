@@ -1,3 +1,4 @@
+import type { IssueDetailView, IssueListView } from '../application/issues-workspace.dtos'
 import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
@@ -127,12 +128,8 @@ export async function handleIssuesWorkspace(
     now,
     { assigneeEligible, emitActivity, resolveMentions: directory.resolveMentions },
   )
-  if (input.action === 'list' && 'items' in issueResult) {
-    const list = issueResult as {
-      repositoryId: string
-      canWrite: boolean
-      items: Array<{ author: string; assignees: ReadonlyArray<string> } & Record<string, unknown>>
-    }
+  if (input.action === 'list' && 'items' in issueResult && issueResult.items) {
+    const list = issueResult
     const labels = new Map<string, string>()
     const resolveLabel = async (uid: string) => {
       const cached = labels.get(uid)
@@ -152,16 +149,10 @@ export async function handleIssuesWorkspace(
           ),
         })),
       ),
-    }
+    } satisfies IssueListView
   }
-  if (input.action === 'view' && 'comments' in issueResult) {
-    const view = issueResult as {
-      issue: { author: string; assignees: ReadonlyArray<string> } & Record<string, unknown>
-      milestone: unknown
-      comments: Array<{ id: string; author: string; body: string; createdAt: number }>
-      canWrite: boolean
-      canComment: boolean
-    }
+  if (input.action === 'view' && 'comments' in issueResult && issueResult.comments) {
+    const view = issueResult
     const assigneeEntries = await Promise.all(
       view.issue.assignees.map(async (uid) => ({
         id: uid,
@@ -181,7 +172,7 @@ export async function handleIssuesWorkspace(
           authorLabel: await directory.displayUser(c.author),
         })),
       ),
-    }
+    } satisfies IssueDetailView
   }
   return issueResult
 }

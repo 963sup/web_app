@@ -237,6 +237,11 @@ export async function issue(
         active: reactions.some((r) => r.kind === reaction && r.actor === actor),
       })),
       issue: existing,
+      stateAction: canTriage
+        ? existing.state === 'open'
+          ? ({ state: 'closed', reason: 'completed' } as const)
+          : ({ state: 'open', reason: 'reopened' } as const)
+        : null,
       milestone: milestone ?? null,
       comments,
       canWrite,

@@ -54,6 +54,7 @@ export async function discussion(
     return {
       repositoryId: repo.repositoryId,
       canModerate,
+      canCreate: !archived,
       archived,
       items: items.map((item) => ({
         id: item.id,
@@ -110,13 +111,21 @@ export async function discussion(
   if (!existing) throw Error('Not found')
 
   if (action === 'view') {
+    const canEdit = !archived && (canModerate || existing.author === actor)
+    const canAnswer = canEdit && existing.category === 'qna'
     const comments = await store.comments(existing.id)
     comments.sort((a, b) => a.createdAt - b.createdAt)
     return {
       discussion: existing,
-      comments,
+      comments: comments.map((comment) => ({
+        ...comment,
+        answerAction: canAnswer
+          ? { commentId: existing.answerCommentId === comment.id ? null : comment.id }
+          : null,
+      })),
       canModerate,
-      canEdit: !archived && (canModerate || existing.author === actor),
+      canEdit,
+      nextLocked: canModerate ? !existing.locked : null,
       canComment: !archived && (!existing.locked || canModerate),
       archived,
     }

@@ -1,3 +1,4 @@
+import type { TeamView } from '../application/organization-workspace.dtos'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { OrganizationAccess } from '../ports/organization-access.ports'
 import { teamAuthority } from '../application/organization-access.queries'
@@ -28,7 +29,7 @@ export async function handleOrganizationTeamWorkspace(
     eligible,
   )) as Array<{ team: string; userId: string; role: 'member' | 'maintainer' }>
   const orgScope = access.scope(input.org ?? '')
-  const { isOwner, canManage } = await teamAuthority(
+  const { canDelete, memberActions, canManage } = await teamAuthority(
     organizations,
     access,
     orgScope,
@@ -36,7 +37,7 @@ export async function handleOrganizationTeamWorkspace(
     actor,
   )
   return {
-    isOwner,
+    canDelete: await canDelete(!roster.length),
     canManage,
     candidates: canManage
       ? await Promise.all(
@@ -56,8 +57,9 @@ export async function handleOrganizationTeamWorkspace(
     roster: await Promise.all(
       roster.map(async (m) => ({
         ...m,
+        ...memberActions(m.role),
         label: await directory.displayUser(m.userId),
       })),
     ),
-  }
+  } satisfies TeamView
 }

@@ -186,6 +186,10 @@ test('repository ownership, direct and inherited access, revocation', async () =
     expect(outside).not.toHaveProperty('counts.projects')
     expect(outside).toMatchObject({
       grants: [],
+      canManageAccess: false,
+      canGrantTeam: false,
+      grantLevels: [],
+      archiveAction: null,
       starred: true,
       counts: { issues: 0, discussions: 0, watchers: 0 },
     })
@@ -202,6 +206,12 @@ test('repository ownership, direct and inherited access, revocation', async () =
     await team(a.token, 'promote', 'child')
     await op(a.token, 'team', 'root', 'write')
     await expect(choices(a.token)).resolves.toMatchObject({
+      canManageAccess: true,
+      canGrantTeam: true,
+      grantLevels: ['read', 'triage', 'moderate', 'write', 'maintain', 'admin'],
+      grants: expect.arrayContaining([
+        expect.objectContaining({ target: 'root', changeAction: 'team', removeAction: 'unteam' }),
+      ]),
       grantChoices: { teams: ['child'], members: [] },
     })
     expect(await op(b.token, 'view')).toMatchObject({ permission: 'write' })

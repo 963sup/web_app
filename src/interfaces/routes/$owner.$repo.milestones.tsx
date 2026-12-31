@@ -1,6 +1,6 @@
+import type { MilestoneListView } from '../../modules/issues/application/issues-workspace.dtos'
 import { createFileRoute } from '@tanstack/react-router'
 import { IssueCatalog } from '../../modules/issues/presentation/issues-catalog.components'
-import type { MilestoneListView } from '../../modules/issues/presentation/issues-list.components'
 import { callWorkspace } from '../web/workspace-api'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 

@@ -1,3 +1,4 @@
+import type { ProjectView } from './project-workspace.dtos'
 import type { IssueLookup } from '../../issues/ports/issues-issue-access.ports'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
@@ -179,7 +180,24 @@ export async function project(
         }
       }),
     )
-    return { project: current, fields: rawFields, items, canWrite: rights.canWrite }
+    const visible = items.filter((item) => !item.redacted)
+    const open = visible.filter((item) => item.status !== 'done')
+    return {
+      risk: {
+        visible: visible.length,
+        open: open.length,
+        conflicts: visible.filter(
+          (item) => item.issueState && (item.issueState === 'closed') !== (item.status === 'done'),
+        ).length,
+        closedWithOpen: current.closed && open.length > 0,
+        samples: open.slice(0, 5).map(({ title, status }) => ({ title, status })),
+      },
+      project: current,
+      nextState: rights.canWrite ? (current.closed ? 'open' : 'closed') : null,
+      fields: rawFields,
+      items,
+      canWrite: rights.canWrite,
+    } satisfies ProjectView
   }
   if (action === 'state') {
     if (input.state !== 'open' && input.state !== 'closed') throw Error('Invalid state')

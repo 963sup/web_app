@@ -269,12 +269,14 @@ for (const [path, title] of [
         if (o.action === 'delete' && o.number === 1) milestone = ''
         return send({
           canWrite: true,
-          canDelete: true,
+          assignable: [],
           milestones: milestone
             ? [
                 {
                   number: 1,
                   title: milestone,
+                  canDelete: true,
+                  nextState: 'closed',
                   state: 'open',
                   openIssues: 0,
                   closedIssues: 0,

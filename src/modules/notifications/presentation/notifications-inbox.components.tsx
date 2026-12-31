@@ -1,3 +1,8 @@
+import type {
+  InboxView,
+  SubscriptionState,
+  WatchersView,
+} from '../application/notifications-workspace.dtos'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Input } from '@/interfaces/shadcn/input'
 import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
@@ -13,44 +18,6 @@ declare module '@tanstack/react-router' {
   interface HistoryState {
     inboxRead?: { id: string; event: string }
   }
-}
-type InboxItem = {
-  sourceEventId: string
-  id: string
-  reason: string
-  threadKind: 'issue' | 'discussion'
-  ownerHandle: string
-  repoName: string
-  threadNumber: number
-  title: string
-  summary: string
-  unread: boolean
-  saved: boolean
-  done: boolean
-  updatedAt: number
-  deepLinkPath: string
-}
-
-export type InboxView = {
-  nextCursor: string | null
-  unreadCount: number
-  items: Array<InboxItem>
-}
-
-export type SubscriptionState = 'watching' | 'participating' | 'ignored' | null
-
-export type SubscriptionView = {
-  repository: SubscriptionState
-  thread: SubscriptionState
-}
-
-export type WatchersView = {
-  count: number
-  items: Array<{
-    accountId: string
-    handle: string
-    updatedAt: number
-  }>
 }
 
 export type InboxFilter = 'focused' | 'unread' | 'all' | 'saved' | 'done'
@@ -458,10 +425,12 @@ export function RepositoryWatchSettings({
 }
 
 export function ThreadSubscriptionButton({
+  nextThread,
   state,
   onToggle,
 }: {
   state: SubscriptionState
+  nextThread: 'watching' | 'ignored' | null
   onToggle: (nextState: 'watching' | 'ignored') => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
@@ -471,11 +440,12 @@ export function ThreadSubscriptionButton({
       type="button"
       size="sm"
       variant={state === 'watching' ? 'secondary' : 'outline'}
-      disabled={busy}
+      disabled={busy || !nextThread}
       onClick={async () => {
+        if (!nextThread) return
         setBusy(true)
         try {
-          await onToggle(state === 'watching' ? 'ignored' : 'watching')
+          await onToggle(nextThread)
         } finally {
           setBusy(false)
         }

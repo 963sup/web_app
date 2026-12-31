@@ -1,10 +1,8 @@
+import type { ActionsView } from '../../modules/automation/application/automation-workspace.dtos'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { Workflows } from '../../modules/automation/presentation/automation-workflows.components'
-import type {
-  ActionsView,
-  Selection,
-} from '../../modules/automation/presentation/automation-workflows.components'
+import type { Selection } from '../../modules/automation/presentation/automation-workflows.components'
 import { useWorkspace } from './-workspace'
 import { callWorkspace } from '../web/workspace-api'
 import { Button } from '../shadcn/button'

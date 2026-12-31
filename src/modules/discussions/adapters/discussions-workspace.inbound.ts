@@ -1,3 +1,7 @@
+import type {
+  DiscussionDetailView,
+  DiscussionListView,
+} from '../application/discussions-workspace.dtos'
 import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
@@ -50,12 +54,8 @@ export async function handleDiscussionsWorkspace(
     now,
     { emitActivity, resolveMentions: directory.resolveMentions },
   )
-  if (input.action === 'list' && 'items' in discussionResult) {
-    const list = discussionResult as {
-      repositoryId: string
-      canModerate: boolean
-      items: Array<{ author: string } & Record<string, unknown>>
-    }
+  if (input.action === 'list' && 'items' in discussionResult && discussionResult.items) {
+    const list = discussionResult
     const labels = new Map<string, string>()
     const resolveLabel = async (uid: string) => {
       const cached = labels.get(uid)
@@ -72,7 +72,7 @@ export async function handleDiscussionsWorkspace(
           authorLabel: await resolveLabel(item.author),
         })),
       ),
-    }
+    } satisfies DiscussionListView
   }
   if (input.action === 'view' && 'comments' in discussionResult && discussionResult.comments) {
     return {
@@ -87,7 +87,7 @@ export async function handleDiscussionsWorkspace(
           authorLabel: await directory.displayUser(c.author),
         })),
       ),
-    }
+    } satisfies DiscussionDetailView
   }
   return discussionResult
 }

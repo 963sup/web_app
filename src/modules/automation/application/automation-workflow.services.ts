@@ -1,3 +1,4 @@
+import type { ActionsView } from './automation-workspace.dtos'
 import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { MilestoneTracking } from '../../issues/ports/issues-milestone-tracking.ports'
 import type { WorkflowStore } from '../domain/automation-workflow.repositories'
@@ -120,20 +121,28 @@ export async function workflows(
       Promise.all(f.assignees.map(async (id) => ({ id, label: await display(id) })))
     const project = async (f: Workflow) => {
       const { approval, ...rest } = f
+      const approved = !!approval && approval.scope === repo.approvalScope
+      const approvalAction: ActionsView['flows'][number]['approvalAction'] =
+        canWrite && repo.canApproveActions && repo.approvalScope && f.closed
+          ? approved
+            ? 'revoke'
+            : f.enabled
+              ? 'approve'
+              : null
+          : null
       return {
         ...rest,
         needsApproval: !!approval && approval.scope !== repo.approvalScope,
-        approved: !!approval && approval.scope === repo.approvalScope,
-        blocked:
-          !!approval &&
-          approval.scope === repo.approvalScope &&
-          !(await authorized(approval.by, approval.scope)),
+        approved,
+        approvalAction,
+        canRun: canWrite && f.enabled,
+        nextEnabled: canWrite ? !f.enabled : null,
+        blocked: approved && !(await authorized(approval.by, approval.scope)),
         approver: approval ? await display(approval.by) : null,
         people: await assignees(f),
       }
     }
     return {
-      canApprove: !!repo.canApproveActions,
       repositoryId: key,
       canWrite,
       archived: !!repo.archived,
@@ -148,11 +157,11 @@ export async function workflows(
             people: await assignees(r.flow),
             approver: event ? await display(event.approval.by) : null,
           },
-          mine: !event && r.actor === actor,
-          actor: people.get(r.actor) === r.actor ? '使用者' : people.get(r.actor),
+          canResume: canWrite && !event && r.actor === actor && r.status !== 'completed',
+          actor: people.get(r.actor) === r.actor ? '使用者' : (people.get(r.actor) ?? '使用者'),
         })),
       ),
-    }
+    } satisfies ActionsView
   }
   function reject(message: string) {
     store.audit(key, actor, 'rejected:' + message, now)

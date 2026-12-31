@@ -85,7 +85,13 @@ test('team hierarchy, scoped authority and departure', async () => {
     })
     await expect(update({ statusEmoji: '', statusMessage: '' })).resolves.toEqual(profile)
     const view = await workspace(b.token, { op: 'owner', owner: handle })
-    expect(view).toMatchObject({ profile, handle, isSelf: false })
+    expect(view).toMatchObject({
+      profile,
+      handle,
+      isSelf: false,
+      canCreateRepository: false,
+      canCreateProject: false,
+    })
     for (const key of ['bindings', 'providers', 'pins', 'status', 'userId'])
       expect(view).not.toHaveProperty(key)
     await expect(workspace(b.token, { op: 'home' })).resolves.not.toHaveProperty('profile', profile)
@@ -120,6 +126,10 @@ test('team hierarchy, scoped authority and departure', async () => {
     }
     await team(a.token, 'create', 'child', 'root')
     await expect(team(a.token, 'move', 'root', 'child')).rejects.toThrow()
+    const teamView = (token: string, slug: string) =>
+      workspace(token, { op: 'team', org, team: slug, action: 'view' })
+    await expect(teamView(a.token, 'root')).resolves.toMatchObject({ canDelete: false })
+    await expect(teamView(a.token, 'child')).resolves.toMatchObject({ canDelete: true })
     await expect(team(a.token, 'delete', 'root')).rejects.toThrow()
     await expect(team(b.token, 'promote', 'child')).rejects.toThrow()
     await team(a.token, 'add', 'child')
@@ -129,6 +139,11 @@ test('team hierarchy, scoped authority and departure', async () => {
     await team(a.token, 'demote', 'child')
     await expect(team(b.token, 'add', 'child', '', a.userId)).rejects.toThrow()
     await team(a.token, 'promote', 'child')
+    await expect(teamView(b.token, 'child')).resolves.toMatchObject({
+      canDelete: false,
+      canManage: true,
+      roster: [{ roleAction: null, canDrop: false }],
+    })
     await expect(team(b.token, 'drop', 'child')).rejects.toThrow()
     expect(await team(b.token, 'list', '')).toEqual(
       expect.arrayContaining([

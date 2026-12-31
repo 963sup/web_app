@@ -155,7 +155,14 @@ test('owner selects one discussion source and a member opens its existing discus
       return send({ org: 'studio' })
     }
     if (o?.op === 'discussion')
-      return send({ repositoryId: 'r', items: [], canModerate: false, archived: false })
+      return send({
+        repositoryId: 'r',
+        items: [],
+        canCreate: true,
+        nextLocked: null,
+        canModerate: false,
+        archived: false,
+      })
     return send({
       kind: 'organization',
       org: 'studio',

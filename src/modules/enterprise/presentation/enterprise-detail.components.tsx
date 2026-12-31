@@ -1,3 +1,9 @@
+import type {
+  EnterpriseAuditEntry,
+  EnterpriseDetailView,
+  EnterpriseRosterMember,
+  EnterpriseTeamCandidate,
+} from '../application/enterprise-workspace.dtos'
 import { formatRelativeAge } from '@/interfaces/shadcn/format'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
@@ -8,47 +14,6 @@ import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-sel
 import { Separator } from '@/interfaces/shadcn/separator'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-
-type EnterpriseInternalRepo = {
-  owner: string
-  name: string
-  description: string
-}
-
-type EnterpriseOwnerView = {
-  user: string
-  label: string
-}
-
-export type EnterpriseAuditEntry = {
-  id: string
-  actorLabel: string
-  action: string
-  outcome: 'allowed' | 'denied'
-  targetKind: string
-  targetId: string
-  occurredAtMs: number
-  summary: Readonly<Record<string, string | number | boolean | null>>
-}
-
-type EnterprisePolicyView = {
-  allowInternalRepositories: boolean
-  allowOutsideCollaborators: boolean
-  maxBasePermission: 'none' | 'read' | 'write'
-}
-
-export type EnterpriseDetailView = {
-  name: string
-  admin: boolean
-  links: Array<{ org: string; active: boolean; id: string | null }>
-  teams: Array<string>
-  owners?: Array<EnterpriseOwnerView>
-  internalRepos?: Array<EnterpriseInternalRepo>
-  policy?: EnterprisePolicyView
-}
-
-export type EnterpriseRosterMember = { org: string; user: string; label?: string }
-export type EnterpriseTeamCandidate = { user: string; label: string }
 
 export type EnterpriseSection = 'repos' | 'orgs' | 'teams' | 'owners' | 'policies' | 'audit'
 
@@ -555,7 +520,7 @@ export function EnterpriseDetail({
                     </span>
                   </Link>
                   <div className="flex items-center gap-2">
-                    {data.admin && !l.active && l.id && (
+                    {l.canApprove && (
                       <Button
                         type="button"
                         size="sm"
@@ -564,7 +529,7 @@ export function EnterpriseDetail({
                         核准歸屬
                       </Button>
                     )}
-                    {(data.admin || !l.active) &&
+                    {l.canDetach &&
                       (pendingDetach === l.org ? (
                         <div className="flex items-center gap-1.5">
                           <Button

@@ -1,9 +1,9 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { IssuesList } from '../../modules/issues/presentation/issues-list.components'
 import type {
   IssueListView,
   MilestoneListView,
-} from '../../modules/issues/presentation/issues-list.components'
+} from '../../modules/issues/application/issues-workspace.dtos'
+import { createFileRoute } from '@tanstack/react-router'
+import { IssuesList } from '../../modules/issues/presentation/issues-list.components'
 import { callWorkspace } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 

@@ -616,6 +616,8 @@ test('discussion notification, reply, accepted answer and return preserve contex
     if (o.action === 'list')
       return send({
         repositoryId: 'r',
+        canCreate: true,
+        nextLocked: null,
         canModerate: false,
         items: [{ ...item, locked, answered: !!answer }],
       })
@@ -625,10 +627,20 @@ test('discussion notification, reply, accepted answer and return preserve contex
     return send({
       discussion: { ...item, locked, answerCommentId: answer },
       canEdit: !locked,
+      nextLocked: null,
       canModerate: false,
       canComment: !locked,
       comments: reply
-        ? [{ id: 'c', body: reply, authorLabel: 'Demo', author: 'demo', createdAt: 3 }]
+        ? [
+            {
+              id: 'c',
+              answerAction: locked ? null : { commentId: answer ? null : 'c' },
+              body: reply,
+              authorLabel: 'Demo',
+              author: 'demo',
+              createdAt: 3,
+            },
+          ]
         : [],
     })
   })

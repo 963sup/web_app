@@ -1,3 +1,4 @@
+import type { Grant, RoleSettings } from '../application/organization-workspace.dtos'
 import { useState } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
@@ -20,19 +21,6 @@ const limits = [
 ] as const
 const baseOptions = ['none', 'read', 'triage', 'moderate', 'write']
 const tabs = ['Role management', 'Role assignments', 'Repository roles', 'Member privileges']
-type Grant = { kind: 'user' | 'team'; target: string; role: string }
-export type RoleSettings = {
-  review: Array<string>
-  revision: number
-  base: string
-  max: string
-  effective: string
-  limits: Array<string>
-  readIssues: boolean
-  grants: Array<Grant>
-  members: Array<{ id: string; label: string }>
-  teams: Array<string>
-}
 type Props = { data: RoleSettings; save: (payload: Record<string, unknown>) => Promise<void> }
 const row = 'flex flex-wrap items-center justify-between gap-2 border-b py-3 last:border-0'
 function label(value: string) {

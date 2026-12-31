@@ -1,5 +1,13 @@
+import type { OwnerProjectItem } from '../../modules/project/application/project-workspace.dtos'
+import type {
+  OrganizationAuditEntry,
+  OwnerTeamItem,
+  RoleSettings,
+} from '../../modules/organization/application/organization-workspace.dtos'
+import type { WorkforceView } from '../../modules/operations/application/operations-workspace.dtos'
+import type { PublicProfile } from '../../modules/identity/application/identity-workspace.dtos'
+import type { OwnerRepoItem } from '../../modules/collaboration/application/collaboration-workspace.dtos'
 import { OrganizationRoles } from '../../modules/organization/presentation/organization-roles.components'
-import type { RoleSettings } from '../../modules/organization/presentation/organization-roles.components'
 import { useDesktop } from './-appearance'
 import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
 import { Button } from '@/interfaces/shadcn/button'
@@ -15,18 +23,13 @@ import type { AchievementListDto } from '../../modules/achievements/application/
 import { AchievementBadgesStrip } from '../../modules/achievements/presentation/achievements-badge.components'
 import { achievementsListQueryOptions } from '../../modules/achievements/presentation/achievements-grant.query-options'
 import { CollaborationOwnerReposSection } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
-import type { OwnerRepoItem } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import { OperationsWorkforce } from '../../modules/operations/presentation/operations-workforce.components'
-import type { WorkforceView } from '../../modules/operations/presentation/operations-workforce.components'
 import {
   OrganizationAuditPanel,
   OrganizationMembersPanel,
 } from '../../modules/organization/presentation/organization-governance.components'
-import type { OrganizationAuditEntry } from '../../modules/organization/presentation/organization-governance.components'
 import { OrganizationOwnerTeamsSection } from '../../modules/organization/presentation/organization-team-detail.components'
-import type { OwnerTeamItem } from '../../modules/organization/presentation/organization-team-detail.components'
 import { ProjectOwnerSection } from '../../modules/project/presentation/project-list.components'
-import type { OwnerProjectItem } from '../../modules/project/presentation/project-list.components'
 import type {
   SocialListDto,
   SocialSummaryDto,
@@ -42,14 +45,13 @@ import {
   socialSummaryQueryOptions,
 } from '../../modules/social/presentation/social-follow.query-options'
 import { PublicDetails } from '../../modules/identity/presentation/identity-public.components'
-import type { PublicProfile } from '../../modules/identity/presentation/identity-public.components'
 import { userInitials } from '@/interfaces/shadcn/format'
 import { isUuid } from '../../shared/primitives/values'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 
-type OwnerView =
+type OwnerView = { canCreateRepository: boolean; canCreateProject: boolean } & (
   | {
       kind: 'user'
       profile?: PublicProfile
@@ -72,6 +74,7 @@ type OwnerView =
       teams: Array<OwnerTeamItem>
       projects: Array<OwnerProjectItem>
     }
+)
 
 type OwnerSection =
   | 'repos'
@@ -249,8 +252,8 @@ function OwnerPage() {
       ? '我的帳號'
       : '使用者'
     : slug
-  const canCreate = data ? (data.kind === 'user' ? data.isSelf : data.canAdmin) : false
-  const canCreateProject = data ? (data.kind === 'user' ? data.isSelf : true) : false
+  const canCreate = !!data?.canCreateRepository
+  const canCreateProject = !!data?.canCreateProject
   const postWorkforce = (operation: Record<string, unknown>) =>
     callWorkspace(operation, 'workforce')
 

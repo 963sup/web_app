@@ -1,6 +1,6 @@
+import type { DiscussionListView } from '../../modules/discussions/application/discussions-workspace.dtos'
 import { createFileRoute } from '@tanstack/react-router'
 import { DiscussionsList } from '../../modules/discussions/presentation/discussions-list.components'
-import type { DiscussionListView } from '../../modules/discussions/presentation/discussions-list.components'
 import { callWorkspace } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 

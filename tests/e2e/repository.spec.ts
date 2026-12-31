@@ -247,11 +247,23 @@ for (const ownerKind of ['personal', 'organization']) {
             permission: 'admin',
             visibility: 'private',
             canAdmin: true,
+            canManage: true,
+            canManageAccess: true,
+            archiveAction: 'archive',
             canWrite: true,
             revision: 1,
             repositoryId: 'demo',
             sources: [],
-            grants,
+            grantLevels: org
+              ? ['read', 'triage', 'moderate', 'write', 'maintain', 'admin']
+              : ['read', 'write'],
+            canGrantTeam: org,
+            canGrantEnterpriseTeam: false,
+            grants: grants.map((g) => ({
+              ...g,
+              changeAction: g.type === 'team' ? 'team' : 'grant',
+              removeAction: g.type === 'team' ? 'unteam' : 'revoke',
+            })),
             grantChoices: {
               members:
                 org && !grants.some((g) => g.type === 'user')

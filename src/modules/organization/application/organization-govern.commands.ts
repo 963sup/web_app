@@ -1,7 +1,7 @@
 import { uuidV4 } from '../../../shared/primitives/values'
 import { manageTeam } from './organization-team.commands'
 import type { TeamInput } from './organization-team.commands'
-import { directory } from './organization-directory.queries'
+import { directory, otherActiveOwner } from './organization-directory.queries'
 import {
   create,
   restrictions,
@@ -36,7 +36,7 @@ export async function govern(
 ) {
   const { op, target = '', id = '', cursor = '' } = input
   if (op === 'mine' || op === 'inbox' || op === 'members' || op === 'sent')
-    return directory(repo, actor, op, input.org ?? '', cursor)
+    return directory(repo, actor, op, input.org ?? '', cursor, eligible)
   const org = login(input.org ?? '')
   const record = await repo.load(org)
   if (op === 'create') {
@@ -179,19 +179,7 @@ export async function govern(
   if (op === 'owner' && !(await eligible(target))) throw Error('Denied')
   const owners = transition(self.role, member.role, op, record.owners)
   if (member.role === 'owner' && (op === 'member' || op === 'remove')) {
-    let hasOtherActiveOwner = false
-    let memberCursor = ''
-    for (;;) {
-      const page = await repo.list('org', org, memberCursor)
-      for (const entry of page) {
-        if (entry.userId !== target && entry.role === 'owner' && (await eligible(entry.userId))) {
-          hasOtherActiveOwner = true
-          break
-        }
-      }
-      if (hasOtherActiveOwner || page.length < 25) break
-      memberCursor = org + '_' + page[24].userId
-    }
+    const hasOtherActiveOwner = await otherActiveOwner(repo, org, target, eligible)
     if (!hasOtherActiveOwner) throw Error('Last owner')
   }
   if (op === 'remove') {

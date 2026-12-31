@@ -16,7 +16,6 @@ for (const width of [390, 1366]) {
           json: {
             repositoryId: 'example',
             canWrite: write,
-            canApprove: true,
             flows,
             runs: [],
             labels: [],
@@ -40,6 +39,9 @@ for (const width of [390, 1366]) {
       ...disabled,
       closed: true,
       approved: true,
+      approvalAction: 'revoke',
+      canRun: false,
+      nextEnabled: true,
       approver: 'Owner',
       target: '#1 A',
       labels: [],

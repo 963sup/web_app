@@ -1,27 +1,8 @@
+import type { OwnerProjectItem, RepoProjectsView } from '../application/project-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-
-export type RepoProjectsView = {
-  ownerKind: 'personal' | 'organization'
-  ownerSlug: string
-  canViewOwnerProjects: boolean
-  projects: Array<{
-    number: number
-    title: string
-    description: string
-    closed: boolean
-    linkedCount: number
-  }>
-}
-
-export type OwnerProjectItem = {
-  number: number
-  title: string
-  description: string
-  closed: boolean
-}
 
 function formValue(form: HTMLFormElement, name: string) {
   const value = new FormData(form).get(name)

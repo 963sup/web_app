@@ -1,22 +1,9 @@
+import type { OwnerTeamItem, TeamView } from '../application/organization-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Input } from '@/interfaces/shadcn/input'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-
-export type TeamView = {
-  isOwner: boolean
-  canManage: boolean
-  candidates: Array<{ userId: string; label: string }>
-  roster: Array<{ team: string; userId: string; label: string; role: 'member' | 'maintainer' }>
-}
-
-export type OwnerTeamItem = {
-  team: string
-  parent: string
-  role: string | null
-  owner: boolean
-}
 
 function formValue(form: HTMLFormElement, name: string) {
   const value = new FormData(form).get(name)
@@ -51,7 +38,7 @@ export function OrganizationTeamDetail({
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">{team}</h1>
-        {data?.isOwner && !data.roster.length && (
+        {data?.canDelete && (
           <Button
             type="button"
             variant="destructive"
@@ -110,17 +97,15 @@ export function OrganizationTeamDetail({
                   {m.role === 'maintainer' ? '維護者' : '成員'}
                 </span>
               </span>
-              {(data.isOwner || (data.canManage && m.role === 'member')) && (
+              {m.canDrop && (
                 <div className="flex gap-2">
-                  {data.isOwner && (
+                  {m.roleAction && (
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
                       disabled={busy}
-                      onClick={() =>
-                        void act(m.role === 'maintainer' ? 'demote' : 'promote', m.userId)
-                      }
+                      onClick={() => m.roleAction && void act(m.roleAction, m.userId)}
                     >
                       {m.role === 'maintainer' ? '降為成員' : '升為維護者'}
                     </Button>

@@ -6,6 +6,9 @@ import { repositoryName } from './collaboration-repository-name.value-objects'
 
 const roles = ['read', 'triage', 'moderate', 'write', 'maintain', 'admin'] as const
 export type Level = (typeof roles)[number]
+export function grantLevels(kind: 'personal' | 'organization'): ReadonlyArray<Level> {
+  return kind === 'organization' ? roles : ['read', 'write']
+}
 export function isLevel(v: unknown): v is Level {
   return roles.some((r) => r === v)
 }

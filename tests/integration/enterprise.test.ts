@@ -99,6 +99,11 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     const pending = (await ent(b.token, 'request', other)) as { id: string }
     const details = (token: string) =>
       workspace(token, { op: 'enterprise', action: 'details', enterprise: group })
+    await expect(details(a.token)).resolves.toMatchObject({
+      links: expect.arrayContaining([
+        expect.objectContaining({ org: other, canApprove: true, canDetach: true }),
+      ]),
+    })
     await expect(details(b.token)).resolves.toMatchObject({ internalRepos: [], owners: [] })
     await expect(details(c.token)).rejects.toThrow('Denied')
     await expect(ent(b.token, 'approve', other, pending.id)).rejects.toThrow()
@@ -112,9 +117,16 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     const visible = {
       internalRepos: [{ owner: org, name: 'plan' }],
       owners: [],
-      links: expect.arrayContaining([{ org, active: true, id: null }]),
+      links: expect.arrayContaining([
+        { org, active: true, id: null, canApprove: false, canDetach: false },
+      ]),
     }
     await expect(details(b.token)).resolves.toMatchObject(visible)
+    await expect(details(b.token)).resolves.toMatchObject({
+      links: expect.arrayContaining([
+        expect.objectContaining({ org: other, canDetach: true, canApprove: false }),
+      ]),
+    })
     const policy = (allowInternalRepositories: boolean) =>
       manage(a.token, {
         op: 'enterprise',

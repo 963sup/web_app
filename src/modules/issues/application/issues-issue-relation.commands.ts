@@ -1,3 +1,4 @@
+import type { RelationItem } from './issues-workspace.dtos'
 import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { IssueActivityEvent } from '../domain/issues-issue-activity.events'
 import { issueNumber } from '../domain/issues-issue.aggregates'
@@ -26,19 +27,12 @@ export type IssueRelationInput = {
   targetNumber?: number | string
 }
 
-export type IssueRelationViewItem = Readonly<{
-  issueId: string
-  redacted: boolean
-  title: string
-  state: 'open' | 'closed' | null
-  ref: { ownerHandle: string; repo: string; number: number } | null
-}>
-
 async function resolveVisibleEndpoint(
   store: IssueStore,
   repoAccess: AnyRepositoryAccess,
   ref: IssueEndpointRef,
-): Promise<IssueRelationViewItem> {
+  remove: 'removeSubIssue' | 'removeBlockedBy' | null = null,
+): Promise<RelationItem> {
   try {
     const access = await repoAccess(ref.ownerKind, ref.ownerId, ref.repo)
     if (access.repositoryId !== ref.repositoryId) throw Error('Mismatch')
@@ -47,6 +41,7 @@ async function resolveVisibleEndpoint(
     return {
       issueId: ref.issueId,
       redacted: false,
+      removeAction: access.archived ? null : remove,
       title: found.title,
       state: found.state,
       ref: { ownerHandle: ref.ownerHandle, repo: ref.repo, number: ref.number },
@@ -55,6 +50,7 @@ async function resolveVisibleEndpoint(
     return {
       issueId: ref.issueId,
       redacted: true,
+      removeAction: null,
       title: '無權限檢視此儲存庫議題',
       state: null,
       ref: null,
@@ -135,9 +131,20 @@ export async function issueRelation(
     ])
     const [parent, subIssues, blockedBy, blocking] = await Promise.all([
       parentLink ? resolveVisibleEndpoint(store, repoAccess, parentLink.parentRef) : null,
-      Promise.all(childLinks.map((l) => resolveVisibleEndpoint(store, repoAccess, l.childRef))),
       Promise.all(
-        blockedByLinks.map((d) => resolveVisibleEndpoint(store, repoAccess, d.blockingRef)),
+        childLinks.map((l) =>
+          resolveVisibleEndpoint(store, repoAccess, l.childRef, canWrite ? 'removeSubIssue' : null),
+        ),
+      ),
+      Promise.all(
+        blockedByLinks.map((d) =>
+          resolveVisibleEndpoint(
+            store,
+            repoAccess,
+            d.blockingRef,
+            canWrite ? 'removeBlockedBy' : null,
+          ),
+        ),
       ),
       Promise.all(
         blockingLinks.map((d) => resolveVisibleEndpoint(store, repoAccess, d.blockedRef)),

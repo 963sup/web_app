@@ -1,3 +1,4 @@
+import type { RepoLinkItem } from '../../modules/collaboration/application/collaboration-workspace.dtos'
 import { useQuery } from '@tanstack/react-query'
 import { handle } from '../../shared/primitives/handle'
 import { Pin, QuickAccess } from './-shortcuts'
@@ -271,7 +272,7 @@ function ActivityFeed({ user }: { user: string }) {
 }
 function Directory({ account }: { account: LoginAccount }) {
   const { q = '' } = Route.useSearch()
-  const home = useWorkspace<HomeSummary>('home:' + account.userId, () =>
+  const home = useWorkspace<HomeSummary<RepoLinkItem>>('home:' + account.userId, () =>
     callWorkspace({ op: 'home' }),
   )
   const { data } = home

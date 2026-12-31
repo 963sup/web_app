@@ -1,14 +1,14 @@
+import type { WatchersView } from '../../modules/notifications/application/notifications-workspace.dtos'
+import type { RepoDetailView } from '../../modules/collaboration/application/collaboration-workspace.dtos'
 import { useDesktop } from './-appearance'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { CollaborationRepositoryOverview } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
-import type { RepoDetailView } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import {
   NotificationWatchersList,
   RepositoryWatchSettings,
 } from '../../modules/notifications/presentation/notifications-inbox.components'
-import type { WatchersView } from '../../modules/notifications/presentation/notifications-inbox.components'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 

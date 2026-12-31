@@ -1,3 +1,4 @@
+import type { ProjectFieldView, ProjectView } from '../application/project-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
@@ -11,30 +12,6 @@ import {
 } from '@/interfaces/shadcn/table'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-
-type ProjectFieldView = {
-  id: string
-  name: string
-  kind: 'text' | 'number' | 'date' | 'single_select' | 'iteration'
-  options: Array<{ id: string; name: string }>
-  iterations: Array<{ id: string; title: string; startDate: number; durationDays: number }>
-}
-
-export type ProjectView = {
-  project: { id: string; number: number; title: string; description: string; closed: boolean }
-  canWrite: boolean
-  fields: Array<ProjectFieldView>
-  items: Array<{
-    id: string
-    kind: 'draft' | 'issue'
-    title: string
-    status: 'todo' | 'in_progress' | 'done'
-    fieldValues: Record<string, string | number>
-    redacted: boolean
-    issueState: 'open' | 'closed' | null
-    issueRef: { ownerHandle: string; repo: string; number: number } | null
-  }>
-}
 
 const columns = [
   { key: 'todo', label: '待辦 Todo' },
@@ -133,7 +110,7 @@ export function ProjectBoard({
               表格
             </Button>
           </div>
-          {data.canWrite && (
+          {data.nextState && (
             <Button
               type="button"
               size="sm"
@@ -142,7 +119,7 @@ export function ProjectBoard({
               onClick={() =>
                 void mutate({
                   action: 'state',
-                  state: data.project.closed ? 'open' : 'closed',
+                  state: data.nextState,
                 })
               }
             >

@@ -7,9 +7,7 @@ import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useWorkspace } from './-workspace'
 
-type OrganizationsHomeSummary = {
-  organizations?: Array<{ org: string; role: string }>
-}
+import type { HomeSummary } from './-workspace'
 
 const manageIdentity = (operation: Record<string, string | number>) =>
   postIdentity({ action: 'manage', operation })
@@ -35,8 +33,8 @@ function OrganizationsPage() {
 function OrganizationsBody({ account }: { account: LoginAccount }) {
   const { create } = Route.useSearch()
   const navigate = Route.useNavigate()
-  const home = useWorkspace<OrganizationsHomeSummary>('home:' + account.userId, () =>
-    callWorkspace<OrganizationsHomeSummary>({ op: 'home' }),
+  const home = useWorkspace<HomeSummary>('home:' + account.userId, () =>
+    callWorkspace<HomeSummary>({ op: 'home' }),
   )
   const organizations = Array.isArray(home.data?.organizations) ? home.data.organizations : []
 

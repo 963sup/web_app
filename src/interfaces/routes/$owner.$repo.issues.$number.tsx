@@ -1,13 +1,13 @@
-import { createFileRoute } from '@tanstack/react-router'
-import type { LabelCatalog } from '../../modules/issues/presentation/issues-labels.components'
-import { IssuesDetail } from '../../modules/issues/presentation/issues-detail.components'
+import type { SubscriptionView } from '../../modules/notifications/application/notifications-workspace.dtos'
 import type {
   IssueDetailView,
-  IssueMilestoneOption,
   IssueRelationView,
-} from '../../modules/issues/presentation/issues-detail.components'
+  LabelCatalog,
+  MilestoneListView,
+} from '../../modules/issues/application/issues-workspace.dtos'
+import { createFileRoute } from '@tanstack/react-router'
+import { IssuesDetail } from '../../modules/issues/presentation/issues-detail.components'
 import { ThreadSubscriptionButton } from '../../modules/notifications/presentation/notifications-inbox.components'
-import type { SubscriptionView } from '../../modules/notifications/presentation/notifications-inbox.components'
 import { callWorkspace } from '../web/workspace-api'
 import { useInvalidateWorkspace, useThread, useWorkspace } from './-workspace'
 
@@ -29,15 +29,13 @@ function IssueDetailPage() {
   const relations = useWorkspace<IssueRelationView>(`rel:${owner}:${repo}:${number}`, () =>
     callWorkspace<IssueRelationView>({ op: 'issueRelation', owner, repo, action: 'view', number }),
   )
-  const milestones = useWorkspace<{ milestones: Array<IssueMilestoneOption> }>(
-    `milestones:${owner}:${repo}`,
-    () =>
-      callWorkspace<{ milestones: Array<IssueMilestoneOption> }>({
-        op: 'milestone',
-        owner,
-        repo,
-        action: 'list',
-      }),
+  const milestones = useWorkspace<MilestoneListView>(`milestones:${owner}:${repo}`, () =>
+    callWorkspace<MilestoneListView>({
+      op: 'milestone',
+      owner,
+      repo,
+      action: 'list',
+    }),
   )
   const sub = useWorkspace<SubscriptionView>(`sub:issue:${owner}:${repo}:${number}`, () =>
     callWorkspace<SubscriptionView>({
@@ -71,6 +69,7 @@ function IssueDetailPage() {
         milestones={milestones.data?.milestones ?? []}
         subscriptionSlot={
           <ThreadSubscriptionButton
+            nextThread={sub.data?.nextThread ?? null}
             state={sub.data?.thread ?? null}
             onToggle={async (state) => {
               await callWorkspace({

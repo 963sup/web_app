@@ -1,6 +1,6 @@
+import type { ProjectView } from '../../modules/project/application/project-workspace.dtos'
 import { createFileRoute } from '@tanstack/react-router'
 import { ProjectBoard } from '../../modules/project/presentation/project-board.components'
-import type { ProjectView } from '../../modules/project/presentation/project-board.components'
 import { callWorkspace } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useWorkspace } from './-workspace'

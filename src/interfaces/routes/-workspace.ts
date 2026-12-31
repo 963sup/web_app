@@ -58,13 +58,15 @@ export function useInvalidateWorkspace() {
 
 type OrgEntry = { org: string; role: string }
 
-export type HomeSummary = {
+export type HomeSummary<TRepo = unknown, TProfile = unknown> = {
+  profile?: TProfile
+  feedback?: { owner: string; repo: string }
   unreadNotifications: number
   userId: string
   handle: string | null
   organizations: Array<OrgEntry>
-  personalRepos: Array<{ owner: string; name: string; permission: string }>
-  sharedRepos: Array<{ owner: string; name: string; permission: string }>
+  personalRepos: Array<TRepo>
+  sharedRepos: Array<TRepo>
   personalProjects: Array<{ number: number; title: string; closed: boolean }>
   enterprises: Array<string>
 }

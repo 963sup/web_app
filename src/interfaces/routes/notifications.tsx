@@ -1,9 +1,7 @@
+import type { InboxView } from '../../modules/notifications/application/notifications-workspace.dtos'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { NotificationsInbox } from '../../modules/notifications/presentation/notifications-inbox.components'
-import type {
-  InboxFilter,
-  InboxView,
-} from '../../modules/notifications/presentation/notifications-inbox.components'
+import type { InboxFilter } from '../../modules/notifications/presentation/notifications-inbox.components'
 import { callWorkspace } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useQuery, useQueryClient } from '@tanstack/react-query'

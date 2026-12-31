@@ -174,7 +174,14 @@ test('profile feedback opens the designated discussion composer and follows the 
     if (o?.op === 'achievements') return send({ badges: [] })
     if (o?.op !== 'discussion') return send({ pins: [] })
     if (o.action === 'list')
-      return send({ repositoryId: 'r', items: [], archived: false, canModerate: false })
+      return send({
+        repositoryId: 'r',
+        items: [],
+        archived: false,
+        canCreate: true,
+        nextLocked: null,
+        canModerate: false,
+      })
     if (o.action === 'create') {
       expect(o).toMatchObject({ ...feedback, ...post })
       if (denied) return route.fulfill({ status: 403, json: { error: 'Denied' } })

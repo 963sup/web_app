@@ -1,6 +1,6 @@
+import type { TeamView } from '../../modules/organization/application/organization-workspace.dtos'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { OrganizationTeamDetail } from '../../modules/organization/presentation/organization-team-detail.components'
-import type { TeamView } from '../../modules/organization/presentation/organization-team-detail.components'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useWorkspace } from './-workspace'

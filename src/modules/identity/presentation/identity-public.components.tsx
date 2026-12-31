@@ -1,20 +1,10 @@
+import type { PublicProfile } from '../application/identity-workspace.dtos'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { Textarea } from '@/interfaces/shadcn/textarea'
 import { Label } from '@/interfaces/shadcn/label'
 import { useState } from 'react'
-
-export type PublicProfile = {
-  displayName: string
-  statusEmoji?: string
-  statusMessage?: string
-  bio: string
-  avatar: string
-  company: string
-  location: string
-  website: string
-}
 
 export function PublicDetails({ profile: p }: { profile?: PublicProfile }) {
   if (!p || !(p.statusEmoji || p.statusMessage || p.bio || p.company || p.location || p.website))

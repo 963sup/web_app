@@ -7,6 +7,7 @@ import {
   assertNotArchived,
   createRepository,
   edit,
+  grantLevels,
   isLevel,
   transferRepository,
   unarchiveRepository,
@@ -185,8 +186,7 @@ export async function repository(
   )
     throw Error('Confirmation required')
   if (!removing) {
-    if (!isLevel(level) || (kind === 'personal' && level !== 'read' && level !== 'write'))
-      throw Error('Invalid level')
+    if (!isLevel(level) || !grantLevels(identity.kind).includes(level)) throw Error('Invalid level')
     repo.grant({ owner, name, subject, level })
   } else repo.revoke(owner, name, subject)
   if (previous !== (next ?? undefined)) repo.save({ ...record, revision: detail.revision + 1 })

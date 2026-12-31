@@ -104,10 +104,20 @@ export async function requireManagedEnterprise(
   return { key, team }
 }
 
+export async function requesterOwns(
+  access: OrganizationAccess,
+  eligible: (id: string) => Promise<boolean>,
+  link: { org: string; requester: string },
+) {
+  return (
+    (await access.role(link.org, link.requester)) === 'owner' && (await eligible(link.requester))
+  )
+}
 export async function enterpriseDetails(
   repo: GroupStore,
   access: OrganizationAccess,
   actor: string,
+  eligible: (id: string) => Promise<boolean>,
   raw?: string,
 ) {
   const key = slug(raw ?? '')
@@ -120,7 +130,13 @@ export async function enterpriseDetails(
   for (const l of links) {
     const owner = admin || (mine.includes(l.org) && (await access.role(l.org, actor)) === 'owner')
     if (owner || (insider && l.active))
-      visible.push({ org: l.org, active: l.active, id: owner ? l.id : null })
+      visible.push({
+        org: l.org,
+        active: l.active,
+        id: owner ? l.id : null,
+        canApprove: admin && !l.active && (await requesterOwns(access, eligible, l)),
+        canDetach: owner,
+      })
   }
   if (!admin && !visible.length) throw Error('Denied')
   const policy = normalizeEnterprisePolicy(group.policy)

@@ -91,9 +91,20 @@ export async function teamAuthority(
   actor: string,
 ) {
   const { role, canAdmin: isOwner } = await organizationAuthority(access, org, actor)
-  if (!role) return { isOwner: false, canManage: false }
+  if (!role) throw Error('Denied')
   const direct = isOwner ? undefined : await repo.teams(org).direct(team, actor)
-  return { isOwner, canManage: permits(role, direct?.role, 'add') }
+  return {
+    canManage: permits(role, direct?.role, 'add'),
+    canDelete: async (empty: boolean) =>
+      empty && permits(role, direct?.role, 'delete') && !(await repo.teams(org).hasChildren(team)),
+    memberActions(this: void, previous: 'member' | 'maintainer') {
+      const op: 'promote' | 'demote' = previous === 'maintainer' ? 'demote' : 'promote'
+      return {
+        canDrop: permits(role, direct?.role, 'drop', previous),
+        roleAction: permits(role, direct?.role, op, previous) ? op : null,
+      }
+    },
+  }
 }
 
 export async function requireManagedOrganization(

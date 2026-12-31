@@ -1,3 +1,8 @@
+import type {
+  InviteRow,
+  MemberRow,
+  OrganizationAuditEntry,
+} from '../application/organization-workspace.dtos'
 import { formatRelativeAge } from '@/interfaces/shadcn/format'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
@@ -8,22 +13,6 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
 export type GovernancePost = (operation: Record<string, string | number>) => Promise<any>
-
-type MemberRow = {
-  org: string
-  userId: string
-  label?: string
-  role: string
-}
-
-type InviteRow = {
-  id: string
-  org: string
-  target?: string
-  label?: string
-  status: string
-  expires: number
-}
 
 const roleLabels: Record<string, string> = {
   owner: '擁有者',
@@ -43,7 +32,7 @@ function field(data: FormData, key: string) {
 }
 
 function formatInviteStatus(row: InviteRow) {
-  if (row.status === 'pending' && row.expires <= Date.now()) return '已到期'
+  if (row.expired) return '已到期'
   return statusLabels[row.status] ?? row.status
 }
 
@@ -180,7 +169,7 @@ export function OrganizationDirectory({
                   <span className="min-w-0 break-all">
                     {invite.org} · {formatInviteStatus(invite)}
                   </span>
-                  {invite.status === 'pending' && invite.expires > Date.now() && (
+                  {invite.canRespond && (
                     <div className="flex gap-1.5">
                       <Button
                         type="button"
@@ -351,7 +340,7 @@ export function OrganizationMembersPanel({
                   {m.label ?? m.userId} ·{' '}
                   <span className="text-muted-foreground">{roleLabels[m.role] ?? m.role}</span>
                 </span>
-                {canAdmin && (
+                {m.canRemove && (
                   <div className="flex flex-wrap gap-1.5">
                     {pendingAction &&
                     (pendingAction.key === `role:${m.userId}` ||
@@ -378,21 +367,24 @@ export function OrganizationMembersPanel({
                       </>
                     ) : (
                       <>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            setPendingAction({
-                              key: `role:${m.userId}`,
-                              op: m.role === 'owner' ? 'member' : 'owner',
-                              target: m.userId,
-                              id: '',
-                            })
-                          }
-                        >
-                          {m.role === 'owner' ? '降為成員' : '升為擁有者'}
-                        </Button>
+                        {m.roleAction && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              m.roleAction &&
+                              setPendingAction({
+                                key: `role:${m.userId}`,
+                                op: m.roleAction,
+                                target: m.userId,
+                                id: '',
+                              })
+                            }
+                          >
+                            {m.role === 'owner' ? '降為成員' : '升為擁有者'}
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           size="sm"
@@ -428,8 +420,7 @@ export function OrganizationMembersPanel({
               <span className="min-w-0 break-all">
                 {invite.label ?? invite.target ?? invite.id} · {formatInviteStatus(invite)}
               </span>
-              {invite.status === 'pending' &&
-                invite.expires > Date.now() &&
+              {invite.canRevoke &&
                 (pendingAction?.key === `revoke:${invite.id}` ? (
                   <div className="flex items-center gap-1.5">
                     <Button
@@ -501,17 +492,6 @@ export function OrganizationMembersPanel({
       )}
     </fieldset>
   )
-}
-
-export type OrganizationAuditEntry = {
-  id: string
-  actorLabel: string
-  action: string
-  outcome: 'allowed' | 'denied'
-  targetKind: string
-  targetId: string
-  occurredAtMs: number
-  summary: Readonly<Record<string, string | number | boolean | null>>
 }
 
 const orgAuditActionLabels: Record<string, string> = {

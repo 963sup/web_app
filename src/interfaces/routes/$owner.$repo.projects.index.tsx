@@ -1,6 +1,6 @@
+import type { RepoProjectsView } from '../../modules/project/application/project-workspace.dtos'
 import { createFileRoute } from '@tanstack/react-router'
 import { ProjectRepoList } from '../../modules/project/presentation/project-list.components'
-import type { RepoProjectsView } from '../../modules/project/presentation/project-list.components'
 import { callWorkspace } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 

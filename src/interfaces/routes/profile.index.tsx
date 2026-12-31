@@ -1,8 +1,9 @@
+import type { PublicProfile } from '../../modules/identity/application/identity-workspace.dtos'
+import type { RepoLinkItem } from '../../modules/collaboration/application/collaboration-workspace.dtos'
 import { useDesktop } from './-appearance'
 import { useState } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
 import { CollaborationRepoLinks } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
-import type { RepoLinkItem } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import { useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import type { AchievementListDto } from '../../modules/achievements/application/achievements-grant.dtos'
@@ -11,7 +12,6 @@ import { achievementsListQueryOptions } from '../../modules/achievements/present
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
 import { IdentityProfile } from '../../modules/identity/presentation/identity-profile.components'
-import type { PublicProfile } from '../../modules/identity/presentation/identity-public.components'
 import type { SocialSummaryDto } from '../../modules/social/application/social-follow.dtos'
 import { SocialStatsRow } from '../../modules/social/presentation/social-follow.components'
 import { socialSummaryQueryOptions } from '../../modules/social/presentation/social-follow.query-options'
@@ -20,15 +20,9 @@ import { callWorkspace } from '../web/workspace-api'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 
-type ProfileHomeSummary = {
-  feedback?: { owner: string; repo: string }
-  profile?: PublicProfile
-  organizations?: Array<{ org: string; role: string }>
-  personalRepos?: Array<{ owner: string; name: string; permission: string }>
-  personalProjects?: Array<{ number: number; title: string; closed: boolean }>
-  enterprises?: Array<string>
-}
+import type { HomeSummary as Home } from './-workspace'
 
+type HomeSummary = Home<RepoLinkItem, PublicProfile>
 export const Route = createFileRoute('/profile/')({ component: Profile })
 
 function Profile() {
@@ -58,8 +52,8 @@ function ProfileBody({ account }: { account: LoginAccount }) {
 
   const isBrowser = typeof window !== 'undefined'
   const selfSlug = account.handle ?? account.userId
-  const home = useWorkspace<ProfileHomeSummary>('home:' + account.userId, () =>
-    callWorkspace<ProfileHomeSummary>({ op: 'home' }),
+  const home = useWorkspace<HomeSummary>('home:' + account.userId, () =>
+    callWorkspace<HomeSummary>({ op: 'home' }),
   )
   const social = useQuery(
     socialSummaryQueryOptions(

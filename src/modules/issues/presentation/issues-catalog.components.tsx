@@ -1,10 +1,10 @@
+import type { IssueListView, MilestoneListView } from '../application/issues-workspace.dtos'
 import { LabelBadges, LabelFields } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { Textarea } from '@/interfaces/shadcn/textarea'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import type { IssueListView, MilestoneListView } from './issues-list.components'
 
 type Entry = MilestoneListView['milestones'][number] | string
 export function IssueCatalog({
@@ -196,7 +196,7 @@ export function IssueCatalog({
                         void submit({
                           action: 'state',
                           number: ms.number,
-                          state: ms.state === 'open' ? 'closed' : 'open',
+                          state: ms.nextState,
                         })
                       }
                     >
@@ -214,12 +214,11 @@ export function IssueCatalog({
                   >
                     編輯
                   </Button>
-                  {(labels || data.canDelete) && (
+                  {(labels || ms?.canDelete) && (
                     <Button
                       size="sm"
                       variant="destructive"
-                      disabled={busy || linked > 0}
-                      title={linked ? '請先移除關聯議題' : undefined}
+                      disabled={busy}
                       onClick={() => {
                         if (
                           window.confirm(

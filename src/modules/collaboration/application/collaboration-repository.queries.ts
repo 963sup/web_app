@@ -11,6 +11,7 @@ import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
 import {
   capabilities,
   permission as displayPermission,
+  grantLevels,
   internalRead,
 } from '../domain/collaboration-repository.aggregates'
 import type { Level, Repository } from '../domain/collaboration-repository.aggregates'
@@ -475,9 +476,37 @@ export async function repositoryOverview(
     detail.abilities.admin ? accessGrants(repo, access, identity, name, rights.link) : [],
     repo.starSummary(actor, detail.repositoryId),
   ])
+  const canManageAccess = detail.abilities.admin && !detail.archived
+  const canGrantTeam = canManageAccess && owner.kind === 'organization'
   return {
     detail,
-    rawGrants,
+    actions: {
+      grantLevels: canManageAccess ? grantLevels(owner.kind) : [],
+      canGrantTeam,
+      canGrantEnterpriseTeam: canGrantTeam && detail.affiliated,
+      canTransfer: detail.controls.transfer,
+      nextVisibility:
+        detail.controls.visibility && detail.affiliated && detail.allowInternalRepositories
+          ? detail.visibility === 'internal'
+            ? 'private'
+            : 'internal'
+          : null,
+      canManage: detail.abilities.admin || (!detail.archived && detail.abilities.maintain),
+      canManageAccess,
+      archiveAction: detail.abilities.admin ? (detail.archived ? 'unarchive' : 'archive') : null,
+      canWrite: !detail.archived && detail.abilities.maintain,
+      canAdmin: detail.abilities.admin,
+    } as const,
+    rawGrants: rawGrants.map(
+      (g) =>
+        ({
+          ...g,
+          changeAction:
+            g.type === 'team' ? 'team' : g.type === 'enterprise' ? 'enterpriseTeam' : 'grant',
+          removeAction:
+            g.type === 'team' ? 'unteam' : g.type === 'enterprise' ? 'unenterprise' : 'revoke',
+        }) as const,
+    ),
     stars,
     canViewProjects: owner.kind === 'personal' ? actor === owner.targetId : rights.member,
   }

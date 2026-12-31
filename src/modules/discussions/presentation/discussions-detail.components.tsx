@@ -1,3 +1,4 @@
+import type { DiscussionDetailView } from '../application/discussions-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { MarkdownContent } from '@/interfaces/shadcn/markdown'
@@ -5,31 +6,6 @@ import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-sel
 import { Textarea } from '@/interfaces/shadcn/textarea'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-
-export type DiscussionDetailView = {
-  discussion: {
-    id: string
-    number: number
-    category: 'general' | 'qna' | 'ideas' | 'announcements'
-    title: string
-    body: string
-    author: string
-    authorLabel: string
-    locked: boolean
-    answerCommentId: string | null
-    createdAt: number
-  }
-  comments: Array<{
-    id: string
-    author: string
-    authorLabel: string
-    body: string
-    createdAt: number
-  }>
-  canModerate: boolean
-  canEdit: boolean
-  canComment: boolean
-}
 
 const categoryLabel: Record<string, string> = {
   general: '一般',
@@ -96,13 +72,13 @@ export function DiscussionsDetail({
               {editing ? '取消編輯' : '編輯'}
             </Button>
           )}
-          {data.canModerate && (
+          {data.nextLocked !== null && (
             <Button
               type="button"
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={() => void act({ action: 'lock', locked: !item.locked })}
+              onClick={() => void act({ action: 'lock', locked: data.nextLocked })}
             >
               {item.locked ? '解除鎖定' : '鎖定討論'}
             </Button>
@@ -206,15 +182,13 @@ export function DiscussionsDetail({
                         </>
                       )}
                     </div>
-                    {item.category === 'qna' && data.canEdit && (
+                    {comment.answerAction && (
                       <Button
                         type="button"
                         size="sm"
                         variant="ghost"
                         disabled={busy}
-                        onClick={() =>
-                          void act({ action: 'answer', commentId: isAnswer ? null : comment.id })
-                        }
+                        onClick={() => void act({ action: 'answer', ...comment.answerAction })}
                       >
                         {isAnswer ? '取消採納' : '標記為解答'}
                       </Button>

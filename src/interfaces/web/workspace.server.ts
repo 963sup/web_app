@@ -136,11 +136,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function narrowProjects(
-  raw: unknown,
-): Array<{ number: number; title: string; description: string; closed: boolean }> {
-  if (!isRecord(raw) || !Array.isArray(raw.projects)) throw Error('Invalid project projection')
-  return raw.projects.map((item) => {
+function narrowProjects(raw: unknown) {
+  if (!isRecord(raw) || typeof raw.canCreate !== 'boolean' || !Array.isArray(raw.projects))
+    throw Error('Invalid project projection')
+  const projects = raw.projects.map((item) => {
     if (
       !isRecord(item) ||
       typeof item.number !== 'number' ||
@@ -156,6 +155,7 @@ function narrowProjects(
       closed: item.closed,
     }
   })
+  return { projects, canCreate: raw.canCreate }
 }
 
 function narrowStringList(raw: unknown): Array<string> {
@@ -459,7 +459,7 @@ async function executeWorkspace(
             { action: 'list', ownerKind: 'personal', ownerId: actor },
             now,
           ),
-        ).map(({ number, title, closed }) => ({ number, title, closed }))
+        ).projects.map(({ number, title, closed }) => ({ number, title, closed }))
         const enterpriseList = narrowStringList(
           await enterprise(enterprises, access, actor, { action: 'mine' }, eligible),
         )
@@ -514,14 +514,16 @@ async function executeWorkspace(
                   now,
                 ),
               )
-            : []
+            : { canCreate: false, projects: [] }
           return {
             kind: 'user' as const,
             profile: (await accounts.load(accountId(resolved.targetId)))?.profile,
             handle: resolved.slug,
             isSelf,
+            canCreateRepository: isSelf,
+            canCreateProject: proj.canCreate,
             repos: repos.map((r) => ({ name: r.name, permission: r.permission })),
-            projects: proj,
+            projects: proj.projects,
           }
         }
         const orgRecord = await organizations.load(login(resolved.targetId))
@@ -565,11 +567,13 @@ async function executeWorkspace(
           role,
           following: await social.followsOrg(actor, orgRecord.org),
           canAdmin,
+          canCreateRepository: canAdmin,
+          canCreateProject: proj.canCreate,
           basePermission: orgRecord.basePermission ?? 'none',
           memberCount: await memberCount(organizations, resolved.targetId),
           repos: repos.map((r) => ({ name: r.name, permission: r.permission })),
           teams,
-          projects: proj,
+          projects: proj.projects,
         }
       }
 

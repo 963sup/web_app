@@ -1,4 +1,4 @@
-import type { LabelCatalog } from './issues-labels.components'
+import type { IssueListView, MilestoneListView } from '../application/issues-workspace.dtos'
 import { IssueLabels, LabelBadges } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
@@ -11,41 +11,6 @@ import { useDebouncedValue } from '@tanstack/react-pacer'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { formatRelativeAge } from '@/interfaces/shadcn/format'
-
-export type IssueListView = {
-  repositoryId: string
-  labelCatalog: LabelCatalog
-  canManageLabels: boolean
-  canTriage: boolean
-  canWrite: boolean
-  items: Array<{
-    id: string
-    number: number
-    title: string
-    state: 'open' | 'closed'
-    authorLabel: string
-    labels: Array<string>
-    assigneeEntries: Array<{ id: string; label: string }>
-    milestoneNumber: number | null
-    milestoneTitle: string | null
-    updatedAt: number
-    commentCount: number
-  }>
-}
-
-export type MilestoneListView = {
-  canDelete: boolean
-  canWrite: boolean
-  milestones: Array<{
-    number: number
-    title: string
-    description: string
-    dueOn: number | null
-    openIssues: number
-    closedIssues: number
-    state: 'open' | 'closed'
-  }>
-}
 
 function formValue(form: HTMLFormElement, name: string) {
   const value = new FormData(form).get(name)
@@ -141,7 +106,7 @@ export function IssuesList({
       item.authorLabel.toLowerCase().includes(normalizedQuery)
     )
   })
-  const openMilestones = (milestones?.milestones ?? []).filter((m) => m.state === 'open')
+  const openMilestones = milestones?.assignable ?? []
 
   return (
     <div className="grid gap-3">

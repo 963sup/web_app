@@ -1,3 +1,4 @@
+import type { RepoLinkItem } from '../../modules/collaboration/application/collaboration-workspace.dtos'
 import { Checkbox } from '@/interfaces/shadcn/checkbox'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
@@ -200,8 +201,8 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
   }>({ key: '', items: [], nextCursor: undefined })
   const [loadingMore, setLoadingMore] = useState(false)
 
-  const { data, loading, reload } = useWorkspace<HomeSummary>('home:' + userId, () =>
-    callWorkspace<HomeSummary>({ op: 'home' }),
+  const { data, loading, reload } = useWorkspace<HomeSummary<RepoLinkItem>>('home:' + userId, () =>
+    callWorkspace<HomeSummary<RepoLinkItem>>({ op: 'home' }),
   )
   const isBrowser = typeof window !== 'undefined'
   const workFeed = useQuery(

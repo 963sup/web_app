@@ -1,3 +1,4 @@
+import type { PublicProfile } from '../application/identity-workspace.dtos'
 import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
 import { Button } from '@/interfaces/shadcn/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/interfaces/shadcn/card'
@@ -17,7 +18,6 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { PublicDetails, PublicEditor } from './identity-public.components'
-import type { PublicProfile } from './identity-public.components'
 
 type ProfileOrg = { org: string; role: string }
 type ProfileRepo = { owner: string; name: string; permission: string }

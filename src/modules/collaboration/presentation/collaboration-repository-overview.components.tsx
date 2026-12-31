@@ -1,3 +1,8 @@
+import type {
+  OwnerRepoItem,
+  RepoDetailView,
+  RepoLinkItem,
+} from '../application/collaboration-workspace.dtos'
 import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
@@ -9,48 +14,6 @@ import { Separator } from '@/interfaces/shadcn/separator'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-
-export type RepoDetailView = {
-  ownerHandle: string
-  ownerKind: 'personal' | 'organization'
-  name: string
-  description: string
-  permission: string
-  repositoryId?: string
-  revision: number
-  canTransfer: boolean
-  canVisibility: boolean
-  base?: string
-  sources: Array<{ kind: string; target: string; level: string }>
-  visibility: 'internal' | 'private'
-  affiliated: boolean
-  archived?: boolean
-  allowInternalRepositories?: boolean
-  allowOutsideCollaborators?: boolean
-  grantChoices: {
-    members: Array<{ userId: string; label: string }>
-    teams: Array<string>
-    enterpriseTeams: Array<string>
-  }
-  grants: Array<{ type: string; target: string; label: string; level: string }>
-  canWrite: boolean
-  canAdmin: boolean
-  starred: boolean
-  starCount: number
-  subscription: 'watching' | 'participating' | 'ignored' | null
-  counts: { issues: number; discussions: number; projects?: number; watchers: number }
-}
-
-export type OwnerRepoItem = {
-  name: string
-  permission: string
-}
-
-export type RepoLinkItem = {
-  owner: string
-  name: string
-  permission: string
-}
 
 const permissionLabels: Record<string, string> = {
   admin: '管理',
@@ -94,7 +57,7 @@ export function CollaborationRepositoryOverview({
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const isArchived = Boolean(data.archived)
-  const canManage = data.canWrite || data.canAdmin
+  const { canManage, canManageAccess: canAccess, nextVisibility, archiveAction } = data
 
   async function act(payload: Record<string, string | number | undefined>) {
     setBusy(true)
@@ -126,14 +89,10 @@ export function CollaborationRepositoryOverview({
       </Button>
     )
   }
-  const canAccess = data.canAdmin && !isArchived
+
   const accessLabel = organization ? '成員' : '協作者'
   if (section === 'settings' || (section === 'access' && canAccess)) {
-    const roleOptions = (
-      organization
-        ? ['read', 'triage', 'moderate', 'write', 'maintain', 'admin']
-        : ['read', 'write']
-    ).map((role) => (
+    const roleOptions = data.grantLevels.map((role) => (
       <NativeSelectOption key={role} value={role}>
         {permissionLabels[role]}
       </NativeSelectOption>
@@ -185,26 +144,22 @@ export function CollaborationRepositoryOverview({
                 {data.visibility === 'internal' ? '企業內可見' : '私有'}
                 {isArchived ? ' · 已封存' : ''}
               </span>
-              {data.canVisibility &&
-                !isArchived &&
-                data.ownerKind === 'organization' &&
-                data.affiliated &&
-                (data.allowInternalRepositories !== false || data.visibility === 'internal') && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() =>
-                      void act({
-                        action: 'visibility',
-                        target: data.visibility === 'internal' ? 'private' : 'internal',
-                      })
-                    }
-                  >
-                    切換為{data.visibility === 'internal' ? '私有' : '企業內可見'}
-                  </Button>
-                )}
+              {nextVisibility && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() =>
+                    void act({
+                      action: 'visibility',
+                      target: nextVisibility,
+                    })
+                  }
+                >
+                  切換為{data.visibility === 'internal' ? '私有' : '企業內可見'}
+                </Button>
+              )}
             </div>
             {data.ownerKind === 'organization' &&
               data.affiliated &&
@@ -302,12 +257,7 @@ export function CollaborationRepositoryOverview({
                       value={g.level}
                       onChange={(e) =>
                         setChange({
-                          action:
-                            g.type === 'team'
-                              ? 'team'
-                              : g.type === 'enterprise'
-                                ? 'enterpriseTeam'
-                                : 'grant',
+                          action: g.changeAction,
                           target: g.target,
                           label: g.label,
                           level: e.target.value,
@@ -325,12 +275,7 @@ export function CollaborationRepositoryOverview({
                       onClick={() =>
                         setChange({
                           label: g.label,
-                          action:
-                            g.type === 'team'
-                              ? 'unteam'
-                              : g.type === 'enterprise'
-                                ? 'unenterprise'
-                                : 'revoke',
+                          action: g.removeAction,
                           target: g.target,
                         })
                       }
@@ -345,8 +290,8 @@ export function CollaborationRepositoryOverview({
             )}
             <div className="flex flex-wrap gap-2">
               {grantButton('grant', organization ? '添加成員' : '添加協作者')}
-              {organization && grantButton('team', '添加團隊')}
-              {organization && data.affiliated && grantButton('enterpriseTeam', '添加企業團隊')}
+              {data.canGrantTeam && grantButton('team', '添加團隊')}
+              {data.canGrantEnterpriseTeam && grantButton('enterpriseTeam', '添加企業團隊')}
             </div>
             {grantType && (
               <form
@@ -412,10 +357,10 @@ export function CollaborationRepositoryOverview({
           </section>
         )}
 
-        {section === 'settings' && data.canAdmin && (
+        {section === 'settings' && archiveAction && (
           <section className="grid gap-4">
             <h2 className="text-sm font-semibold">生命週期與危險操作</h2>
-            {data.canTransfer && !isArchived && (
+            {data.canTransfer && (
               <div className="grid gap-2">
                 <p className="text-xs text-muted-foreground">
                   移轉擁有權會保留議題、討論與追蹤通知，並清除不相容的舊團隊授權。
@@ -503,7 +448,7 @@ export function CollaborationRepositoryOverview({
                     size="sm"
                     variant={isArchived ? 'default' : 'destructive'}
                     disabled={busy}
-                    onClick={() => void act({ action: isArchived ? 'unarchive' : 'archive' })}
+                    onClick={() => void act({ action: archiveAction })}
                   >
                     {isArchived ? '確認解除封存' : '確認封存'}
                   </Button>

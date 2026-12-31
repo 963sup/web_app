@@ -1,54 +1,10 @@
+import type { ActionsView, Flow, Person, Run } from '../application/automation-workspace.dtos'
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 
-type Person = { id: string; label: string }
-type Flow = {
-  closed?: boolean
-  needsApproval?: boolean
-  approved?: boolean
-  blocked?: boolean
-  approver?: string
-  people?: Array<Person>
-  id: string
-  revision: number
-  generation: number
-  enabled: boolean
-  name: string
-  milestone: string
-  labels: Array<string>
-  target: string
-}
-type Run = {
-  event?: { id: string }
-  reason?: string
-  id: string
-  actor: string
-  flow: Omit<Flow, 'generation' | 'enabled' | 'approved' | 'blocked' | 'needsApproval'>
-  started: number
-  preview: boolean
-  status: string
-  conclusion: string | null
-  failure: string | null
-  mine: boolean
-  result: null | {
-    count: number | null
-    number: number | null
-    outcome: 'expired' | 'clear' | 'preview' | 'existing' | 'created' | 'closed'
-  }
-}
-export type ActionsView = {
-  repositoryId: string
-  archived: boolean
-  canApprove?: boolean
-  canWrite: boolean
-  flows: Array<Flow>
-  runs: Array<Run>
-  milestones: Array<{ number: number; title: string; id: string }>
-  labels: Array<string>
-}
 export type Selection = {
   flow?: string
   run?: string
@@ -216,6 +172,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
       initialVersion !== (mode === 'edit' ? flow?.generation : flow?.revision)) ||
     (search.flow && !flow) ||
     (search.run && !run) ||
+    (mode === 'dispatch' && !flow?.canRun) ||
     (mode && !canWrite) ||
     ((mode === 'edit' || mode === 'dispatch') && !flow)
   return (
@@ -248,7 +205,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
           {!run.conclusion && (
             <>
               <Button onClick={reload}>重新整理</Button>
-              {run.mine && canWrite && (
+              {run.canResume && (
                 <Button disabled={busy} onClick={() => dispatch(run.flow, run.preview, run.id)}>
                   繼續原請求
                 </Button>
@@ -445,25 +402,27 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
                           ? '已批准 · ' + flow.approver
                           : '未批准自動寫入'}
                   </p>
-                  {data.canApprove && (flow.enabled || flow.approved) && (
+                  {flow.approvalAction && (
                     <Button
                       disabled={busy}
                       variant="outline"
                       onClick={() =>
                         void submit({
-                          action: flow.approved ? 'revoke' : 'approve',
+                          action: flow.approvalAction,
                           id: flow.id,
                           generation: flow.generation,
                         })
                       }
                     >
-                      {flow.approved ? '撤銷自動寫入' : '批准 Actions Bot 建單與指派'}
+                      {flow.approvalAction === 'revoke'
+                        ? '撤銷自動寫入'
+                        : '批准 Actions Bot 建單與指派'}
                     </Button>
                   )}
                 </div>
               )}
               {canWrite &&
-                (mode === 'dispatch' && flow.enabled ? (
+                (mode === 'dispatch' && flow.canRun ? (
                   <div className="space-y-3">
                     <h3>Run workflow</h3>
                     <label>
@@ -493,7 +452,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-2">
-                    {flow.enabled && (
+                    {flow.canRun && (
                       <Button
                         nativeButton={false}
                         render={<Link {...link({ mode: 'dispatch', flow: flow.id })} />}
@@ -516,7 +475,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
                           action: 'toggle',
                           id: flow.id,
                           generation: flow.generation,
-                          active: !flow.enabled,
+                          active: flow.nextEnabled,
                         })
                       }
                     >

@@ -1,3 +1,4 @@
+import type { LocationPolicy, WorkforceView } from '../application/operations-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { Label } from '@/interfaces/shadcn/label'
@@ -153,19 +154,6 @@ function SalaryBandTable({ rows }: { rows: ReadonlyArray<SalaryBandTableRow> }) 
 }
 
 type Post = (operation: Record<string, unknown>) => Promise<unknown>
-type LocationPolicy = {
-  mode: 'unrestricted' | 'location_required' | 'geofence_required'
-  maxAccuracy: number
-  latitude?: number
-  longitude?: number
-  radius?: number
-}
-type SalaryBandRow = {
-  jobGradeId: string
-  minimum: number
-  midpoint: number
-  maximum: number
-}
 function captureLocation() {
   return new Promise<{ latitude: number; longitude: number; accuracy: number; capturedAt: number }>(
     (resolve, reject) => {
@@ -186,36 +174,6 @@ function captureLocation() {
       )
     },
   )
-}
-export type WorkforceView = {
-  activeLocationPolicy: LocationPolicy | null
-  settlementRows: Array<{
-    attendanceId: string
-    label: string
-    amount: number
-    canDecide: boolean
-    canPay: boolean
-  }>
-  completedAttendances: Array<{ id: string; label: string; clockInAt: number; clockOutAt: number }>
-  members: Array<{ id: string; label: string }>
-  attendance: { organizationId: string; clockInAt: number } | null
-  grades: Array<{ id: string; code: string; name: string }>
-  bands?: Array<SalaryBandRow>
-  salaryRequests: Array<{
-    id: string
-    jobGradeId: string
-    minimum: number
-    midpoint: number
-    maximum: number
-  }>
-  compensationRequests: Array<{
-    id: string
-    accountId: string
-    label: string
-    jobGradeId: string
-    rate: number
-    effectiveFrom: number
-  }>
 }
 type Field = readonly [name: string, label: string, type?: string]
 type WorkforceSection = 'attendance' | 'salaryBand' | 'compensation' | 'settlement'

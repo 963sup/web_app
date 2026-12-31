@@ -1,8 +1,8 @@
+import type { LabelCatalog } from '../application/issues-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { useState } from 'react'
 
-export type LabelCatalog = Record<string, { name: string; color: string; description: string }>
 function foreground(color: string) {
   const linear = (i: number) => {
     const c = Number.parseInt(color.slice(i, i + 2), 16) / 255

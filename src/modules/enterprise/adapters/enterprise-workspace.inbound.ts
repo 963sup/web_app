@@ -1,3 +1,4 @@
+import type { EnterpriseDetailView } from '../application/enterprise-workspace.dtos'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 import { enterpriseDetails } from '../application/enterprise-scope.queries'
@@ -43,6 +44,7 @@ export async function handleEnterpriseWorkspace(
       enterprises,
       access,
       actor,
+      eligible,
       input.enterprise,
     )
     const [owners, groups] = await Promise.all([
@@ -51,7 +53,7 @@ export async function handleEnterpriseWorkspace(
       ),
       Promise.all(internalLinks.map(({ org, id }) => deps.internalRepositories(org, id))),
     ])
-    return { ...detail, owners, internalRepos: groups.flat() }
+    return { ...detail, owners, internalRepos: groups.flat() } satisfies EnterpriseDetailView
   }
   const result = await enterprise(
     enterprises,

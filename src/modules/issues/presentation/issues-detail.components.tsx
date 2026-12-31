@@ -1,4 +1,10 @@
-import type { LabelCatalog } from './issues-labels.components'
+import type {
+  IssueDetailView,
+  IssueMilestoneOption,
+  IssueRelationView,
+  LabelCatalog,
+  RelationItem,
+} from '../application/issues-workspace.dtos'
 import { IssueLabels, LabelBadges } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
@@ -8,58 +14,6 @@ import { Textarea } from '@/interfaces/shadcn/textarea'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-
-export type IssueDetailView = {
-  reactions: Array<{ kind: 'thumbsUp' | 'heart'; count: number; active: boolean }>
-  issue: {
-    id: string
-    number: number
-    title: string
-    body: string
-    state: 'open' | 'closed'
-    stateReason: string | null
-    labels: Array<string>
-    assignees: Array<string>
-    assigneeEntries: Array<{ id: string; label: string }>
-    milestoneNumber: number | null
-    author: string
-    authorLabel: string
-    createdAt: number
-  }
-  milestone: { number: number; title: string; state: 'open' | 'closed' } | null
-  comments: Array<{
-    id: string
-    author: string
-    authorLabel: string
-    body: string
-    createdAt: number
-  }>
-  canWrite: boolean
-  canTriage: boolean
-  canComment: boolean
-}
-
-type RelationItem = {
-  issueId: string
-  redacted: boolean
-  title: string
-  state: 'open' | 'closed' | null
-  ref: { ownerHandle: string; repo: string; number: number } | null
-}
-
-export type IssueRelationView = {
-  canWrite: boolean
-  parent: RelationItem | null
-  subIssues: Array<RelationItem>
-  blockedBy: Array<RelationItem>
-  blocking: Array<RelationItem>
-}
-
-export type IssueMilestoneOption = {
-  number: number
-  title: string
-  state: 'open' | 'closed'
-}
 
 function formValue(form: HTMLFormElement, name: string) {
   const value = new FormData(form).get(name)
@@ -183,7 +137,7 @@ export function IssuesDetail({
             </Button>
           ))}
           {subscriptionSlot}
-          {data.canTriage && (
+          {data.stateAction && (
             <>
               {data.canWrite && (
                 <Button
@@ -204,8 +158,7 @@ export function IssuesDetail({
                 onClick={() =>
                   void act({
                     action: 'state',
-                    state: current.state === 'open' ? 'closed' : 'open',
-                    reason: current.state === 'open' ? 'completed' : 'reopened',
+                    ...data.stateAction,
                   })
                 }
               >
@@ -343,14 +296,14 @@ export function IssuesDetail({
               {relations.subIssues.map((item) => (
                 <div key={item.issueId} className="flex items-center justify-between gap-2">
                   <RelationChip item={item} />
-                  {relations.canWrite && item.ref && (
+                  {item.removeAction && (
                     <Button
                       type="button"
                       disabled={busy}
                       onClick={() =>
                         void act(
                           {
-                            action: 'removeSubIssue',
+                            action: item.removeAction,
                             targetOwner: item.ref?.ownerHandle,
                             targetRepo: item.ref?.repo,
                             targetNumber: item.ref?.number,
@@ -375,14 +328,14 @@ export function IssuesDetail({
                   <span>
                     受阻於 <RelationChip item={item} />
                   </span>
-                  {relations.canWrite && item.ref && (
+                  {item.removeAction && (
                     <Button
                       type="button"
                       disabled={busy}
                       onClick={() =>
                         void act(
                           {
-                            action: 'removeBlockedBy',
+                            action: item.removeAction,
                             targetOwner: item.ref?.ownerHandle,
                             targetRepo: item.ref?.repo,
                             targetNumber: item.ref?.number,
