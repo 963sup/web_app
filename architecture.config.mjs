@@ -933,7 +933,7 @@ export const compositionRouteRule = {
       {
         kind: 'call_expression',
         regex:
-          '^(React[.])?(useMutation|useReducer|useState|useInfiniteQuery|useForm|useTable|useReactTable|useDebouncedValue|useStore)[<(]',
+          '^([A-Za-z_][A-Za-z_0-9]*[.])?(useMutation|useReducer|useState|useInfiniteQuery|useForm|useTable|useReactTable|useDebouncedValue|useStore)[<(]',
       },
       { kind: 'member_expression', regex: '^(window[.])?(localStorage|sessionStorage)[.]' },
       {
@@ -960,7 +960,7 @@ export const routeUiRule = {
       {
         kind: 'call_expression',
         regex:
-          '^(React[.])?(useMutation|useReducer|useState|useInfiniteQuery|useForm|useTable|useReactTable|useDebouncedValue|useStore)[<(]',
+          '^([A-Za-z_][A-Za-z_0-9]*[.])?(useMutation|useReducer|useState|useInfiniteQuery|useForm|useTable|useReactTable|useDebouncedValue|useStore)[<(]',
       },
       { kind: 'member_expression', regex: '^(window[.])?(localStorage|sessionStorage)[.]' },
     ],
