@@ -50,8 +50,8 @@ function makeIssueStore(items: Array<Issue>) {
     save: () => {},
     comments: () => Promise.resolve([]),
     addComment: () => {},
-    labelNames: () => Promise.resolve([]),
-    saveLabelNames: () => {
+    labels: () => Promise.resolve([]),
+    saveLabels: () => {
       throw Error('Unexpected write')
     },
     listMilestones: () => Promise.resolve([]),

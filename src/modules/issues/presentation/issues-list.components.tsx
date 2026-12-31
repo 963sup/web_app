@@ -1,4 +1,5 @@
-import { IssueLabels } from './issues-labels.components'
+import type { LabelCatalog } from './issues-labels.components'
+import { IssueLabels, LabelBadges } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { Input } from '@/interfaces/shadcn/input'
@@ -13,7 +14,7 @@ import { formatRelativeAge } from '@/interfaces/shadcn/format'
 
 export type IssueListView = {
   repositoryId: string
-  labelNames: Array<string>
+  labelCatalog: LabelCatalog
   canManageLabels: boolean
   canTriage: boolean
   canWrite: boolean
@@ -119,7 +120,7 @@ export function IssuesList({
     },
   })
 
-  const labelOptions = data.labelNames
+  const labelOptions = Object.keys(data.labelCatalog)
   const authorOptions = [...new Set(data.items.map((item) => item.authorLabel))].sort()
   const assigneeOptions = [
     ...new Set(data.items.flatMap((item) => item.assigneeEntries.map((e) => e.label))),
@@ -388,6 +389,7 @@ export function IssuesList({
                     {formatRelativeAge(item.updatedAt)}
                   </span>
                 </div>
+                <LabelBadges names={item.labels} catalog={data.labelCatalog} />
                 <p className="truncate text-xs text-muted-foreground">
                   {[
                     item.authorLabel,
@@ -396,7 +398,6 @@ export function IssuesList({
                     item.assigneeEntries.length > 0
                       ? '指派 ' + item.assigneeEntries.map((e) => e.label).join('、')
                       : null,
-                    ...item.labels,
                   ]
                     .filter(Boolean)
                     .join(' · ')}

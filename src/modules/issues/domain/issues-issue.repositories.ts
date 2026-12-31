@@ -1,5 +1,5 @@
 import type { RepositoryId } from '../../../shared/kernel/repository-id'
-import type { Issue, IssueComment, IssueReaction } from './issues-issue.aggregates'
+import type { Issue, IssueComment, IssueLabel, IssueReaction } from './issues-issue.aggregates'
 import type { IssueDependency, IssueSublink } from './issues-issue-relation.entities'
 import type { Milestone } from './issues-milestone.aggregates'
 
@@ -8,8 +8,8 @@ export type TrackingIssueStore = IssueStore & {
   track: (repo: RepositoryId, id: string, number: number) => void
 }
 export type IssueStore = {
-  labelNames: (id: RepositoryId) => Promise<Array<string>>
-  saveLabelNames: (id: RepositoryId, names: Array<string>) => void
+  labels: (id: RepositoryId) => Promise<Array<IssueLabel>>
+  saveLabels: (id: RepositoryId, labels: Array<IssueLabel>) => void
   list: (repositoryId: RepositoryId) => Promise<Array<Issue>>
   listByRepositories: (repositoryIds: ReadonlyArray<RepositoryId>) => Promise<Array<Issue>>
   listByAuthor: (authorId: string) => Promise<Array<Issue>>

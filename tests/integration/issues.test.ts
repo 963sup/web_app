@@ -57,8 +57,17 @@ test('repository labels and milestones authorize writes and update assigned issu
     const list = () => call('issue', 'list')
     repositoryId = ((await list()) as { repositoryId: string }).repositoryId
     await expect(call('issue', 'createLabel', { title: 'bug' }, b.token)).rejects.toThrow()
-    await call('issue', 'createLabel', { title: 'bug' })
-    await expect(list()).resolves.toMatchObject({ labelNames: ['bug'], items: [] })
+    await expect(call('issue', 'createLabel', { title: 'bad', color: 'red' })).rejects.toThrow(
+      'Invalid label color',
+    )
+    await expect(
+      call('issue', 'createLabel', { title: 'bad', description: 'x'.repeat(101) }),
+    ).rejects.toThrow('Invalid label description')
+    await call('issue', 'createLabel', { title: 'bug', color: 'D73A4A', description: 'Fix me' })
+    await expect(list()).resolves.toMatchObject({
+      labelCatalog: { bug: { name: 'bug', color: '#d73a4a', description: 'Fix me' } },
+      items: [],
+    })
     await expect(call('issue', 'createLabel', { title: 'BUG' })).rejects.toThrow()
     await call('milestone', 'create', { title: 'Alpha' })
     await call('milestone', 'edit', {
@@ -72,14 +81,25 @@ test('repository labels and milestones authorize writes and update assigned issu
     await expect(call('milestone', 'list')).resolves.toMatchObject({
       milestones: [{ title: 'Release', description: 'Ship', openIssues: 1 }],
     })
+    const before = (await list()) as { items: Array<{ updatedAt: number }> }
+    await call('issue', 'editLabel', {
+      labels: 'bug',
+      title: 'bug',
+      color: '#ffee00',
+      description: 'Needs review',
+    })
+    await expect(list()).resolves.toMatchObject({
+      items: [{ updatedAt: before.items[0].updatedAt }],
+    })
     await call('issue', 'editLabel', { labels: 'bug', title: 'defect' })
     await expect(list()).resolves.toMatchObject({
-      labelNames: ['defect'],
+      labelCatalog: { defect: { name: 'defect', color: '#ffee00', description: 'Needs review' } },
       items: [{ labels: ['defect'] }],
     })
     await expect(call('issue', 'deleteLabel', { labels: 'defect' }, b.token)).rejects.toThrow()
     await call('issue', 'deleteLabel', { labels: 'defect' })
-    await expect(list()).resolves.toMatchObject({ labelNames: [], items: [{ labels: [] }] })
+    await expect(list()).resolves.toMatchObject({ items: [{ labels: [] }] })
+    await expect(list()).resolves.toHaveProperty('labelCatalog', {})
     await expect(call('issue', 'edit', { number: 1, labels: 'defect' })).rejects.toThrow(
       'Unknown label',
     )

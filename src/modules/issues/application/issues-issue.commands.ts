@@ -30,6 +30,8 @@ export type IssueInput = {
   title?: string
   body?: string
   labels?: string
+  color?: string
+  description?: string
   state?: string
   reaction?: string
   active?: boolean
@@ -98,33 +100,34 @@ export async function issue(
   async function selectedLabels(previous: ReadonlyArray<string> = []) {
     const selected = parseLabels(input.labels)?.map(canonicalSlug)
     if (!selected || (!selected.length && !previous.length)) return selected
-    const names = await store.labelNames(repo.repositoryId)
-    if ([...selected, ...previous].every((name) => names.includes(name))) return selected
+    const names = await store.labels(repo.repositoryId)
+    if ([...selected, ...previous].every((name) => names.some((l) => l.name === name)))
+      return selected
     const catalog = labelCatalog(names, await store.list(repo.repositoryId))
     if (selected.some((name) => !catalog.has(name))) throw Error('Unknown label')
-    if (previous.length) store.saveLabelNames(repo.repositoryId, [...catalog])
+    if (previous.length) store.saveLabels(repo.repositoryId, [...catalog.values()])
     return selected
   }
   const canManageLabels = !archived && repo.abilities.write
   if (action === 'createLabel' || action === 'editLabel' || action === 'deleteLabel') {
     if (!canManageLabels) throw Error('Denied')
     const [names, items] = await Promise.all([
-      store.labelNames(repo.repositoryId),
+      store.labels(repo.repositoryId),
       store.list(repo.repositoryId),
     ])
     const catalog = labelCatalog(names, items)
     const previous = action === 'createLabel' ? null : canonicalSlug(input.labels ?? '')
     const next = action === 'deleteLabel' ? null : canonicalSlug(input.title?.trim() ?? '')
-    const result = changeLabel(catalog, items, previous, next, now)
+    const result = changeLabel(catalog, items, previous, next, now, input.color, input.description)
     for (const item of result.changed) store.save(item)
-    store.saveLabelNames(repo.repositoryId, result.names)
+    store.saveLabels(repo.repositoryId, result.labels)
     return { label: next }
   }
   if (action === 'list') {
     const [items, milestones, names] = await Promise.all([
       store.list(repo.repositoryId),
       store.listMilestones(repo.repositoryId),
-      store.labelNames(repo.repositoryId),
+      store.labels(repo.repositoryId),
     ])
     const counts = await store.commentCounts(items.map((item) => item.id))
     const milestoneMap = new Map(milestones.map((m) => [m.number, m]))
@@ -134,7 +137,9 @@ export async function issue(
       canWrite: !archived && repo.abilities.createIssue,
       canTriage,
       canManageLabels,
-      labelNames: [...labelCatalog(names, items)].sort(),
+      labelCatalog: Object.fromEntries(
+        [...labelCatalog(names, items)].sort(([a], [b]) => a.localeCompare(b)),
+      ),
       canEdit: canWrite,
       archived,
       items: items.map((item) => {

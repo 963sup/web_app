@@ -47,31 +47,59 @@ function cleanBody(raw?: string) {
   return value
 }
 
-export function labelCatalog(names: ReadonlyArray<string>, items: ReadonlyArray<Issue>) {
-  return new Set([...names, ...items.flatMap((item) => item.labels)])
+export type IssueLabel = { name: string; color: string; description: string }
+export function issueLabel(
+  name: string,
+  color: unknown = '#0969da',
+  description: unknown = '',
+): IssueLabel {
+  if (typeof color !== 'string' || !/^#?[a-f0-9]{6}$/i.test(color))
+    throw Error('Invalid label color')
+  if (typeof description !== 'string' || description.trim().length > 100)
+    throw Error('Invalid label description')
+  return {
+    name: canonicalSlug(name),
+    color: '#' + color.replace('#', '').toLowerCase(),
+    description: description.trim(),
+  }
 }
-
+export function labelCatalog(labels: ReadonlyArray<IssueLabel>, items: ReadonlyArray<Issue>) {
+  const catalog = new Map(labels.map((label) => [label.name, label]))
+  for (const item of items)
+    for (const name of item.labels) if (!catalog.has(name)) catalog.set(name, issueLabel(name))
+  return catalog
+}
 export function changeLabel(
-  catalog: Set<string>,
+  catalog: Map<string, IssueLabel>,
   items: ReadonlyArray<Issue>,
   previous: string | null,
   next: string | null,
   now: number,
+  color?: string,
+  description?: string,
 ) {
-  if (previous && !catalog.delete(previous)) throw Error('Unknown label')
-  if (next) {
-    if (catalog.has(next)) throw Error('Duplicate label')
-    catalog.add(next)
-  }
+  const old = previous ? catalog.get(previous) : undefined
+  if (previous && !old) throw Error('Unknown label')
+  if (next && next !== previous && catalog.has(next)) throw Error('Duplicate label')
+  if (previous) catalog.delete(previous)
+  if (next)
+    catalog.set(
+      next,
+      issueLabel(
+        next,
+        color === undefined ? old?.color : color,
+        description === undefined ? old?.description : description,
+      ),
+    )
   const changed: Array<Issue> = []
-  if (previous)
+  if (previous && previous !== next)
     for (const item of items) {
       if (!item.labels.includes(previous)) continue
       const labels = item.labels.filter((name) => name !== previous)
       if (next) labels.push(next)
       changed.push(editIssue(item, undefined, undefined, labels, now))
     }
-  return { names: [...catalog], changed }
+  return { labels: [...catalog.values()], changed }
 }
 
 function cleanLabels(raw?: ReadonlyArray<string>): ReadonlyArray<string> {

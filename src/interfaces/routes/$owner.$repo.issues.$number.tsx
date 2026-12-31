@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import type { LabelCatalog } from '../../modules/issues/presentation/issues-labels.components'
 import { IssuesDetail } from '../../modules/issues/presentation/issues-detail.components'
 import type {
   IssueDetailView,
@@ -22,7 +23,7 @@ function IssueDetailPage() {
     (view) => view.issue.number,
   )
   const issueOptions = useWorkspace<{
-    labelNames: Array<string>
+    labelCatalog: LabelCatalog
     items: Array<{ number: number; title: string; labels: Array<string> }>
   }>(`issues:${owner}:${repo}`, () => callWorkspace({ op: 'issue', owner, repo, action: 'list' }))
   const relations = useWorkspace<IssueRelationView>(`rel:${owner}:${repo}:${number}`, () =>
@@ -65,7 +66,7 @@ function IssueDetailPage() {
         repo={repo}
         data={data}
         relations={relations.data}
-        labelOptions={issueOptions.data?.labelNames ?? []}
+        labelCatalog={issueOptions.data?.labelCatalog ?? {}}
         issueOptions={issueOptions.data?.items ?? []}
         milestones={milestones.data?.milestones ?? []}
         subscriptionSlot={

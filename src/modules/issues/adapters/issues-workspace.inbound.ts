@@ -15,6 +15,7 @@ export type IssuesWorkspaceInput = {
   body?: string
   description?: string
   labels?: string
+  color?: string
   state?: string
   reaction?: string
   active?: boolean
@@ -147,6 +148,8 @@ export async function handleIssuesWorkspace(
       title: input.title,
       body: input.body,
       labels: input.labels,
+      color: input.color,
+      description: input.description,
       state: input.state,
       reaction: input.reaction,
       active: input.active,

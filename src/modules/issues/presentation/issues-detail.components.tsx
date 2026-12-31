@@ -1,4 +1,5 @@
-import { IssueLabels } from './issues-labels.components'
+import type { LabelCatalog } from './issues-labels.components'
+import { IssueLabels, LabelBadges } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { MarkdownContent } from '@/interfaces/shadcn/markdown'
@@ -87,7 +88,7 @@ export function IssuesDetail({
   relations,
   milestones,
   issueOptions,
-  labelOptions,
+  labelCatalog,
   subscriptionSlot,
   onMutate,
 }: {
@@ -96,7 +97,7 @@ export function IssuesDetail({
   data: IssueDetailView
   relations: IssueRelationView | null
   milestones: ReadonlyArray<IssueMilestoneOption>
-  labelOptions: ReadonlyArray<string>
+  labelCatalog: LabelCatalog
   issueOptions: ReadonlyArray<{ number: number; title: string; labels: Array<string> }>
   subscriptionSlot?: ReactNode
   onMutate: (payload: Record<string, unknown>, op?: string) => Promise<void>
@@ -153,7 +154,7 @@ export function IssuesDetail({
             {current.labels.length > 0 && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-foreground">{current.labels.join(' · ')}</span>
+                <LabelBadges names={current.labels} catalog={labelCatalog} />
               </>
             )}
             <span aria-hidden="true">·</span>
@@ -310,7 +311,7 @@ export function IssuesDetail({
           <Input name="title" required maxLength={200} defaultValue={current.title} />
           <Textarea name="body" rows={4} defaultValue={current.body} />
           <div className="flex flex-wrap gap-2">
-            <IssueLabels options={labelOptions} initial={current.labels} />
+            <IssueLabels options={Object.keys(labelCatalog)} initial={current.labels} />
             <Button type="submit" size="sm" disabled={busy}>
               儲存變更
             </Button>

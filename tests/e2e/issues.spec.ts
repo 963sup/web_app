@@ -10,7 +10,7 @@ test('issue creation is progressive and reuses existing labels', async ({ page }
       return route.fulfill({
         json: {
           repositoryId: 'repo',
-          labelNames: ['bug'],
+          labelCatalog: { bug: { name: 'bug', color: '#000000', description: 'Fix me' } },
           canManageLabels: true,
           canWrite: true,
           canTriage: true,
@@ -44,6 +44,8 @@ test('issue creation is progressive and reuses existing labels', async ({ page }
   await expect(page.getByRole('link', { name: /Existing issue/ })).toContainText(
     '留言 2 · 指派 Mina',
   )
+  await expect(page.getByTitle('Fix me')).toHaveCSS('background-color', 'rgb(0, 0, 0)')
+  await expect(page.getByTitle('Fix me')).toHaveCSS('color', 'rgb(255, 255, 255)')
   await expect(page.getByPlaceholder(/新增議題標題/)).toHaveCount(0)
   await page.getByRole('button', { name: '新增議題', exact: true }).click()
   await page.getByPlaceholder(/新增議題標題/).fill('New issue')
@@ -67,7 +69,7 @@ test('focused inbox opens the issue, replies and returns to the same filter', as
     title: 'Fix release',
     body: 'Details',
     state: 'open',
-    labels: [],
+    labels: ['bug'],
     assignees: [],
     assigneeEntries: [],
     author: 'dev',
@@ -132,7 +134,7 @@ test('focused inbox opens the issue, replies and returns to the same filter', as
     if (o?.op === 'issue' && o.action === 'list')
       return send({
         repositoryId: 'repo',
-        labelNames: [],
+        labelCatalog: { bug: { name: 'bug', color: '#ffffff', description: 'Fix me' } },
         canManageLabels: false,
         canWrite: false,
         items: [{ ...issue, commentCount: reply ? 1 : 0, updatedAt: 2, milestoneTitle: null }],
@@ -148,6 +150,8 @@ test('focused inbox opens the issue, replies and returns to the same filter', as
   await expect(page.getByRole('button', { name: '未讀 1' })).toBeVisible()
   denied = false
   await page.getByRole('link', { name: issue.title }).click()
+  await expect(page.getByTitle('Fix me')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(page.getByTitle('Fix me')).toHaveCSS('color', 'rgb(0, 0, 0)')
   const vote = (name: string) => page.getByRole('button', { name, exact: true })
   await expect(vote('讚 0')).toHaveCount(0)
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -239,17 +243,26 @@ for (const [path, title] of [
 ] as const) {
   test('manage ' + path + ' from Issues', async ({ page }) => {
     if (path === 'labels') await page.setViewportSize({ width: 360, height: 800 })
-    let label = '',
+    let color = '',
+      description = '',
+      label = '',
       milestone = ''
     await page.route('**/api/identity', (route) => {
       const { action, operation: o } = route.request().postDataJSON()
       const send = (json: unknown) => route.fulfill({ json })
       if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
       if (o?.op === 'issue') {
-        if (o.action === 'createLabel' || (o.action === 'editLabel' && o.labels === label))
+        if (o.action === 'createLabel' || (o.action === 'editLabel' && o.labels === label)) {
           label = o.title
+          color = o.color
+          description = o.description
+        }
         if (o.action === 'deleteLabel' && o.labels === label) label = ''
-        return send({ items: [], canManageLabels: true, labelNames: label ? [label] : [] })
+        return send({
+          items: [],
+          canManageLabels: true,
+          labelCatalog: label ? { [label]: { name: label, color, description } } : {},
+        })
       }
       if (o?.op === 'milestone') {
         if (o.action === 'create' || (o.action === 'edit' && o.number === 1)) milestone = o.title
@@ -284,7 +297,13 @@ for (const [path, title] of [
     ] as const) {
       await click(action)
       await page.getByLabel(title + '名稱').fill(value)
+      if (path === 'labels') {
+        if (value === 'beta') await expect(page.getByLabel('標籤色碼')).toHaveValue('#123456')
+        await page.getByLabel('標籤色碼').fill(value === 'alpha' ? '#123456' : '#abcdef')
+        await page.getByLabel('描述（選填）').fill('Note ' + value)
+      }
       await click('儲存')
+      if (path === 'labels') await expect(page.getByText('Note ' + value)).toBeVisible()
       await expect(page.getByText(value, { exact: true })).toBeVisible()
     }
     page.once('dialog', (dialog) => void dialog.accept())

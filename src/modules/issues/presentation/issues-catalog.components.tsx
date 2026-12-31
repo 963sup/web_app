@@ -1,3 +1,4 @@
+import { LabelBadges, LabelFields } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { Textarea } from '@/interfaces/shadcn/textarea'
@@ -17,10 +18,10 @@ export function IssueCatalog({
   data: IssueListView | MilestoneListView
   save: (payload: Record<string, unknown>) => Promise<void>
 }) {
-  const labels = 'labelNames' in data
+  const labels = 'labelCatalog' in data
   const title = labels ? '標籤' : '里程碑'
   const writable = labels ? data.canManageLabels : data.canWrite
-  const entries: Array<Entry> = labels ? data.labelNames : data.milestones
+  const entries: Array<Entry> = labels ? Object.keys(data.labelCatalog) : data.milestones
   const [edit, setEdit] = useState<Entry | null | undefined>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -81,6 +82,8 @@ export function IssueCatalog({
                     ...values,
                     action: edit ? 'editLabel' : 'createLabel',
                     labels: edit ?? undefined,
+                    color: form.get('color'),
+                    description: form.get('description'),
                   }
                 : {
                     ...values,
@@ -107,6 +110,9 @@ export function IssueCatalog({
                 : {})}
             />
           </label>
+          {labels && (
+            <LabelFields label={typeof edit === 'string' ? data.labelCatalog[edit] : undefined} />
+          )}
           {!labels && (
             <>
               <label>
@@ -156,7 +162,16 @@ export function IssueCatalog({
               className="flex flex-wrap items-center justify-between gap-3 py-3"
             >
               <div className="min-w-0 flex-1 basis-48 break-words">
-                <strong>{name}</strong>
+                {labels ? (
+                  <>
+                    <LabelBadges names={[name]} catalog={data.labelCatalog} />
+                    <p className="text-sm text-muted-foreground">
+                      {data.labelCatalog[name].description}
+                    </p>
+                  </>
+                ) : (
+                  <strong>{name}</strong>
+                )}
                 {ms && (
                   <>
                     <p className="whitespace-pre-wrap text-sm">{ms.description}</p>
