@@ -77,6 +77,20 @@ function clip(value: string, max: number) {
   return trimmed.slice(0, max - 3) + '...'
 }
 
+const mutationKinds = new Set<ReturnType<typeof parseBotCommand>['kind']>([
+  'register',
+  'createIssue',
+  'commentIssue',
+  'closeIssue',
+  'reopenIssue',
+  'createDiscussion',
+  'commentDiscussion',
+  'projectAddIssue',
+  'projectAddDraft',
+  'bindSlot',
+  'unbindSlot',
+])
+
 export async function clearBotGroup(provider: 'line' | 'telegram', chatId: string) {
   if (!chatId) return
   const groupKey = await digest(provider + ':grp:' + chatId)
@@ -124,19 +138,7 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
   const groupKey =
     input.chatType === 'group' ? await digest(input.provider + ':grp:' + input.chatId) : null
 
-  const isMutation =
-    parsed.kind === 'register' ||
-    parsed.kind === 'createIssue' ||
-    parsed.kind === 'commentIssue' ||
-    parsed.kind === 'closeIssue' ||
-    parsed.kind === 'reopenIssue' ||
-    parsed.kind === 'createDiscussion' ||
-    parsed.kind === 'commentDiscussion' ||
-    parsed.kind === 'projectAddIssue' ||
-    parsed.kind === 'projectAddDraft' ||
-    parsed.kind === 'bindSlot' ||
-    parsed.kind === 'unbindSlot'
-
+  const isMutation = mutationKinds.has(parsed.kind)
   if (isMutation && !receiptKey) return '缺少訊息識別碼，無法執行指令。'
   const now = Date.now()
 

@@ -145,8 +145,7 @@ export function parseBotCommand(rawText: string, chatType: ChatType) {
   }
 
   if (['註冊', 'register', '/register'].includes(headLower)) {
-    if (tokens.length === 1 && !restLines) return { kind: 'register', handle: null } as const
-    if (tokens.length === 2 && !restLines) {
+    if (tokens.length <= 2 && !restLines) {
       return { kind: 'register', handle: tokens[1] ?? null } as const
     }
     return {
@@ -191,6 +190,19 @@ export function parseBotCommand(rawText: string, chatType: ChatType) {
   )
 }
 
+function createThread<TKind extends 'createIssue' | 'createDiscussion'>(
+  kind: TKind,
+  firstLine: string,
+  body: string,
+  token: string,
+  hint: string,
+) {
+  const repo = parseRepoRef(token)
+  const title = afterNthToken(firstLine, repo ? 2 : 1)
+  if (!title) return { kind: 'usage', hint } as const
+  return { kind, ...(repo ?? { owner: null, repo: null }), title, body } as const
+}
+
 function parseIssueCommand(
   firstLine: string,
   restLines: string,
@@ -202,9 +214,7 @@ function parseIssueCommand(
     if (directIssue) {
       return {
         kind: 'viewIssue',
-        owner: directIssue.owner,
-        repo: directIssue.repo,
-        number: directIssue.number,
+        ...directIssue,
       } as const
     }
   }
@@ -218,25 +228,17 @@ function parseIssueCommand(
         hint: '格式：issues owner/repo（群組綁定儲存庫後可直接輸入 issues）',
       } as const
     }
-    return { kind: 'listIssues', owner: ref.owner, repo: ref.repo } as const
+    return { kind: 'listIssues', ...ref } as const
   }
 
   if (['issue', '/issue', '開單'].includes(headLower)) {
-    const secondRef = tokens[1] ? parseRepoRef(tokens[1]) : null
-    const title = secondRef ? afterNthToken(firstLine, 2) : afterNthToken(firstLine, 1)
-    if (!title) {
-      return {
-        kind: 'usage',
-        hint: '格式：開單 owner/repo 標題（換行可附內容；群組綁定儲存庫後可直接：開單 標題）',
-      } as const
-    }
-    return {
-      kind: 'createIssue',
-      owner: secondRef ? secondRef.owner : null,
-      repo: secondRef ? secondRef.repo : null,
-      title,
-      body: restLines,
-    } as const
+    return createThread(
+      'createIssue',
+      firstLine,
+      restLines,
+      tokens[1] ?? '',
+      '格式：開單 owner/repo 標題（換行可附內容；群組綁定儲存庫後可直接：開單 標題）',
+    )
   }
 
   if (['comment', '/comment', '留言'].includes(headLower)) {
@@ -254,9 +256,7 @@ function parseIssueCommand(
     }
     return {
       kind: 'commentIssue',
-      owner: ref.owner,
-      repo: ref.repo,
-      number: ref.number,
+      ...ref,
       body,
     } as const
   }
@@ -272,9 +272,7 @@ function parseIssueCommand(
     const reason = tokens[2] === 'not_planned' ? ('not_planned' as const) : ('completed' as const)
     return {
       kind: 'closeIssue',
-      owner: ref.owner,
-      repo: ref.repo,
-      number: ref.number,
+      ...ref,
       reason,
     } as const
   }
@@ -289,9 +287,7 @@ function parseIssueCommand(
     }
     return {
       kind: 'reopenIssue',
-      owner: ref.owner,
-      repo: ref.repo,
-      number: ref.number,
+      ...ref,
     } as const
   }
 
@@ -313,7 +309,7 @@ function parseDiscussionCommand(
         hint: '格式：討論清單 owner/repo（群組綁定儲存庫後可直接輸入 討論清單）',
       } as const
     }
-    return { kind: 'listDiscussions', owner: ref.owner, repo: ref.repo } as const
+    return { kind: 'listDiscussions', ...ref } as const
   }
 
   if (['討論', 'discussion', '/discussion'].includes(headLower)) {
@@ -325,49 +321,31 @@ function parseDiscussionCommand(
       if (ref) {
         return {
           kind: 'viewDiscussion',
-          owner: ref.owner,
-          repo: ref.repo,
-          number: ref.number,
+          ...ref,
         } as const
       }
       const repoRef = parseRepoRef(tokens[1] ?? '')
       if (repoRef) {
-        return { kind: 'listDiscussions', owner: repoRef.owner, repo: repoRef.repo } as const
+        return { kind: 'listDiscussions', ...repoRef } as const
       }
     }
-    const secondRef = tokens[1] ? parseRepoRef(tokens[1]) : null
-    const title = secondRef ? afterNthToken(firstLine, 2) : afterNthToken(firstLine, 1)
-    if (!title) {
-      return {
-        kind: 'usage',
-        hint: '格式：討論 owner/repo 標題｜討論 owner/repo#編號｜討論清單 owner/repo',
-      } as const
-    }
-    return {
-      kind: 'createDiscussion',
-      owner: secondRef ? secondRef.owner : null,
-      repo: secondRef ? secondRef.repo : null,
-      title,
-      body: restLines,
-    } as const
+    return createThread(
+      'createDiscussion',
+      firstLine,
+      restLines,
+      tokens[1] ?? '',
+      '格式：討論 owner/repo 標題｜討論 owner/repo#編號｜討論清單 owner/repo',
+    )
   }
 
-  if (['發起討論'].includes(headLower)) {
-    const secondRef = tokens[1] ? parseRepoRef(tokens[1]) : null
-    const title = secondRef ? afterNthToken(firstLine, 2) : afterNthToken(firstLine, 1)
-    if (!title) {
-      return {
-        kind: 'usage',
-        hint: '格式：發起討論 owner/repo 標題（群組綁定儲存庫後可直接：發起討論 標題）',
-      } as const
-    }
-    return {
-      kind: 'createDiscussion',
-      owner: secondRef ? secondRef.owner : null,
-      repo: secondRef ? secondRef.repo : null,
-      title,
-      body: restLines,
-    } as const
+  if (headLower === '發起討論') {
+    return createThread(
+      'createDiscussion',
+      firstLine,
+      restLines,
+      tokens[1] ?? '',
+      '格式：發起討論 owner/repo 標題（群組綁定儲存庫後可直接：發起討論 標題）',
+    )
   }
 
   if (['回覆', 'reply', '/reply'].includes(headLower)) {
@@ -385,9 +363,7 @@ function parseDiscussionCommand(
     }
     return {
       kind: 'commentDiscussion',
-      owner: ref.owner,
-      repo: ref.repo,
-      number: ref.number,
+      ...ref,
       body,
     } as const
   }
@@ -403,6 +379,9 @@ function parseProjectCommand(
 ) {
   if (['proj', 'project', '/proj', '專案'].includes(headLower)) {
     const explicitProj = parseProjectRef(tokens[1] ?? '')
+    const project = explicitProj
+      ? { projectOwner: explicitProj.owner, projectNumber: explicitProj.number }
+      : { projectOwner: null, projectNumber: null }
     const subIdx = explicitProj ? 2 : 1
     const sub = (tokens[subIdx] ?? '').toLowerCase()
     if (['add', '加入'].includes(sub)) {
@@ -415,8 +394,7 @@ function parseProjectCommand(
       }
       return {
         kind: 'projectAddIssue',
-        projectOwner: explicitProj ? explicitProj.owner : null,
-        projectNumber: explicitProj ? explicitProj.number : null,
+        ...project,
         issueOwner: issueRef.owner,
         issueRepo: issueRef.repo,
         issueNumber: issueRef.number,
@@ -432,8 +410,7 @@ function parseProjectCommand(
       }
       return {
         kind: 'projectAddDraft',
-        projectOwner: explicitProj ? explicitProj.owner : null,
-        projectNumber: explicitProj ? explicitProj.number : null,
+        ...project,
         title,
       } as const
     }
