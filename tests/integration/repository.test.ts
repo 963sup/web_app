@@ -1,3 +1,4 @@
+import { workforceOperation } from '../../src/interfaces/web/operations.server'
 import { capabilities } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
 import { workspace } from '../../src/interfaces/web/workspace.server'
 import { issueStore } from '../../src/modules/issues/adapters/issues-issue.outbound'
@@ -67,6 +68,58 @@ test('repository ownership, direct and inherited access, revocation', async () =
       })
     const race = await Promise.allSettled([op(a.token, 'create'), op(a.token, 'create')])
     expect(race.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const site = { organizationId: org, repositoryName: 'roadmap' }
+    const lookup = { ...site, action: 'resolveWorkplace', address: '測試路 1 號' }
+    const repoView = (await op(a.token, 'view')) as { repositoryId: string }
+    const geocode = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ status: 'ZERO_RESULTS', results: [] }))
+      .mockResolvedValueOnce(
+        Response.json({
+          status: 'OK',
+          results: [
+            {
+              formatted_address: lookup.address,
+              geometry: { location_type: 'ROOFTOP', location: { lat: 24, lng: 120 } },
+            },
+          ],
+        }),
+      )
+    vi.stubEnv('GOOGLE_MAPS_API_KEY', 'mock-only')
+    vi.stubGlobal('fetch', geocode)
+    try {
+      await expect(workforceOperation(b.token, lookup)).rejects.toThrow()
+      expect(geocode).not.toHaveBeenCalled()
+      await expect(workforceOperation(a.token, lookup)).rejects.toThrow('Address not unique')
+      await expect(workforceOperation(a.token, lookup)).resolves.toEqual({
+        latitude: 24,
+        longitude: 120,
+        formattedAddress: lookup.address,
+      })
+      const fence = {
+        mode: 'geofence_required',
+        address: lookup.address,
+        latitude: 24,
+        longitude: 120,
+        radius: 80,
+        maxAccuracy: 50,
+      }
+      await workforceOperation(a.token, {
+        ...site,
+        action: 'configureLocationPolicy',
+        policy: fence,
+      })
+      await expect(
+        workforceOperation(a.token, { ...site, action: 'locationPolicy' }),
+      ).resolves.toEqual(fence)
+    } finally {
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+      await db
+        .collection('operationsAttendanceLocationPolicies')
+        .doc(repoView.repositoryId)
+        .delete()
+    }
     await op(a.token, 'create', '', 'read', a.userId, 'personal')
     await op(a.token, 'grant', b.userId, 'read', a.userId, 'personal')
     expect(await op(b.token, 'shared')).toHaveLength(1)

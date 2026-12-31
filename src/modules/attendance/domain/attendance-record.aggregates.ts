@@ -82,6 +82,7 @@ export type LocationPolicy = Readonly<{
   longitude?: number
   radius?: number
   maxAccuracy: number
+  address?: string
 }>
 
 function locationEvidence(raw: unknown, now: number): LocationEvidence {
@@ -104,7 +105,7 @@ function locationEvidence(raw: unknown, now: number): LocationEvidence {
 
 export function validateLocationPolicy(raw: unknown): LocationPolicy {
   if (!raw || typeof raw !== 'object') throw Error('Invalid location policy')
-  const { mode, latitude, longitude, radius, maxAccuracy } = raw as LocationPolicy
+  const { mode, latitude, longitude, radius, maxAccuracy, address } = raw as LocationPolicy
   if (
     !['unrestricted', 'location_required', 'geofence_required'].includes(mode) ||
     !Number.isFinite(maxAccuracy) ||
@@ -112,7 +113,16 @@ export function validateLocationPolicy(raw: unknown): LocationPolicy {
     maxAccuracy > 10000
   )
     throw Error('Invalid location policy')
-  if (mode !== 'geofence_required') return { mode, maxAccuracy }
+  if (
+    address !== undefined &&
+    (typeof address !== 'string' ||
+      !address.trim() ||
+      address.length > 240 ||
+      /[\r\n]/.test(address))
+  )
+    throw Error('Invalid workplace address')
+  const base = { mode, maxAccuracy, ...(address ? { address: address.trim() } : {}) }
+  if (mode !== 'geofence_required') return base
   if (
     latitude === undefined ||
     longitude === undefined ||
@@ -126,7 +136,7 @@ export function validateLocationPolicy(raw: unknown): LocationPolicy {
     radius > 100000
   )
     throw Error('Invalid geofence')
-  return { mode, latitude, longitude, radius, maxAccuracy }
+  return { ...base, latitude, longitude, radius }
 }
 
 export function verifyAttendanceLocation(policy: LocationPolicy, raw: unknown, now: number) {

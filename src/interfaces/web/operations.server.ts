@@ -98,7 +98,7 @@ function str(value: string) {
 export async function workforceOperation(token: string, input: unknown) {
   const row = parseWorkforce(input)
   const key = await digest(token)
-  return firebaseTransaction(async (db, tx) => {
+  const outcome = await firebaseTransaction(async (db, tx) => {
     const now = Date.now()
     const requestId = crypto.randomUUID()
     const principal = resolvePrincipal(await sessions(db, tx).read(key), now)
@@ -203,6 +203,7 @@ export async function workforceOperation(token: string, input: unknown) {
             ...payment,
           }
         }
+        case 'resolveWorkplace':
         case 'locationPolicy':
         case 'configureLocationPolicy': {
           const org = access.scope(str(row.organizationId))
@@ -218,6 +219,7 @@ export async function workforceOperation(token: string, input: unknown) {
           const locations = attendanceLocations(db, tx)
           if (row.action === 'locationPolicy') return locations.policy(target.repositoryId)
           if (!(await canManageOrganization(access, org, actor))) throw Error('Denied')
+          if (row.action === 'resolveWorkplace') return () => lookupWorkplace(row.address)
           const result = locations.configure(target.repositoryId, row.policy)
           writeAudit('configureLocationPolicy', 'repository', target.repositoryId, org)
           return result
@@ -300,6 +302,55 @@ export async function workforceOperation(token: string, input: unknown) {
           })
       }
     }
-    return validateWorkforceResult(row, await execute())
+    const answer = await execute()
+    return typeof answer === 'function' ? answer : validateWorkforceResult(row, answer)
   })
+  return typeof outcome === 'function' ? validateWorkforceResult(row, await outcome()) : outcome
+}
+
+// External reads run after authorization and outside Firestore transaction retries.
+async function lookupWorkplace(raw: string) {
+  const address = raw.trim()
+  const key = process.env.GOOGLE_MAPS_API_KEY
+  if (!key || !address || address.length > 240 || /[\r\n]/.test(address))
+    throw Error('Invalid workplace lookup')
+  const url = new URL('https://maps.googleapis.com/maps/api/geocode/json')
+  url.search = new URLSearchParams({ address, key, language: 'zh-TW' }).toString()
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(8000),
+    redirect: 'error',
+    cache: 'no-store',
+  }).catch(() => null)
+  if (!response?.ok) throw Error('Address lookup failed')
+  const payload: unknown = await response.json()
+  if (
+    !payload ||
+    typeof payload !== 'object' ||
+    !('status' in payload) ||
+    payload.status !== 'OK' ||
+    !('results' in payload) ||
+    !Array.isArray(payload.results) ||
+    payload.results.length !== 1
+  )
+    throw Error('Address not unique')
+  const match = payload.results[0] as {
+    partial_match?: boolean
+    formatted_address?: string
+    geometry?: { location_type?: string; location?: { lat?: number; lng?: number } }
+  } | null
+  const latitude = match?.geometry?.location?.lat
+  const longitude = match?.geometry?.location?.lng
+  if (
+    !match?.formatted_address ||
+    match.partial_match ||
+    match.geometry?.location_type === 'APPROXIMATE' ||
+    typeof latitude !== 'number' ||
+    typeof longitude !== 'number' ||
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    Math.abs(latitude) > 90 ||
+    Math.abs(longitude) > 180
+  )
+    throw Error('Invalid address result')
+  return { latitude, longitude, formattedAddress: match.formatted_address }
 }

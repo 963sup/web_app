@@ -217,6 +217,7 @@ test('enterprise member reads across organizations without admin controls', asyn
 for (const ownerKind of ['personal', 'organization']) {
   test(ownerKind + ' repository grants by owner type', async ({ page }) => {
     const org = ownerKind === 'organization'
+    let policy: Record<string, unknown> = { mode: 'unrestricted', maxAccuracy: 100 }
     const grants: Array<{ type: string; target: string; label: string; level: string }> = []
     await page.route('**/api/identity', async (route) => {
       const { action, operation: o } = route.request().postDataJSON()
@@ -235,9 +236,22 @@ for (const ownerKind of ['personal', 'organization']) {
             enterprises: [],
           },
         })
+      if (
+        action === 'workforce' &&
+        o.organizationId === 'studio' &&
+        o.repositoryName === 'roadmap'
+      ) {
+        if (o.action === 'resolveWorkplace')
+          return route.fulfill({
+            json: { latitude: 24, longitude: 120, formattedAddress: '測試路 1 號' },
+          })
+        if (o.action === 'configureLocationPolicy') policy = o.policy
+        return route.fulfill({ json: policy })
+      }
       if (o?.op === 'repo')
         return route.fulfill({
           json: {
+            canConfigureLocation: org,
             ownerKind,
             counts: { issues: 0, discussions: 0, projects: 0, watchers: 0 },
             starCount: 0,
@@ -346,6 +360,37 @@ for (const ownerKind of ['personal', 'organization']) {
     await expect(page.getByRole('heading', { name: '設定', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: /添加成員|添加團隊|添加協作者/ })).toHaveCount(0)
     await expect(page.getByLabel('變更 @alex 的角色')).toHaveCount(0)
+    const mode = page.getByLabel('定位政策', { exact: true })
+    if (!org) {
+      await expect(mode).toHaveCount(0)
+      return
+    }
+    await mode.selectOption('geofence_required')
+    const address = page.getByLabel('儲存庫地址')
+    const radius = page.getByLabel('圍欄半徑（公尺）')
+    const save = button('儲存定位政策')
+    await address.fill('測試路 1 號')
+    await radius.fill('80')
+    await expect(save).toBeDisabled()
+    await button('查詢地址').click()
+    await expect(page.getByText('Google Maps · 測試路 1 號')).toBeVisible()
+    await radius.fill('0')
+    await expect(save).toBeDisabled()
+    await radius.fill('80')
+    await save.click()
+    await expect(page.getByText('定位政策已儲存')).toBeVisible()
+    expect(policy).toMatchObject({
+      address: '測試路 1 號',
+      latitude: 24,
+      longitude: 120,
+      radius: 80,
+      mode: 'geofence_required',
+    })
+    await page.reload()
+    await expect(radius).toHaveValue('80')
+    await expect(address).toHaveValue('測試路 1 號')
+    await address.fill('測試路 2 號')
+    await expect(save).toBeDisabled()
   })
 }
 

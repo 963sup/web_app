@@ -16,11 +16,13 @@ export function CollaborationRepositoryOverview({
   data,
   section = null,
   subscriptionSlot,
+  workplaceSlot,
   onMutate,
 }: {
   data: RepoDetailView
   section?: 'access' | 'settings' | null
   subscriptionSlot?: ReactNode
+  workplaceSlot?: ReactNode
   onMutate: (payload: Record<string, string | number | undefined>) => Promise<void>
 }) {
   const organization = data.ownerKind === 'organization'
@@ -142,6 +144,7 @@ export function CollaborationRepositoryOverview({
           </section>
         )}
 
+        {section === 'settings' && workplaceSlot}
         {section === 'access' && <RepositoryAccess data={data} busy={busy} act={act} />}
 
         {section === 'settings' && archiveAction && (

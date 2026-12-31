@@ -1,3 +1,4 @@
+import { PolicyEditor } from '../../modules/attendance/presentation/attendance-panel.components'
 import { useDesktop } from './-appearance'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { CollaborationRepositoryOverview } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
@@ -6,7 +7,7 @@ import {
   RepositoryWatchSettings,
 } from '../../modules/notifications/presentation/notifications-inbox.components'
 import { LoadError } from '../shadcn/load-error'
-import { callWorkspace, postIdentity } from '../web/workspace-api'
+import { callWorkspace, postIdentity, sendWorkforce } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 
 type RepoSection = 'access' | 'settings' | 'watchers'
@@ -57,6 +58,38 @@ function RepoIndexPage() {
       key={data.repositoryId + ':' + data.revision + ':' + section}
       data={data}
       section={section === 'watchers' ? null : section}
+      workplaceSlot={
+        section === 'settings' &&
+        data.canConfigureLocation && (
+          <PolicyEditor
+            organizationId={data.ownerHandle}
+            repositoryName={data.name}
+            loadPolicy={(repositoryName) =>
+              sendWorkforce({
+                action: 'locationPolicy',
+                organizationId: data.ownerHandle,
+                repositoryName,
+              })
+            }
+            configurePolicy={(repositoryName, policy) =>
+              sendWorkforce({
+                action: 'configureLocationPolicy',
+                organizationId: data.ownerHandle,
+                repositoryName,
+                policy,
+              })
+            }
+            resolveAddress={(repositoryName, address) =>
+              sendWorkforce({
+                action: 'resolveWorkplace',
+                organizationId: data.ownerHandle,
+                repositoryName,
+                address,
+              })
+            }
+          />
+        )
+      }
       subscriptionSlot={
         <RepositoryWatchSettings
           state={data.subscription}

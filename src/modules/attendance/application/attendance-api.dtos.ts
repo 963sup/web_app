@@ -11,12 +11,17 @@ const change = shape({ id: text })
 export const readLocationPolicy = shape({
   mode: one('unrestricted', 'location_required', 'geofence_required'),
   maxAccuracy: numeric,
+  address: optional(text),
   latitude: optional(numeric),
   longitude: optional(numeric),
   radius: optional(numeric),
 })
 
 export const attendanceEndpoints = {
+  resolveWorkplace: endpoint(
+    { ...repository, address: text },
+    shape({ latitude: numeric, longitude: numeric, formattedAddress: text }),
+  ),
   locationPolicy: endpoint(repository, readLocationPolicy),
   configureLocationPolicy: endpoint(
     { ...repository, policy: readLocationPolicy },

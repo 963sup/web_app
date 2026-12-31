@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   AttendanceViewProjection,
   LocationPolicyDto,
@@ -51,6 +51,7 @@ export function AttendancePanel({
   loadView,
   loadPolicy,
   configurePolicy,
+  resolveAddress,
   submitAction,
 }: {
   organizationId: string
@@ -58,6 +59,10 @@ export function AttendancePanel({
   repositories: ReadonlyArray<{ name: string; permission: string }>
   loadView: () => Promise<AttendanceViewProjection>
   loadPolicy: (repositoryName: string) => Promise<LocationPolicyDto>
+  resolveAddress: (
+    repositoryName: string,
+    address: string,
+  ) => Promise<{ latitude: number; longitude: number; formattedAddress: string }>
   configurePolicy: (repositoryName: string, policy: LocationPolicyDto) => Promise<LocationPolicyDto>
   submitAction: (
     request:
@@ -255,36 +260,51 @@ export function AttendancePanel({
           writable={writable}
           loadPolicy={loadPolicy}
           configurePolicy={configurePolicy}
-          onReload={onReload}
+          resolveAddress={resolveAddress}
         />
       )}
     </section>
   )
 }
 class LocationFailure extends Error {}
-function PolicyEditor({
+export function PolicyEditor({
   organizationId,
   writable,
   loadPolicy,
   configurePolicy,
-  onReload,
+  resolveAddress,
+  repositoryName,
 }: {
   organizationId: string
-  writable: ReadonlyArray<{ name: string }>
-  onReload: () => void
+  writable?: ReadonlyArray<{ name: string }>
+  repositoryName?: string
   loadPolicy: (repositoryName: string) => Promise<LocationPolicyDto>
+  resolveAddress: (
+    repositoryName: string,
+    address: string,
+  ) => Promise<{ latitude: number; longitude: number; formattedAddress: string }>
   configurePolicy: (repositoryName: string, policy: LocationPolicyDto) => Promise<LocationPolicyDto>
 }) {
-  const [policyRepo, setPolicyRepo] = useState('')
+  const [policyRepo, setPolicyRepo] = useState(repositoryName ?? '')
+  const client = useQueryClient()
+  const queryKey = ['workspace', 'attendance-policy', organizationId, policyRepo]
   const [draft, setPolicy] = useState<LocationPolicyDto | null>(null)
   const read = useQuery({
-    queryKey: ['workspace', 'attendance-policy', organizationId, policyRepo],
+    queryKey,
     queryFn: () => loadPolicy(policyRepo),
     enabled: !!policyRepo,
     gcTime: 0,
     staleTime: 0,
   })
   const policy = draft ?? read.data
+  const lookup = useMutation({
+    gcTime: 0,
+    retry: false,
+    mutationFn: (address: string) => resolveAddress(policyRepo, address),
+    onSuccess: ({ latitude, longitude }) => {
+      if (policy) setPolicy({ ...policy, latitude, longitude })
+    },
+  })
   const locate = useMutation({
     gcTime: 0,
     mutationFn: captureLocation,
@@ -292,6 +312,7 @@ function PolicyEditor({
       if (policy)
         setPolicy({
           ...policy,
+          address: undefined,
           latitude: location.latitude,
           longitude: location.longitude,
           radius: policy.radius ?? 150,
@@ -302,36 +323,52 @@ function PolicyEditor({
     gcTime: 0,
     mutationFn: (next: LocationPolicyDto) => configurePolicy(policyRepo, next),
     onSuccess: (next) => {
-      setPolicy(next)
-      onReload()
+      client.setQueryData(queryKey, next)
+      setPolicy(null)
+      lookup.reset()
+      void client.invalidateQueries({ queryKey: ['workspace', 'workforce', organizationId] })
     },
   })
-  const busy = read.isFetching || locate.isPending || save.isPending
+  const busy = read.isFetching || locate.isPending || lookup.isPending || save.isPending
+  function edit(next: LocationPolicyDto) {
+    save.reset()
+    setPolicy(next)
+  }
+  const invalidFence =
+    policy?.mode === 'geofence_required' &&
+    (policy.latitude === undefined ||
+      policy.longitude === undefined ||
+      !policy.radius ||
+      policy.radius < 1 ||
+      policy.radius > 100000)
   return (
-    <details className="text-sm">
+    <details className="text-sm" open={repositoryName ? true : undefined}>
       <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
-        工作場域定位政策
+        {repositoryName ? '工作場域地址與定位政策' : '工作場域定位政策'}
       </summary>
       <div className="mt-3 grid gap-3 rounded-lg border border-border bg-muted/20 p-4">
-        <NativeSelect
-          aria-label="設定場域"
-          value={policyRepo}
-          disabled={busy}
-          className="w-full"
-          onChange={(event) => {
-            setPolicyRepo(event.target.value)
-            setPolicy(null)
-            locate.reset()
-            save.reset()
-          }}
-        >
-          <NativeSelectOption value="">選擇場域</NativeSelectOption>
-          {writable.map((repo) => (
-            <NativeSelectOption key={repo.name} value={repo.name}>
-              {repo.name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        {writable && (
+          <NativeSelect
+            aria-label="設定場域"
+            value={policyRepo}
+            disabled={busy}
+            className="w-full"
+            onChange={(event) => {
+              lookup.reset()
+              setPolicyRepo(event.target.value)
+              setPolicy(null)
+              locate.reset()
+              save.reset()
+            }}
+          >
+            <NativeSelectOption value="">選擇場域</NativeSelectOption>
+            {writable.map((repo) => (
+              <NativeSelectOption key={repo.name} value={repo.name}>
+                {repo.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        )}
 
         {read.isError && (
           <p role="alert">
@@ -343,13 +380,35 @@ function PolicyEditor({
         {save.isSuccess && <p role="status">定位政策已儲存</p>}
         {policy && (
           <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-2 sm:col-span-2">
+              {' '}
+              <Label htmlFor="workplace-address">儲存庫地址</Label>
+              <Input
+                id="workplace-address"
+                autoComplete="street-address"
+                maxLength={240}
+                placeholder="縣市、區、路段與門牌號碼"
+                disabled={busy}
+                value={policy.address ?? ''}
+                onChange={(e) => {
+                  lookup.reset()
+                  locate.reset()
+                  edit({
+                    ...policy,
+                    address: e.target.value || undefined,
+                    latitude: undefined,
+                    longitude: undefined,
+                  })
+                }}
+              />
+            </div>
             <NativeSelect
               aria-label="定位政策"
               value={policy.mode}
               disabled={busy}
               className="w-full"
               onChange={(event) =>
-                setPolicy({ ...policy, mode: event.target.value as LocationPolicyDto['mode'] })
+                edit({ ...policy, mode: event.target.value as LocationPolicyDto['mode'] })
               }
             >
               <NativeSelectOption value="unrestricted">遠端／不要求定位</NativeSelectOption>
@@ -364,21 +423,43 @@ function PolicyEditor({
                   min={1}
                   max={10000}
                   className="tabular-nums"
-                  value={policy.maxAccuracy}
-                  onChange={(event) =>
-                    setPolicy({ ...policy, maxAccuracy: Number(event.target.value) })
-                  }
+                  disabled={busy}
+                  value={policy.maxAccuracy || ''}
+                  onChange={(event) => edit({ ...policy, maxAccuracy: Number(event.target.value) })}
                 />
               </Label>
             )}
             {policy.mode === 'geofence_required' && (
               <>
+                <div className="grid gap-2 sm:col-span-2">
+                  <p className="text-xs text-muted-foreground">
+                    查詢會將地址傳送至 Google Maps。請核對結果，再儲存圍欄。
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy || !policy.address?.trim()}
+                    onClick={() => {
+                      save.reset()
+                      locate.reset()
+                      if (policy.address) lookup.mutate(policy.address)
+                    }}
+                  >
+                    {lookup.isPending ? '查詢中…' : '查詢地址'}
+                  </Button>
+                  {lookup.isError && <p role="alert">無法確認唯一位置，請補齊門牌或稍後重試。</p>}
+                  {lookup.data && <p role="status">Google Maps · {lookup.data.formattedAddress}</p>}
+                </div>
                 <div className="grid gap-1.5">
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={busy}
-                    onClick={() => locate.mutate()}
+                    disabled={busy || !!policy.address}
+                    onClick={() => {
+                      save.reset()
+                      lookup.reset()
+                      locate.mutate()
+                    }}
                   >
                     使用目前位置設定場域中心
                   </Button>
@@ -393,10 +474,10 @@ function PolicyEditor({
                     min={1}
                     max={100000}
                     className="tabular-nums"
-                    value={policy.radius ?? 150}
-                    onChange={(event) =>
-                      setPolicy({ ...policy, radius: Number(event.target.value) })
-                    }
+                    disabled={busy}
+                    value={policy.radius || ''}
+                    placeholder="輸入半徑"
+                    onChange={(event) => edit({ ...policy, radius: Number(event.target.value) })}
                   />
                 </Label>
               </>
@@ -405,7 +486,11 @@ function PolicyEditor({
               <Button
                 type="button"
                 disabled={
-                  busy || (policy.mode === 'geofence_required' && policy.latitude === undefined)
+                  busy ||
+                  invalidFence ||
+                  policy.maxAccuracy < 1 ||
+                  policy.maxAccuracy > 10000 ||
+                  (policy.mode === 'geofence_required' && lookup.isError)
                 }
                 onClick={() => save.mutate(policy)}
               >

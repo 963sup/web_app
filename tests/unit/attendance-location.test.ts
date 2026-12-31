@@ -19,6 +19,14 @@ test('attendance location policies validate freshness, accuracy and geofence', (
     radius: 100,
     maxAccuracy: 50,
   })
+  expect(validateLocationPolicy({ ...policy, address: '  測試路 1 號  ' }).address).toBe(
+    '測試路 1 號',
+  )
+  for (const address of [' ', 123, 'a'.repeat(241)])
+    expect(() => validateLocationPolicy({ ...policy, address })).toThrow(
+      'Invalid workplace address',
+    )
+  expect(() => validateLocationPolicy({ ...policy, radius: 0 })).toThrow('Invalid geofence')
   expect(verifyAttendanceLocation(policy, evidence, now)).toEqual(evidence)
   expect(() => verifyAttendanceLocation(policy, { ...evidence, latitude: 25 }, now)).toThrow(
     'Outside geofence',

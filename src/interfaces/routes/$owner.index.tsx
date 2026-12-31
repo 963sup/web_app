@@ -268,6 +268,14 @@ function OwnerPage() {
                       repositoryName,
                     })
                   }
+                  resolveAddress={(repositoryName, address) =>
+                    sendWorkforce({
+                      action: 'resolveWorkplace',
+                      organizationId: data.org,
+                      repositoryName,
+                      address,
+                    })
+                  }
                   configurePolicy={(repositoryName, policy) =>
                     sendWorkforce({
                       action: 'configureLocationPolicy',

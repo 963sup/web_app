@@ -48,6 +48,7 @@ export async function repositoryOverview(
           : null,
       canManage: detail.abilities.admin || (!detail.archived && detail.abilities.maintain),
       canManageAccess,
+      canConfigureLocation: owner.kind === 'organization' && rights.admin && !detail.archived,
       archiveAction: detail.abilities.admin ? (detail.archived ? 'unarchive' : 'archive') : null,
       canWrite: !detail.archived && detail.abilities.maintain,
       canAdmin: detail.abilities.admin,

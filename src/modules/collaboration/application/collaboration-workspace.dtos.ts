@@ -24,6 +24,7 @@ export const readRepoDetailView = shape({
   nextVisibility: either(nil, one('private', 'internal')),
   canManage: flag,
   canManageAccess: flag,
+  canConfigureLocation: optional(flag),
   archiveAction: either(nil, one('archive', 'unarchive')),
   base: optional(text),
   sources: list(shape({ kind: text, target: text, level: text })),
