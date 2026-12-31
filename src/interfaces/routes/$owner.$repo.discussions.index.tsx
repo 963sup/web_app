@@ -1,17 +1,22 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { DiscussionsList } from '../../modules/discussions/presentation/discussions-list.components'
+import {
+  DiscussionsList,
+  parseDiscussionsList,
+} from '../../modules/discussions/presentation/discussions-list.components'
 import { callWorkspace } from '../web/workspace-api'
 import { LoadError } from '../shadcn/load-error'
 import { useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/$owner/$repo/discussions/')({
-  validateSearch: (s: Record<string, unknown>): { compose?: boolean } =>
-    s.compose === true ? { compose: true } : {},
+  validateSearch: (s: Record<string, unknown>) => ({
+    ...parseDiscussionsList(s),
+    ...(s.compose === true ? { compose: true } : {}),
+  }),
   component: DiscussionsListPage,
 })
 
 function DiscussionsListPage() {
-  const { compose } = Route.useSearch()
+  const { compose, ...filters } = Route.useSearch()
   const navigate = Route.useNavigate()
   const { owner, repo } = Route.useParams()
   const { data, loading, error, reload } = useWorkspace('discussions:' + owner + ':' + repo, () =>
@@ -26,6 +31,10 @@ function DiscussionsListPage() {
 
   return (
     <DiscussionsList
+      filters={filters}
+      setFilters={(next) =>
+        void navigate({ search: { ...next, compose }, replace: true, resetScroll: false })
+      }
       key={data.repositoryId + String(compose)}
       compose={compose}
       owner={owner}

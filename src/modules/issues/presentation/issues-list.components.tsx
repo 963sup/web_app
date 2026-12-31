@@ -17,7 +17,28 @@ function formValue(form: HTMLFormElement, name: string) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+type Filters = {
+  q?: string
+  filter?: string
+  labelFilter?: string
+  assigneeFilter?: string
+  authorFilter?: string
+}
+export function parseIssuesList(s: Record<string, unknown>): Filters {
+  return {
+    filter:
+      typeof s.filter === 'string' && ['open', 'closed', 'all'].includes(s.filter)
+        ? s.filter
+        : undefined,
+    authorFilter: typeof s.authorFilter === 'string' ? s.authorFilter : undefined,
+    labelFilter: typeof s.labelFilter === 'string' ? s.labelFilter : undefined,
+    assigneeFilter: typeof s.assigneeFilter === 'string' ? s.assigneeFilter : undefined,
+    q: typeof s.q === 'string' ? s.q : undefined,
+  }
+}
 export function IssuesList({
+  filters,
+  setFilters,
   owner,
   repo,
   data,
@@ -25,6 +46,8 @@ export function IssuesList({
   workflows,
   onCreateIssue,
 }: {
+  filters: Filters
+  setFilters: (filters: Filters) => void
   owner: string
   repo: string
   data: IssueListView
@@ -38,16 +61,11 @@ export function IssuesList({
   }) => Promise<{ number: number }>
 }) {
   const [creating, setCreating] = useState(false)
-  const [searchInput, setSearchInput] = useState<string | null>(null)
-  const searching = searchInput !== null
+  const searchInput = filters.q
+  const searching = searchInput !== undefined
+  const setSearchInput = (q: string | null) => setFilters({ ...filters, q: q ?? undefined })
   const [debouncedSearch] = useDebouncedValue(searchInput ?? '', { wait: 200 })
-  const [filters, setFilters] = useState({
-    filter: 'open',
-    authorFilter: '',
-    labelFilter: '',
-    assigneeFilter: '',
-  })
-  const { filter, authorFilter, labelFilter, assigneeFilter } = filters
+  const { filter = 'open', authorFilter = '', labelFilter = '', assigneeFilter = '' } = filters
   const [note, setNote] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
 

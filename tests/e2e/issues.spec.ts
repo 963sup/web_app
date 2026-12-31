@@ -40,6 +40,13 @@ test('issue creation is progressive and reuses existing labels', async ({ page }
     return route.fulfill({ json: { canWrite: true, canTriage: true, milestones: [] } })
   })
   await page.goto('/studio/plan/issues')
+  await page.getByLabel('指派篩選').selectOption('Mina')
+  await page.getByRole('button', { name: '搜尋議題' }).click()
+  await page.getByRole('searchbox', { name: '搜尋議題' }).fill('Existing')
+  await expect(page).toHaveURL(/q=Existing/)
+  await page.reload()
+  await expect(page.getByLabel('指派篩選')).toHaveValue('Mina')
+  await expect(page.getByRole('searchbox', { name: '搜尋議題' })).toHaveValue('Existing')
   await expect(page.getByRole('link', { name: /Existing issue/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /Existing issue/ })).toContainText(
     '留言 2 · 指派 Mina',

@@ -1,12 +1,20 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { IssuesList } from '../../modules/issues/presentation/issues-list.components'
+import {
+  IssuesList,
+  parseIssuesList,
+} from '../../modules/issues/presentation/issues-list.components'
 import { callWorkspace } from '../web/workspace-api'
 import { LoadError } from '../shadcn/load-error'
 import { useWorkspace } from './-workspace'
 
-export const Route = createFileRoute('/$owner/$repo/issues/')({ component: IssuesListPage })
+export const Route = createFileRoute('/$owner/$repo/issues/')({
+  validateSearch: parseIssuesList,
+  component: IssuesListPage,
+})
 
 function IssuesListPage() {
+  const navigate = Route.useNavigate()
+  const filters = Route.useSearch()
   const { owner, repo } = Route.useParams()
   const { data, loading, error, reload } = useWorkspace('issues:' + owner + ':' + repo, () =>
     callWorkspace({ op: 'issue', owner, repo, action: 'list' }),
@@ -26,6 +34,10 @@ function IssuesListPage() {
 
   return (
     <IssuesList
+      filters={filters}
+      setFilters={(next) =>
+        void navigate({ search: { ...next }, replace: true, resetScroll: false })
+      }
       owner={owner}
       repo={repo}
       data={data}

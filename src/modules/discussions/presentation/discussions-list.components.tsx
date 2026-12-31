@@ -32,13 +32,29 @@ function formValue(form: HTMLFormElement, name: string) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+type Filters = { q?: string; filter?: string; unansweredOnly?: boolean; authorFilter?: string }
+export function parseDiscussionsList(s: Record<string, unknown>): Filters {
+  return {
+    filter:
+      typeof s.filter === 'string' && Object.keys(categoryLabel).includes(s.filter)
+        ? s.filter
+        : undefined,
+    authorFilter: typeof s.authorFilter === 'string' ? s.authorFilter : undefined,
+    q: typeof s.q === 'string' ? s.q : undefined,
+    unansweredOnly: s.unansweredOnly === true || undefined,
+  }
+}
 export function DiscussionsList({
+  filters,
+  setFilters,
   compose = false,
   owner,
   repo,
   data,
   onCreate,
 }: {
+  filters: Filters
+  setFilters: (filters: Filters) => void
   compose?: boolean
   owner: string
   repo: string
@@ -50,11 +66,11 @@ export function DiscussionsList({
   }) => Promise<{ number: number }>
 }) {
   const [creating, setCreating] = useState(compose && data.canCreate)
-  const [searchInput, setSearchInput] = useState<string | null>(null)
-  const searching = searchInput !== null
+  const searchInput = filters.q
+  const searching = searchInput !== undefined
+  const setSearchInput = (q: string | null) => setFilters({ ...filters, q: q ?? undefined })
   const [debouncedSearch] = useDebouncedValue(searchInput ?? '', { wait: 200 })
-  const [filters, setFilters] = useState({ filter: 'all', authorFilter: '', unansweredOnly: false })
-  const { filter, authorFilter, unansweredOnly } = filters
+  const { filter = 'all', authorFilter = '', unansweredOnly = false } = filters
   const create = useMutation({ mutationFn: onCreate, onSuccess: () => setCreating(false) })
   const busy = create.isPending
   const searchRef = useRef<HTMLInputElement>(null)

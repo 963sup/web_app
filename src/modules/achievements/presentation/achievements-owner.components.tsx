@@ -6,10 +6,12 @@ import { achievementsListQueryOptions } from './achievements-grant.query-options
 export function OwnerBadges({
   slug,
   achievement,
+  onSelect,
   load,
 }: {
   slug: string
   achievement?: string
+  onSelect: (slug?: string) => void
   load: (input: { op: 'achievements'; target: string }) => Promise<AchievementListDto>
 }) {
   const achievements = useQuery(
@@ -25,7 +27,8 @@ export function OwnerBadges({
         <AchievementBadgesStrip
           owner={slug}
           badges={achievements.data.badges}
-          initialSlug={achievement}
+          selectedSlug={achievement}
+          onSelect={onSelect}
         />
       )}
     </>

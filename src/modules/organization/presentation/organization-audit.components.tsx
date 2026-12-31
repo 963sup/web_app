@@ -2,7 +2,7 @@ import type { OrganizationAuditEntry } from '../application/organization-workspa
 import { formatRelativeAge } from '@/interfaces/shadcn/format'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
-import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 
 const orgAuditActionLabels: Record<string, string> = {
   'organization.create': '建立組織',
@@ -52,43 +52,19 @@ export function OrganizationAuditPanel({
     scopeId: string
   }) => Promise<Array<OrganizationAuditEntry>>
 }) {
-  const [entries, setEntries] = useState<Array<OrganizationAuditEntry> | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-
-  async function refresh() {
-    if (!canAdmin) return
-    setLoading(true)
-    setError('')
-    try {
-      setEntries(await onLoad({ op: 'audit', scopeKind: 'organization', scopeId: org }))
-    } catch {
-      setError('無法載入組織稽核紀錄。')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    if (!canAdmin) return
-    let active = true
-    setLoading(true)
-    setError('')
-    void onLoad({ op: 'audit', scopeKind: 'organization', scopeId: org })
-      .then((rows) => {
-        if (active) setEntries(rows)
-      })
-      .catch(() => {
-        if (active) setError('無法載入組織稽核紀錄。')
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [org, canAdmin])
-
+  const {
+    data: entries,
+    isFetching: loading,
+    isError: error,
+    refetch: refresh,
+  } = useQuery({
+    queryKey: ['workspace', 'organization-audit', org, canAdmin],
+    queryFn: () => onLoad({ op: 'audit', scopeKind: 'organization', scopeId: org }),
+    enabled: canAdmin && typeof window !== 'undefined',
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+  })
   if (!canAdmin) {
     return <p className="text-sm text-muted-foreground">只有組織擁有者可檢視稽核紀錄。</p>
   }
@@ -107,9 +83,10 @@ export function OrganizationAuditPanel({
           重新整理
         </Button>
       </div>
+      {loading && <p role="status">載入稽核紀錄中…</p>}
       {error && (
         <p role="alert" className="text-sm text-destructive">
-          {error}
+          無法載入組織稽核紀錄。
         </p>
       )}
       {entries && entries.length > 0 ? (

@@ -56,6 +56,7 @@ export const Route = createFileRoute('/$owner/')({
 })
 
 function OwnerPage() {
+  const navigate = Route.useNavigate()
   const desktop = useDesktop()
   const { owner } = Route.useParams()
   const { section = null, achievement } = Route.useSearch()
@@ -129,7 +130,14 @@ function OwnerPage() {
               {data.kind === 'user' && (
                 <div className="grid gap-2.5">
                   {social.stats}
-                  <OwnerBadges slug={slug} achievement={achievement} load={callWorkspace} />
+                  <OwnerBadges
+                    slug={slug}
+                    achievement={achievement}
+                    onSelect={(value) =>
+                      void navigate({ search: (prev) => ({ ...prev, achievement: value }) })
+                    }
+                    load={callWorkspace}
+                  />
                 </div>
               )}
             </header>

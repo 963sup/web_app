@@ -7,7 +7,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/interfaces/shadcn/sheet'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { AchievementBadgeDto } from '../application/achievements-grant.dtos'
 
 function formatUnlockedDate(ms: number): string {
@@ -24,21 +24,18 @@ function badgePalette(tone: AchievementBadgeDto['tone']): string {
 export function AchievementBadgesStrip({
   owner,
   badges,
-  initialSlug,
+  selectedSlug: controlled,
+  onSelect,
 }: {
   owner: string
   badges: ReadonlyArray<AchievementBadgeDto>
-  initialSlug?: string
+  selectedSlug?: string
+  onSelect?: (slug?: string) => void
 }) {
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(initialSlug ?? null)
+  const [local, select] = useState<string>()
+  const selectedSlug = onSelect ? controlled : local
+  const setSelectedSlug = onSelect ?? select
   const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    if (initialSlug && badges.some((badge) => badge.slug === initialSlug)) {
-      setSelectedSlug(initialSlug)
-    }
-  }, [initialSlug, badges])
-
   if (badges.length === 0) return null
 
   const active = selectedSlug ? (badges.find((badge) => badge.slug === selectedSlug) ?? null) : null
@@ -83,7 +80,7 @@ export function AchievementBadgesStrip({
         open={Boolean(active)}
         onOpenChange={(open) => {
           if (!open) {
-            setSelectedSlug(null)
+            setSelectedSlug(undefined)
             setCopied(false)
           }
         }}
