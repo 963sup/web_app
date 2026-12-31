@@ -25,7 +25,7 @@ export async function handleOrganizationGovernance(
     return createOrganization(deps.organizations, deps.reserve, actor, input)
   if (input.op === 'roleSettings') {
     const data = await govern(deps.organizations, actor, input, deps.eligible)
-    if (!('members' in data) || !data.members) throw Error('Denied')
+    if (!('members' in data)) throw Error('Denied')
     return {
       ...data,
       members: await Promise.all(

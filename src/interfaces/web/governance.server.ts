@@ -214,7 +214,7 @@ export async function manage(token: string, raw: unknown) {
           : (await repositories.owned('organization:' + access.scope(input.org ?? ''))).map(
               (r) => r.name,
             )
-        return { ...data, review, max, effective: capPermission(data.base ?? 'none', max) }
+        return { ...data, review, max, effective: capPermission(data.base, max) }
       }
       if (op === 'enterprise') {
         const result = await handleEnterpriseGovernance(
