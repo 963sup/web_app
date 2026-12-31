@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/interfaces/shadcn/sheet'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
@@ -23,8 +24,20 @@ type PayProps = { canAdmin: boolean; organizationId: string; loadView: () => Pro
   | { mode: 'matrix'; submitAction: (payload: PayCommand) => Promise<unknown> }
 )
 export function CompensationPanel(props: PayProps) {
+  if (!props.canAdmin) return <p role="alert">僅組織管理員可查看薪酬。</p>
+  if (props.mode === 'personal') return <PayView {...props} />
+  return (
+    <Sheet>
+      <SheetTrigger render={<Button variant="outline" />}>薪資矩陣</SheetTrigger>
+      <SheetContent className="overflow-y-auto p-5 data-[side=right]:w-full data-[side=right]:sm:max-w-3xl">
+        <SheetTitle>薪資矩陣</SheetTitle>
+        <PayView {...props} />
+      </SheetContent>
+    </Sheet>
+  )
+}
+function PayView(props: PayProps) {
   const { organizationId, loadView } = props
-  const allowed = props.canAdmin
   const key = ['workspace', 'workforce', organizationId]
   const {
     data: view,
@@ -32,13 +45,11 @@ export function CompensationPanel(props: PayProps) {
     refetch,
   } = useQuery({
     queryKey: key,
-    enabled: allowed,
     queryFn: loadView,
     refetchOnMount: 'always',
     gcTime: 0,
     retry: false,
   })
-  if (!allowed) return <p role="alert">僅組織管理員可查看薪酬。</p>
   if (isError)
     return (
       <div role="alert">

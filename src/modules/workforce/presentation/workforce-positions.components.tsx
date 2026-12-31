@@ -1,6 +1,6 @@
 import { parseJob } from '../../../shared/kernel/job-code'
 import { positionsApi } from '../application/workforce-api.dtos'
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
@@ -8,8 +8,16 @@ import type { PositionInput, Roster } from '../application/workforce-api.dtos'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  columnFilteringFeature,
+  columnVisibilityFeature,
   createColumnHelper,
+  createExpandedRowModel,
+  createFilteredRowModel,
   createSortedRowModel,
+  filterFn_equalsString,
+  filterFn_includesString,
+  globalFilteringFeature,
+  rowExpandingFeature,
   rowSortingFeature,
   sortFn_alphanumeric,
   sortFn_basic,
@@ -24,13 +32,15 @@ import {
   TableHeader,
   TableRow,
 } from '@/interfaces/shadcn/table'
-import { EditRow, NewRow, editors, titles } from './workforce-inline.components'
-import type { Item, TableTab } from './workforce-inline.components'
 
-import { SeatActions } from './workforce-assignment.components'
+import { Checkbox } from '@/interfaces/shadcn/checkbox'
+import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import { NewRow, SeatRow, seatOptions, useDirtyRows } from './workforce-inline.components'
+import type { EditProps, Seat } from './workforce-inline.components'
+import { CatalogSheet, SortHead } from './workforce-catalog.components'
+import { History, SeatActions } from './workforce-assignment.components'
 import type { ReviewPay } from './workforce-assignment.components'
 
-type Seat = Roster['rows'][number]
 type RosterProps = { org: string; submit: (input: PositionInput) => Promise<unknown> }
 function useRoster({ org, submit }: RosterProps) {
   return useQuery({
@@ -54,266 +64,255 @@ export function MemberTitles({
   return children(new Map(data?.rows.filter((r) => r.holder).map((r) => [r.holder, r.title])))
 }
 const features = tableFeatures({
+  columnVisibilityFeature,
+  columnFilteringFeature,
+  globalFilteringFeature,
+  rowExpandingFeature,
+  filterFns: { includesString: filterFn_includesString, equalsString: filterFn_equalsString },
+  filteredRowModel: createFilteredRowModel(),
+  expandedRowModel: createExpandedRowModel(),
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
   sortFns: { alphanumeric: sortFn_alphanumeric, basic: sortFn_basic },
 })
-const helper = createColumnHelper<typeof features, Item>()
-function catalogRows(view: Roster, tab: 'position' | 'family'): Array<Item> {
-  const counts = new Map<string, number>()
-  for (const row of view.rows) {
-    if (row.state === 'closed') continue
-    const key = parseJob(row.jobCode)[tab]
-    counts.set(key, (counts.get(key) ?? 0) + 1)
-  }
-  return view.catalog
-    .filter((e) => Boolean(e.maxGrade) === (tab === 'position'))
-    .map((entry) => ({
-      ...entry,
-      count: counts.get(entry.code) ?? 0,
-      family: '',
-      grade: '',
-      team: '',
-      person: '',
-      status: '',
-      hourly: '',
-    }))
-}
-function seatStatus(row: Seat) {
+
+const helper = createColumnHelper<typeof features, Seat>()
+const seatColumns = helper.columns([
+  helper.accessor('code', { header: '編制代碼', enableHiding: false }),
+  helper.accessor('title', { header: '職稱' }),
+  helper.accessor('familyName', { header: '職系', filterFn: 'equalsString' }),
+  helper.accessor('jobCode', { header: '職務代碼' }),
+  helper.accessor('grade', { header: '職等', sortFn: 'basic' }),
+  helper.accessor('teamLabel', { header: '團隊', filterFn: 'equalsString' }),
+  helper.accessor('person', { header: '任職人員' }),
+  helper.accessor('status', {
+    header: '狀態',
+    filterFn: (row, id, value) =>
+      value === '已任職' ? row.original.occupied : row.getValue(id) === value,
+  }),
+])
+const ownerColumns = helper.columns([
+  ...seatColumns,
+  helper.accessor('hourly', { header: '標準時薪' }),
+])
+function seatStatus(row: Roster['rows'][number]) {
   if (row.state === 'closed') return '已關閉'
   if (row.state === 'frozen') return '已凍結'
   if (row.holder) return '已補實'
   return row.occupied ? '待結案' : '空缺'
 }
-function seatRows(view: Roster, occupiedOnly: boolean): Array<Item> {
+
+function seatRows(view: Roster): Array<Seat> {
   const rates = new Map(view.quotes?.map((q) => [q.jobCode, q.rate]))
-  return view.rows
-    .filter((r) => !occupiedOnly || r.occupied)
-    .map((r) => ({
-      code: r.code,
-      name: r.title,
-      revision: r.revision,
-      position: r,
-      count: 0,
-      family: r.familyName,
-      grade: r.jobCode,
-      team: r.teamValid ? r.team || '未配置團隊' : '原團隊已失效',
-
-      person: r.label || (r.occupied ? '資格失效' : '無現任'),
-      status: seatStatus(r),
-      hourly: String(rates.get(r.jobCode) || '尚未核定'),
-    }))
+  return view.rows.map((r) => ({
+    ...r,
+    grade: parseJob(r.jobCode).grade,
+    teamLabel: r.teamValid ? r.team || '未配置團隊' : '原團隊已失效',
+    person: r.label || (r.occupied ? '資格失效' : '無現任'),
+    status: seatStatus(r),
+    hourly: String(rates.get(r.jobCode) || '尚未核定'),
+  }))
 }
-const codeColumn = helper.accessor('code', { header: '代碼' })
-const nameColumn = helper.accessor('name', { header: '名稱' })
-const countColumn = helper.accessor('count', { header: '編制數', sortFn: 'basic' })
-const familyColumns = helper.columns([codeColumn, nameColumn, countColumn])
-const positionColumns = helper.columns([
-  codeColumn,
-  nameColumn,
-  helper.accessor('maxGrade', { header: '最高職等', sortFn: 'basic' }),
-  countColumn,
-])
-const seatColumns = helper.columns([
-  codeColumn,
-  helper.accessor('name', { header: '職稱' }),
-  helper.accessor('family', { header: '職系' }),
-  helper.accessor('grade', { header: '職務代碼' }),
-  helper.accessor('team', { header: '團隊' }),
-  helper.accessor('person', { header: '任職人員' }),
-  helper.accessor('status', { header: '狀態' }),
-])
-const ownerColumns = helper.columns([
-  ...seatColumns,
-  helper.accessor('hourly', { header: '標準時薪', enableSorting: false }),
-])
-const catalogColumns = { family: familyColumns, position: positionColumns }
-function Grid({
-  reviewPay,
-  adding,
-  add,
-  dirty,
-  mark,
-  org,
-  submit,
-  view,
-  tab,
-  save,
-}: {
-  adding: boolean
-  add: (v: boolean) => void
-  dirty: Set<string>
-  mark: (fn: (prev: Set<string>) => Set<string>) => void
-  org: string
-  submit: RosterProps['submit']
-  reviewPay: ReviewPay
-  view: Roster
-  tab: TableTab
-  save: (input: PositionInput) => Promise<void>
-}) {
-  const [filter, search] = useState('')
 
-  const catalog = tab === 'family' || tab === 'position'
-  const editor = view.owner && (catalog || tab === 'seat') ? tab : undefined
-  const actions = view.owner && !catalog
-  const { columns, entries } = useMemo(() => {
-    if (catalog) return { columns: catalogColumns[tab], entries: catalogRows(view, tab) }
-    return {
-      columns: actions ? ownerColumns : seatColumns,
-      entries: seatRows(view, tab === 'assignment'),
-    }
-  }, [tab, actions, view, catalog])
-  const data = useMemo(() => {
-    const query = filter.trim().toLowerCase()
-    if (!query) return entries
-    return entries.filter(
-      (i) =>
-        dirty.has(i.code) ||
-        [i.name, i.code, i.family, i.grade, i.team, i.person, i.status, i.maxGrade]
-          .join(' ')
-          .toLowerCase()
-          .includes(query),
+type PanelProps = RosterProps & { matrix?: ReactNode; reviewPay: ReviewPay }
+function Seats({ org, view, submit, reviewPay, matrix, save }: PanelProps & EditProps) {
+  const [adding, add] = useState(false)
+  const { dirty, track } = useDirtyRows()
+  const data = useMemo(() => seatRows(view), [view])
+  const options = useMemo(() => seatOptions(view), [view])
+  const table = useTable({
+    features,
+    data,
+    columns: view.owner ? ownerColumns : seatColumns,
+    getRowId: (r) => r.code,
+    getRowCanExpand: () => view.owner,
+    autoResetExpanded: false,
+    globalFilterFn: 'includesString',
+  })
+  const filtered = table.getRowModel().rows
+  // A concurrent update can move a failed draft outside the active filters.
+  const rows = dirty.size
+    ? filtered.concat(
+        table
+          .getCoreRowModel()
+          .rows.filter(
+            (row) => dirty.has(row.id) && !filtered.some((match) => match.id === row.id),
+          ),
+      )
+    : filtered
+  const visible = table
+    .getVisibleLeafColumns()
+    .map((c) => c.id)
+    .filter((id) => id !== 'code')
+  const span = visible.length + 1 + Number(view.owner)
+  const locked = adding || dirty.size > 0
+  function filter(id: 'familyName' | 'teamLabel' | 'status', label: string) {
+    const column = table.getColumn(id)
+    const current = column?.getFilterValue()
+    const values = new Set(data.map((r) => r[id]))
+    if (id === 'status') values.add('已任職')
+    if (typeof current === 'string' && current) values.add(current)
+    return (
+      <NativeSelect
+        disabled={locked}
+        aria-label={'依' + label + '篩選'}
+        value={typeof current === 'string' ? current : ''}
+        onChange={(e) => column?.setFilterValue(e.target.value)}
+      >
+        <NativeSelectOption value="">全部{label}</NativeSelectOption>
+        {Array.from(values, (v) => (
+          <NativeSelectOption key={v} value={v}>
+            {v}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
     )
-  }, [entries, filter, dirty])
-  const table = useTable({ features, columns, data })
-  const span = columns.length + Number(actions)
+  }
   return (
-    <div className="grid min-w-0 gap-3">
-      <div className="flex gap-2">
-        <Input
-          aria-label={'搜尋' + titles[tab]}
-          placeholder={'搜尋' + titles[tab]}
-          value={filter}
-          onChange={(ev) => search(ev.target.value)}
-        />
-        {editor && (
-          <Button
-            disabled={adding}
-            onClick={() => {
-              search('')
-              add(true)
-            }}
-          >
-            新增{titles[tab]}
-          </Button>
-        )}
-      </div>
-      {tab === 'seat' && (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           共 {view.rows.length} 個編制 · 已任職 {view.rows.filter((r) => r.holder).length} ·
           開放空缺{' '}
           {view.rows.filter((r) => !r.occupied && r.state === 'active' && r.teamValid).length}
         </p>
-      )}
 
-      {editor && (
-        <p className="text-xs text-muted-foreground">
-          直接編輯，按 Enter 或離開欄位儲存，Esc 取消。{editors[editor].hint}
-        </p>
-      )}
+        <div className="flex flex-wrap gap-2">
+          <CatalogSheet org={org} view={view} save={save} disabled={locked} />
+          {view.owner && matrix}
+          {view.owner && (
+            <Button
+              disabled={locked}
+              onClick={() => {
+                table.resetColumnFilters()
+                table.resetGlobalFilter()
+                add(true)
+              }}
+            >
+              新增編制
+            </Button>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          aria-label="搜尋編制"
+          className="min-w-40 flex-1"
+          placeholder="搜尋代碼、職稱或任職人員"
+          disabled={locked}
+          value={String(table.state.globalFilter ?? '')}
+          onChange={(e) => table.setGlobalFilter(e.target.value)}
+        />
+        {filter('familyName', '職系')}
+        {filter('teamLabel', '團隊')}
+        {filter('status', '狀態')}
+        <details className="relative">
+          <summary className="cursor-pointer rounded-lg border px-3 py-1 text-sm">欄位</summary>
+          <div className="absolute right-0 z-10 mt-1 grid min-w-36 gap-3 rounded-lg border bg-popover p-3 text-sm shadow-md">
+            {table
+              .getAllLeafColumns()
+              .filter((c) => c.getCanHide())
+              .map((c) => (
+                <label key={c.id} className="flex items-center gap-2">
+                  <Checkbox
+                    disabled={locked}
+                    checked={c.getIsVisible()}
+                    onCheckedChange={(value) => c.toggleVisibility(value)}
+                  />
+                  <span className="sr-only">顯示</span>
+                  {String(c.columnDef.header)}
+                </label>
+              ))}
+          </div>
+        </details>
+      </div>
       <div className="min-w-0 rounded-xl border">
         <Table>
           <TableHeader>
-            {table.getHeaderGroups().map((group) => (
-              <TableRow key={group.id}>
-                {group.headers.map((header) => {
-                  const sorted = header.column.getIsSorted()
-                  return (
-                    <TableHead
-                      key={header.id}
-                      aria-sort={
-                        sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'
-                      }
-                    >
-                      {header.column.getCanSort() ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={header.column.getToggleSortingHandler()}
-                        >
-                          <span className="sr-only">排序依據</span>
-                          <table.FlexRender header={header} />
-                          <span aria-hidden="true">
-                            {sorted === 'asc' ? '↑' : sorted === 'desc' ? '↓' : '↕'}
-                          </span>
-                        </Button>
-                      ) : (
-                        <table.FlexRender header={header} />
-                      )}
-                    </TableHead>
-                  )
-                })}
-                {actions && <TableHead>操作</TableHead>}
+            {table.getHeaderGroups().map((g) => (
+              <TableRow key={g.id}>
+                {g.headers.map((h) => (
+                  <SortHead key={h.id} column={h.column} />
+                ))}
+                {view.owner && <TableHead>操作</TableHead>}
               </TableRow>
             ))}
           </TableHeader>
           <TableBody>
-            {adding && editor && (
+            {adding && view.owner && (
               <NewRow
+                kind="seat"
                 org={org}
-                tab={editor}
                 view={view}
-                span={span}
                 save={save}
+                span={span}
                 close={() => add(false)}
               />
             )}
-            {table.getRowModel().rows.map(({ original: item }) => (
-              <EditRow
-                key={item.code}
-                item={item}
-                tab={tab}
-                view={view}
-                org={org}
-                save={save}
-                dirty={(value) =>
-                  mark((prev) => {
-                    const next = new Set(prev)
-                    if (value) next.add(item.code)
-                    else next.delete(item.code)
-                    return next
-                  })
-                }
-              >
-                {item.position && view.owner && (
-                  <SeatActions
-                    reviewPay={reviewPay}
-                    key={item.revision}
-                    row={item.position}
-                    historyOnly={tab === 'history'}
-                    org={org}
-                    view={view}
-                    save={save}
-                    submit={submit}
-                  />
+            {rows.map((row) => (
+              <Fragment key={row.id}>
+                <SeatRow
+                  org={org}
+                  item={row.original}
+                  span={span}
+                  view={view}
+                  save={save}
+                  columns={visible}
+                  options={options}
+                  dirty={track(row.id)}
+                >
+                  <div className="flex gap-1">
+                    {row.original.state !== 'closed' && (
+                      <SeatActions
+                        key={row.original.revision}
+                        row={row.original}
+                        org={org}
+                        view={view}
+                        save={save}
+                        reviewPay={reviewPay}
+                      />
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-expanded={row.getIsExpanded()}
+                      onClick={row.getToggleExpandedHandler()}
+                    >
+                      歷任紀錄
+                    </Button>
+                  </div>
+                </SeatRow>
+                {view.owner && row.getIsExpanded() && (
+                  <TableRow>
+                    <TableCell colSpan={span} className="bg-muted/30 p-4">
+                      <History row={row.original} org={org} submit={submit} />
+                    </TableCell>
+                  </TableRow>
                 )}
-              </EditRow>
+              </Fragment>
             ))}
-            {!data.length && !adding && (
+            {!rows.length && !adding && (
               <TableRow>
-                <TableCell className="py-8 text-center text-muted-foreground" colSpan={span}>
-                  {filter ? '沒有符合的資料' : '尚無' + titles[tab]}
+                <TableCell colSpan={span} className="py-8 text-center text-muted-foreground">
+                  {data.length ? '沒有符合的資料' : '尚無編制'}
                 </TableCell>
               </TableRow>
             )}
           </TableBody>
         </Table>
       </div>
-    </div>
+      {view.owner && (
+        <p className="text-xs text-muted-foreground">
+          編制欄位變更後自動儲存。使用「管理」指派、調職或結束任職。
+        </p>
+      )}
+    </>
   )
 }
-
-export function PositionsPanel({
-  org,
-  submit,
-  matrix,
-  reviewPay,
-}: RosterProps & { matrix?: ReactNode; reviewPay: ReviewPay }) {
+export function PositionsPanel(props: PanelProps) {
+  const { org, submit } = props
   const query = useRoster({ org, submit })
   const client = useQueryClient()
-  const [adding, add] = useState(false)
-  const [dirty, mark] = useState<Set<string>>(new Set())
-  const [tab, setTab] = useState<keyof typeof titles>('seat')
   const mutation = useMutation({
     mutationFn: async (input: PositionInput) => {
       const result = await submit(input)
@@ -335,50 +334,16 @@ export function PositionsPanel({
       <p>載入中…</p>
     )
 
-  const tabs: Array<keyof typeof titles> = ['seat', 'family', 'position', 'assignment']
-  if (view.owner) {
-    tabs.push('history')
-    if (matrix) tabs.push('matrix')
-  }
-  const active = tabs.includes(tab) ? tab : 'seat'
   return (
     <section className="grid min-w-0 gap-4">
-      <nav aria-label="編制" className="flex flex-wrap items-center gap-2">
-        {tabs.map((item) => (
-          <Button
-            key={item}
-            aria-pressed={active === item}
-            variant={active === item ? 'default' : 'outline'}
-            disabled={view.owner && (adding || dirty.size > 0 || mutation.isPending)}
-            onClick={() => setTab(item)}
-          >
-            {titles[item]}
-          </Button>
-        ))}
-      </nav>
       {query.isError && (
         <p role="alert">
           資料更新失敗，請重新確認權限。
           <Button onClick={() => void query.refetch()}>重新載入</Button>
         </p>
       )}
-      {active === 'matrix' ? (
-        matrix
-      ) : (
-        <Grid
-          reviewPay={reviewPay}
-          adding={adding}
-          add={add}
-          dirty={dirty}
-          mark={mark}
-          key={active}
-          org={org}
-          view={view}
-          tab={active}
-          save={mutation.mutateAsync}
-          submit={submit}
-        />
-      )}
+
+      <Seats {...props} view={view} save={mutation.mutateAsync} />
     </section>
   )
 }

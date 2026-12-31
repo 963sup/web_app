@@ -7,6 +7,7 @@ import { Input } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import type { PositionInput, Roster } from '../application/workforce-api.dtos'
 import { useQuery } from '@tanstack/react-query'
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/interfaces/shadcn/sheet'
 
 type Quote = NonNullable<Extract<PositionInput, { action: 'assign' }>['quote']>
 export type ReviewPay = (
@@ -23,7 +24,6 @@ const labels = {
   freeze: '凍結',
   resume: '解凍',
   close: '永久關閉編制',
-  history: '歷任紀錄',
 }
 type Action = keyof typeof labels
 type Seat = Roster['rows'][number]
@@ -33,18 +33,15 @@ type ActionProps = {
   org: string
   view: Roster
   save: (input: PositionInput) => Promise<void>
-  submit: (input: PositionInput) => Promise<unknown>
   reviewPay: ReviewPay
-  historyOnly: boolean
 }
-export function SeatActions({ submit, historyOnly, ...props }: ActionProps) {
-  const { row, org } = props
-  const [intent, choose] = useState<Action>()
-
-  const close = () => choose(undefined)
+export function SeatActions(props: ActionProps) {
+  const { row } = props
+  const [intent, choose] = useState<Action | 'menu'>()
+  function close() {
+    choose(undefined)
+  }
   const canStaff = row.state === 'active' && row.teamValid
-  if (intent === 'history') return <History row={row} org={org} submit={submit} close={close} />
-  if (intent) return <ActionForm {...props} intent={intent} close={close} />
   function button(action: Action) {
     return (
       <Button
@@ -56,26 +53,37 @@ export function SeatActions({ submit, historyOnly, ...props }: ActionProps) {
       </Button>
     )
   }
+
   return (
-    <div className="flex gap-1">
-      {!historyOnly && row.state !== 'closed' && (
-        <>
-          {row.occupied ? button('end') : canStaff && button('assign')}
-          {row.holder && canStaff && button('transfer')}
-          {button(row.state === 'active' ? 'freeze' : 'resume')}
-          {!row.occupied && button('close')}
-        </>
-      )}
-      {button('history')}
-    </div>
+    <Sheet open={!!intent} onOpenChange={(open) => choose(open ? 'menu' : undefined)}>
+      <SheetTrigger render={<Button size="sm" variant="outline" />}>管理</SheetTrigger>
+      <SheetContent className="overflow-y-auto p-5">
+        <SheetTitle>
+          {row.code} · {row.title}
+        </SheetTitle>
+        {intent && intent !== 'menu' ? (
+          <ActionForm {...props} intent={intent} close={close} />
+        ) : (
+          <div className="grid gap-2">
+            {row.occupied ? button('end') : canStaff && button('assign')}
+            {row.holder && canStaff && button('transfer')}
+            {button(row.state === 'active' ? 'freeze' : 'resume')}
+            {!row.occupied && button('close')}
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
   )
 }
-function History({
+export function History({
   row,
   org,
   submit,
-  close,
-}: Pick<ActionProps, 'row' | 'org' | 'submit'> & { close: () => void }) {
+}: {
+  row: Seat
+  org: string
+  submit: (input: PositionInput) => Promise<unknown>
+}) {
   const history = useQuery({
     queryKey: ['workspace', 'positions-history', org, row.code, row.revision],
     gcTime: 0,
@@ -103,9 +111,6 @@ function History({
       ) : (
         '尚無紀錄'
       )}
-      <Button size="sm" variant="ghost" onClick={close}>
-        取消
-      </Button>
     </div>
   )
 }
@@ -117,8 +122,8 @@ function ActionForm({
   save,
   intent,
   close,
-}: Omit<ActionProps, 'submit' | 'historyOnly'> & {
-  intent: Exclude<Action, 'history'>
+}: ActionProps & {
+  intent: Action
   close: () => void
 }) {
   const [status, setStatus] = useState<'idle' | 'busy' | 'error'>('idle')
@@ -164,7 +169,7 @@ function ActionForm({
   const occupied = new Set(view.rows.map((r) => r.holder))
   return (
     <form
-      className="flex flex-wrap items-center gap-2"
+      className="grid gap-3"
       onSubmit={(event) => {
         event.preventDefault()
 

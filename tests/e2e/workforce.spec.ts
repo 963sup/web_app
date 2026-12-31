@@ -125,6 +125,7 @@ test('organization workforce uses existing transport and hides owner actions fro
   await page.getByPlaceholder('同意紀錄編號').fill('A12')
   await page.getByRole('button', { name: '確認並立即生效' }).click()
   await expect(page.getByText('審核完成。')).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: '關閉', exact: true }).click()
   await page.getByRole('link', { name: '返回空間總覽' }).click()
   await page.getByRole('link', { name: /^薪酬/ }).click()
   await page.getByLabel('成員', { exact: true }).selectOption('member')
@@ -509,33 +510,38 @@ test('positions create and appoint through the organization menu', async ({ page
   await page.goto('/studio')
   await page.getByRole('link', { name: /^編制/ }).click()
   await expect(page.getByText('尚無編制', { exact: true })).toBeVisible()
-  for (const [tab, code, name] of [
+  await expect(page.getByRole('tab')).toHaveCount(0)
+  await page.getByRole('button', { name: '職務目錄' }).click()
+  for (const [kind, code, name] of [
     ['職系', 'ENG', '工程'],
     ['職位', 'ENG3', '平台工程師'],
   ] as const) {
-    await page.getByRole('button', { name: tab, exact: true }).click()
-    await page.getByRole('button', { name: '新增' + tab }).click()
-    await page.getByLabel(tab + '代碼').fill(code)
-    await page.getByLabel(tab + '名稱').fill(name)
-    if (tab === '職位') await page.getByLabel('最高職等').fill('4')
+    await page.getByRole('button', { name: '新增' + kind }).click()
+    await page.getByLabel(kind + '代碼').fill(code)
+    await page.getByLabel(kind + '名稱').fill(name)
+    if (kind === '職位') await page.getByLabel('最高職等').fill('4')
     await page
-      .getByLabel(tab === '職位' ? '最高職等' : tab + '名稱', { exact: true })
+      .getByLabel(kind === '職位' ? '最高職等' : kind + '名稱', { exact: true })
       .press('Enter')
-    const cell = page.getByLabel(code + ' ' + tab + '名稱', { exact: true })
+    const cell = page.getByLabel(code + ' ' + kind + '名稱', { exact: true })
     await expect(cell).toHaveValue(name)
-    if (tab === '職系') {
+    if (kind === '職系') {
       await cell.fill('研發')
       await cell.press('Enter')
       await expect(page.getByRole('alert')).toContainText('版本衝突')
       await expect(cell).toHaveValue('研發')
       await page.getByRole('button', { name: '確認套用草稿' }).click()
-      await expect(page.getByText('已儲存', { exact: true })).toBeVisible()
+      await expect(page.getByRole('row').filter({ has: cell }).getByRole('status')).toHaveText(
+        '已儲存',
+      )
       expect(familyName).toBe('研發')
     } else {
       const rank = page.getByLabel('ENG3 最高職等')
       await rank.fill('5')
       await rank.press('Tab')
-      await expect(page.getByText('已儲存', { exact: true })).toBeVisible()
+      await expect(page.getByRole('row').filter({ has: cell }).getByRole('status')).toHaveText(
+        '已儲存',
+      )
       expect(gradeRank).toBe(5)
     }
   }
@@ -551,9 +557,11 @@ test('positions create and appoint through the organization menu', async ({ page
   expect(revision).toBe(0)
   await titleCell.dispatchEvent('compositionend')
   await titleCell.press('Enter')
-  await expect(page.getByText('已儲存', { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('row').filter({ has: titleCell }).getByText('已儲存', { exact: true }),
+  ).toBeVisible()
   expect(title).toBe('軟體工程師')
-  await page.getByRole('button', { name: '編制', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '關閉', exact: true }).click()
   await page.getByRole('button', { name: '新增編制' }).click()
   await page.getByLabel('搜尋完整職務代碼').fill('eng32')
   await expect(page.getByLabel('職務代碼', { exact: true })).toHaveValue('ENG32')
@@ -574,40 +582,49 @@ test('positions create and appoint through the organization menu', async ({ page
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   )
-  await page.getByRole('button', { name: '指派主職' }).click()
+  const actionButton = (name: string) => page.getByRole('button', { name, exact: true })
+  await actionButton('管理').click()
+  await actionButton('指派主職').click()
   await page.getByLabel('任職成員').selectOption('person')
   await page.getByRole('button', { name: '確認', exact: true }).click()
-  await expect(page.getByText('已補實', { exact: true })).toBeVisible()
+  await expect(page.getByRole('cell', { name: '已補實', exact: true })).toBeVisible()
   await expect(page.getByText('小明', { exact: true })).toBeVisible()
   await expect(page.getByLabel('ENG 職務代碼')).toHaveCount(0)
   await page.goto('/studio?section=members')
   await expect(page.getByText(/小明 · 軟體工程師/)).toBeVisible()
   await expect(page.getByRole('navigation', { name: '編制' })).toHaveCount(0)
   await page.goto('/studio?section=positions')
-  const tabButton = (name: string) => page.getByRole('button', { name, exact: true })
-  await tabButton('任職紀錄').click()
-  await expect(tabButton('調職調等')).toHaveCount(0)
-  await tabButton('歷任紀錄').click()
+  await actionButton('歷任紀錄').click()
   await expect(page.getByText(/未結案 首次指派/)).toBeVisible()
-  await tabButton('取消').click()
+  await actionButton('歷任紀錄').click()
   await expect(page.getByText(/未結案 首次指派/)).toHaveCount(0)
-  await tabButton('任職').click()
-  const search = page.getByLabel('搜尋任職', { exact: true })
+  await page.getByLabel('依狀態篩選').selectOption('已任職')
+  await page.getByLabel('依團隊篩選').selectOption('platform')
+  await page.getByLabel('依職系篩選').selectOption('研發')
+  const search = page.getByLabel('搜尋編制', { exact: true })
   await search.fill('missing')
-  await expect(tabButton('調職調等')).toHaveCount(0)
+  await expect(actionButton('管理')).toHaveCount(0)
   await search.fill('eng32')
-  await tabButton('調職調等').click()
+  await page.getByText('欄位', { exact: true }).click()
+  const toggle = page.getByRole('checkbox', { name: '團隊' })
+  await toggle.click()
+  await expect(page.getByRole('columnheader', { name: /團隊/ })).toHaveCount(0)
+  await toggle.click()
+  await page.getByText('欄位', { exact: true }).click()
+  await actionButton('管理').click()
+  await actionButton('調職調等').click()
   await page.getByLabel('目標職等').selectOption('ENG31')
   await page.getByLabel('降薪同意紀錄編號').fill('discarded')
   await page.getByLabel('目標職等').selectOption('ENG32')
   await expect(page.getByLabel('降薪同意紀錄編號')).toHaveCount(0)
   await page.getByLabel('目標職等').selectOption('ENG31')
   await expect(page.getByLabel('降薪同意紀錄編號')).toHaveValue('')
-  await tabButton('取消').click()
-  await tabButton('調職調等').click()
+  await actionButton('取消').click()
+  await actionButton('管理').click()
+  await actionButton('調職調等').click()
   await expect(page.getByLabel('目標職等')).toHaveValue('ENG32')
-  await tabButton('取消').click()
-  await tabButton('編制').click()
+  await actionButton('取消').click()
+  await actionButton('管理').click()
   await page.getByRole('button', { name: '調職調等' }).click()
   await page.getByLabel('目標職等').selectOption('ENG31')
   await expect(page.getByText(/差額 -3125/)).toBeVisible()
@@ -617,4 +634,67 @@ test('positions create and appoint through the organization menu', async ({ page
   await page.getByLabel('降薪同意紀錄編號').fill('HR-01')
   await page.getByRole('button', { name: '確認', exact: true }).click()
   await expect.poll(() => revision).toBe(4)
+})
+
+test('members sort seats, filter occupied seats including frozen ones and read the catalog', async ({
+  page,
+}) => {
+  const seat = {
+    familyName: '工程',
+    jobCode: 'ENG32',
+    title: '工程師',
+    team: '平台',
+    teamValid: true,
+    revision: 1,
+    holder: '',
+    label: '',
+    occupied: false,
+    state: 'active',
+  }
+  await page.route('**/api/identity', (route) => {
+    const { action, operation } = route.request().postDataJSON()
+    const reply = (json: object) => route.fulfill({ json })
+    if (action === 'current') return reply({ userId: 'demo', providers: ['line'] })
+    if (operation?.op === 'pins') return reply({ pins: [] })
+    if (operation?.op === 'positions')
+      return reply({
+        owner: false,
+        teams: [],
+        people: [],
+        catalog: [{ code: 'ENG', name: '工程', active: true, maxGrade: 0, revision: 1 }],
+        rows: [
+          { ...seat, code: 'B2' },
+          { ...seat, code: 'A1', occupied: true, state: 'frozen', holder: 'holder', label: '小明' },
+          { ...seat, code: 'C3', occupied: true },
+        ],
+      })
+    return reply({
+      kind: 'organization',
+      org: 'studio',
+      name: 'Studio',
+      role: 'member',
+      canAdmin: false,
+      repos: [],
+      teams: [],
+      projects: [],
+    })
+  })
+  await page.goto('/studio?section=positions')
+  const codes = page.getByRole('cell', { name: /^[ABC][123]$/ })
+  await expect(codes).toHaveText(['B2', 'A1', 'C3'])
+  await page.getByRole('button', { name: /排序依據.*編制代碼/ }).click()
+  await expect(codes).toHaveText(['A1', 'B2', 'C3'])
+  await page.getByLabel('依狀態篩選').selectOption('已任職')
+  await expect(codes).toHaveText(['A1', 'C3'])
+  await expect(page.getByRole('button', { name: /管理|歷任紀錄|新增編制|薪資矩陣/ })).toHaveCount(0)
+  await expect(page.getByRole('columnheader', { name: /標準時薪/ })).toHaveCount(0)
+  await page.getByRole('button', { name: '職務目錄' }).click()
+  await expect(
+    page.getByRole('dialog').getByRole('cell', { name: 'ENG', exact: true }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: /新增職系|新增職位/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(codes).toHaveText(['A1', 'C3'])
+  await page.getByLabel('依狀態篩選').selectOption('')
+  await expect(codes).toHaveText(['A1', 'B2', 'C3'])
 })
