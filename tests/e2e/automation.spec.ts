@@ -5,6 +5,7 @@ for (const width of [390, 1366]) {
     await page.setViewportSize({ width, height: 844 })
     let write = false,
       failed = false
+    const flows: Array<Record<string, unknown>> = []
     await page.route('**/api/identity', async (route) => {
       const { action, operation } = route.request().postDataJSON()
       if (action === 'current')
@@ -15,7 +16,8 @@ for (const width of [390, 1366]) {
           json: {
             repositoryId: 'example',
             canWrite: write,
-            flows: [],
+            canApprove: true,
+            flows,
             runs: [],
             labels: [],
             milestones: [],
@@ -33,6 +35,21 @@ for (const width of [390, 1366]) {
     await expect(page.getByRole('button', { name: '儲存' })).toBeDisabled()
     await page.getByText('取消', { exact: true }).click()
     await expect(page.getByText('Choose a workflow')).toBeVisible()
+    const disabled = { id: 'check', name: 'Review', revision: 2, generation: 7, enabled: false }
+    flows.push({
+      ...disabled,
+      closed: true,
+      approved: true,
+      approver: 'Owner',
+      target: '#1 A',
+      labels: [],
+    })
+    await page.reload()
+    await page.getByText('Review', { exact: true }).click()
+    await expect(page.getByText('Review · v2')).toBeVisible()
+    await expect(page.getByText('Enable workflow', { exact: true })).toBeVisible()
+    await expect(page.getByText('撤銷自動寫入', { exact: true })).toBeVisible()
+    await expect(page.getByText('Run workflow', { exact: true })).toHaveCount(0)
     failed = true
     await page.reload()
     await expect(page.getByText(/無法載入此頁面/)).toBeVisible()

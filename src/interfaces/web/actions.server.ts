@@ -35,7 +35,8 @@ export function actionsStore(
   tx: Parameters<typeof auditSink>[1],
 ) {
   const sink = auditSink(db, tx)
-  return workflowStore(db, tx, (repo, actor, event, at, id, version, run, issue, eventId) => {
+  return workflowStore(db, tx, (repo, actor, event, at, target, run, issue, eventId) => {
+    const { id, revision, generation, grant } = target ?? {}
     const [operation, reason] = event.split(':')
     recordAudit(
       sink,
@@ -46,8 +47,10 @@ export function actionsStore(
         scope: { kind: 'repository', id: repo },
         action: 'actions.' + operation,
         outcome: operation === 'rejected' || operation === 'failed' ? 'denied' : 'allowed',
-        target: id ? { kind: 'workflow', id, revision: version } : { kind: 'repository', id: repo },
+        target: id ? { kind: 'workflow', id, revision } : { kind: 'repository', id: repo },
         summary: {
+          ...(generation ? { generation } : {}),
+          ...(grant ? { grant } : {}),
           ...(eventId ? { eventId, executor: 'Actions Bot' } : {}),
           run: run ?? null,
           issue: issue ?? null,

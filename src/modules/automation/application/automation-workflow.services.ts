@@ -1,8 +1,8 @@
 import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { MilestoneTracking } from '../../issues/ports/issues-milestone-tracking.ports'
 import type { WorkflowStore } from '../domain/automation-workflow.repositories'
-import { checkFlow } from '../domain/automation-workflow.aggregates'
-import type { Run } from '../domain/automation-workflow.aggregates'
+import { checkFlow, definition, sameDefinition } from '../domain/automation-workflow.aggregates'
+import type { Run, Workflow } from '../domain/automation-workflow.aggregates'
 import { uuidV4 } from '../../../shared/primitives/values'
 
 type Input = {
@@ -12,6 +12,7 @@ type Input = {
   action?: string
   id?: string
   name?: string
+  generation?: number
   revision?: number
   milestone?: string
   selected?: Array<string>
@@ -43,20 +44,20 @@ export async function workflows(
         [...new Set(runs.map((r) => r.actor))].map(async (id) => [id, await display(id)] as const),
       ),
     )
-    const project = async (f: Run['flow'], historical = false) => {
+    const assignees = (f: Run['flow']) =>
+      Promise.all(f.assignees.map(async (id) => ({ id, label: await display(id) })))
+    const project = async (f: Workflow) => {
       const { approval, ...rest } = f
       return {
         ...rest,
+        needsApproval: !!approval && approval.scope !== repo.approvalScope,
         approved: !!approval && approval.scope === repo.approvalScope,
         blocked:
-          !historical &&
           !!approval &&
           approval.scope === repo.approvalScope &&
           !(await authorized(approval.by, approval.scope)),
         approver: approval ? await display(approval.by) : null,
-        people: await Promise.all(
-          (f.assignees ?? []).map(async (id) => ({ id, label: await display(id) })),
-        ),
+        people: await assignees(f),
       }
     }
     return {
@@ -67,10 +68,15 @@ export async function workflows(
       flows: await Promise.all(flows.map((f) => project(f))),
       ...options,
       runs: await Promise.all(
-        runs.map(async (r) => ({
+        runs.map(async ({ event, ...r }) => ({
           ...r,
-          flow: await project(r.flow, true),
-          mine: !r.event && r.actor === actor,
+          event: event ? { id: event.id, transition: event.transition, at: event.at } : undefined,
+          flow: {
+            ...r.flow,
+            people: await assignees(r.flow),
+            approver: event ? await display(event.approval.by) : null,
+          },
+          mine: !event && r.actor === actor,
           actor: people.get(r.actor) === r.actor ? '使用者' : people.get(r.actor),
         })),
       ),
@@ -80,28 +86,9 @@ export async function workflows(
     store.audit(key, actor, 'rejected:' + message, now)
     return { error: message }
   }
-  if (action === 'run' && input.repositoryId === key && !canWrite && input.requestId) {
-    const prior = await store.run(key, uuidV4(input.requestId))
-    if (
-      prior &&
-      !prior.event &&
-      prior.actor === actor &&
-      prior.status !== 'completed' &&
-      prior.flow.id === input.id &&
-      prior.flow.version === input.revision &&
-      prior.preview === input.preview
-    ) {
-      store.put(key, {
-        ...prior,
-        status: 'completed',
-        ended: now,
-        conclusion: 'failure',
-        failure: 'inspect',
-      })
-      store.audit(key, actor, 'failed:permission', now, prior.flow.id, prior.flow.version, prior.id)
-    }
-  }
-  if (input.repositoryId !== key || !canWrite) return reject('沒有寫入權限或儲存庫已封存')
+  const preview = input.preview === undefined ? true : input.preview
+  if (input.repositoryId !== key || (!canWrite && action !== 'run'))
+    return reject('沒有寫入權限或儲存庫已封存')
   if (action === 'candidate' && typeof input.term === 'string') {
     try {
       const user = await resolve(input.term.trim().replace(/^@/, ''))
@@ -122,38 +109,46 @@ export async function workflows(
         old.event ||
         old.actor !== actor ||
         old.flow.id !== id ||
-        old.flow.version !== input.revision ||
-        old.preview !== input.preview
+        old.flow.revision !== input.revision ||
+        old.preview !== preview
       )
         return reject('請求識別衝突')
       if (old.status === 'completed') return { runId: request }
+      const target = { id, revision: old.flow.revision, generation: old.generation }
+      if (!canWrite) {
+        store.put(key, {
+          ...old,
+          status: 'completed',
+          ended: now,
+          conclusion: 'failure',
+          failure: 'inspect',
+          reason: '沒有寫入權限或儲存庫已封存',
+        })
+        store.audit(key, actor, 'failed:permission', now, target, request)
+        return { error: '沒有寫入權限或儲存庫已封存' }
+      }
       if (phase === 'accept') return { pending: true }
       if (phase === 'start') {
         if (old.status === 'queued') store.put(key, { ...old, status: 'in_progress' })
         return { pending: true }
       }
       if (old.status !== 'in_progress') return reject('執行狀態已變更')
-      const live = await store.flow(key, id)
-      if (!live?.enabled || live.version !== old.flow.version) throw Error('Stale workflow')
       const invalid =
         old.preview &&
-        (await Promise.all((old.flow.assignees ?? []).map((x) => tracking.eligible(x)))).includes(
-          false,
-        )
+        (await Promise.all(old.flow.assignees.map((x) => tracking.eligible(x)))).includes(false)
       const result = await tracking.inspect(
         old.flow.milestone,
         old.flow.labels,
         !old.preview,
         old.flow.assignees,
       )
-      store.audit(key, actor, 'inspect:success', now, id, old.flow.version, request)
+      store.audit(key, actor, 'inspect:success', now, target, request)
       store.audit(
         key,
         actor,
         'track:' + (old.preview ? 'preview' : result.outcome),
         now,
-        id,
-        old.flow.version,
+        target,
         request,
         result.number,
       )
@@ -165,30 +160,27 @@ export async function workflows(
         result,
         conclusion: 'success',
       })
-      store.audit(
-        key,
-        actor,
-        'summary:' + result.outcome,
-        now,
-        id,
-        old.flow.version,
-        request,
-        result.number,
-      )
+      store.audit(key, actor, 'summary:' + result.outcome, now, target, request, result.number)
       return { runId: request }
     }
-    if (phase !== 'accept' || typeof input.preview !== 'boolean') return reject('無效執行參數')
+    if (!canWrite) return reject('沒有寫入權限或儲存庫已封存')
+    if (phase !== 'accept' || typeof preview !== 'boolean') return reject('無效執行參數')
   }
   const current = action === 'create' ? undefined : await store.flow(key, id)
-  if (action !== 'create' && (!current || current.version !== input.revision))
+  if (
+    action !== 'create' &&
+    (!current ||
+      (request ? current.revision !== input.revision : current.generation !== input.generation))
+  )
     return reject('版本已變更，請重新載入')
   if (request && current) {
     if (!current.enabled) return reject('工作流程已停用')
     const run: Run = {
       id: request,
-      flow: current,
+      flow: definition(current),
+      generation: current.generation,
       actor,
-      preview: input.preview === true,
+      preview,
       started: now,
       attempt: 1,
       ended: null,
@@ -198,38 +190,53 @@ export async function workflows(
       conclusion: null,
     }
     store.put(key, run)
-    store.audit(key, actor, 'dispatch', now, id, current.version, request)
+    store.audit(key, actor, 'dispatch', now, current, request)
     return { pending: true }
   }
-  if ((action === 'approve' || action === 'revoke') && current) {
-    if (
-      !repo.canApproveActions ||
-      !repo.approvalScope ||
-      !current.closed ||
-      (action === 'approve' && !current.enabled)
+  if (current && (action === 'toggle' || action === 'approve' || action === 'revoke')) {
+    const generation = current.generation + 1
+    let updated: Workflow
+    if (action === 'toggle') {
+      if (typeof input.active !== 'boolean') return reject('無效狀態')
+      if (input.active === current.enabled) return { id }
+      updated = { ...current, enabled: input.active, generation }
+    } else {
+      const scope = repo.approvalScope
+      if (
+        !repo.canApproveActions ||
+        !scope ||
+        !current.closed ||
+        (action === 'approve' && !current.enabled)
+      )
+        return reject('無法批准或撤銷自動寫入')
+      if (
+        action === 'revoke'
+          ? !current.approval
+          : current.approval?.by === actor && current.approval.scope === scope
+      )
+        return { id }
+      updated = {
+        ...current,
+        generation,
+        approval:
+          action === 'approve'
+            ? { by: actor, scope, revision: current.revision, grant: generation }
+            : null,
+      }
+    }
+    store.update(key, updated)
+    store.audit(
+      key,
+      actor,
+      action === 'toggle' ? (updated.enabled ? 'enable' : 'disable') : action,
+      now,
+      {
+        id,
+        revision: updated.revision,
+        generation,
+        grant: updated.approval?.grant ?? current.approval?.grant,
+      },
     )
-      return reject('無法批准或撤銷自動寫入')
-    const updated = {
-      ...current,
-      version: current.version + 1,
-      approval: action === 'approve' ? { by: actor, scope: repo.approvalScope } : null,
-    }
-    store.save(key, updated)
-    store.audit(key, actor, action, now, id, updated.version)
-    return { id }
-  }
-  if (action === 'toggle' && current) {
-    if (typeof input.active !== 'boolean') return reject('無效狀態')
-    const updated = {
-      ...current,
-      approval: null,
-      enabled: input.active,
-      version: current.version + 1,
-    }
-    if (updated.enabled !== current.enabled) {
-      store.save(key, updated)
-      store.audit(key, actor, updated.enabled ? 'enable' : 'disable', now, id, updated.version)
-    }
     return { id }
   }
   const options = await tracking.options()
@@ -264,15 +271,22 @@ export async function workflows(
     approval: null,
     id,
     name: input.name.trim(),
-    version: (current?.version ?? 0) + 1,
+    revision: (current?.revision ?? 0) + 1,
+    generation: (current?.generation ?? 0) + 1,
     enabled: current?.enabled ?? true,
     milestone: ms.id,
     target: '#' + ms.number + ' ' + ms.title,
     labels,
     template: 'milestone@1',
   })
-  store.save(key, f)
-  store.audit(key, actor, current ? 'edit' : 'create', now, id, f.version)
+  if (current && sameDefinition(current, f)) return { id }
+  store.publish(key, f)
+  store.audit(key, actor, current ? 'edit' : 'create', now, {
+    id,
+    revision: f.revision,
+    generation: f.generation,
+    grant: current?.approval?.grant,
+  })
   return { id }
 }
 
@@ -288,7 +302,12 @@ export type Closure = {
   ownerHandle: string
   name: string
 }
-export type Dispatch = Closure & { workflow: string; version: number }
+export type Dispatch = Closure & {
+  workflow: string
+  revision: number
+  generation: number
+  grant: number
+}
 
 export async function matchClosure(
   store: WorkflowStore,
@@ -303,7 +322,13 @@ export async function matchClosure(
       flow.approval &&
       (await authorized(flow.approval.by, flow.approval.scope))
     ) {
-      matches.push({ ...event, workflow: flow.id, version: flow.version })
+      matches.push({
+        ...event,
+        workflow: flow.id,
+        revision: flow.revision,
+        generation: flow.generation,
+        grant: flow.approval.grant,
+      })
     }
   }
   return matches
@@ -319,14 +344,27 @@ export async function deliverClosure(
   const key = e.repository,
     id = uuidV4(e.workflow),
     receipt = uuidV4(e.event) + '_' + id
+  if (
+    !Number.isSafeInteger(e.generation) ||
+    !Number.isSafeInteger(e.grant) ||
+    !Number.isSafeInteger(e.revision) ||
+    e.revision < 1 ||
+    e.grant <= e.revision ||
+    e.generation < e.grant
+  )
+    throw Error('Invalid dispatch')
   const prior = await store.receipt(key, receipt)
   const run = prior ? await store.run(key, prior) : undefined
   if (
     run &&
     (run.event?.id !== e.event ||
       run.event.transition !== e.transition ||
+      run.event.at !== e.at ||
+      run.event.approval.grant !== e.grant ||
+      run.generation !== e.generation ||
+      run.flow.milestone !== e.milestone ||
       run.flow.id !== id ||
-      run.flow.version !== e.version ||
+      run.flow.revision !== e.revision ||
       run.actor !== e.actor)
   )
     throw Error('Invalid receipt')
@@ -334,40 +372,58 @@ export async function deliverClosure(
   if (run?.status === 'completed') return false
   const flow = await store.flow(key, id)
   const audit = (action: string, r?: string, number?: number | null) =>
-    store.audit(key, e.actor, action, now, id, e.version, r, number, e.event)
-  function stop(reason: string) {
+    store.audit(
+      key,
+      e.actor,
+      action,
+      now,
+      { id, revision: e.revision, generation: e.generation, grant: e.grant },
+      r,
+      number,
+      e.event,
+    )
+  function stop(reason: string, stale = false) {
     if (run)
       store.put(key, {
         ...run,
         status: 'completed',
         ended: now,
-        conclusion: 'failure',
-        failure: 'inspect',
+        conclusion: stale ? 'success' : 'failure',
+        failure: stale ? null : 'inspect',
+        result: stale ? { outcome: 'expired', count: null, number: null } : null,
         reason,
       })
-    audit((run ? 'failed:' : 'skipped:') + reason, run?.id)
+    audit((run && !stale ? 'failed:' : 'skipped:') + reason, run?.id)
     return false
   }
   if (
-    !flow?.enabled ||
+    !flow ||
+    (!run && (!flow.enabled || flow.generation !== e.generation)) ||
     !flow.closed ||
     !flow.approval ||
-    flow.version !== e.version ||
+    flow.approval.grant !== e.grant ||
+    flow.revision !== e.revision ||
     flow.milestone !== e.milestone
   )
     return stop('版本或授權已變更')
-  const tracking = await resolve(flow.approval.by, flow.approval.scope)
+  const approval = run?.event?.approval ?? flow.approval
+  if (approval.by !== flow.approval.by || approval.scope !== flow.approval.scope)
+    return stop('批准已變更')
+  const tracking = await resolve(approval.by, approval.scope)
   if (!tracking) return stop('批准已失效或儲存庫已封存')
-  if (!(await tracking.current(e.milestone, e.transition))) return stop('關閉事件已過期')
+  const current = await tracking.current(e.milestone, e.transition)
+  if (current === null) return stop('來源已失效')
+  if (!current) return stop('關閉事件已過期', true)
   if (!run) {
     if (phase !== 'accept') throw Error('Missing dispatch')
     const runId = crypto.randomUUID()
     store.claim(key, receipt, runId)
     store.put(key, {
       id: runId,
-      flow,
+      flow: definition(flow),
+      generation: e.generation,
       actor: e.actor,
-      event: { id: e.event, transition: e.transition, at: e.at },
+      event: { approval, id: e.event, transition: e.transition, at: e.at },
       preview: false,
       attempt: 1,
       started: now,
@@ -385,7 +441,12 @@ export async function deliverClosure(
   if (phase !== 'finish') return true
   if (run.status !== 'in_progress') throw Error('Invalid dispatch state')
   try {
-    const result = await tracking.inspect(flow.milestone, flow.labels, true, flow.assignees)
+    const result = await tracking.inspect(
+      run.flow.milestone,
+      run.flow.labels,
+      true,
+      run.flow.assignees,
+    )
     store.put(key, { ...run, status: 'completed', ended: now, conclusion: 'success', result })
     audit('inspect:success', run.id)
     audit('track:' + result.outcome, run.id, result.number)

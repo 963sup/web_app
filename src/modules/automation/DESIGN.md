@@ -1,6 +1,6 @@
 # Repository Actions 設計與 GitHub Actions 能力清單
 
-2026-12-31 · main 4ea664d · M0～M3 已交付。產品決策見第 7 節，Event Trigger 決策見第 8 節，角色及指派見第 9 節。
+第 4 節保存 GitHub 語意參考，第 5 節記錄生命週期決策，第 7～9 節說明產品與跨模組邊界。交付範圍、狀態轉換與驗收以 [SPEC.md](./SPEC.md) 為準。
 
 ## 1. 從第一性原理界定責任
 
@@ -143,13 +143,38 @@ GitHub 的部署核准、並行控制與重新執行可供參考。長期等待�
 
 補充參考：[官方核心概念](https://docs.github.com/en/actions/get-started/understand-github-actions)、[工作流程語法](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)、[操作描述檔](https://docs.github.com/en/actions/reference/workflows-and-actions/metadata-syntax)、[上下文](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts)。
 
-## 5. 執行與治理設計提案（設計中）
+## 5. Workflow 生命週期
 
-### Workflow 與 Workflow Run
+### 兩個聚合，四種責任
 
-- Workflow 保存適用的 Repository、觸發條件、輸入、工作與步驟。發布後固定定義與引用版本，保留發布人。停用阻止新觸發，在途工作的處理見決策 05。
-- Workflow Run 保留來源事件、執行身分、定義版本、Run Attempt 與各 Job、Step 的狀態及結果參照。重跑與單一步驟的技術重試分開記錄。暫不決定持久化結構。
-- 以 [Job Summary](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#adding-a-job-summary) 呈現本次檢查原因與結果。連續四次命中同一異常可有四次 Run，對應同一張未結案的 Issue。跨次去重及中斷後的恢復仍在設計中，不能只靠日誌或快取。
+受理交易決定執行內容，寫入交易決定是否仍有權產生效果。兩個時間點之間可能發生停用、改版或撤權。用同一版本判斷所有變化，會讓停用誤傷在途工作，也無法分辨同一人撤銷後重新授予的權限。
+
+| 概念     | 所屬聚合 | 保存的事實                                                                                     |
+| -------- | -------- | ---------------------------------------------------------------------------------------------- |
+| Workflow | Workflow | 庫內穩定 ID、enabled、generation、目前 Revision 與可空的 Approval                              |
+| Revision | Workflow | revision、名稱、模板版本、目標 ID 與顯示快照、標籤、負責人及觸發設定                           |
+| Approval | Workflow | grant、revision、批准人 by、Collaboration 提供的 ownership scope。庫與流程由所屬 Workflow 限定 |
+| Run      | Run      | ID、Workflow ID、Revision 快照、Actor、互斥的觸發資料、執行狀態及結果                          |
+
+手動觸發保存 preview。事件觸發保存 Event ID、發生時間、關閉序號與原 Approval 快照。快照供重現與核對，不能單獨授權。Workflow 的啟停與 Run 的完成各自獨立，異常是否解除仍由 Issues 判定。
+
+### 三個數值的用途
+
+- **revision** 只編號不可變定義。歷史 Run 不讀取最新版來重建當時輸入。
+- **generation** 是 Workflow 管理變更序號。它讓並行管理命令能偵測衝突，也能區分事件發生後曾停用再啟用的情況。受理後不再用它判定 Run 能否繼續。
+- **grant** 取批准完成後的 generation，保存到下一次撤銷、失效後重批或改版。核對的是原批准與目前批准的 grant，不能拿 grant 與目前 generation 比較。這讓停用保留委派，撤銷後重批也不會讓舊工作恢復權限。
+
+### 儲存與切換
+
+沿用 WorkflowStore 與既有交易。publish 原子更新 Workflow 並建立不可覆寫的 versions/{revision}。update 只更新管理狀態。兩者都在同一交易核對預期 generation（首次建立則核對不存在）並寫稽核。保留 runs、events 收據和 Issues 追蹤關聯。訂閱查詢與索引須對應目前定義的目標欄位。無須獨立 Approval 儲存庫或新執行引擎。
+
+一次切換持久化、命令及 Outbox 契約。先核對在途 Run、未投遞事件與已提交效果，保留歷史、收據和追蹤關聯。需要保留的舊資料離線轉換，無法證實的批准必須重批。移除混用的 version 與舊格式讀寫分支。前端僅顯示 revision 及伺服器投影的可用操作，generation 隨命令傳遞，grant 留在伺服器。
+
+### 最小驗證邊界
+
+每項風險由能觀察該失敗的最小層級主驗，分工見 [SPEC.md](./SPEC.md) 第 11 節。純欄位限制用單元測試。跨操作的不變量共用歷史，只有既有案例無法攔截的反例才新增驗證。資料庫競爭與提交結果由 Emulator 證明。切換契約時同步替換舊斷言，保留仍有效的反例，不維護兩套預期結果。
+
+前端只顯示伺服器結果、收集意圖與提交命令，不重算權限或複製狀態機。沿用既有頁面與操作。測試透過既有公開入口觀察結果，不為測試增加產品 API、跨模組依賴或通用模擬引擎。
 
 ### Action 契約
 
@@ -157,7 +182,7 @@ GitHub 的部署核准、並行控制與重新執行可供參考。長期等待�
 
 ### 需要由產品保證的行為（設計中）
 
-1. 只接受已提交的業務事件。先查既有投遞保證，再決定如何處理漏送、重送及循環觸發。
+1. 其他事件來源另行評估漏送、重送與循環觸發。里程碑事件沿用第 8 節。
 2. 以可信時鐘、明確身分及已授權事實判斷。區分無符合資料、資料不足與權限不足。後兩者不能當成異常已解除。
 3. 手動啟動以當前身分驗證操作資格，執行身分另依決策 03 限制。背景操作需有明確委派。原業務模組在寫入交易內重驗權限、目標狀態與資格。核准綁定版本、參數及目標修訂，內容改變須重審。
 4. Concurrency 限制同時執行。重送是否產生第二次業務效果，由業務所有者交易內去重。技術重試與發布新版不得重設同一異常的開單去重依據。外部服務回應遺失且無法保證冪等時，先對帳再決定是否重試。
@@ -167,27 +192,9 @@ GitHub 的部署核准、並行控制與重新執行可供參考。長期等待�
 
 **使用者價值**：把需要人工處理的異常帶進既有 Issues 清單。沿用 Issue 的負責人、標籤、留言與結案機制，無須維護第二份異常清單。Workflow Run 說明本次檢查做了什麼，Issue 追蹤後續由誰處理。流程成功與異常解除分別查證。
 
-例如專案已關閉，仍有未完成工作。檢查步驟確認狀態後，在設定的 Repository 建立「請確認專案結案前的未完成工作」，附上可公開給該 Repository 的原因與來源連結。若檢查對象本身就是未指派的 Issue，直接連回原單，避免為同一件事再開一張單。
+首個模板以指定 Milestone 為範圍。多次檢查各自保留 Run，透過 Issues 共用同一張追蹤單。操作與驗收見 [SPEC.md](./SPEC.md) 第 4、10、11 節。
 
-| 順序 | 官方語意                                 | 本產品設計                                                                            |
-| ---- | ---------------------------------------- | ------------------------------------------------------------------------------------- |
-| 1    | Workflow Template / Configure            | 選擇檢查條件、目標 Repository 與標籤，預覽後儲存 Workflow                             |
-| 2    | Event / `schedule` / `workflow_dispatch` | 事件、排程或手動觸發同一份 Workflow                                                   |
-| 3    | Step / Outputs / `if`                    | 讀取已授權事實。無異常就略過開單，無法判斷或讀取失敗則在 Run 顯示原因                 |
-| 4    | Action                                   | 正式執行前重查狀態與權限。仍有異常時，透過 Issues 公開命令建立或沿用 Issue            |
-| 5    | Job Summary / Workflow Run               | 顯示新增、沿用、略過或失敗，依檢視者權限連回 Issue。若需通知，優先沿用既有 Issue 事件 |
-
-### 驗收案例與設計中細節
-
-| 給定情境                                         | 預期結果                                                                                                                       |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| 預覽、來源資料不足或寫入前異常已解除             | 不開單，分別說明預覽、無法判斷或已解除                                                                                         |
-| 相同異常反覆命中、並行執行、重跑或開單成功後中斷 | 至多建立一張對應 Issue，重試能取得原單。建議由 Issues 在交易內依目標 Repository、檢查項目及來源資源識別，避免只比標題或 Run ID |
-| 自動建立的 Issue 也會觸發流程                    | 排除自身產生的連鎖事件，不重複開單                                                                                             |
-| 流程讀取的來源比目標 Repository 更私密           | 不在標題、內容、連結或摘要洩漏受限資料，無法安全呈現時拒絕開單                                                                 |
-| 發現權限已撤銷或目標已封存                       | 寫入前重查並拒絕，Run 保留可安全顯示的原因                                                                                     |
-| 原單已關閉但條件仍成立，或異常解除後再次出現     | 里程碑模板略過並提示人工確認，其他模板另議                                                                                     |
-
+未來若支援 Issue 事件，須防止自動建單再次觸發自身。跨庫模板須防止透過標題、內文、連結或摘要洩漏來源資料。
 後續模板可用相同語意組合施工日報。出勤與工作紀錄透過 Steps 彙整，Job Summary 顯示摘要，Artifact 保存草稿。AI、核准與正式文件保存另議。
 
 ## 7. 產品架構決策 01～05
@@ -245,22 +252,21 @@ GitHub 的部署核准、並行控制與重新執行可供參考。長期等待�
 
 官方參考：[事件與排程](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)、[Workflow 語法](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onschedule)、[並行控制](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)。
 
-### 05 發布與中止（採用官方語意，例外處理設計中）
+### 05 發布與中止
 
-**分開管理 Workflow 定義及 Workflow Run。** 定義是否啟用、一次執行是否完成、業務效果是否已發生，分別判斷。
+現行受理與恢復規則見 [SPEC.md](./SPEC.md) 第 5～7、10 節。下表僅供未來擴充。Re-run 是另一次執行請求，與同一 Run 的投遞重試或中斷恢復分開處理。
 
 | GitHub Actions 語意                          | 本產品對應                                                                                                                     |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Workflow file / Ref / SHA                    | 將儲存庫版本對應為已發布的流程版本。新排程使用當前生效版本，Run 固定原定義與引用版本。草稿不影響既有 Run                       |
-| Enable / Disable                             | 停用保留定義與歷史，阻止新觸發，停用期間禁止重跑既有 Run 或 Job。停用本身不取消既有 Run。重新啟用後恢復接受觸發                |
+| Workflow file / Ref / SHA                    | 未來排程採生效版本，草稿不影響已受理的 Run                                                                                     |
 | Cancel workflow run                          | 對指定的排隊中或執行中 Run 提出取消，保留已完成的步驟與結果。取消不會刪除已建立的 Issue，也無法收回已發出的通知                |
 | Re-run all jobs / failed jobs / specific job | 沿用原始版本及原始觸發身分，失敗或指定 Job 重跑時包含依賴它的下游 Jobs。驗證重跑者資格及原執行授權是否仍有效，原授權撤銷即拒絕 |
 | Run ID / Run Attempt                         | 重跑保留 Run ID、增加 Attempt，保留各次結果。另行手動啟動則建立新 Run。兩者都需重查業務事實並避免重複開單                      |
 | Review deployments / Approve / Reject        | 借用受保護 Job 的核准關卡。核准綁定已審閱的版本、參數及目標修訂，不移用至其他內容                                              |
 
-**驗收示例**：版本 1 已開單，更新摘要前中斷。版本 2 發布後重跑原 Run，仍使用版本 1，取得既有 Issue 並補記結果。若 Workflow 已停用或原授權已撤銷，拒絕重跑。
+**未來 Re-run 示例**：版本 1 已開單，版本 2 發布後，手動重跑原版本須重驗資格並沿用既有 Issue。停用期間拒絕新的重跑請求。
 
-**設計中**：發布審核與回復舊版本、停用時等待核准的 Run 是否另行暫停或取消、封存或撤權如何中止在途操作、外部結果未知時如何對帳與補償、刪除及紀錄保存期限。任何待決方案都不得允許已撤權的身分繼續寫入。
+**設計中**：發布審核、回復舊版本、等待 Job 核准時停用的處理、外部效果對帳與補償、刪除與保留期限。
 
 官方參考：[停用與啟用](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows)、[取消執行](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/cancel-a-workflow-run)、[重新執行](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)。
 
@@ -274,7 +280,7 @@ Issues 擁有里程碑狀態。狀態變更與 Domain Event 在同一交易寫�
 
 ### 02 Trigger 歸屬
 
-Trigger 屬於 Workflow 的版本化 `on`。既有 `workflow_dispatch` 保留，另可選 `milestone` 的 `types: [closed]`。以生效版本對應 GitHub 預設分支上的流程定義。M4 只接受指定庫及指定里程碑。按事件發生時有效的訂閱匹配，保存版本生效區間或等價快照。受理時若版本已變、停用或授權失效，留下原因，不以新設定補跑舊事件。
+Trigger 屬於 Revision。Issues 關閉交易由組裝層取得當時匹配的訂閱快照，Outbox 傳遞該快照。事件發生與投遞之間可能改版、停用再啟用或撤銷再批准。首次受理和已受理後恢復分別依 [SPEC.md](./SPEC.md) 第 6、10 節判定。
 
 ### 03 Repository Ownership 與執行身分
 
@@ -282,11 +288,11 @@ Workflow 隨 Repository 治理。個人庫由個人 Owner 授權，組織庫由�
 
 事件 Actor 是關閉者，Actions Bot 是自動執行主體和新單作者，Assignees 是負責人。人工操作另記配置者與授權者。平台須讓作者、權限判定、事件與稽核契約辨識 Bot，不偽造 User ID。Job 期間限制在當前庫、Run 及允許的操作，不保存人員憑證。手動模式維持原使用者授權。
 
-M4 授權綁定 Owner、Repository 及版本，授權可撤銷。版本更換或庫轉移後須重批。寫入時重驗有效委派、資源政策、宣告權限與業務限制。關閉者的業務權限不會因此升級。其他長期委派與敏感操作核准仍在設計中。
+批准沿用 Collaboration 的 ownership scope，避免 Automation 自行推算轉移歷史。批准的生命週期見第 5 節。
 
 ### 04 雙層冪等
 
-每庫以 Event ID 和 Workflow ID 限制一次受理，版本固定於 Run。投遞與重試共用原 Run。Issues 再以 Repository ID、檢查類型與 Milestone ID 原子去重。不同流程同時命中可各自留下紀錄，只有成功建立新單的流程套用人選與標籤。沿用既有單時保留人工修改，已結案則提示人工確認。
+事件收據回答「這個流程是否受理過此事件」，Issues 追蹤關聯回答「這個里程碑是否已有追蹤單」。兩者粒度不同，不能以 Run ID 代替業務去重鍵。
 
 ### 05 狀態轉換與重查
 
@@ -303,7 +309,3 @@ M4 授權綁定 Owner、Repository 及版本，授權可撤銷。版本更換或
 沿用 Issues 公開契約，在新建追蹤單時傳入已驗證的個人人選。配置及提交時都檢查資格。若指定人選失效，整筆新建失敗並提示修正。通知和 My Work 使用現有事件和查詢，不新增第二條發送路徑。指派不授予存取權。
 
 參考 [Events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#milestone)、[GITHUB_TOKEN](https://docs.github.com/en/actions/concepts/security/github_token)、[Organization roles](https://docs.github.com/en/organizations/managing-peoples-access-to-your-organization-with-roles/using-organization-roles)、[Repository roles](https://docs.github.com/en/enterprise-cloud@latest/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)。
-
-## 10. 文件生命週期
-
-M0～M3 已交付。M4、M5 及共用治理擴充為待實作規格。其他示例和設計中政策不代表已交付。

@@ -123,23 +123,35 @@ test('Actions pins versions, rechecks access and deduplicates dispatch and miles
     await run()
     expect((await list()).runs[0].result.outcome).toBe('closed')
     expect(await items()).toHaveLength(3)
-    const edit = { ...config, id, revision: 1, name: 'New' }
-    await call('actions', 'edit', edit)
+    const edit = { ...config, id, generation: 1, name: 'New' }
+    const competing = await Promise.all(
+      ['One', 'Two'].map((name) => call('actions', 'edit', { ...edit, name })),
+    )
+    expect(competing.filter((v) => v && typeof v === 'object' && 'error' in v)).toHaveLength(1)
     await expect(call('actions', 'edit', edit)).resolves.toHaveProperty('error')
-    await call('actions', 'toggle', { repositoryId, id, revision: 2, active: false })
-    await expect(run(false, crypto.randomUUID(), a.token, 3)).resolves.toHaveProperty('error')
-    await call('actions', 'toggle', { repositoryId, id, revision: 3, active: true })
-    expect((await list()).runs[0]).toMatchObject({ flow: { version: 1, name: 'Check' } })
-    const interrupted = crypto.randomUUID()
-    await run(false, interrupted, b.token, 4)
-    const pending = root.collection('runs').doc(interrupted)
-    await pending.update({ status: 'in_progress', ended: null, result: null, conclusion: null })
-    await admin('grant', 'read')
-    await expect(run(false, interrupted, b.token, 4)).resolves.toHaveProperty('error')
-    expect((await pending.get()).get('conclusion')).toBe('failure')
+    await call('actions', 'toggle', { repositoryId, id, generation: 2, active: false })
+    await expect(run(false, crypto.randomUUID(), a.token, 2)).resolves.toHaveProperty('error')
+    await call('actions', 'toggle', { repositoryId, id, generation: 3, active: true })
+    expect((await list()).runs[0]).toMatchObject({ flow: { revision: 1, name: 'Check' } })
+    const versions = await root.collection('workflows').doc(id).collection('versions').get()
+    expect(versions.size).toBe(2)
+    expect(versions.docs[0].data()).not.toHaveProperty('approval')
+    const deniedRecovery = async (token: string, restrict: () => Promise<unknown>) => {
+      const request = crypto.randomUUID()
+      await run(false, request, token, 2)
+      const pending = root.collection('runs').doc(request)
+      const original = (await pending.get()).data()
+      await restrict()
+      for (const status of ['queued', 'in_progress']) {
+        await pending.set({ ...original, status, ended: null, result: null, conclusion: null })
+        await expect(run(false, request, token, 2)).resolves.toHaveProperty('error')
+        expect((await pending.get()).get('conclusion')).toBe('failure')
+      }
+    }
+    await deniedRecovery(b.token, () => admin('grant', 'read'))
     const tracking = db.collection('issueMilestoneTracking').doc(repositoryId + '_' + ms.id)
     await tracking.update({ number: -1 })
-    await run(false, crypto.randomUUID(), a.token, 4)
+    await run(false, crypto.randomUUID(), a.token, 2)
     expect((await list()).runs[0]).toMatchObject({
       conclusion: 'failure',
       failure: 'inspect',
@@ -164,7 +176,7 @@ test('Actions pins versions, rechecks access and deduplicates dispatch and miles
     const x = await create(),
       y = await create()
     const approve = (flow: string) =>
-      call('actions', 'approve', { repositoryId, id: flow, revision: 1 })
+      call('actions', 'approve', { repositoryId, id: flow, generation: 1 })
     const transition = (value: string) => call('milestone', 'state', { number: 2, state: value })
     const count = async () => (await list()).runs.length
     const n = await count()
@@ -189,6 +201,15 @@ test('Actions pins versions, rechecks access and deduplicates dispatch and miles
     )
     if (!message) throw Error('missing event')
     for (let j = 0; j < 10; j++) await processClosure(message)
+    const receipt = root.collection('events').doc(JSON.parse(message.payload).event + '_' + x)
+    const original = (await receipt.get()).data()
+    if (!original) throw Error('Missing receipt')
+    for (const broken of [null, crypto.randomUUID()]) {
+      await receipt.set({ run: broken })
+      await expect(processClosure(message)).rejects.toThrow('actions_delivery_failed')
+    }
+    await receipt.set(original)
+    expect(JSON.stringify(await list())).not.toContain('"grant":')
     await transition('closed')
     const work = (await workspace(b.token, {
       op: 'myWork',
@@ -208,8 +229,8 @@ test('Actions pins versions, rechecks access and deduplicates dispatch and miles
     await transition('closed')
     expect(await count()).toBe(n + 4)
     expect((await items()).find((item) => item.number === 5)?.assignees).toEqual([owner])
-    await call('actions', 'revoke', { repositoryId, id: x, revision: 2 })
-    await call('actions', 'edit', { ...cfg, id: y, revision: 2, name: 'Changed' })
+    await call('actions', 'revoke', { repositoryId, id: x, generation: 2 })
+    await call('actions', 'edit', { ...cfg, id: y, generation: 2, name: 'Changed' })
     await transition('open')
     await transition('closed')
     expect(await count()).toBe(n + 4)
@@ -221,7 +242,7 @@ test('Actions pins versions, rechecks access and deduplicates dispatch and miles
     await call('actions', 'run', {
       repositoryId,
       id: z.id,
-      revision: 2,
+      revision: 1,
       requestId: crypto.randomUUID(),
       preview: true,
     })
@@ -229,8 +250,8 @@ test('Actions pins versions, rechecks access and deduplicates dispatch and miles
     await call('milestone', 'state', { number: 3, state: 'closed' })
     expect((await list()).runs[0]).toMatchObject({ conclusion: 'failure', failure: 'track' })
     expect(await items()).toHaveLength(6)
-    await admin('archive')
-    await expect(run(false, crypto.randomUUID(), a.token, 4)).resolves.toHaveProperty('error')
+    await deniedRecovery(a.token, () => admin('archive'))
+    await expect(run(false, crypto.randomUUID(), a.token, 2)).resolves.toHaveProperty('error')
     expect(await list()).toMatchObject({ archived: true, canWrite: false })
     expect(await items()).toHaveLength(6)
     expect(

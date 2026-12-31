@@ -1,7 +1,8 @@
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
 import type { WorkflowStore } from '../domain/automation-workflow.repositories'
-import { checkFlow, checkRun } from '../domain/automation-workflow.aggregates'
+import { checkFlow, checkRun, definition } from '../domain/automation-workflow.aggregates'
 import type { Run, Workflow } from '../domain/automation-workflow.aggregates'
+import { uuidV4 } from '../../../shared/primitives/values'
 import { readSnapshot, requiredSnapshot } from '../../../shared/primitives/snapshot'
 
 export function workflowStore(
@@ -28,8 +29,11 @@ export function workflowStore(
       )
     },
     async receipt(repo, key) {
-      const id: unknown = (await tx.get(root(repo).collection('events').doc(key))).get('run')
-      return typeof id === 'string' ? id : undefined
+      const doc = await tx.get(root(repo).collection('events').doc(key))
+      if (!doc.exists) return undefined
+      const id: unknown = doc.get('run')
+      if (typeof id !== 'string') throw Error('Invalid receipt')
+      return uuidV4(id)
     },
     claim(repo, key, id) {
       tx.create(root(repo).collection('events').doc(key), { run: id })
@@ -53,9 +57,12 @@ export function workflowStore(
     async flow(repo, id) {
       return readSnapshot(await tx.get(flows(repo).doc(id)), flow)
     },
-    save(repo, f) {
+    update(repo, f) {
+      tx.set(flows(repo).doc(f.id), checkFlow(f))
+    },
+    publish(repo, f) {
       const ref = flows(repo).doc(f.id)
-      tx.create(ref.collection('versions').doc(String(f.version)), checkFlow(f))
+      tx.create(ref.collection('versions').doc(String(f.revision)), definition(checkFlow(f)))
       tx.set(ref, f)
     },
     async run(repo, id) {

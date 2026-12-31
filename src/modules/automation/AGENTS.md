@@ -1,25 +1,25 @@
 # Context: Repository Actions
 
 ## Purpose
-Run the built-in milestone check within one repository.
+Run the repository milestone check manually or on milestone closure.
 
 ## Owns
-Workflow revisions, dispatch requests, runs and their audit records.
+Workflow definitions, immutable revisions, approval grants, dispatch receipts, runs and audit evidence.
 
 ## Decides
-Workflow edits and enablement, preview and execution transitions.
+Publish, enable, disable, approve, revoke, accept, resume and finish. Follow SPEC.md §§5–7 and 10–11.
 
 ## Consumes
-Repository access and Issues milestone tracking ports.
+Collaboration repository access and Issues milestone tracking ports. Issues owns tracking uniqueness.
 
 ## Invariants
-Pin each run to a revision and actor. Commit issue effects and completion together.
+Only definition changes publish revisions. Pin each run to its revision, actor and trigger. Event runs require the original grant. Commit issue effects and completion together.
 
 ## Rejected Transitions
-Reject stale edits, unauthorized dispatch, changed request keys and archived writes.
+Reject stale management writes, conflicting replays and new dispatches while disabled. Never transfer a run to another revision or grant, or reopen a completed run.
 
 ## Failure Semantics
-Keep incomplete reads distinct from an empty result. Never repeat a committed effect.
+Resolve receipts before new admission checks. Recheck authority at write time. Distinguish stale events, incomplete reads and empty results. Reconcile uncertain effects before retrying.
 
 ## Verification
-Run automation integration and mobile and desktop journeys plus repository gates.
+Follow SPEC.md §11. Reuse one primary check per risk. Keep lifecycle laws independent, transaction evidence in emulators and browser checks limited to visible behavior. Run repository gates.

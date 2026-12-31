@@ -100,7 +100,7 @@ test('repository operations combine direct, all-repository, parent team and poli
       milestone: target.id,
       assignees: [b.userId],
     })) as { id: string }
-    const approval = { repositoryId: id, id: flow.id, revision: 1 }
+    const approval = { repositoryId: id, id: flow.id, generation: 1 }
     await expect(call('actions', 'approve', approval)).resolves.toHaveProperty('error')
     await ownerCall('actions', 'approve', approval)
     await call('milestone', 'state', { number: 1, state: 'closed' })
@@ -110,7 +110,7 @@ test('repository operations combine direct, all-repository, parent team and poli
     })
     const stale = await view()
     await grant('write')
-    await expect(call('actions', 'revoke', { ...approval, revision: 2 })).resolves.toHaveProperty(
+    await expect(call('actions', 'revoke', { ...approval, generation: 2 })).resolves.toHaveProperty(
       'error',
     )
     await expect(repo('grant', { ...stale, target: b.userId, level: 'maintain' })).rejects.toThrow()
@@ -152,7 +152,7 @@ test('repository operations combine direct, all-repository, parent team and poli
       closed: true,
       milestone: second.id,
     })) as { id: string }
-    await call('actions', 'approve', { id: queued.id, revision: 1, repositoryId: id })
+    await call('actions', 'approve', { id: queued.id, generation: 1, repositoryId: id })
     await call('milestone', 'state', { number: 2, state: 'closed' })
     const root = db.collection('repositoryActions').doc(id)
     const job = (await root.collection('runs').where('flow.id', '==', queued.id).get()).docs[0]
@@ -161,11 +161,23 @@ test('repository operations combine direct, all-repository, parent team and poli
       .map((d) => d.data() as OutboxEvent)
       .find((m) => m.payload.includes(queued.id))
     if (!event) throw Error('Missing closure')
-    await job.ref.update({ status: 'in_progress', ended: null, result: null, conclusion: null })
+    const deniedRecovery = async () => {
+      for (const status of ['queued', 'in_progress']) {
+        await job.ref.set({ ...job.data(), status, ended: null, result: null, conclusion: null })
+        await processClosure(event)
+        expect((await job.ref.get()).get('conclusion')).toBe('failure')
+      }
+    }
     await ownerCall('issue', 'create', { title: 'Late', milestoneNumber: 2 })
+    // Simulate the persisted ownership epoch after transfer away and back.
+    const records = db.collection('repositories')
+    const [repository] = (await records.where('repositoryId', '==', id).get()).docs
+    const previous = repository.get('ownershipRevision') ?? 0
+    await repository.ref.update({ ownershipRevision: previous + 2 })
+    await deniedRecovery()
+    await repository.ref.update({ ownershipRevision: previous })
     await policy('none', ['outside'])
-    await processClosure(event)
-    expect((await job.ref.get()).get('conclusion')).toBe('failure')
+    await deniedRecovery()
     expect(
       (
         await db

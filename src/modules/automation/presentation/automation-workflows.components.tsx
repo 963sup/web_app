@@ -7,12 +7,14 @@ import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-sel
 type Person = { id: string; label: string }
 type Flow = {
   closed?: boolean
+  needsApproval?: boolean
   approved?: boolean
   blocked?: boolean
   approver?: string
   people?: Array<Person>
   id: string
-  version: number
+  revision: number
+  generation: number
   enabled: boolean
   name: string
   milestone: string
@@ -24,7 +26,7 @@ type Run = {
   reason?: string
   id: string
   actor: string
-  flow: Flow
+  flow: Omit<Flow, 'generation' | 'enabled' | 'approved' | 'blocked' | 'needsApproval'>
   started: number
   preview: boolean
   status: string
@@ -32,9 +34,9 @@ type Run = {
   failure: string | null
   mine: boolean
   result: null | {
-    count: number
+    count: number | null
     number: number | null
-    outcome: 'clear' | 'preview' | 'existing' | 'created' | 'closed'
+    outcome: 'expired' | 'clear' | 'preview' | 'existing' | 'created' | 'closed'
   }
 }
 export type ActionsView = {
@@ -71,6 +73,7 @@ function Summary({ run: r, owner, repo }: { run: Run; owner: string; repo: strin
   const v = r.result
   const reason = v
     ? {
+        expired: '關閉事件已過期，略過檢查',
         clear: v.count ? '里程碑尚未關閉' : '沒有未結工作',
         preview: '命中異常，預覽不建立追蹤單',
         existing: '已有追蹤單',
@@ -82,7 +85,7 @@ function Summary({ run: r, owner, repo }: { run: Run; owner: string; repo: strin
     <section className={card}>
       <h2 className="font-bold">Summary · {r.conclusion ?? r.status}</h2>
       <p>
-        {r.flow.name} · v{r.flow.version} · {r.flow.target}
+        {r.flow.name} · v{r.flow.revision} · {r.flow.target}
       </p>
       <p className="text-sm text-muted-foreground">
         {r.event ? 'Milestone closed · Actions Bot · 觸發者 ' : '手動 · '}
@@ -101,7 +104,7 @@ function Summary({ run: r, owner, repo }: { run: Run; owner: string; repo: strin
         <>
           <h3 className="font-semibold">Job Summary</h3>
           <p>
-            {v && '未結 ' + v.count + ' 筆 · '}
+            {v && v.count !== null && '未結 ' + v.count + ' 筆 · '}
             {reason}{' '}
             {v?.number && (
               <Link
@@ -117,14 +120,23 @@ function Summary({ run: r, owner, repo }: { run: Run; owner: string; repo: strin
             <summary className="cursor-pointer py-3">check · {r.conclusion} · Logs</summary>
             <ol className="space-y-2 text-sm">
               <li>
-                inspect · issues/list@v1 · {r.failure === 'inspect' ? 'failure' : 'success'}{' '}
-                {v && '未結 ' + v.count + ' 筆'}
+                inspect · issues/list@v1 ·{' '}
+                {v?.outcome === 'expired'
+                  ? 'skipped'
+                  : r.failure === 'inspect'
+                    ? 'failure'
+                    : 'success'}{' '}
+                {v && v.count !== null && '未結 ' + v.count + ' 筆'}
               </li>
               <li>
                 track · issues/create@v1 ·{' '}
                 {r.failure === 'track'
                   ? 'failure'
-                  : r.preview || !v || v.outcome === 'clear' || v.outcome === 'closed'
+                  : r.preview ||
+                      !v ||
+                      v.outcome === 'expired' ||
+                      v.outcome === 'clear' ||
+                      v.outcome === 'closed'
                     ? 'skipped'
                     : 'success'}{' '}
                 · {r.preview ? '預覽 · ' : ''}
@@ -144,7 +156,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
     { mode } = search
   const flow = flows.find((f) => f.id === search.flow),
     run = runs.find((r) => r.id === search.run)
-  const [initialVersion] = useState(flow?.version)
+  const [initialVersion] = useState(mode === 'edit' ? flow?.generation : flow?.revision)
   const editing = mode === 'edit' ? flow : undefined
   const [name, setName] = useState(editing?.name ?? template)
   const [milestone, setMilestone] = useState(editing?.milestone ?? '')
@@ -194,13 +206,14 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
       setBusy(false)
     }
   }
-  function dispatch(f: Flow, read: boolean, key: string) {
+  function dispatch(f: Pick<Flow, 'id' | 'revision'>, read: boolean, key: string) {
     const requestId = key || crypto.randomUUID()
     setRequest(requestId)
-    void submit({ action: 'run', id: f.id, revision: f.version, preview: read, requestId })
+    void submit({ action: 'run', id: f.id, revision: f.revision, preview: read, requestId })
   }
   const invalid =
-    ((mode === 'edit' || mode === 'dispatch') && initialVersion !== flow?.version) ||
+    ((mode === 'edit' || mode === 'dispatch') &&
+      initialVersion !== (mode === 'edit' ? flow?.generation : flow?.revision)) ||
     (search.flow && !flow) ||
     (search.run && !run) ||
     (mode && !canWrite) ||
@@ -251,7 +264,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
             void submit({
               action: editing ? 'edit' : 'create',
               id: editing?.id,
-              revision: initialVersion,
+              generation: initialVersion,
               name,
               milestone,
               selected,
@@ -412,7 +425,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
           {flow && (
             <section className={card}>
               <h2 className="font-bold">
-                {flow.name} · v{flow.version}
+                {flow.name} · v{flow.revision}
               </h2>
               <p>
                 {owner}/{repo} · {flow.target} · {flow.labels.join('、')}
@@ -424,13 +437,15 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
               {flow.closed && (
                 <div className="space-y-2">
                   <p>
-                    {flow.blocked
-                      ? '批准者目前無權執行 · ' + flow.approver
-                      : flow.approved
-                        ? '已批准 · ' + flow.approver
-                        : '未批准自動寫入'}
+                    {flow.needsApproval
+                      ? '儲存庫已轉移，需重新批准'
+                      : flow.blocked
+                        ? '批准者目前無權執行 · ' + flow.approver
+                        : flow.approved
+                          ? '已批准 · ' + flow.approver
+                          : '未批准自動寫入'}
                   </p>
-                  {data.canApprove && flow.enabled && (
+                  {data.canApprove && (flow.enabled || flow.approved) && (
                     <Button
                       disabled={busy}
                       variant="outline"
@@ -438,7 +453,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
                         void submit({
                           action: flow.approved ? 'revoke' : 'approve',
                           id: flow.id,
-                          revision: flow.version,
+                          generation: flow.generation,
                         })
                       }
                     >
@@ -500,7 +515,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
                         void submit({
                           action: 'toggle',
                           id: flow.id,
-                          revision: flow.version,
+                          generation: flow.generation,
                           active: !flow.enabled,
                         })
                       }
@@ -519,7 +534,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
               {visible.map((r) => (
                 <Link className={row} key={r.id} {...link({ run: r.id })}>
                   <span>
-                    {r.flow.name} · v{r.flow.version}
+                    {r.flow.name} · v{r.flow.revision}
                     <br />
                     {r.event ? 'Milestone closed' : r.preview ? '預覽' : '正式執行'} ·{' '}
                     {new Date(r.started).toLocaleString()}

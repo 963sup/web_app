@@ -4,7 +4,7 @@ export type MilestoneTracking = {
     labels: Array<string>
   }>
   eligible: (id: string) => Promise<boolean>
-  current: (id: string, transition: number) => Promise<boolean>
+  current: (id: string, transition: number) => Promise<boolean | null>
   inspect: (
     id: string,
     labels: Array<string>,

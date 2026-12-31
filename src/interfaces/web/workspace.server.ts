@@ -365,8 +365,7 @@ export async function workspace(token: string, payload: unknown) {
           actor,
           'failed:' + (context.step ?? 'inspect'),
           now,
-          run.flow.id,
-          run.flow.version,
+          { id: run.flow.id, revision: run.flow.revision, generation: run.generation },
           run.id,
         )
       }

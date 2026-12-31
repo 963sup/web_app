@@ -1,27 +1,58 @@
 import { uuidV4 } from '../../../shared/primitives/values'
 
-export type Workflow = {
+export type Revision = {
   id: string
   name: string
-  version: number
-  enabled: boolean
+  revision: number
   milestone: string
   target: string
   labels: Array<string>
-  assignees?: Array<string>
-  closed?: boolean
-  approval?: { by: string; scope: string } | null
+  assignees: Array<string>
+  closed: boolean
   template: 'milestone@1'
 }
-type Result = {
-  count: number
-  number: number | null
-  outcome: 'clear' | 'preview' | 'existing' | 'closed' | 'created'
+type Approval = { by: string; scope: string; revision: number; grant: number }
+export type Workflow = Revision & {
+  enabled: boolean
+  generation: number
+  approval: Approval | null
 }
+export function definition({
+  id,
+  name,
+  revision,
+  milestone,
+  target,
+  labels,
+  assignees,
+  closed,
+  template,
+}: Workflow): Revision {
+  return { id, name, revision, milestone, target, labels, assignees, closed, template }
+}
+export function sameDefinition(a: Revision, b: Revision) {
+  const equal = (x: Array<string>, y: Array<string>) =>
+    x.length === y.length && x.every((v) => y.includes(v))
+  return (
+    a.name === b.name &&
+    a.milestone === b.milestone &&
+    a.closed === b.closed &&
+    equal(a.labels, b.labels) &&
+    equal(a.assignees, b.assignees)
+  )
+}
+type Result =
+  | { outcome: 'expired'; count: null; number: null }
+  | {
+      count: number
+      number: number | null
+      outcome: 'clear' | 'preview' | 'existing' | 'closed' | 'created'
+    }
 export type Run = {
   id: string
-  flow: Workflow
-  event?: { id: string; transition: number; at: number }
+  flow: Revision
+  generation: number
+  event?: { id: string; transition: number; at: number; approval: Approval }
   reason?: string
   actor: string
   preview: boolean
@@ -33,13 +64,13 @@ export type Run = {
   result: Result | null
   failure: null | 'inspect' | 'track'
 }
-export function checkFlow(f: Workflow) {
+function checkRevision(f: Revision) {
   if (
     typeof f !== 'object' ||
     (f.template as unknown) !== 'milestone@1' ||
-    !Number.isSafeInteger(f.version) ||
-    f.version < 1 ||
-    typeof f.enabled !== 'boolean' ||
+    !Number.isSafeInteger(f.revision) ||
+    f.revision < 1 ||
+    typeof f.closed !== 'boolean' ||
     typeof f.name !== 'string' ||
     !f.name.trim() ||
     f.name.length > 120 ||
@@ -51,30 +82,51 @@ export function checkFlow(f: Workflow) {
     new Set(f.labels).size !== f.labels.length
   )
     throw Error('Invalid workflow')
-  if (f.closed !== undefined && typeof f.closed !== 'boolean') throw Error('Invalid trigger')
-  if (f.approval) {
-    uuidV4(f.approval.by)
-    if (!f.closed || !f.approval.scope) throw Error('Invalid approval')
-  }
-  if (f.assignees) {
-    if (
-      !Array.isArray(f.assignees) ||
-      f.assignees.length > 10 ||
-      new Set(f.assignees).size !== f.assignees.length
-    )
-      throw Error('Invalid assignees')
-    f.assignees.forEach((x) => uuidV4(x))
-  }
+  if (
+    !Array.isArray(f.assignees) ||
+    f.assignees.length > 10 ||
+    new Set(f.assignees).size !== f.assignees.length
+  )
+    throw Error('Invalid assignees')
+  f.assignees.forEach((x) => uuidV4(x))
   uuidV4(f.id)
   uuidV4(f.milestone)
   return f
 }
+function checkApproval(a: Approval, f: Revision, generation: number) {
+  uuidV4(a.by)
+  if (
+    !f.closed ||
+    typeof a.scope !== 'string' ||
+    !a.scope ||
+    a.revision !== f.revision ||
+    !Number.isSafeInteger(a.grant) ||
+    a.grant <= a.revision ||
+    a.grant > generation
+  )
+    throw Error('Invalid approval')
+}
+export function checkFlow(f: Workflow) {
+  checkRevision(f)
+  if (
+    'version' in f ||
+    typeof f.enabled !== 'boolean' ||
+    !Number.isSafeInteger(f.generation) ||
+    f.generation < f.revision
+  )
+    throw Error('Invalid workflow state')
+  if (f.approval !== null) checkApproval(f.approval, f, f.generation)
+  return f
+}
 export function checkRun(r: Run) {
-  checkFlow(r.flow)
+  checkRevision(r.flow)
+  if ('approval' in r.flow || 'enabled' in r.flow || 'generation' in r.flow || 'version' in r.flow)
+    throw Error('Invalid revision snapshot')
+  if ('event' in r && !r.event) throw Error('Invalid milestone event')
   if (r.event) {
     uuidV4(r.event.id)
+    checkApproval(r.event.approval, r.flow, r.generation)
     if (
-      !r.flow.approval ||
       r.preview ||
       !Number.isSafeInteger(r.event.at) ||
       !Number.isSafeInteger(r.event.transition) ||
@@ -85,7 +137,8 @@ export function checkRun(r: Run) {
   uuidV4(r.id)
   uuidV4(r.actor)
   if (
-    !r.flow.enabled ||
+    !Number.isSafeInteger(r.generation) ||
+    r.generation < r.flow.revision ||
     (r.attempt as unknown) !== 1 ||
     typeof r.preview !== 'boolean' ||
     !Number.isSafeInteger(r.started)
@@ -100,6 +153,17 @@ export function checkRun(r: Run) {
     )
       return r
     const v = r.result
+    if (v?.outcome === 'expired') {
+      if (
+        !r.event ||
+        r.conclusion !== 'success' ||
+        r.failure !== null ||
+        (v.count as unknown) !== null ||
+        (v.number as unknown) !== null
+      )
+        throw Error('Invalid skipped event')
+      return r
+    }
     if (
       r.conclusion !== 'success' ||
       r.failure !== null ||
@@ -115,7 +179,7 @@ export function checkRun(r: Run) {
     if (
       ['created', 'closed', 'existing'].includes(v.outcome)
         ? !Number.isSafeInteger(v.number) || !v.number || v.number < 1
-        : v.number !== null
+        : (v.number as unknown) !== null
     )
       throw Error('Invalid link')
   } else if (
