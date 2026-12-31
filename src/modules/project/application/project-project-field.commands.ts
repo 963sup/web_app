@@ -1,5 +1,5 @@
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
-import { authorizeProjectOwner } from './project-project.commands'
+import { authorizeProjectOwner } from './project-project.queries'
 import { projectNumber } from '../domain/project-project.aggregates'
 import type { ProjectOwnerKind } from '../domain/project-project.aggregates'
 import {

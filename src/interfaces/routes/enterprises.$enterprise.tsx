@@ -1,4 +1,3 @@
-import type { EnterpriseTeamCandidate } from '../../modules/enterprise/application/enterprise-workspace.dtos'
 import { createFileRoute } from '@tanstack/react-router'
 import { EnterpriseDetail } from '../../modules/enterprise/presentation/enterprise-detail.components'
 import type { EnterpriseSection } from '../../modules/enterprise/presentation/enterprise-detail.components'
@@ -55,7 +54,7 @@ function EnterprisePage() {
             })
           }
           onLoadCandidates={(team, org) =>
-            postIdentity<Array<EnterpriseTeamCandidate>>({
+            postIdentity({
               action: 'manage',
               operation: {
                 op: 'enterprise',

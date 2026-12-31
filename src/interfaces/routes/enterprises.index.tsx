@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { EnterpriseDirectory } from '../../modules/enterprise/presentation/enterprise-detail.components'
+import { EnterpriseDirectory } from '../../modules/enterprise/presentation/enterprise-directory.components'
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
 import { loginProof, sendIdentity } from '../web/identity-login'
@@ -45,7 +45,7 @@ function EnterprisesBody({ account }: { account: LoginAccount }) {
         home.reload()
       }}
       onLoadOrgCandidates={() =>
-        postIdentity<Array<string>>({
+        postIdentity({
           action: 'manage',
           operation: { op: 'enterprise', action: 'affiliationCandidates' },
         })

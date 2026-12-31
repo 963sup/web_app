@@ -1,24 +1,24 @@
 import {
   issueLookup,
   issueWorkQuery,
-  openIssueCount,
 } from '../../modules/issues/application/issues-issue-access.queries'
 import { notificationStore as notificationRepository } from '../../modules/notifications/adapters/notifications-notification.outbound'
-import { projectStore } from '../../modules/project/adapters/project-project.outbound'
-import { discussionStore } from '../../modules/discussions/adapters/discussions-discussion.outbound'
-import { issueStore } from '../../modules/issues/adapters/issues-issue.outbound'
+import { projectCount, projectStore } from '../../modules/project/adapters/project-project.outbound'
+import {
+  discussionCount,
+  discussionStore,
+} from '../../modules/discussions/adapters/discussions-discussion.outbound'
+import { issueStore, openIssueCount } from '../../modules/issues/adapters/issues-issue.outbound'
 import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
+import { repositoryDiscovery } from '../../modules/collaboration/application/collaboration-overview.queries'
 import { repositoryAccess } from './workspace-access.server'
 import { handleCollaborationWorkspace } from '../../modules/collaboration/adapters/collaboration-workspace.inbound'
-import {
-  accessibleRepositories,
-  repositoryDiscovery,
-} from '../../modules/collaboration/application/collaboration-repository.queries'
+import { accessibleRepositories } from '../../modules/collaboration/application/collaboration-repository.queries'
 import { discussionWorkQuery } from '../../modules/discussions/application/discussions-discussion-access.queries'
 import { affiliatedTeams } from '../../modules/enterprise/application/enterprise-scope.queries'
 import { handleMyWorkWorkspace } from '../../modules/my-work/adapters/my-work-workspace.inbound'
 import { handleNotificationsWorkspace } from '../../modules/notifications/adapters/notifications-workspace.inbound'
-import { repositorySubscriptions } from '../../modules/notifications/application/notifications-notification.commands'
+import { repositorySubscriptions } from '../../modules/notifications/application/notifications-notification.queries'
 import type { WorkspaceRequest } from './workspace-contract'
 import {
   grantCandidates,
@@ -101,10 +101,9 @@ export async function dispatchResources(
           ),
         subscriptions: (id) =>
           repositorySubscriptions(notificationRepository(...transaction), id, actor),
-        openIssues: (id) => openIssueCount(issueStore(...transaction), id),
-        discussionCount: async (id) => (await discussionStore(...transaction).list(id)).length,
-        projectCount: async (kind, owner) =>
-          (await projectStore(...transaction).list(kind, owner)).length,
+        openIssues: (id) => openIssueCount(...transaction, id),
+        discussionCount: (id) => discussionCount(...transaction, id),
+        projectCount: (kind, owner) => projectCount(...transaction, kind, owner),
         organizationTeams: (org) => teamNames(organizations, org),
         enterpriseTeams: (org) => affiliatedTeams(enterprises, org),
       },

@@ -1,6 +1,7 @@
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
 import {
   clockIn,
+  clockOut,
   transferAttendance,
   validateLocationPolicy,
   verifyAttendanceLocation,
@@ -105,4 +106,55 @@ export function attendanceLocations(db: Database, tx: Transaction) {
     },
     verify: verifyAttendanceLocation,
   }
+}
+
+export async function completedAttendance(db: Database, tx: Transaction, id: string) {
+  const row = (await tx.get(db.collection('operationsAttendances').doc(id))).data()
+  return row ? restoreCompleted(id, row as Attendance) : null
+}
+function restoreCompleted(id: string, row: Attendance) {
+  if (row.id !== id || !row.segments.length || row.clockOutAt === undefined)
+    throw Error('Invalid completed attendance')
+  const first = row.segments[0]
+  let value = clockIn(
+    id,
+    row.organizationId,
+    row.accountId,
+    first.id,
+    first.repositoryId,
+    row.clockInAt,
+    row.membershipRevision,
+  )
+  for (const segment of row.segments.slice(1))
+    value = transferAttendance(value, segment.id, segment.repositoryId, segment.startedAt)
+  value = clockOut(value, row.clockOutAt)
+  if (
+    value.segments.some(
+      (segment, i) =>
+        segment.startedAt !== row.segments[i].startedAt ||
+        segment.endedAt !== row.segments[i].endedAt,
+    )
+  )
+    throw Error('Invalid attendance segments')
+  return value
+}
+export async function completedAttendanceChoices(db: Database, tx: Transaction, org: string) {
+  const rows = await tx.get(
+    db.collection('operationsAttendances').where('organizationId', '==', org),
+  )
+  const values = rows.docs
+    .filter((doc) => typeof doc.data().clockOutAt === 'number')
+    .map((doc) => restoreCompleted(doc.id, doc.data() as Attendance))
+  return values.flatMap((value) =>
+    value.clockOutAt !== undefined
+      ? [
+          {
+            id: value.id,
+            accountId: value.accountId,
+            clockInAt: value.clockInAt,
+            clockOutAt: value.clockOutAt,
+          },
+        ]
+      : [],
+  )
 }

@@ -4,7 +4,7 @@ import type { RepoDetailView } from '../application/collaboration-workspace.dtos
 import type { EnterpriseScope } from '../../enterprise/ports/enterprise-scope.ports'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
-import { repositoryOverview } from '../application/collaboration-repository.queries'
+import { repositoryOverview } from '../application/collaboration-overview.queries'
 
 type RepoId = Awaited<ReturnType<typeof repositoryOverview>>['detail']['repositoryId']
 

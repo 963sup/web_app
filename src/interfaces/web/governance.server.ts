@@ -1,10 +1,10 @@
+import { parseGovernance } from './workspace-contract'
 import { sessionPort } from './session.server'
 import { capPermission } from '../../modules/collaboration/application/collaboration-repository.queries'
 import { handleCollaborationGovernance } from '../../modules/collaboration/adapters/collaboration-governance.inbound'
 import { prepareDeparture } from '../../modules/collaboration/application/collaboration-repository.commands'
 import type { RepositoryInput } from '../../modules/collaboration/application/collaboration-repository.commands'
 import { handleEnterpriseGovernance } from '../../modules/enterprise/adapters/enterprise-governance.inbound'
-import type { EnterpriseInput } from '../../modules/enterprise/application/enterprise-enterprise.commands'
 import {
   affiliatedTeams,
   scopeQuery,
@@ -25,7 +25,6 @@ import {
   canManageOrganization,
   teamNames,
 } from '../../modules/organization/application/organization-access.queries'
-import type { Input } from '../../modules/organization/application/organization-govern.commands'
 import { login } from '../../modules/organization/domain/organization-login.value-objects'
 import { recordAudit } from '../../platform/audit/record.server'
 import type { AuditScope, AuditSummaryValue } from '../../platform/audit/sink.contract'
@@ -227,9 +226,10 @@ export async function changeStatus(userId: string, status: 'active' | 'suspended
   })
 }
 
-export async function manage(token: string, input: Input & RepositoryInput & EnterpriseInput) {
+export async function manage(token: string, raw: unknown) {
+  const input = parseGovernance(raw)
   const key = await digest(token)
-  const { op, id } = input
+  const { op } = input
   if (
     op === 'methods' ||
     op === 'unlink' ||
@@ -237,6 +237,7 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
     op === 'logoutAll' ||
     op === 'end'
   ) {
+    const { id } = input
     return firebaseTransaction(async (db, tx) => {
       const now = Date.now()
       const accounts = accountStore(db, tx)
@@ -347,7 +348,7 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
           const entId = safeAuditId(input.enterprise?.toLowerCase(), '')
           const summary: Record<string, AuditSummaryValue> = {}
           const orgSeg = safeSummarySegment(input.org)
-          const teamSeg = safeSummarySegment(input.team)
+          const teamSeg = safeSummarySegment('team' in input ? input.team : undefined)
           if (orgSeg) summary.org = orgSeg
           if (teamSeg) summary.team = teamSeg
           if (entId) {
@@ -456,7 +457,7 @@ export async function manage(token: string, input: Input & RepositoryInput & Ent
       )
       if (auditAction) {
         const orgScope = scopeFromOrg(input.org)
-        const teamSeg = safeSummarySegment(input.team)
+        const teamSeg = safeSummarySegment('team' in input ? input.team : undefined)
         const targetId =
           teamSeg ?? (orgScope.kind === 'organization' ? orgScope.id : safeAuditId(op, actor))
         recordAudit(

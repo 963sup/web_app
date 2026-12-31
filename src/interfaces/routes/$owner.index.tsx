@@ -9,15 +9,13 @@ import { Icon, IconTile } from '@/interfaces/shadcn/icon'
 import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
 import { Separator } from '@/interfaces/shadcn/separator'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { callWorkspace, postIdentity } from '../web/workspace-api'
+import { callWorkspace, postIdentity, sendWorkforce } from '../web/workspace-api'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'
+import { OrganizationAuditPanel } from '../../modules/organization/presentation/organization-audit.components'
 import { useDesktop } from './-appearance'
-import { CollaborationOwnerReposSection } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
+import { CollaborationOwnerReposSection } from '../../modules/collaboration/presentation/collaboration-repository-list.components'
 import { OperationsWorkforce } from '../../modules/operations/presentation/operations-workforce.components'
-import {
-  OrganizationAuditPanel,
-  OrganizationMembersPanel,
-} from '../../modules/organization/presentation/organization-governance.components'
+import { OrganizationMembersPanel } from '../../modules/organization/presentation/organization-governance.components'
 import { OrganizationOwnerTeamsSection } from '../../modules/organization/presentation/organization-team-detail.components'
 import { ProjectOwnerSection } from '../../modules/project/presentation/project-list.components'
 import { PublicDetails } from '../../modules/identity/presentation/identity-public.components'
@@ -314,7 +312,7 @@ function OwnerPage() {
               section={section}
               canAdmin={data.canAdmin}
               repositories={data.repos}
-              send={postIdentity}
+              send={sendWorkforce}
             />
           )}
           {data.kind === 'organization' && section === 'audit' && (

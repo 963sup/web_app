@@ -1,4 +1,4 @@
-import { permissionLabels } from './collaboration-repository-overview.components'
+import { permissionLabels } from './collaboration-repository-list.components'
 import type { OwnerRepoItem } from '../application/collaboration-workspace.dtos'
 import { Link } from '@tanstack/react-router'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/interfaces/shadcn/card'

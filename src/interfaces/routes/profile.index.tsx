@@ -1,7 +1,6 @@
 import { useDesktop } from './-appearance'
-import { useState } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
-import { CollaborationRepoLinks } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
+import { ProfileStars } from '../../modules/collaboration/presentation/collaboration-repository-list.components'
 import { useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { AchievementBadgesStrip } from '../../modules/achievements/presentation/achievements-badge.components'
@@ -70,13 +69,6 @@ function ProfileBody({ account }: { account: LoginAccount }) {
     : []
   const enterprises = Array.isArray(home.data?.enterprises) ? home.data.enterprises : []
 
-  const [open, setOpen] = useState(false)
-  const stars = useQuery({
-    queryKey: ['workspace', 'stars', account.userId],
-    queryFn: () => callWorkspace({ op: 'stars' }),
-    enabled: open,
-    staleTime: 0,
-  })
   const desktop = useDesktop()
   const headerMeta =
     social.data || (achievements.data && achievements.data.badges.length > 0) ? (
@@ -123,19 +115,7 @@ function ProfileBody({ account }: { account: LoginAccount }) {
               意見回饋
             </Button>
           )}
-          <Button variant="outline" aria-expanded={open} onClick={() => setOpen(!open)}>
-            我的 Stars
-          </Button>
-          {open &&
-            (stars.isFetching ? (
-              <p>載入中…</p>
-            ) : stars.isError ? (
-              <p role="alert">無法載入 Stars</p>
-            ) : stars.data?.length ? (
-              <CollaborationRepoLinks repos={stars.data} />
-            ) : (
-              <p>尚未加星</p>
-            ))}
+          <ProfileStars user={account.userId} load={() => callWorkspace({ op: 'stars' })} />
         </>
       }
       profile={home.data?.profile}

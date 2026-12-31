@@ -1,6 +1,17 @@
+import {
+  readInvites,
+  readRoleSettings,
+} from '../../src/modules/organization/application/organization-workspace.dtos'
+import {
+  readMethods,
+  readSessions,
+} from '../../src/modules/identity/application/identity-governance.dtos'
+import { readCandidates } from '../../src/modules/enterprise/application/enterprise-workspace.dtos'
 import type { WorkspaceContext } from '../../src/interfaces/web/workspace-context.server'
 import { expect, expectTypeOf, test } from 'vitest'
 import {
+  checkedWorkforce,
+  parseGovernance,
   parseWorkspace,
   validateWorkspaceResult,
 } from '../../src/interfaces/web/workspace-contract'
@@ -104,4 +115,64 @@ test('social and achievement lists reject incomplete nested rows', () => {
     badges: [],
   })
   expect(() => validateWorkspaceResult(badges, { handle: 'a', badges: [{ tier: 1 }] })).toThrow()
+})
+
+test('governance is closed to unknown operations, mixed contexts and invalid primitive types', () => {
+  const valid = {
+    op: 'enterprise',
+    action: 'policy',
+    enterprise: 'acme',
+    allowOutsideCollaborators: false,
+  }
+  expect(parseGovernance(valid)).toEqual(valid)
+  for (const input of [
+    null,
+    [],
+    { op: 'unknown' },
+    { ...valid, action: 'archive' },
+    { ...valid, repositoryId: 'x' },
+    {
+      op: 'repository',
+      action: 'create',
+      org: 'foreign',
+      kind: 'organization',
+      ownerId: 'org',
+      name: 'repo',
+    },
+    { ...valid, allowOutsideCollaborators: 'true' },
+    { op: 'repository', action: 'grant', revision: '1' },
+    { op: 'team', action: 'policy' },
+  ])
+    expect(() => parseGovernance(input)).toThrow()
+})
+test('workforce transport rejects an unrelated successful response', async () => {
+  await expect(
+    checkedWorkforce({ action: 'view', organizationId: 'acme' }, () =>
+      Promise.resolve({ id: 'incorrect' }),
+    ),
+  ).rejects.toThrow('Invalid workforce response')
+})
+
+test('management screens reject mismatched role, session and directory projections', () => {
+  const method = { id: 'm', provider: 'line', boundAt: 1 }
+  expect(readMethods([method])).toBe(true)
+  expect(readSessions([method])).toBe(false)
+  expect(readSessions([{ id: 's', issued: 1, expires: 2, current: true }])).toBe(true)
+  expect(readCandidates([{ user: 'a', label: 'Ada' }])).toBe(true)
+  expect(readCandidates([{ user: 'a' }])).toBe(false)
+  expect(readInvites([{ id: 'i', org: 'o', status: 'pending' }])).toBe(false)
+  const roles = {
+    revision: 1,
+    base: 'none',
+    max: 'read',
+    effective: 'none',
+    review: [],
+    limits: [],
+    readIssues: true,
+    grants: [],
+    members: [],
+    teams: [],
+  }
+  expect(readRoleSettings(roles)).toBe(true)
+  expect(readRoleSettings({ ...roles, revision: '1' })).toBe(false)
 })

@@ -181,3 +181,11 @@ export function issueStore(db: Database, tx: Transaction): TrackingIssueStore {
     },
   }
 }
+
+export async function openIssueCount(db: Database, tx: Transaction, id: string) {
+  return (
+    await tx.get(
+      db.collection('issues').where('repositoryId', '==', id).where('state', '==', 'open').count(),
+    )
+  ).data().count
+}

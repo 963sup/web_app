@@ -1,3 +1,6 @@
+import { executePayroll } from '../../modules/operations/application/operations-payroll.commands'
+import { workforcePermission } from '../../modules/operations/application/operations-workforce.services'
+import { workforceView } from '../../modules/operations/application/operations-workforce.queries'
 import {
   parseWorkforce,
   validateWorkforceResult,
@@ -7,16 +10,15 @@ import {
   pendingSalaryBands,
   salaryBandVersions,
 } from '../../modules/operations/adapters/operations-salary-band-version.outbound'
-import { salaryBandVersionOperations } from '../../modules/operations/application/operations-salary-band-version.services'
 import {
   attendanceLocations,
   attendances,
+  completedAttendanceChoices,
 } from '../../modules/operations/adapters/operations-attendance.outbound'
 import { attendanceOperations } from '../../modules/operations/application/operations-attendance.services'
 import { anyRepositoryAccess } from '../../modules/collaboration/application/collaboration-repository.queries'
 import {
   compensations,
-  completedAttendanceChoices,
   listJobGrades,
   pendingCompensations,
 } from '../../modules/operations/adapters/operations-compensation.outbound'
@@ -24,8 +26,6 @@ import {
   settlementChoices,
   settlements,
 } from '../../modules/operations/adapters/operations-settlement.outbound'
-import { compensationOperations } from '../../modules/operations/application/operations-compensation.services'
-import { settlementOperations } from '../../modules/operations/application/operations-settlement.services'
 import { salaryBands } from '../../modules/operations/adapters/operations-salary-band.outbound'
 import { manageSalaryBand } from '../../modules/operations/application/operations-salary-band.commands'
 import { wallets } from '../../modules/operations/adapters/operations-wallet.outbound'
@@ -131,10 +131,6 @@ function str(value: string) {
   if (!value.trim() || value.length > 2000) throw Error('Invalid input')
   return value
 }
-function num(value: number) {
-  if (!Number.isSafeInteger(value) || value < 0) throw Error('Invalid input')
-  return value
-}
 // Authenticated operations use the existing organization authority and a single transaction.
 export async function workforceOperation(token: string, input: unknown) {
   const row = parseWorkforce(input)
@@ -169,155 +165,32 @@ export async function workforceOperation(token: string, input: unknown) {
         now,
       )
     }
-    const access = accessQuery(registry(db, tx))
+    const organizations = registry(db, tx)
+    const access = accessQuery(organizations)
     const source = compensations(db, tx)
-    async function permitted(request: {
-      actorAccountId: string
-      organizationId: string
-      accountId?: string
-      membershipRevision?: string
-    }) {
-      return (
-        request.actorAccountId === actor &&
-        (await canManageOrganization(access, request.organizationId, actor)) &&
-        (!request.accountId ||
-          ((await isEligibleAccount(accounts, request.accountId)) &&
-            (await access.membership(request.organizationId, request.accountId)) ===
-              request.membershipRevision))
-      )
-    }
-    const compensation = compensationOperations(source, salaryBands(db, tx), permitted, actor)
-    const settlement = settlementOperations(
-      settlements(db, tx),
-      wallets(db, tx),
-      (request) =>
-        permitted({
-          actorAccountId: request.actorAccountId,
-          organizationId: request.organizationId,
-        }),
-      async (request) =>
-        request.action === 'transfer' &&
-        request.actorAccountId === actor &&
-        request.budgetId === undefined &&
-        request.owner.kind === 'organization' &&
-        request.target.kind === 'account' &&
-        (await permitted({
-          actorAccountId: actor,
-          organizationId: request.owner.organizationId,
-          // Historical settlement eligibility comes from the approved settlement.
-        })),
+    const permitted = workforcePermission(
       actor,
-      source,
+      access,
+      (org) => canManageOrganization(access, org, actor),
+      (id) => isEligibleAccount(accounts, id),
     )
     async function execute() {
       switch (row.action) {
         case 'view': {
           const org = access.scope(str(row.organizationId))
-          const { canRead, canAdmin: owner } = await organizationAuthority(access, org, actor)
-          if (!canRead) throw Error('Denied')
-          const active = await attendances(db, tx).active(actor)
-          const members: Array<{ id: string; label: string }> = []
-          if (owner) {
-            let cursor = ''
-            do {
-              const page = await registry(db, tx).list('org', org, cursor)
-              for (const member of page) {
-                const account = await loadCurrentAccountView(accounts, member.userId)
-                if (account)
-                  members.push({
-                    id: member.userId,
-                    label: account.handle ? '@' + account.handle : member.userId,
-                  })
-              }
-              if (page.length < 25) {
-                cursor = ''
-                continue
-              }
-              cursor = org + '_' + page[page.length - 1].userId
-            } while (cursor)
-          }
-          const settlementRows = owner ? await settlementChoices(db, tx, org, actor) : []
-          const completed = owner ? await completedAttendanceChoices(db, tx, org) : []
-          const memberLabel = (id: string) =>
-            members.find((member) => member.id === id)?.label ?? id
-          return {
-            settlementRows: settlementRows.map((entry) => ({
-              ...entry,
-              label: memberLabel(entry.accountId),
-            })),
-            completedAttendances: completed
-              .filter((entry) => !settlementRows.some((record) => record.attendanceId === entry.id))
-              .map((entry) => ({ ...entry, label: memberLabel(entry.accountId) })),
-            members,
-            activeLocationPolicy: active
-              ? await attendanceLocations(db, tx).policy(active.segments.at(-1)!.repositoryId)
-              : null,
-            attendance: active
-              ? { organizationId: active.organizationId, clockInAt: active.clockInAt }
-              : null,
-            grades: owner ? await listJobGrades(db, tx, org) : [],
-            bands: owner ? await salaryBands(db, tx).list(org) : [],
-            salaryRequests: owner ? await pendingSalaryBands(db, tx, org, actor) : [],
-            compensationRequests: owner
-              ? (
-                  await Promise.all(
-                    (await pendingCompensations(db, tx, org, actor)).map(async (request) => {
-                      if (
-                        !(await permitted({
-                          actorAccountId: actor,
-                          organizationId: org,
-                          accountId: request.accountId,
-                          membershipRevision: request.membershipRevision,
-                        }))
-                      )
-                        return null
-                      const { id, accountId, jobGradeId, rate, effectiveFrom } = request
-                      return {
-                        id,
-                        accountId,
-                        label:
-                          members.find((member) => member.id === accountId)?.label ?? accountId,
-                        jobGradeId,
-                        rate,
-                        effectiveFrom,
-                      }
-                    }),
-                  )
-                ).filter((request) => request !== null)
-              : [],
-          }
-        }
-        case 'proposeSalaryBand':
-        case 'decideSalaryBand': {
-          const operations = salaryBandVersionOperations(
-            salaryBandVersions(db, tx),
-            salaryBands(db, tx),
-            source,
-            (org) => permitted({ actorAccountId: actor, organizationId: org }),
-            actor,
-          )
-          if (row.action === 'decideSalaryBand') {
-            const id = str(row.id)
-            const status = row.status
-            const result = await operations.decide(id, status, now, str(row.reason))
-            writeAudit('decideSalaryBand', 'salary-band', id, undefined, { decision: status })
-            return result
-          }
-          const org = access.scope(str(row.organizationId))
-          const id = crypto.randomUUID()
-          const result = await operations.propose(
-            id,
-            {
-              organizationId: org,
-              jobGradeId: str(row.jobGradeId),
-              minimum: num(row.minimum),
-              midpoint: num(row.midpoint),
-              maximum: num(row.maximum),
-            },
-            now,
-          )
-          writeAudit('proposeSalaryBand', 'salary-band', id, org)
-          return result
+          return workforceView(actor, org, permitted, {
+            authority: () => organizationAuthority(access, org, actor),
+            active: () => attendances(db, tx).active(actor),
+            policy: (id) => attendanceLocations(db, tx).policy(id),
+            page: (cursor) => organizations.list('org', org, cursor),
+            account: (id) => loadCurrentAccountView(accounts, id),
+            settlements: () => settlementChoices(db, tx, org, actor),
+            completed: () => completedAttendanceChoices(db, tx, org),
+            grades: () => listJobGrades(db, tx, org),
+            bands: () => salaryBands(db, tx).list(org),
+            salaries: () => pendingSalaryBands(db, tx, org, actor),
+            requests: () => pendingCompensations(db, tx, org, actor),
+          })
         }
         case 'locationPolicy':
         case 'configureLocationPolicy': {
@@ -401,72 +274,19 @@ export async function workforceOperation(token: string, input: unknown) {
           writeAudit('transferAttendance', 'attendance', result.id, org, { repositoryId })
           return result
         }
-        case 'createGrade': {
-          const org = access.scope(str(row.organizationId))
-          const id = crypto.randomUUID()
-          const result = await compensation.createGrade({
-            id,
-            organizationId: org,
-            code: str(row.code),
-            name: str(row.name),
-            rank: num(row.rank),
-            description: typeof row.description === 'string' ? row.description : '',
-          })
-          writeAudit('createGrade', 'job-grade', id, org)
-          return result
-        }
-        case 'proposeCompensation': {
-          const org = access.scope(str(row.organizationId))
-          const targetAccountId = str(row.accountId)
-          const membershipRevision = await access.membership(org, targetAccountId)
-          if (!membershipRevision) throw Error('Denied')
-          const id = crypto.randomUUID()
-          const rate = num(row.rate)
-          const result = await compensation.propose(
-            {
-              id,
-              organizationId: org,
-              accountId: targetAccountId,
-              membershipRevision,
-              jobGradeId: str(row.jobGradeId),
-              rate,
-              effectiveFrom: num(row.effectiveFrom),
-            },
-            now,
-          )
-          writeAudit('proposeCompensation', 'compensation', id, org, { rate })
-          return result
-        }
-        case 'decideCompensation': {
-          const id = str(row.id)
-          const status = row.status
-          const result = await compensation.decide(id, status, now, str(row.reason))
-          writeAudit('decideCompensation', 'compensation', id, undefined, { decision: status })
-          return result
-        }
-        case 'proposeSettlement': {
-          const attendanceId = str(row.attendanceId)
-          const result = await settlement.propose(attendanceId, now)
-          writeAudit('proposeSettlement', 'settlement', attendanceId)
-          return result
-        }
-        case 'decideSettlement': {
-          const attendanceId = str(row.attendanceId)
-          const status = row.status
-          const result = await settlement.decide(attendanceId, status, now, str(row.reason))
-          writeAudit('decideSettlement', 'settlement', attendanceId, undefined, {
-            decision: status,
-          })
-          return result
-        }
-        case 'paySettlement': {
-          const attendanceId = str(row.attendanceId)
-          const result = await settlement.pay(attendanceId, now)
-          writeAudit('paySettlement', 'settlement', attendanceId)
-          return result
-        }
         default:
-          throw Error('Invalid operation')
+          return executePayroll(row, {
+            actor,
+            access,
+            now,
+            source,
+            permitted,
+            writeAudit,
+            bands: salaryBands(db, tx),
+            versions: salaryBandVersions(db, tx),
+            payments: settlements(db, tx),
+            funds: wallets(db, tx),
+          })
       }
     }
     return validateWorkforceResult(row, await execute())

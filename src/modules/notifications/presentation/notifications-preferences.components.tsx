@@ -1,8 +1,9 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { PreferenceView } from '../application/notifications-workspace.dtos'
 import { Checkbox } from '@/interfaces/shadcn/checkbox'
 import { Label } from '@/interfaces/shadcn/label'
 
-export function NotificationPreferences({
+function NotificationPreferences({
   prefs,
   busy,
   onChange,
@@ -36,5 +37,39 @@ export function NotificationPreferences({
         </Label>
       ))}
     </fieldset>
+  )
+}
+
+export function Preferences({
+  user,
+  load,
+  update,
+}: {
+  user: string
+  load: () => Promise<PreferenceView>
+  update: (preferences: Partial<PreferenceView>) => Promise<PreferenceView>
+}) {
+  const client = useQueryClient()
+  const queryKey = ['workspace', 'notif-prefs', user]
+  const prefs = useQuery({
+    queryKey,
+    queryFn: load,
+  })
+  const save = useMutation({
+    mutationFn: update,
+    onSuccess: (updated) => client.setQueryData(queryKey, updated),
+  })
+  if (prefs.isError) return <p role="alert">無法載入通知設定，請稍後再試。</p>
+  if (!prefs.data) return <p role="status">載入中…</p>
+  return (
+    <>
+      <NotificationPreferences
+        prefs={prefs.data}
+        busy={save.isPending || prefs.isFetching}
+        onChange={save.mutate}
+      />
+      {save.isError && <p role="alert">未能更新通知設定，請重試。</p>}
+      {save.isSuccess && <p role="status">已更新通知設定</p>}
+    </>
   )
 }

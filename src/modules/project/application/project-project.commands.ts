@@ -1,4 +1,4 @@
-import type { ProjectView } from './project-workspace.dtos'
+import { authorizeProjectOwner, listProjects, projectView } from './project-project.queries'
 import type { IssueLookup } from '../../issues/ports/issues-issue-access.ports'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
@@ -34,82 +34,6 @@ export type ProjectInput = {
   issueNumber?: number | string
 }
 
-async function projectOwnerRights(
-  access: OrganizationAccess,
-  kind: ProjectOwnerKind,
-  ownerId: string,
-  actor: string,
-) {
-  const ownerScope = kind === 'organization' ? access.scope(ownerId) : ownerId
-  const role =
-    kind === 'organization'
-      ? await access.role(ownerScope, actor)
-      : ownerScope === actor
-        ? 'owner'
-        : null
-  return { ownerScope, canWrite: !!role, canAdmin: role === 'owner' }
-}
-
-export async function canAccessProjectOwner(
-  access: OrganizationAccess,
-  kind: ProjectOwnerKind,
-  ownerId: string,
-  actor: string,
-  admin = false,
-) {
-  const rights = await projectOwnerRights(access, kind, ownerId, actor)
-  return admin ? rights.canAdmin : rights.canWrite
-}
-
-export async function authorizeProjectOwner(
-  access: OrganizationAccess,
-  kind: ProjectOwnerKind,
-  ownerId: string,
-  actor: string,
-) {
-  const rights = await projectOwnerRights(access, kind, ownerId, actor)
-  if (!rights.canWrite) throw Error('Denied')
-  return rights
-}
-
-export async function requireManagedProject(
-  store: ProjectStore,
-  access: OrganizationAccess,
-  kind: ProjectOwnerKind,
-  ownerId: string,
-  actor: string,
-  number: number,
-) {
-  const rights = await projectOwnerRights(access, kind, ownerId, actor)
-  if (!rights.canAdmin) throw Error('ADMIN_REQUIRED')
-  const existing = await store.byNumber(kind, rights.ownerScope, projectNumber(number))
-  if (!existing) throw Error('Not found')
-  return existing
-}
-
-export async function listProjects(
-  store: ProjectStore,
-  access: OrganizationAccess,
-  actor: string,
-  kind: ProjectOwnerKind,
-  id: string,
-) {
-  const rights = await authorizeProjectOwner(access, kind, id, actor)
-  const ownerId = rights.ownerScope
-
-  const rows = await store.list(kind, ownerId)
-  rows.sort((a, b) => b.number - a.number)
-  return {
-    canCreate: rights.canWrite,
-    projects: rows.map((p) => ({
-      id: p.id,
-      number: p.number,
-      title: p.title,
-      description: p.description,
-      closed: p.closed,
-    })),
-  }
-}
 export async function project(
   store: ProjectStore,
   sequence: SequenceStore,
@@ -142,74 +66,7 @@ export async function project(
   const num = projectNumber(input.number)
   const current = await store.byNumber(kind, ownerId, num)
   if (!current) throw Error('Not found')
-  if (action === 'view') {
-    const [rawItems, rawFields] = await Promise.all([
-      store.items(current.id),
-      store.fields(current.id),
-    ])
-    rawItems.sort((a, b) => a.createdAt - b.createdAt)
-    rawFields.sort((a, b) => a.createdAt - b.createdAt)
-    const items = await Promise.all(
-      rawItems.map(async (item) => {
-        if (item.kind !== 'issue' || !item.issueRef)
-          return {
-            id: item.id,
-            kind: item.kind,
-            title: item.title,
-            status: item.status,
-            fieldValues: item.fieldValues,
-            redacted: false,
-            issueRef: null,
-            issueState: null,
-          }
-        const live = await issues(
-          item.issueRef.ownerKind,
-          item.issueRef.ownerId,
-          item.issueRef.repo,
-          item.issueRef.number,
-        )
-        if (!live)
-          return {
-            id: item.id,
-            kind: 'issue' as const,
-            title: '無權限檢視此儲存庫議題',
-            status: item.status,
-            fieldValues: {},
-            redacted: true,
-            issueRef: null,
-            issueState: null,
-          }
-        return {
-          id: item.id,
-          kind: 'issue' as const,
-          title: live.title,
-          status: item.status,
-          fieldValues: item.fieldValues,
-          redacted: false,
-          issueRef: item.issueRef,
-          issueState: live.state,
-        }
-      }),
-    )
-    const visible = items.filter((item) => !item.redacted)
-    const open = visible.filter((item) => item.status !== 'done')
-    return {
-      risk: {
-        visible: visible.length,
-        open: open.length,
-        conflicts: visible.filter(
-          (item) => item.issueState && (item.issueState === 'closed') !== (item.status === 'done'),
-        ).length,
-        closedWithOpen: current.closed && open.length > 0,
-        samples: open.slice(0, 5).map(({ title, status }) => ({ title, status })),
-      },
-      project: current,
-      nextState: rights.canWrite ? (current.closed ? 'open' : 'closed') : null,
-      fields: rawFields,
-      items,
-      canWrite: rights.canWrite,
-    } satisfies ProjectView
-  }
+  if (action === 'view') return projectView(store, issues, current, rights)
   if (action === 'state') {
     if (input.state !== 'open' && input.state !== 'closed') throw Error('Invalid state')
     const updated = setProjectClosed(current, input.state === 'closed')

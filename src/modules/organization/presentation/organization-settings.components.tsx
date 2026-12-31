@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/interfaces/shadcn/button'
-import type { RoleSettings } from '../application/organization-workspace.dtos'
+import { readRoleSettings } from '../application/organization-workspace.dtos'
 import { OrganizationRoles } from './organization-roles.components'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 
-type Post = <T>(body: { action: 'manage'; operation: object }) => Promise<T>
+type Post = (body: { action: 'manage'; operation: object }) => Promise<unknown>
 export function OrganizationSettings({
   data,
   desktop,
@@ -66,8 +66,11 @@ function AccessSettings({ org, postIdentity }: { org: string; postIdentity: Post
   const client = useQueryClient()
   const query = useQuery({
     queryKey: ['workspace', 'roles', org],
-    queryFn: () =>
-      postIdentity<RoleSettings>({ action: 'manage', operation: { org, op: 'roleSettings' } }),
+    queryFn: async () => {
+      const data = await postIdentity({ action: 'manage', operation: { org, op: 'roleSettings' } })
+      if (!readRoleSettings(data)) throw Error('Invalid roles')
+      return data
+    },
     staleTime: 0,
   })
   if (query.isError)

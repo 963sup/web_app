@@ -1,5 +1,15 @@
 import type { Value } from '../../../shared/primitives/schema'
-import { either, flag, list, nil, one, shape, text } from '../../../shared/primitives/schema'
+import {
+  either,
+  flag,
+  list,
+  nil,
+  numeric,
+  one,
+  optional,
+  shape,
+  text,
+} from '../../../shared/primitives/schema'
 
 export const readTeamView = shape({
   canDelete: flag,
@@ -18,24 +28,28 @@ export const readTeamView = shape({
 })
 
 export type TeamView = Value<typeof readTeamView>
-export type MemberRow = {
-  canRemove: boolean
-  roleAction: 'member' | 'owner' | null
-  org: string
-  userId: string
-  label?: string
-  role: string
-}
-export type InviteRow = {
-  id: string
-  org: string
-  target?: string
-  label?: string
-  status: string
-  expired: boolean
-  canRespond: boolean
-  canRevoke: boolean
-}
+const member = shape({
+  canRemove: flag,
+  roleAction: either(one('member', 'owner'), nil),
+  org: text,
+  userId: text,
+  label: optional(text),
+  role: text,
+})
+const invite = shape({
+  id: text,
+  org: text,
+  target: optional(text),
+  label: optional(text),
+  status: text,
+  expired: flag,
+  canRespond: flag,
+  canRevoke: flag,
+})
+export const readMembers = list(member)
+export const readInvites = list(invite)
+export type MemberRow = Value<typeof member>
+export type InviteRow = Value<typeof invite>
 export type OrganizationAuditEntry = {
   id: string
   actorLabel: string
@@ -52,16 +66,18 @@ export type OwnerTeamItem = {
   role: string | null
   owner: boolean
 }
-export type Grant = { kind: 'user' | 'team'; target: string; role: string }
-export type RoleSettings = {
-  review: Array<string>
-  revision: number
-  base: string
-  max: string
-  effective: string
-  limits: Array<string>
-  readIssues: boolean
-  grants: Array<Grant>
-  members: Array<{ id: string; label: string }>
-  teams: Array<string>
-}
+const grant = shape({ kind: one('user', 'team'), target: text, role: text })
+export type Grant = Value<typeof grant>
+export const readRoleSettings = shape({
+  review: list(text),
+  revision: numeric,
+  base: text,
+  max: text,
+  effective: text,
+  limits: list(text),
+  readIssues: flag,
+  grants: list(grant),
+  members: list(shape({ id: text, label: text })),
+  teams: list(text),
+})
+export type RoleSettings = Value<typeof readRoleSettings>

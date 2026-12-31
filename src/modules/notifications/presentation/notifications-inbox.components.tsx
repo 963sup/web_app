@@ -1,3 +1,4 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InboxCommand } from '../application/notifications-api.dtos'
 import type {
   InboxView,
@@ -490,4 +491,46 @@ export function NotificationWatchersList({ items }: { items: WatchersView['items
       ))}
     </section>
   )
+}
+
+type ListInbox = {
+  op: 'notification'
+  action: 'list'
+  view: InboxFilter
+  cursor?: string
+  term: string
+  unreadOnly: boolean
+}
+export function useInbox(
+  user: string | undefined,
+  cursor: string | undefined,
+  filter: InboxFilter,
+  term: string,
+  send: ((request: ListInbox) => Promise<InboxView>) &
+    ((request: InboxCommand & { op: 'notification' }) => Promise<unknown>),
+) {
+  const client = useQueryClient()
+  const scope = ['workspace', 'inbox', user]
+  const query = useQuery({
+    queryKey: [...scope, cursor ?? '', filter, encodeURIComponent(term)],
+    enabled: Boolean(user) && typeof window !== 'undefined',
+    queryFn: () =>
+      send({
+        op: 'notification',
+        action: 'list',
+        view: filter,
+        cursor,
+        term,
+        unreadOnly: filter === 'unread',
+      }),
+  })
+  return {
+    data: query.data,
+    loading: query.isPending,
+    error: query.isError ? '無法載入收件匣，請稍後再試。' : '',
+    mutate: async (payload: InboxCommand) => {
+      await send({ op: 'notification', ...payload })
+      await client.invalidateQueries({ queryKey: scope })
+    },
+  }
 }

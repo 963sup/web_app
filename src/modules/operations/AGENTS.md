@@ -9,6 +9,7 @@ Own contribution wallets/budgets, job grades, salary bands and version approvals
 - **Workforce**: `operationsJobGrades`, `operationsSalaryBands`, `operationsSalaryBandVersions`, `operationsCompensations`, `operationsAttendances`, `operationsActiveAttendances`, `operationsAttendanceLocationPolicies`, `operationsAttendanceLocationEvidence`, `operationsSettlements`.
 
 ## Decides
+- Payroll commands coordinate grade, salary, compensation and settlement changes. Workforce queries only project authorized data. Attendance alone restores attendance snapshots.
 - `issuance` — server-only Contribution issuance (`canIssueContribution` against `WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID`).
 - `transfer` — wallet debits and budget allocations (`enterprise` → `enterprise-team`; `organization` → `team` or `repository`).
 - `salary-band` — org-scoped job grades, band bounds, version proposal/approval, and direct owner `manageSalaryBand`.

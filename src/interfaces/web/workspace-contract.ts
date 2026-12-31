@@ -1,3 +1,15 @@
+import { enterpriseGovernance } from '../../modules/enterprise/application/enterprise-governance.dtos'
+import { repositoryGovernance } from '../../modules/collaboration/application/collaboration-governance.dtos'
+import { organizationGovernance } from '../../modules/organization/application/organization-governance.dtos'
+import { accountGovernance } from '../../modules/identity/application/identity-governance.dtos'
+import {
+  parseWorkforce,
+  validateWorkforceResult,
+} from '../../modules/operations/application/operations-api.dtos'
+import type {
+  WorkforceCommand,
+  WorkforceResult,
+} from '../../modules/operations/application/operations-api.dtos'
 import { automationApi } from '../../modules/automation/application/automation-api.dtos'
 import { collaborationApi } from '../../modules/collaboration/application/collaboration-api.dtos'
 import { discussionsApi } from '../../modules/discussions/application/discussions-api.dtos'
@@ -149,4 +161,26 @@ export function validateWorkspaceResult(request: WorkspaceRequest, value: unknow
   if (!lookup(request.op, request.action ?? '').response(value))
     throw Error('Invalid workspace response')
   return value
+}
+
+export function parseGovernance(input: unknown) {
+  if (
+    accountGovernance(input) ||
+    organizationGovernance(input) ||
+    repositoryGovernance(input) ||
+    enterpriseGovernance(input)
+  )
+    return input
+  throw Error('Invalid governance operation')
+}
+
+export type WorkforceTransport = <T extends WorkforceCommand>(
+  command: T,
+) => Promise<WorkforceResult<T>>
+export async function checkedWorkforce<T extends WorkforceCommand>(
+  command: T,
+  send: (command: WorkforceCommand) => Promise<unknown>,
+): Promise<WorkforceResult<T>> {
+  const parsed = parseWorkforce(command)
+  return validateWorkforceResult(parsed, await send(parsed)) as WorkforceResult<T>
 }

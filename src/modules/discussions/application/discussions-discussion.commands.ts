@@ -1,3 +1,4 @@
+import { discussionList, discussionView } from './discussions-discussion.queries'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
@@ -48,27 +49,7 @@ export async function discussion(
   const canModerate = !archived && repo.abilities.editIssue
   const { action } = input
 
-  if (action === 'list') {
-    const items = await store.list(repo.repositoryId)
-    items.sort((a, b) => b.number - a.number)
-    return {
-      repositoryId: repo.repositoryId,
-      canModerate,
-      canCreate: !archived,
-      archived,
-      items: items.map((item) => ({
-        id: item.id,
-        number: item.number,
-        category: item.category,
-        title: item.title,
-        author: item.author,
-        locked: item.locked,
-        answered: item.answerCommentId !== null,
-        createdAt: item.createdAt,
-        updatedAt: item.updatedAt,
-      })),
-    }
-  }
+  if (action === 'list') return discussionList(store, repo, archived, canModerate)
 
   if (action === 'create') {
     if (archived) throw Error('Repository archived')
@@ -110,26 +91,7 @@ export async function discussion(
   const existing = await store.byNumber(repo.repositoryId, num)
   if (!existing) throw Error('Not found')
 
-  if (action === 'view') {
-    const canEdit = !archived && (canModerate || existing.author === actor)
-    const canAnswer = canEdit && existing.category === 'qna'
-    const comments = await store.comments(existing.id)
-    comments.sort((a, b) => a.createdAt - b.createdAt)
-    return {
-      discussion: existing,
-      comments: comments.map((comment) => ({
-        ...comment,
-        answerAction: canAnswer
-          ? { commentId: existing.answerCommentId === comment.id ? null : comment.id }
-          : null,
-      })),
-      canModerate,
-      canEdit,
-      nextLocked: canModerate ? !existing.locked : null,
-      canComment: !archived && (!existing.locked || canModerate),
-      archived,
-    }
-  }
+  if (action === 'view') return discussionView(store, actor, existing, archived, canModerate)
 
   if (archived) throw Error('Repository archived')
   if (action === 'comment') {

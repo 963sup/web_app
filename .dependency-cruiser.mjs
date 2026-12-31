@@ -165,6 +165,9 @@ export function boundaries(registry = contexts) {
       reachable: true,
       path: '^src/modules/[^/]+/presentation/',
     }),
+    rule('query-command-isolation', '^src/modules/[^/]+/application/.*[.]queries[.]ts$', {
+      path: '^src/modules/[^/]+/application/.*[.]commands[.]ts$',
+    }),
     rule('presentation-isolation', '^src/modules/([^/]+)/presentation/', {
       path: '^src/modules/(?!$1/)',
     }),

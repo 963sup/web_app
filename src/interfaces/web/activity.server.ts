@@ -48,6 +48,20 @@ async function withNotificationFanoutStores<T>(
  * Enqueues domain activity events atomically inside the primary write transaction.
  * Separate outbox records isolate notifications and achievements retries and dead-letters.
  */
+// One buffer per transaction attempt. Only the caller that accepted the command stages events.
+export function transactionActivity(outbox: OutboxWriter, now: number) {
+  const issues: Array<IssueActivityEvent> = []
+  const discussions: Array<DiscussionActivityEvent> = []
+  return {
+    emitIssue: (event: IssueActivityEvent) => {
+      issues.push(event)
+    },
+    emitDiscussion: (event: DiscussionActivityEvent) => {
+      discussions.push(event)
+    },
+    commitActivity: () => enqueueCommittedActivity(outbox, issues, discussions, now),
+  }
+}
 export function enqueueCommittedActivity(
   outbox: OutboxWriter,
   pendingIssueEvents: ReadonlyArray<IssueActivityEvent>,

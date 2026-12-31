@@ -41,7 +41,10 @@ test('organization workforce uses existing transport and hides owner actions fro
     if (operation.action === 'view')
       return route.fulfill({
         json: {
+          activeLocationPolicy: null,
           attendance: null,
+          settlementRows: [],
+          completedAttendances: [],
           members: [],
           salaryRequests: [],
           compensationRequests: [],
@@ -111,6 +114,7 @@ test('settlement uses selected attendance and never asks for an internal ID', as
     if (operation.action === 'view')
       return route.fulfill({
         json: {
+          activeLocationPolicy: null,
           attendance: null,
           members: [],
           grades: [],
@@ -127,7 +131,7 @@ test('settlement uses selected attendance and never asks for an internal ID', as
       organizationId: 'studio',
       attendanceId: 'attendance-1',
     })
-    return route.fulfill({ json: {} })
+    return route.fulfill({ json: { id: 'attendance-1' } })
   })
   await page.goto('/studio')
   await page.getByRole('link', { name: /^結算/ }).click()

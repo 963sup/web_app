@@ -311,6 +311,14 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
   const gate = 'platform/authorization/gate.server'
   const store = 'platform/session/store.port'
   const edges = [
+    ['modules/orders/application/orders-list.queries', command, 'query-command-isolation'],
+    ['modules/orders/application/orders-list.queries', contract, null],
+    ['interfaces/messaging/bot.server', 'interfaces/web/workspace-access.server', null],
+    [
+      'interfaces/messaging/bot.server',
+      'modules/collaboration/adapters/collaboration-catalog.outbound',
+      'server-scope-bot',
+    ],
     [domain, context, 'domain-boundary'],
     [reverse, context, 'dtos-boundary'],
     [command, context, null],
@@ -410,8 +418,13 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ],
     [
       'interfaces/web/workspace-overview.server',
-      'modules/project/application/project-project.commands',
+      'modules/project/application/project-project.queries',
       null,
+    ],
+    [
+      'interfaces/web/workspace-overview.server',
+      'modules/project/application/project-project.commands',
+      'server-scope-workspace-overview',
     ],
     [
       'interfaces/web/workspace-overview.server',
@@ -1078,4 +1091,20 @@ await test('technical ledger and canonical handle index each have one owner', ()
   }
   assert.throws(() => validateCollectionAccess(org, 'db.collection(key)'))
   assert.doesNotThrow(() => validateCollectionAccess(org, "db.collection('organizations')"))
+})
+
+await test('only attendance restores the workforce attendance ledger', () => {
+  const code = "db.collection('operationsAttendances')"
+  assert.doesNotThrow(() =>
+    validateCollectionAccess(
+      'src/modules/operations/adapters/operations-attendance.outbound.ts',
+      code,
+    ),
+  )
+  assert.throws(() =>
+    validateCollectionAccess(
+      'src/modules/operations/adapters/operations-compensation.outbound.ts',
+      code,
+    ),
+  )
 })

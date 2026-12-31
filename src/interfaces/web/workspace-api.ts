@@ -1,4 +1,5 @@
-import type { WorkspaceRequest, WorkspaceResult } from './workspace-contract'
+import { checkedWorkforce, parseGovernance } from './workspace-contract'
+import type { WorkforceTransport, WorkspaceRequest, WorkspaceResult } from './workspace-contract'
 
 export function callWorkspace<const TRequest extends WorkspaceRequest>(
   operation: TRequest,
@@ -7,13 +8,21 @@ export function callWorkspace<const TRequest extends WorkspaceRequest>(
 }
 
 type IdentityRequest =
-  | { action: 'manage' | 'workforce'; operation: object }
+  | { action: 'manage'; operation: object }
   | { action: string; provider?: string; credential?: string; operation?: never }
-export function postIdentity<T>(body: IdentityRequest): Promise<T> {
+export function postIdentity<T>(body: Extract<IdentityRequest, { operation?: never }>): Promise<T>
+export function postIdentity(body: Extract<IdentityRequest, { action: 'manage' }>): Promise<unknown>
+export function postIdentity(body: IdentityRequest): Promise<unknown> {
+  if (body.action === 'manage') parseGovernance(body.operation)
   return send(body)
 }
+export const sendWorkforce: WorkforceTransport = (command) =>
+  checkedWorkforce(command, (operation) => send({ action: 'workforce', operation }))
 async function send<T>(
-  body: IdentityRequest | { action: 'workspace'; operation: WorkspaceRequest },
+  body:
+    | IdentityRequest
+    | { action: 'workforce'; operation: object }
+    | { action: 'workspace'; operation: WorkspaceRequest },
 ): Promise<T> {
   const response = await fetch('/api/identity', {
     method: 'POST',

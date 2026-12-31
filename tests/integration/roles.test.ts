@@ -39,7 +39,14 @@ test('repository operations combine direct, all-repository, parent team and poli
   const team = (action: string, slug: string, parent = '') =>
     admin('team', { action, team: slug, parent, target: b.userId })
   const repo = (action: string, args: Record<string, unknown> = {}, who = a, name = 'alpha') =>
-    admin('repository', { kind: 'organization', ownerId: org, name, action, ...args }, who)
+    manage(who.token, {
+      op: 'repository',
+      kind: 'organization',
+      ownerId: org,
+      name,
+      action,
+      ...args,
+    })
   const view = async () => {
     const v = (await repo('view')) as { revision: number; repositoryId: string }
     return { revision: v.revision, repositoryId: v.repositoryId }

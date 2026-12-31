@@ -1,12 +1,15 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { NotificationsInbox } from '../../modules/notifications/presentation/notifications-inbox.components'
+import {
+  NotificationsInbox,
+  useInbox,
+} from '../../modules/notifications/presentation/notifications-inbox.components'
 import type { InboxFilter } from '../../modules/notifications/presentation/notifications-inbox.components'
 import { callWorkspace } from '../web/workspace-api'
 import { PageLayout } from './-shell'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { identitySessionQueryOptions } from '../../modules/identity/presentation/identity-session.query-options'
 import { sendIdentity } from '../web/identity-login'
-import { useInvalidateWorkspace, useWorkspace } from './-workspace'
+import { useInvalidateWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/notifications')({
   validateSearch: (
@@ -29,21 +32,8 @@ function NotificationsPage() {
   const user = session.data?.userId
   const { cursor, filter = 'unread', term = '' } = Route.useSearch()
   const navigate = useNavigate({ from: '/notifications' })
-  const client = useQueryClient()
   const invalidate = useInvalidateWorkspace()
-  const inbox = useWorkspace(
-    'inbox:' + user + ':' + (cursor ?? '') + ':' + filter + ':' + encodeURIComponent(term),
-    () =>
-      callWorkspace({
-        op: 'notification',
-        action: 'list',
-        view: filter,
-        cursor,
-        term,
-        unreadOnly: filter === 'unread',
-      }),
-    Boolean(user),
-  )
+  const inbox = useInbox(user, cursor, filter, term, callWorkspace)
   if (!user)
     return (
       <PageLayout
@@ -66,8 +56,7 @@ function NotificationsPage() {
             })
           }
           onMutate={async (payload) => {
-            await callWorkspace({ op: 'notification', ...payload })
-            await client.invalidateQueries({ queryKey: ['workspace', 'inbox', user] })
+            await inbox.mutate(payload)
             invalidate('home')
           }}
         />

@@ -1,3 +1,4 @@
+import { useReadReceipt } from '../../modules/notifications/presentation/notifications-read.hooks'
 import { createFileRoute } from '@tanstack/react-router'
 import { DiscussionsDetail } from '../../modules/discussions/presentation/discussions-detail.components'
 import { callWorkspace } from '../web/workspace-api'
@@ -9,7 +10,14 @@ export const Route = createFileRoute('/$owner/$repo/discussions/$number')({
 
 function DiscussionDetailPage() {
   const { owner, repo, number } = Route.useParams()
-  const { data, loading, error, readError, refresh } = useThread(
+  const {
+    data,
+    loading,
+    error,
+    read,
+    invalidate: refreshScope,
+    refresh,
+  } = useThread(
     'discussion:' + owner + ':' + repo + ':' + number,
     number,
     () =>
@@ -22,6 +30,7 @@ function DiscussionDetailPage() {
       }),
     (view) => view.discussion.number,
   )
+  const readError = useReadReceipt(read, callWorkspace, refreshScope)
 
   if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
   if (error || !data)

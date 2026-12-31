@@ -45,4 +45,7 @@ export type EnterpriseAuditEntry = {
   occurredAtMs: number
   summary: Readonly<Record<string, string | number | boolean | null>>
 }
-export type EnterpriseTeamCandidate = { user: string; label: string }
+const candidate = shape({ user: text, label: text })
+export const readCandidates = list(candidate)
+export const readAffiliationCandidates = list(text)
+export type EnterpriseTeamCandidate = Value<typeof candidate>

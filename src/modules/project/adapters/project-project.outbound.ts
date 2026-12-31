@@ -55,3 +55,14 @@ export function projectStore(db: Database, tx: Transaction): ProjectStore {
     },
   }
 }
+
+export async function projectCount(db: Database, tx: Transaction, kind: string, owner: string) {
+  return (
+    await tx.get(
+      db
+        .collection('projects')
+        .where('ownerKey', '==', kind + ':' + owner)
+        .count(),
+    )
+  ).data().count
+}

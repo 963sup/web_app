@@ -161,6 +161,15 @@ test('Web, LINE and Telegram share repository authorization, replay isolation an
     await expect(call('discussion', 'view', { number: 1 }, web.token)).resolves.toMatchObject({
       discussion: { title: 'Topic', body: 'Body' },
     })
+    const overview = (token: string) => workspace(token, { op: 'repo', owner, repo })
+    const live = await db.collection('issues').where('repositoryId', '==', repositoryId).get()
+    const open = live.docs.filter((row) => row.get('state') === 'open').length
+    await expect(overview(a.token)).resolves.toMatchObject({
+      counts: { issues: open, discussions: 1, projects: 0 },
+    })
+    const guest = await overview(web.token)
+    expect(guest).toMatchObject({ counts: { issues: open, discussions: 1 } })
+    expect(guest).not.toHaveProperty('counts.projects')
     const personal = b.userId
     const projectView = () =>
       workspace(web.token, { op: 'project', action: 'view', owner: personal, number: 1 })
@@ -189,6 +198,7 @@ test('Web, LINE and Telegram share repository authorization, replay isolation an
       send(line, '綁定 ' + owner + '#1', crypto.randomUUID(), 'group'),
     ).resolves.toContain('管理員')
     await admin('revoke')
+    await expect(overview(web.token)).rejects.toThrow()
     await expect(projectView()).resolves.toMatchObject({
       items: expect.arrayContaining([
         expect.objectContaining({ kind: 'issue', issueRef: null, redacted: true }),

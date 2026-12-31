@@ -1,0 +1,38 @@
+import { flag, numeric, one, optional, shape, text } from '../../../shared/primitives/schema'
+
+export const repositoryGovernance = shape(
+  {
+    op: one('repository'),
+    action: one(
+      'shared',
+      'list',
+      'view',
+      'create',
+      'edit',
+      'visibility',
+      'archive',
+      'unarchive',
+      'transfer',
+      'access',
+      'grant',
+      'revoke',
+      'team',
+      'unteam',
+      'enterpriseTeam',
+      'unenterprise',
+      'grantChoices',
+    ),
+    kind: optional(text),
+    ownerId: optional(text),
+    name: optional(text),
+    target: optional(text),
+    level: optional(text),
+    revision: optional(numeric),
+    confirmed: optional(flag),
+    repositoryId: optional(text),
+    description: optional(text),
+    targetKind: optional(text),
+    targetOwnerId: optional(text),
+  },
+  true,
+)

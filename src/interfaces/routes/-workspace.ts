@@ -1,7 +1,6 @@
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation } from '@tanstack/react-router'
-import { callWorkspace } from '../web/workspace-api'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback } from 'react'
 
 const workspaceQueryRootKey = ['workspace'] as const
 
@@ -67,25 +66,6 @@ export function useThread<T>(
   const loaded = !!result.data && !result.error && getNumber(result.data) === Number(number)
   const invalidate = useInvalidateWorkspace()
   const client = useQueryClient()
-  const sent = useRef('')
-  const [readError, setReadError] = useState(false)
-  useEffect(() => {
-    if (!read?.event || !read.id || !loaded || sent.current === read.event) return
-    sent.current = read.event
-    setReadError(false)
-    void callWorkspace({
-      op: 'notification',
-      action: 'markRead',
-      id: read.id,
-      expectedEvent: read.event,
-    })
-      .catch(() => setReadError(true))
-      .finally(() => {
-        invalidate('inbox')
-        invalidate('home')
-      })
-  }, [read, loaded, invalidate])
-
   function refresh(list: string, detailOnly = false) {
     invalidate(key)
     if (!detailOnly) {
@@ -94,5 +74,5 @@ export function useThread<T>(
       void client.invalidateQueries({ queryKey: ['my-work'] })
     }
   }
-  return { ...result, readError, refresh }
+  return { ...result, read: loaded ? read : undefined, invalidate, refresh }
 }

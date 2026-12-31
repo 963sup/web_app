@@ -5,6 +5,7 @@ import {
   ACTIVITY_ISSUE_NOTIFY_TYPE,
   enqueueCommittedActivity,
   processActivityOutboxEvent,
+  transactionActivity,
 } from '../../src/interfaces/web/activity.server'
 import type { DiscussionActivityEvent } from '../../src/modules/discussions/domain/discussions-discussion-activity.events'
 import type { IssueActivityEvent } from '../../src/modules/issues/domain/issues-issue-activity.events'
@@ -88,4 +89,15 @@ test('processActivityOutboxEvent fails loudly on unsupported type or corrupt pay
   await expect(
     processActivityOutboxEvent({ ...base, type: ACTIVITY_ISSUE_NOTIFY_TYPE, payload: '{}' }, 1000),
   ).rejects.toThrow('Invalid issue activity payload')
+})
+
+test('aborted channel attempt never leaks into a retry', () => {
+  const staged: Array<OutboxEvent> = []
+  const sink = { enqueue: (event: OutboxEvent) => staged.push(event) }
+  transactionActivity(sink, 1).emitIssue(issueEvent)
+  expect(staged).toHaveLength(0)
+  const retry = transactionActivity(sink, 2)
+  retry.emitDiscussion(discussionEvent)
+  expect(retry.commitActivity()).toBe(1)
+  expect(staged.map((e) => e.type)).toEqual([ACTIVITY_DISCUSSION_NOTIFY_TYPE])
 })

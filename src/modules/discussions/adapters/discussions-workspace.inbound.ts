@@ -46,7 +46,7 @@ export async function handleDiscussionsWorkspace(
     now,
     { emitActivity, resolveMentions: directory.resolveMentions },
   )
-  if (input.action === 'list' && 'items' in discussionResult && discussionResult.items) {
+  if (input.action === 'list' && 'items' in discussionResult) {
     const list = discussionResult
     const labels = new Map<string, string>()
     const resolveLabel = async (uid: string) => {
@@ -66,7 +66,7 @@ export async function handleDiscussionsWorkspace(
       ),
     } satisfies DiscussionListView
   }
-  if (input.action === 'view' && 'comments' in discussionResult && discussionResult.comments) {
+  if (input.action === 'view' && 'comments' in discussionResult) {
     return {
       ...discussionResult,
       discussion: {

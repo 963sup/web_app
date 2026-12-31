@@ -30,16 +30,13 @@ export async function handleProjectWorkspace(
   if (input.op === 'repoProjects') {
     return listRepositoryProjects(
       projects,
-      sequence,
       access,
       repoAccess,
-      lookupIssue,
       actor,
       resolved.kind,
       resolved.targetId,
       resolved.slug,
       input.repo,
-      now,
     )
   }
 

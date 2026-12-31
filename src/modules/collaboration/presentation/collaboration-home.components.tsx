@@ -1,5 +1,5 @@
 import type { RepoLinkItem } from '../application/collaboration-workspace.dtos'
-import { CollaborationRepoLinks } from './collaboration-repository-overview.components'
+import { CollaborationRepoLinks } from './collaboration-repository-list.components'
 import { RepositoryForm } from './collaboration-create.components'
 import type { CreateRepository } from './collaboration-create.components'
 

@@ -21,7 +21,19 @@ const limits = [
 ] as const
 const baseOptions = ['none', 'read', 'triage', 'moderate', 'write']
 const tabs = ['Role management', 'Role assignments', 'Repository roles', 'Member privileges']
-type Props = { data: RoleSettings; save: (payload: Record<string, unknown>) => Promise<void> }
+type RoleChange =
+  | {
+      op: 'roleAssignment'
+      target: string
+      action: 'team' | 'user'
+      previous: string
+      level: string
+    }
+  | { op: 'basePermission'; target: string; limits: RoleSettings['limits']; readIssues: boolean }
+type Props = {
+  data: RoleSettings
+  save: (payload: RoleChange & { confirmed: true; revision: number }) => Promise<void>
+}
 const row = 'flex flex-wrap items-center justify-between gap-2 border-b py-3 last:border-0'
 function label(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1)
@@ -80,9 +92,7 @@ function RoleEditor({ data, save, policy }: Props & { policy: boolean }) {
   const [base, setBase] = useState(data.base)
   const [readIssues, setReadIssues] = useState(data.readIssues)
   const [delegated, setDelegated] = useState(data.limits)
-  const [pending, setPending] = useState<{ text: string; payload: Record<string, unknown> } | null>(
-    null,
-  )
+  const [pending, setPending] = useState<{ text: string; payload: RoleChange } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const candidates = [
@@ -92,6 +102,7 @@ function RoleEditor({ data, save, policy }: Props & { policy: boolean }) {
   const name = (key: string) => candidates.find((c) => c.key === key)?.label ?? '資格已變更'
   function plan(key: string, previous: string, level: string) {
     const [action, target] = key.split(':')
+    if (action !== 'user' && action !== 'team') throw Error('Invalid subject')
     setPending({
       text:
         name(key) +

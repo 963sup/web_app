@@ -246,6 +246,13 @@ tooling/oracle-lint/
 
 AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage。Web 提供計價與預算；日、月額度與收據同交易更新。供應商未確認用量時保留預扣，已結算收據不得再次扣款。
 
+## 查詢與交易邊界
+
+- Web、LINE 與 Telegram 共用授權查詢和每次交易獨立的活動暫存。通道只處理身分來源、群組綁定和回覆；提交前將活動寫入同一交易的 Outbox。
+- Governance 依模組契約檢查輸入。Operations 負責薪酬、結算與工作台投影。出勤資料只由 Attendance Adapter 還原。
+- Query 不匯入 Command。Repository 摘要在授權後從同一交易取得計數，無專案存取權時省略該欄。My Work 保留授權篩選後的完整搜尋與 facets。
+- Profile Stars、通知偏好、收件匣與已讀回執歸各自的 Presentation。Routes 注入傳輸函式並協調跨模組快取。
+
 ## Context 邊界與交易
 
 ### 1. Identity (`src/modules/identity`)

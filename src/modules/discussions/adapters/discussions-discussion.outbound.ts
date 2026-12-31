@@ -51,3 +51,8 @@ export function discussionStore(db: Database, tx: Transaction): DiscussionStore 
     },
   }
 }
+
+export async function discussionCount(db: Database, tx: Transaction, id: string) {
+  return (await tx.get(db.collection('discussions').where('repositoryId', '==', id).count())).data()
+    .count
+}

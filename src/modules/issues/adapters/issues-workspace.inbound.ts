@@ -108,7 +108,7 @@ export async function handleIssuesWorkspace(
     now,
     { assigneeEligible, emitActivity, resolveMentions: directory.resolveMentions },
   )
-  if (input.action === 'list' && 'items' in issueResult && issueResult.items) {
+  if (input.action === 'list' && 'items' in issueResult) {
     const list = issueResult
     const labels = new Map<string, string>()
     const resolveLabel = async (uid: string) => {
@@ -131,7 +131,7 @@ export async function handleIssuesWorkspace(
       ),
     } satisfies IssueListView
   }
-  if (input.action === 'view' && 'comments' in issueResult && issueResult.comments) {
+  if (input.action === 'view' && 'comments' in issueResult) {
     const view = issueResult
     const assigneeEntries = await Promise.all(
       view.issue.assignees.map(async (uid) => ({

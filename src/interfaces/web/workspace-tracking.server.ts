@@ -14,15 +14,13 @@ import {
 import type { ManualAttempt } from '../../modules/automation/application/automation-workflow.services'
 import { milestoneTracking } from '../../modules/issues/application/issues-milestone-tracking.services'
 import { actionsStore, enqueueClosure, reconcileManual } from './actions.server'
-import { enqueueCommittedActivity } from './activity.server'
+import { transactionActivity } from './activity.server'
 import {
   repositoryAssigneeEligibility,
   workflowApproval,
 } from '../../modules/collaboration/application/collaboration-repository.queries'
 import { handleDiscussionsWorkspace } from '../../modules/discussions/adapters/discussions-workspace.inbound'
-import type { DiscussionActivityEvent } from '../../modules/discussions/domain/discussions-discussion-activity.events'
 import { handleIssuesWorkspace } from '../../modules/issues/adapters/issues-workspace.inbound'
-import type { IssueActivityEvent } from '../../modules/issues/domain/issues-issue-activity.events'
 import type { WorkspaceRequest } from './workspace-contract'
 import type { WorkspaceContext, WorkspaceTransaction } from './workspace-context.server'
 
@@ -73,17 +71,7 @@ async function track(
     eligible,
   )
 
-  const pendingIssueEvents: Array<IssueActivityEvent> = []
-  const pendingDiscussionEvents: Array<DiscussionActivityEvent> = []
-  const emitIssue = (event: IssueActivityEvent) => {
-    pendingIssueEvents.push(event)
-  }
-  const emitDiscussion = (event: DiscussionActivityEvent) => {
-    pendingDiscussionEvents.push(event)
-  }
-
-  const commitActivity = () =>
-    enqueueCommittedActivity(outbox, pendingIssueEvents, pendingDiscussionEvents, now)
+  const { emitIssue, emitDiscussion, commitActivity } = transactionActivity(outbox, now)
   const approvalCheck = (
     owner: { kind: 'personal' | 'organization'; targetId: string },
     repoKey: string,

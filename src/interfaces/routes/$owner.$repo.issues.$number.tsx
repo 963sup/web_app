@@ -1,3 +1,4 @@
+import { useReadReceipt } from '../../modules/notifications/presentation/notifications-read.hooks'
 import { createFileRoute } from '@tanstack/react-router'
 import { IssuesDetail } from '../../modules/issues/presentation/issues-detail.components'
 import { ThreadSubscriptionButton } from '../../modules/notifications/presentation/notifications-inbox.components'
@@ -9,12 +10,21 @@ export const Route = createFileRoute('/$owner/$repo/issues/$number')({ component
 function IssueDetailPage() {
   const { owner, repo, number } = Route.useParams()
   const invalidate = useInvalidateWorkspace()
-  const { data, loading, error, readError, refresh } = useThread(
+  const {
+    data,
+    loading,
+    error,
+    read,
+    invalidate: refreshScope,
+    refresh,
+  } = useThread(
     `issue:${owner}:${repo}:${number}`,
     number,
     () => callWorkspace({ op: 'issue', owner, repo, action: 'view', number }),
     (view) => view.issue.number,
   )
+  const readError = useReadReceipt(read, callWorkspace, refreshScope)
+
   const issueOptions = useWorkspace(`issues:${owner}:${repo}`, () =>
     callWorkspace({ op: 'issue', owner, repo, action: 'list' }),
   )

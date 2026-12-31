@@ -1,3 +1,4 @@
+import { issueList, issueView } from './issues-issue.queries'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import { canonicalSlug, uuidV4 } from '../../../shared/primitives/values'
 import type {
@@ -124,45 +125,8 @@ export async function issue(
     store.saveLabels(repo.repositoryId, result.labels)
     return { label: next }
   }
-  if (action === 'list') {
-    const [items, milestones, names] = await Promise.all([
-      store.list(repo.repositoryId),
-      store.listMilestones(repo.repositoryId),
-      store.labels(repo.repositoryId),
-    ])
-    const counts = await store.commentCounts(items.map((item) => item.id))
-    const milestoneMap = new Map(milestones.map((m) => [m.number, m]))
-    items.sort((a, b) => b.number - a.number)
-    return {
-      repositoryId: repo.repositoryId,
-      canWrite: !archived && repo.abilities.createIssue,
-      canTriage,
-      canManageLabels,
-      labelCatalog: Object.fromEntries(
-        [...labelCatalog(names, items)].sort(([a], [b]) => a.localeCompare(b)),
-      ),
-      canEdit: canWrite,
-      archived,
-      items: items.map((item) => {
-        const ms = item.milestoneNumber !== null ? milestoneMap.get(item.milestoneNumber) : null
-        return {
-          id: item.id,
-          commentCount: counts.get(item.id) ?? 0,
-          number: item.number,
-          title: item.title,
-          state: item.state,
-          stateReason: item.stateReason,
-          author: item.author,
-          labels: item.labels,
-          assignees: item.assignees,
-          milestoneNumber: item.milestoneNumber,
-          milestoneTitle: ms?.title ?? null,
-          createdAt: item.createdAt,
-          updatedAt: item.updatedAt,
-        }
-      }),
-    }
-  }
+  if (action === 'list')
+    return issueList(store, repo, archived, canWrite, canTriage, canManageLabels)
 
   if (action === 'create') {
     if (archived) throw Error('Repository archived')
@@ -221,35 +185,8 @@ export async function issue(
   const existing = await store.byNumber(repo.repositoryId, num)
   if (!existing) throw Error('Not found')
 
-  if (action === 'view') {
-    const [reactions, comments, milestone] = await Promise.all([
-      store.reactions(existing.id),
-      store.comments(existing.id),
-      existing.milestoneNumber !== null
-        ? store.milestoneByNumber(repo.repositoryId, existing.milestoneNumber)
-        : Promise.resolve(undefined),
-    ])
-    comments.sort((a, b) => a.createdAt - b.createdAt)
-    return {
-      reactions: (['thumbsUp', 'heart'] as const).map((reaction) => ({
-        kind: reaction,
-        count: reactions.filter((r) => r.kind === reaction).length,
-        active: reactions.some((r) => r.kind === reaction && r.actor === actor),
-      })),
-      issue: existing,
-      stateAction: canTriage
-        ? existing.state === 'open'
-          ? ({ state: 'closed', reason: 'completed' } as const)
-          : ({ state: 'open', reason: 'reopened' } as const)
-        : null,
-      milestone: milestone ?? null,
-      comments,
-      canWrite,
-      canTriage,
-      canComment: !archived,
-      archived,
-    }
-  }
+  if (action === 'view')
+    return issueView(store, repo, actor, existing, archived, canWrite, canTriage)
 
   if (archived) throw Error('Repository archived')
   if (action === 'react') {

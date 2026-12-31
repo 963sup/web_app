@@ -1,16 +1,12 @@
+import { readMethods, readSessions, readSignOut } from '../application/identity-governance.dtos'
+import type { SecurityRow } from '../application/identity-governance.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { useEffect, useState } from 'react'
 
-type SecurityPost = (operation: Record<string, string | number>) => Promise<any>
-
-type SecurityRow = {
+type SecurityPost = (operation: {
+  op: 'methods' | 'sessions' | 'logoutAll' | 'end' | 'unlink'
   id?: string
-  issued: number
-  current: boolean
-  provider: string
-  boundAt: number
-}
-
+}) => Promise<unknown>
 /** Account sessions and bound login methods for `/profile/settings/security`. */
 export function AccountSecurityPanel({ userId, post }: { userId: string; post: SecurityPost }) {
   const [tab, setTab] = useState<'methods' | 'sessions'>('methods')
@@ -19,20 +15,29 @@ export function AccountSecurityPanel({ userId, post }: { userId: string; post: S
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
 
-  async function run(view: 'methods' | 'sessions', change?: Record<string, string>) {
+  async function run(
+    view: 'methods' | 'sessions',
+    change?: { op: 'logoutAll' | 'end' | 'unlink'; id: string },
+  ) {
     setBusy(true)
     setNote('')
     setPendingConfirm(null)
     try {
       if (change) {
         const result = await post(change)
+        if (!readSignOut(result)) throw Error('Invalid result')
         if (result.signedOut) {
           window.location.reload()
           return
         }
         setNote('已完成')
       }
-      const page = (await post({ op: view, org: '', cursor: '' })) as Array<SecurityRow>
+      const page = await post({ op: view })
+      if (!(
+        (view === 'methods' && readMethods(page)) ||
+        (view === 'sessions' && readSessions(page))
+      ))
+        throw Error('Invalid security response')
       setRows(page)
       setTab(view)
     } catch {
@@ -47,7 +52,7 @@ export function AccountSecurityPanel({ userId, post }: { userId: string; post: S
   }, [])
 
   function act(op: 'logoutAll' | 'end' | 'unlink', r?: SecurityRow) {
-    void run(tab, { op, org: '', id: r?.id ?? '', target: '' })
+    void run(tab, { op, id: r?.id ?? '' })
   }
 
   return (
@@ -108,13 +113,13 @@ export function AccountSecurityPanel({ userId, post }: { userId: string; post: S
       {rows.length > 0 ? (
         <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
           {rows.map((r) => {
-            const unlinkKey = 'unlink:' + (r.id ?? r.provider)
+            const unlinkKey = 'unlink:' + r.id
             return (
               <div
-                key={r.id ?? r.provider + String(r.boundAt)}
+                key={r.id}
                 className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
               >
-                {tab === 'sessions' ? (
+                {'issued' in r ? (
                   <>
                     <span className="text-xs tabular-nums">
                       {r.current ? '目前裝置' : '其他工作階段'} ·{' '}
