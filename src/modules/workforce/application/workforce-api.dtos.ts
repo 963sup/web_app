@@ -11,7 +11,7 @@ import {
 import type { Requests, Value } from '../../../shared/primitives/schema'
 
 const classification = { familyId: optional(text), jobGradeId: optional(text) }
-const entry = { id: text, code: text, name: text }
+const entry = { revision: numeric, id: text, code: text, name: text }
 const row = shape({
   ...classification,
   code: text,
@@ -37,8 +37,11 @@ const view = shape({
 })
 const result = shape({ revision: numeric })
 const write = { org: text, code: text, revision: numeric, key: text }
+const change = { ...write, id: text, name: text }
 export const positionsApi = {
   positions: {
+    updateFamily: endpoint(change, result),
+    updateGrade: endpoint({ ...change, rank: numeric }, result),
     createGrade: endpoint(
       { org: text, code: text, name: text, rank: numeric },
       shape({ id: text }),

@@ -19,7 +19,7 @@ Migrated from the retired `operations` module. Normative keywords follow BCP 14 
 
 ## Workforce · 組織主職邊界
 
-組織 Owner 在「人力編制 → 職等」建立職等，再於「薪資帶」依職等提案。薪資帶以組織與 jobGradeId 為鍵。同職等跨職系共用核准帶。姓名、職稱、職系與團隊均不參與選帶。未定職等不推算金額，尚無生效帶不顯示零。任職異動不自動建立、撤銷或修改個人薪酬。 [Workforce SPEC](../workforce/SPEC.md)
+組織 Owner 在「人力編制 → 職等」建立職等，再於「薪資帶」依職等提案。薪資帶以組織與 jobGradeId 為鍵。同職等跨職系共用核准帶。職等更名與排序更新沿用原識別，既有核准帶和未決提案不重建。姓名、職稱、職系與團隊均不參與選帶。未定職等不推算金額，尚無生效帶不顯示零。任職異動不自動建立、撤銷或修改個人薪酬。 [Workforce SPEC](../workforce/SPEC.md)
 
 <a id="salary-matrix"></a>
 

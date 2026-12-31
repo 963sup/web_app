@@ -77,15 +77,21 @@ export async function positions(
     )
     return {
       owner,
-      families: (await store.families()).map(({ id, code, name }) => ({ id, code, name })),
+      families: (await store.families()).map(({ id, code, name, revision }) => ({
+        id,
+        code,
+        name,
+        revision,
+      })),
       grades: await store.grades(),
       rows,
       teams: options?.teams ?? [],
       people: people.filter((x) => x !== null),
     }
   }
-  const code = input.code.trim().toUpperCase()
-  if (!/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(code)) throw Error('Invalid code')
+  const editingCatalog = input.action === 'updateGrade' || input.action === 'updateFamily'
+  const code = editingCatalog ? input.code : input.code.trim().toUpperCase()
+  if (!editingCatalog && !/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(code)) throw Error('Invalid code')
   if (input.action === 'history')
     return Promise.all(
       (await store.history(code)).map(async (a) => ({
@@ -106,6 +112,27 @@ export async function positions(
   if (prior) {
     if (prior.signature !== signature) throw Error('Operation conflict')
     return { revision: prior.revision }
+  }
+  if (editingCatalog) {
+    const name = input.name.trim(),
+      revision = input.revision + 1
+    if (!name || name.length > 80 || !Number.isSafeInteger(revision))
+      throw Error('Invalid classification')
+    const entry = await store.classification(
+      input.action === 'updateGrade' ? 'grade' : 'family',
+      code,
+    )
+    if (!entry || entry.id !== input.id || entry.revision !== input.revision)
+      throw Error('Classification conflict')
+    if (input.action === 'updateGrade') {
+      if (!Number.isSafeInteger(input.rank) || input.rank < 1) throw Error('Invalid rank')
+      store.revise(code, { name, rank: input.rank, revision }, key, signature)
+      audit('workforce.update-grade', entry.id, revision)
+    } else {
+      store.revise(code, { name, revision }, key, signature)
+      audit('workforce.update-family', entry.id, revision)
+    }
+    return { revision }
   }
   const old = await store.get(code)
   if (
@@ -146,9 +173,11 @@ export async function positions(
       p.jobGradeId = jobGradeId
       p.title = input.title.trim()
       if (!p.title || p.title.length > 80) throw Error('Invalid title')
-      p.team = input.team
-      p.generation = p.team ? ((await access.generation?.(org, p.team)) ?? '') : ''
-      if (p.team && !p.generation) throw Error('Invalid team')
+      if (p.team !== input.team) {
+        p.team = input.team
+        p.generation = p.team ? ((await access.generation?.(org, p.team)) ?? '') : ''
+        if (p.team && !p.generation) throw Error('Invalid team')
+      }
       break
     }
     case 'freeze':

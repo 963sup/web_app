@@ -5,12 +5,23 @@ import { assignment, family, position } from '../ports/workforce-position.ports'
 import type { PositionStore } from '../ports/workforce-position.ports'
 import { numeric, shape, text } from '../../../shared/primitives/schema'
 
+function version(value: unknown) {
+  if (value === undefined) return 1
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1)
+    throw Error('Invalid revision')
+  return value
+}
 export function positionStore(db: Database, tx: Transaction, org: string): PositionStore {
   const positions = db.collection('workforcePositions'),
     jobs = db.collection('workforceAssignments'),
     locks = db.collection('workforcePrimary'),
     receipts = db.collection('workforceReceipts')
   const ref = (key: string) => org + ':' + key
+  function catalogRef(kind: 'grade' | 'family', code: string) {
+    const collection =
+      kind === 'grade' ? db.collection('operationsJobGrades') : db.collection('workforceFamilies')
+    return collection.doc(ref(encodeURIComponent(code)))
+  }
   function decode(data: unknown, id: string) {
     if (
       !position(data) ||
@@ -44,15 +55,37 @@ export function positionStore(db: Database, tx: Transaction, org: string): Posit
           const v: unknown = doc.data()
           if (!family(v) || v.organizationId !== org || doc.id !== ref(v.code) || !v.id || !v.name)
             throw Error('Invalid family')
-          return v
+          return { ...v, revision: version(v.revision) }
         })
         .sort((l, r) => l.code.localeCompare(r.code))
     },
+    async classification(kind, code) {
+      const data = (await tx.get(catalogRef(kind, code))).data()
+      if (!data) return null
+      if (
+        data.organizationId !== org ||
+        data.code !== code ||
+        !text(data.id) ||
+        !data.id ||
+        (kind === 'grade'
+          ? data.archived !== false || !Number.isSafeInteger(data.rank) || data.rank < 1
+          : !family(data))
+      )
+        throw Error('Invalid classification')
+      return { id: data.id, revision: version(data.revision) }
+    },
+    revise(code, changes, key, signature) {
+      tx.update(catalogRef('rank' in changes ? 'grade' : 'family', code), changes)
+      tx.create(receipts.doc(ref(key)), { signature, revision: changes.revision })
+    },
     addFamily(item) {
-      tx.create(db.collection('workforceFamilies').doc(ref(item.code)), item)
+      tx.create(catalogRef('family', item.code), { ...item, revision: 1 })
     },
     addGrade(item) {
-      tx.create(db.collection('operationsJobGrades').doc(ref(encodeURIComponent(item.code))), item)
+      tx.create(catalogRef('grade', item.code), {
+        ...item,
+        revision: 1,
+      })
     },
     async all() {
       return (await tx.get(positions.where('org', '==', org))).docs.map((d) =>
@@ -108,13 +141,22 @@ export async function listJobGrades(db: Database, tx: Transaction, org: string) 
   return rows.docs
     .map((doc) => {
       const row = doc.data()
-      if (row.organizationId !== org || typeof row.archived !== 'boolean')
+      if (
+        row.organizationId !== org ||
+        typeof row.code !== 'string' ||
+        doc.id !== org + ':' + encodeURIComponent(row.code) ||
+        typeof row.archived !== 'boolean'
+      )
         throw Error('Invalid grade snapshot')
-      return { ...jobGrade(row as Parameters<typeof jobGrade>[0]), archived: row.archived }
+      return {
+        ...jobGrade(row as Parameters<typeof jobGrade>[0]),
+        archived: row.archived,
+        revision: version(row.revision),
+      }
     })
     .filter((grade) => !grade.archived)
     .sort((a, b) => a.rank - b.rank || a.code.localeCompare(b.code))
-    .map(({ id, code, name, rank }) => ({ id, code, name, rank }))
+    .map(({ id, code, name, rank, revision }) => ({ id, code, name, rank, revision }))
 }
 
 export function gradeReader(db: Database, tx: Transaction): GradeReader {

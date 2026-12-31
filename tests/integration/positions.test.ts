@@ -162,6 +162,62 @@ test('verified workspace composes organization, team, member visibility and posi
     ...command('create', 0, { title: '既有職等', team: '', jobGradeId: legacy.id }),
     org: other,
   })
+  const rename = {
+    ...base,
+    action: 'updateFamily',
+    id: familyId,
+    code: 'QA',
+    revision: 1,
+    key: crypto.randomUUID(),
+    name: '品質工程',
+  }
+  const reorder = {
+    ...base,
+    action: 'updateGrade',
+    id: jobGradeId,
+    code: 'G4',
+    revision: 1,
+    key: crypto.randomUUID(),
+    name: '高階',
+    rank: 6,
+  }
+  for (const change of [rename, reorder]) {
+    await expect(workspace(worker.token, change)).rejects.toThrow()
+    await expect(workspace(boss.token, { ...change, org: other })).rejects.toThrow()
+    await expect(workspace(boss.token, { ...change, id: 'wrong' })).rejects.toThrow()
+    await expect(workspace(boss.token, { ...change, name: ' ' })).rejects.toThrow()
+    if ('rank' in change)
+      await expect(workspace(boss.token, { ...change, rank: 1.5 })).rejects.toThrow()
+    await expect(workspace(boss.token, change)).resolves.toEqual({ revision: 2 })
+    await expect(workspace(boss.token, change)).resolves.toEqual({ revision: 2 })
+    await expect(workspace(boss.token, { ...change, name: '重用' })).rejects.toThrow()
+    await expect(workspace(boss.token, { ...change, key: crypto.randomUUID() })).rejects.toThrow()
+  }
+  const audits = (await db.collection('auditLogs').where('scope.id', '==', org).get()).docs.map(
+    (doc) => doc.data(),
+  )
+  for (const [action, id] of [
+    ['workforce.update-grade', jobGradeId],
+    ['workforce.update-family', familyId],
+  ]) {
+    const events = audits.filter((event) => event.action === action)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({ target: { id, revision: 2 } })
+  }
+  await expect(workspace(boss.token, list)).resolves.toMatchObject({
+    grades: [{ id: jobGradeId, code: 'G4', name: '高階', rank: 6, revision: 2 }],
+    families: [{ id: familyId, name: '品質工程', revision: 2 }],
+  })
+  const legacyChange = { ...reorder, org: other, code: 'L1', id: legacy.id }
+  const race = await Promise.allSettled(
+    ['甲', '乙'].map((name) =>
+      workspace(boss.token, { ...legacyChange, name, key: crypto.randomUUID() }),
+    ),
+  )
+  expect(race.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+  await expect(workspace(boss.token, { ...list, org: other })).resolves.toMatchObject({
+    grades: [{ id: legacy.id, revision: 2 }],
+  })
   const fields = { team: 'quality', title: '品管', familyId, jobGradeId }
   for (const invalid of [{ familyId: 'unknown' }, { jobGradeId: 'unknown' }])
     await expect(

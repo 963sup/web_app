@@ -4,7 +4,7 @@
 
 > **AI Agent 與開發者導覽**：操作規範見 [`AGENTS.md`](AGENTS.md)，系統架構與業務邊界見 [`ARCHITECTURE.md`](ARCHITECTURE.md)，機器執行的路徑與相依白名單見 [`architecture.config.mjs`](architecture.config.mjs)。
 
-[Workforce 組織職位與主職](src/modules/workforce/SPEC.md) 已接入組織的人力編制與成員分頁。Owner 可建立職系及職等、配置職位並指派主職。企業職位、代理與匯報關係另行規劃。
+[Workforce 組織職位與主職](src/modules/workforce/SPEC.md) 已接入組織的人力編制與成員分頁。Owner 可在表格建立與編輯職位、職系及職等，離開欄位即儲存。任免仍須確認。企業職位、代理與匯報關係另行規劃。
 
 ## 規格與設計導覽
 

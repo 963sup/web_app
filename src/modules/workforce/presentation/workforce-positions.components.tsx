@@ -1,10 +1,31 @@
 import { positionsApi } from '../application/workforce-api.dtos'
-import { useEffect, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import type { PositionInput, Roster } from '../application/workforce-api.dtos'
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  createColumnHelper,
+  createSortedRowModel,
+  rowSortingFeature,
+  sortFn_alphanumeric,
+  sortFn_basic,
+  tableFeatures,
+  useTable,
+} from '@tanstack/react-table'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/interfaces/shadcn/table'
+import { EditRow, NewRow } from './workforce-inline.components'
+import type { Item } from './workforce-inline.components'
 
 type HistoryRow = {
   familyId?: string
@@ -22,524 +43,494 @@ type Props = {
   submit: (input: PositionInput) => Promise<unknown>
   members?: (titles: Map<string, string>) => ReactNode
 }
-export function PositionsPanel({ org, submit, members, salaryLink }: Props) {
-  const [tab, setTab] = useState('職位')
-  const [view, setView] = useState<Roster>()
-  const [reload, setReload] = useState(0)
+
+const features = tableFeatures({
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns: { alphanumeric: sortFn_alphanumeric, basic: sortFn_basic },
+})
+const helper = createColumnHelper<typeof features, Item>()
+const labels = {
+  assign: '指派主職',
+  end: '結束任職',
+  freeze: '凍結',
+  resume: '解凍',
+  close: '永久關閉職位',
+  history: '歷任紀錄',
+}
+type Action = keyof typeof labels
+type Position = Roster['rows'][number]
+
+function Actions({
+  row,
+  org,
+  view,
+  save,
+  submit,
+  historyOnly,
+}: {
+  row: Position
+  org: string
+  view: Roster
+  save: (input: PositionInput) => Promise<void>
+  submit: Props['submit']
+  historyOnly: boolean
+}) {
+  const [intent, choose] = useState<Action>()
+  const [error, fail] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [filter, setFilter] = useState('')
-  const [selected, select] = useState('')
-  const [history, setHistory] = useState<Array<HistoryRow>>([])
-  const [intent, setIntent] = useState('')
-  useEffect(() => {
-    let current = true
-    void submit({ op: 'positions', org, action: 'list' })
-      .then((data) => {
-        if (current) {
-          if (!positionsApi.positions.list.response(data)) throw Error('Invalid roster')
-          setView(data)
-          setBusy(false)
-        }
-      })
-      .catch(() => {
-        if (current) {
-          setView(undefined)
-          setBusy(false)
-          setError('無法載入職位，請確認成員資格。')
-        }
-      })
-    return () => {
-      current = false
-    }
-  }, [org, reload, submit])
-  if (members)
-    return members(new Map(view?.rows.filter((r) => r.holder).map((r) => [r.holder, r.title])))
-  const p = view?.rows.find((r) => r.code === selected)
-  async function run(input: PositionInput) {
-    setBusy(true)
-    setError('')
-    try {
-      const data = await submit(input)
-      if (input.action === 'history') {
-        if (!positionsApi.positions.history.response(data)) throw Error('Invalid history')
-        setHistory(data)
-        setBusy(false)
-        return
-      }
-      setHistory([])
-      setIntent('')
-      select('')
-      setReload((v) => v + 1)
-    } catch {
-      setError(
-        input.action === 'createFamily' || input.action === 'createGrade'
-          ? '建立未確認。請重新載入，檢查代碼是否已使用、名稱與排序是否有效。'
-          : '操作未確認。請重新載入，檢查職位版本、主職與權限。',
-      )
-      setBusy(false)
-    }
+  const history = useQuery<Array<HistoryRow>>({
+    queryKey: ['workspace', 'positions-history', org, row.code, row.revision],
+    enabled: intent === 'history',
+    gcTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const data = await submit({ op: 'positions', org, action: 'history', code: row.code })
+      if (!positionsApi.positions.history.response(data)) throw Error('Invalid history')
+      return data
+    },
+  })
+  function button(action: Action) {
+    return (
+      <Button
+        size="sm"
+        variant={action === 'assign' ? 'default' : 'outline'}
+        onClick={() => {
+          fail(false)
+          choose(action)
+        }}
+      >
+        {labels[action]}
+      </Button>
+    )
   }
-  const family = (id?: string) => view?.families.find((f) => f.id === id)
-  const grade = (id?: string) => view?.grades.find((g) => g.id === id)
-  const classification = (r: { familyId?: string; jobGradeId?: string }) =>
-    [
-      family(r.familyId)?.name ?? (r.familyId ? '職系失效' : '未分職系'),
-      grade(r.jobGradeId)?.code ?? (r.jobGradeId ? '職等失效' : '未定職等'),
-    ].join(' · ')
-  const range = (id?: string) => {
-    const band = view?.bands?.find((item) => item.jobGradeId === id)
-    return band
-      ? '生效薪資帶（每小時） ' + band.minimum + ' / ' + band.midpoint + ' / ' + band.maximum
-      : '尚無生效薪資帶'
-  }
+  if (!intent)
+    return (
+      <div className="flex gap-1">
+        {!historyOnly && row.state !== 'closed' && (
+          <>
+            {row.occupied
+              ? button('end')
+              : row.state === 'active' && row.teamValid && button('assign')}
+            {button(row.state === 'active' ? 'freeze' : 'resume')}
+            {!row.occupied && button('close')}
+          </>
+        )}
+        {button('history')}
+      </div>
+    )
+  const cancel = (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      disabled={busy}
+      onClick={() => choose(undefined)}
+    >
+      取消
+    </Button>
+  )
+  if (intent === 'history')
+    return (
+      <div className="grid gap-2 whitespace-normal min-w-60">
+        {history.isError ? (
+          <p role="alert">無法讀取紀錄</p>
+        ) : !history.data ? (
+          '載入中…'
+        ) : history.data.length ? (
+          history.data.map((h) => (
+            <p key={h.start}>
+              {h.label} · {h.title} · {h.team} ·{' '}
+              {view.families.find((f) => f.id === h.familyId)?.name}{' '}
+              {view.grades.find((g) => g.id === h.jobGradeId)?.code} ·{' '}
+              {new Date(h.start).toLocaleString()} —{' '}
+              {h.end ? new Date(h.end).toLocaleString() : '未結案'} {h.reason}
+            </p>
+          ))
+        ) : (
+          '尚無紀錄'
+        )}
+        {cancel}
+      </div>
+    )
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        const fd = new FormData(event.currentTarget)
+        const user = fd.get('user'),
+          reason = fd.get('reason')
+        const command = {
+          op: 'positions' as const,
+          org,
+          code: row.code,
+          revision: row.revision,
+          key: crypto.randomUUID(),
+        }
+        setBusy(true)
+        fail(false)
+        void save(
+          intent === 'assign'
+            ? { ...command, action: intent, user: typeof user === 'string' ? user : '' }
+            : intent === 'end'
+              ? { ...command, action: intent, reason: typeof reason === 'string' ? reason : '' }
+              : { ...command, action: intent },
+        )
+          .then(() => choose(undefined))
+          .catch(() => fail(true))
+          .finally(() => setBusy(false))
+      }}
+    >
+      <strong>{labels[intent]}</strong>
+      {intent === 'assign' && (
+        <NativeSelect name="user" aria-label="任職成員" required defaultValue="">
+          <NativeSelectOption value="">選擇未任職成員</NativeSelectOption>
+          {view.people
+            .filter((person) => !view.rows.some((r) => r.holder === person.id))
+            .map((person) => (
+              <NativeSelectOption key={person.id} value={person.id}>
+                {person.label}
+              </NativeSelectOption>
+            ))}
+        </NativeSelect>
+      )}
+      {intent === 'end' && (
+        <Input
+          name="reason"
+          aria-label="結束原因"
+          placeholder="結束原因"
+          maxLength={160}
+          required
+        />
+      )}
+      <Button size="sm" type="submit" disabled={busy}>
+        確認
+      </Button>
+      {cancel}
+      {error && <span role="alert">操作未確認，請核對版本與資格。</span>}
+    </form>
+  )
+}
+
+function Grid({
+  adding,
+  add,
+  dirty,
+  mark,
+  org,
+  submit,
+  view,
+  tab,
+  save,
+}: {
+  adding: boolean
+  add: (v: boolean) => void
+  dirty: Set<string>
+  mark: (fn: (prev: Set<string>) => Set<string>) => void
+  org: string
+  submit: Props['submit']
+  view: Roster
+  tab: string
+  save: (input: PositionInput) => Promise<void>
+}) {
+  const [filter, search] = useState('')
+
   const catalog = tab === '職系' || tab === '職等'
-  const rows =
-    view?.rows.filter(
-      (r) =>
-        (tab !== '任職' || r.occupied) &&
-        [
-          r.title,
-          r.code,
-          r.team,
-          r.label,
-          classification(r),
-          grade(r.jobGradeId)?.name,
-          family(r.familyId)?.code,
-        ]
+  const showBand = view.owner && tab !== '職系'
+  const columns = useMemo(
+    () =>
+      helper.columns([
+        helper.accessor('code', { header: '代碼' }),
+        helper.accessor('name', { header: catalog ? '名稱' : '職稱' }),
+        ...(catalog
+          ? [
+              ...(tab === '職等'
+                ? [helper.accessor('rank', { header: '排序', sortFn: 'basic' as const })]
+                : []),
+              helper.accessor('count', { header: '職位數', sortFn: 'basic' as const }),
+            ]
+          : [
+              helper.accessor('family', { header: '職系' }),
+              helper.accessor('grade', { header: '職等' }),
+              helper.accessor('team', { header: '團隊' }),
+              helper.accessor('person', { header: '任職人員' }),
+              helper.accessor('status', { header: '狀態' }),
+            ]),
+        ...(showBand
+          ? [helper.accessor('band', { header: '生效薪資帶（每小時）', enableSorting: false })]
+          : []),
+      ]),
+    [catalog, showBand, tab],
+  )
+  const data = useMemo(() => {
+    function range(id?: string) {
+      const band = view.bands?.find((b) => b.jobGradeId === id)
+      return !id
+        ? '—'
+        : band
+          ? [band.minimum, band.midpoint, band.maximum].join(' / ')
+          : '尚無生效薪資帶'
+    }
+    const entries: Array<Item> = catalog
+      ? (tab === '職等' ? view.grades : view.families).map((entry) => ({
+          ...entry,
+          rank: view.grades.find((g) => g.id === entry.id)?.rank,
+          family: '',
+          grade: '',
+          team: '',
+          person: '',
+          status: '',
+          count: view.rows.filter(
+            (r) =>
+              r.state !== 'closed' && (tab === '職等' ? r.jobGradeId : r.familyId) === entry.id,
+          ).length,
+          band: range(entry.id),
+        }))
+      : view.rows
+          .filter((r) => tab !== '任職' || r.occupied)
+          .map((r) => {
+            const family = view.families.find((f) => f.id === r.familyId),
+              grade = view.grades.find((g) => g.id === r.jobGradeId)
+            return {
+              id: r.code,
+              code: r.code,
+              name: r.title,
+              revision: r.revision,
+              position: r,
+              count: 0,
+              family: family ? family.code + ' · ' + family.name : '未分職系',
+              grade: grade ? grade.code + ' · ' + grade.name : '未定職等',
+              team: r.teamValid ? r.team || '未配置團隊' : '原團隊已失效',
+              person: r.label || (r.occupied ? '資格失效' : '無現任'),
+              status:
+                r.state === 'closed'
+                  ? '已關閉'
+                  : r.state === 'frozen'
+                    ? '已凍結'
+                    : r.holder
+                      ? '已補實'
+                      : r.occupied
+                        ? '待結案'
+                        : '空缺',
+              band: range(r.jobGradeId),
+            }
+          })
+    return entries.filter(
+      (i) =>
+        dirty.has(i.id) ||
+        [i.name, i.code, i.family, i.grade, i.team, i.person, i.status, i.rank]
           .join(' ')
           .toLowerCase()
-          .includes(filter.toLowerCase()),
-    ) ?? []
+          .includes(filter.trim().toLowerCase()),
+    )
+  }, [catalog, view, tab, filter, dirty])
+  const table = useTable({ features, columns, data })
+  const span = columns.length + Number(view.owner && !catalog)
   return (
-    <section className="grid min-w-0 gap-4">
-      {view && (
-        <nav aria-label="人力編制" className="flex flex-wrap items-center gap-2">
-          {['職位', '職系', '職等', '任職', ...(view.owner ? ['任職紀錄'] : [])].map((item) => (
-            <Button
-              key={item}
-              disabled={busy}
-              aria-pressed={tab === item}
-              variant={tab === item ? 'default' : 'outline'}
-              onClick={() => {
-                setTab(item)
-                setFilter('')
-                select('')
-                setHistory([])
-                setIntent('')
-                setError('')
-              }}
-            >
-              {item}
-            </Button>
-          ))}
-          {view.owner && salaryLink}
-        </nav>
-      )}
-      {error && (
-        <div role="alert">
-          {error}{' '}
+    <div className="grid min-w-0 gap-3">
+      <div className="flex gap-2">
+        <Input
+          aria-label={'搜尋' + tab}
+          placeholder={'搜尋' + tab}
+          value={filter}
+          onChange={(ev) => search(ev.target.value)}
+        />
+        {view.owner && (catalog || tab === '職位') && (
           <Button
-            variant="outline"
+            disabled={adding}
             onClick={() => {
-              setError('')
-              setHistory([])
-              setIntent('')
-              select('')
-              setReload((x) => x + 1)
+              search('')
+              add(true)
             }}
           >
-            重新載入
+            新增{tab}
           </Button>
-        </div>
+        )}
+      </div>
+      {tab === '職位' && (
+        <p className="text-sm text-muted-foreground">
+          共 {view.rows.length} 個職位 · 已任職 {view.rows.filter((r) => r.holder).length} ·
+          開放空缺{' '}
+          {view.rows.filter((r) => !r.occupied && r.state === 'active' && r.teamValid).length}
+        </p>
       )}
-      {!view && !error && <p>載入中…</p>}
-      {view && (
-        <>
-          {catalog ? (
-            <div className="grid gap-3">
-              <p className="text-sm text-muted-foreground">
-                {tab === '職等'
-                  ? '依排序由低至高排列。不同職系可共用職等。'
-                  : '職系用來區分工作類別，例如工程、財務或設計。'}
-              </p>
-              {view.owner && (
-                <form
-                  key={tab + reload}
-                  className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    const fd = new FormData(e.currentTarget)
-                    const code = fd.get('code'),
-                      name = fd.get('name')
-                    if (typeof code !== 'string' || typeof name !== 'string') return
-                    const entry = {
-                      op: 'positions' as const,
-                      org,
-                      code,
-                      name,
-                    }
-                    void run(
-                      tab === '職等'
-                        ? { ...entry, action: 'createGrade', rank: Number(fd.get('rank')) }
-                        : { ...entry, action: 'createFamily' },
-                    )
-                  }}
-                >
-                  <label>
-                    {tab}代碼
-                    <Input
-                      name="code"
-                      required
-                      maxLength={32}
-                      pattern={'[a-zA-Z0-9][a-zA-Z0-9_\\-]{0,31}'}
-                      placeholder={tab === '職等' ? 'G1' : 'ENG'}
-                    />
-                  </label>
-                  <label>
-                    {tab}名稱
-                    <Input
-                      name="name"
-                      required
-                      maxLength={80}
-                      placeholder={tab === '職等' ? '初階' : '工程'}
-                    />
-                  </label>
-                  {tab === '職等' && (
-                    <label>
-                      排序
-                      <Input
-                        type="number"
-                        name="rank"
-                        min={1}
-                        required
-                        defaultValue={(view.grades.at(-1)?.rank ?? 0) + 1}
-                      />
-                    </label>
-                  )}
-                  <Button type="submit" disabled={busy} className="self-end">
-                    建立{tab}
-                  </Button>
-                </form>
-              )}
-              {(tab === '職等' ? view.grades : view.families).map((item) => (
-                <article key={item.id} className="grid gap-1 rounded-xl border p-4">
-                  <strong>
-                    {item.code} · {item.name}
-                  </strong>
-                  <span>
-                    {tab === '職等' ? '排序 ' + grade(item.id)?.rank + ' · ' : ''}
-                    {
-                      view.rows.filter(
-                        (r) =>
-                          r.state !== 'closed' &&
-                          (tab === '職等' ? r.jobGradeId : r.familyId) === item.id,
-                      ).length
-                    }{' '}
-                    個職位
-                  </span>
-                  {view.owner && tab === '職等' && <span>{range(item.id)}</span>}
-                </article>
-              ))}
-            </div>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-semibold">{tab}</h2>
-                {view.owner && tab === '職位' && (
-                  <Button
-                    disabled={busy}
-                    onClick={() => {
-                      select('')
-                      setHistory([])
-                      setIntent('create')
-                    }}
-                  >
-                    新增職位
-                  </Button>
-                )}
-              </div>
-              {tab === '職位' && view.owner && (!view.families.length || !view.grades.length) && (
-                <p className="text-sm text-muted-foreground">
-                  可先在「職系」與「職等」建立分類，再新增職位。尚未分類也能建立職位。
-                </p>
-              )}
-              {tab === '任職' && view.owner && (
-                <p className="text-sm text-muted-foreground">
-                  請從「職位」選擇空缺並指派主職。調任前請先結束原任職。
-                </p>
-              )}
-              {tab === '任職紀錄' && <p>選擇職位查看歷任紀錄，包含已關閉的職位。</p>}
-              <p className="text-sm text-muted-foreground">
-                共 {view.rows.length} 個職位 · 已任職 {view.rows.filter((r) => r.holder).length} ·
-                開放空缺{' '}
-                {view.rows.filter((r) => !r.occupied && r.state === 'active' && r.teamValid).length}
-              </p>
-              <Input
-                aria-label="搜尋職位"
-                placeholder="搜尋職稱、代碼、職系、職等、團隊或成員"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              />
-              {view.owner && intent && intent !== 'history' && (
-                <form
-                  key={selected + intent}
-                  className="grid gap-3 rounded-xl border p-4"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    const fd = new FormData(e.currentTarget)
-                    const value = (key: string) => {
-                      const v = fd.get(key)
-                      return typeof v === 'string' ? v.trim() : ''
-                    }
-                    const common = {
-                      op: 'positions' as const,
-                      org,
-                      key: crypto.randomUUID(),
-                      code: p?.code ?? value('code'),
-                      revision: p?.revision ?? 0,
-                    }
-                    if (intent === 'create' || intent === 'update')
-                      void run({
-                        ...common,
-                        action: intent,
-                        title: value('title'),
-                        team: value('team'),
-                        familyId: p?.occupied ? p.familyId : value('familyId'),
-                        jobGradeId: p?.occupied ? p.jobGradeId : value('jobGradeId'),
-                      })
-                    if (intent === 'assign')
-                      void run({ ...common, action: intent, user: value('user') })
-                    if (intent === 'end')
-                      void run({ ...common, action: intent, reason: value('reason') })
-                    if (intent === 'freeze' || intent === 'resume' || intent === 'close')
-                      void run({ ...common, action: intent })
-                  }}
-                >
-                  <strong>
-                    {p?.title} ·{' '}
-                    {
-                      {
-                        create: '建立職位',
-                        update: '修改職位',
-                        assign: '指派主職',
-                        end: '結束任職',
-                        freeze: '凍結職位',
-                        resume: '恢復職位',
-                        close: '永久關閉，代碼將保留',
-                      }[intent]
-                    }
-                  </strong>
-                  {!p && (
-                    <Input
-                      required
-                      name="code"
-                      aria-label="職位代碼"
-                      placeholder="代碼，例如 ENG-01"
-                      pattern={'[a-zA-Z0-9][a-zA-Z0-9_\\-]{0,31}'}
-                    />
-                  )}
-                  {(intent === 'create' || intent === 'update') && (
-                    <>
-                      <Input
-                        required
-                        name="title"
-                        aria-label="職稱"
-                        placeholder="職稱"
-                        maxLength={80}
-                        defaultValue={p?.title}
-                      />
-                      {(
-                        [
-                          ['familyId', '職系', view.families],
-                          ['jobGradeId', '職等', view.grades],
-                        ] as const
-                      ).map(([key, label, items]) => (
-                        <label key={key}>
-                          {label}
-                          <NativeSelect
-                            name={key}
-                            aria-label={label}
-                            disabled={p?.occupied}
-                            defaultValue={p?.[key] ?? ''}
-                          >
-                            <NativeSelectOption value="">未指定{label}</NativeSelectOption>
-                            {items.map((item) => (
-                              <NativeSelectOption key={item.id} value={item.id}>
-                                {item.code} · {item.name}
-                              </NativeSelectOption>
-                            ))}
-                          </NativeSelect>
-                        </label>
-                      ))}
-                      {p?.occupied && <p>變更分類前請先結束任職。</p>}
-                      <NativeSelect
-                        name="team"
-                        aria-label="所屬團隊"
-                        defaultValue={p?.teamValid ? p.team : ''}
-                      >
-                        <NativeSelectOption value="">未配置團隊</NativeSelectOption>
-                        {view.teams.map((t) => (
-                          <NativeSelectOption key={t} value={t}>
-                            {t}
-                          </NativeSelectOption>
-                        ))}
-                      </NativeSelect>
-                    </>
-                  )}
-                  {intent === 'assign' && (
-                    <NativeSelect name="user" aria-label="任職成員" required defaultValue="">
-                      <NativeSelectOption value="">選擇未任職成員</NativeSelectOption>
-                      {view.people
-                        .filter((u) => !view.rows.some((r) => r.holder === u.id))
-                        .map((u) => (
-                          <NativeSelectOption key={u.id} value={u.id}>
-                            {u.label}
-                          </NativeSelectOption>
-                        ))}
-                    </NativeSelect>
-                  )}
-                  {intent === 'end' && (
-                    <Input
-                      required
-                      name="reason"
-                      aria-label="結束原因"
-                      placeholder="結束原因"
-                      maxLength={160}
-                    />
-                  )}
-                  <div className="flex gap-2">
-                    <Button disabled={busy || !!error} type="submit">
-                      確認
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      disabled={busy}
-                      onClick={() => setIntent('')}
+      {view.owner && (catalog || tab === '職位') && (
+        <p className="text-xs text-muted-foreground">
+          直接編輯，按 Enter 或離開欄位儲存，Esc 取消。
+          {tab === '職位'
+            ? '已任職須先結束任職才能變更職系與職等。'
+            : tab === '職等'
+              ? '排序由低至高，同職等共用薪資帶。'
+              : '職系可跨團隊共用。'}
+        </p>
+      )}
+      <div className="min-w-0 rounded-xl border">
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((group) => (
+              <TableRow key={group.id}>
+                {group.headers.map((header) => {
+                  const sorted = header.column.getIsSorted()
+                  return (
+                    <TableHead
+                      key={header.id}
+                      aria-sort={
+                        sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'
+                      }
                     >
-                      取消
-                    </Button>
-                  </div>
-                </form>
-              )}
-              {!rows.length && (
-                <p className="text-muted-foreground">
-                  {filter ? '沒有符合的職位' : tab === '任職' ? '尚無任職' : '尚未建立職位'}
-                </p>
-              )}
-              {rows.map((r) => {
-                const choose = (action: string) => {
-                  select(r.code)
-                  setHistory([])
-                  setIntent(action)
-                }
-                return (
-                  <article key={r.code} className="grid gap-2 rounded-xl border p-4">
-                    <div className="flex justify-between gap-2">
-                      <div>
-                        <strong>{r.title}</strong>
-                        <p className="text-sm text-muted-foreground">{classification(r)}</p>
-                        {view.owner && r.jobGradeId && (
-                          <p className="text-sm">{range(r.jobGradeId)}</p>
-                        )}
-                      </div>
-                      <span>
-                        {r.state === 'closed'
-                          ? '已關閉'
-                          : r.state === 'frozen'
-                            ? '已凍結'
-                            : r.label
-                              ? '已補實'
-                              : r.occupied
-                                ? '待結案'
-                                : '空缺'}
-                      </span>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      {r.code} · {r.teamValid ? r.team || '未配置團隊' : '原團隊已失效'} ·{' '}
-                      {r.label || (r.occupied ? '資格失效' : '無現任')}
-                    </p>
-                    {view.owner && (
-                      <div className="flex flex-wrap gap-2">
-                        {tab !== '任職紀錄' && r.state !== 'closed' && (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={busy}
-                              onClick={() => choose('update')}
-                            >
-                              編輯
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={busy}
-                              onClick={() => choose(r.state === 'active' ? 'freeze' : 'resume')}
-                            >
-                              {r.state === 'active' ? '凍結' : '解凍'}
-                            </Button>
-                            {r.occupied ? (
-                              <Button disabled={busy} size="sm" onClick={() => choose('end')}>
-                                結束任職
-                              </Button>
-                            ) : (
-                              <>
-                                {r.state === 'active' && r.teamValid && (
-                                  <Button
-                                    size="sm"
-                                    disabled={busy}
-                                    onClick={() => choose('assign')}
-                                  >
-                                    指派主職
-                                  </Button>
-                                )}
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  disabled={busy}
-                                  onClick={() => choose('close')}
-                                >
-                                  關閉職位
-                                </Button>
-                              </>
-                            )}
-                          </>
-                        )}
+                      {header.column.getCanSort() ? (
                         <Button
                           variant="ghost"
                           size="sm"
-                          disabled={busy}
-                          onClick={() => {
-                            choose('history')
-                            void run({ op: 'positions', action: 'history', org, code: r.code })
-                          }}
+                          onClick={header.column.getToggleSortingHandler()}
                         >
-                          歷任紀錄
+                          <span className="sr-only">排序依據</span>
+                          <table.FlexRender header={header} />
+                          <span aria-hidden="true">
+                            {sorted === 'asc' ? '↑' : sorted === 'desc' ? '↓' : '↕'}
+                          </span>
                         </Button>
-                      </div>
-                    )}
-                    {selected === r.code && intent === 'history' && !busy && (
-                      <div className="grid gap-2 text-sm">
-                        {history.length
-                          ? history.map((h) => (
-                              <p key={h.start}>
-                                {h.label} · {classification(h)} · {h.title} {h.team} ·{' '}
-                                {new Date(h.start).toLocaleString()} —{' '}
-                                {h.end ? new Date(h.end).toLocaleString() : '未結案'} {h.reason}
-                              </p>
-                            ))
-                          : '尚無紀錄'}
-                      </div>
-                    )}
-                  </article>
-                )
-              })}
-            </>
-          )}
-        </>
+                      ) : (
+                        <table.FlexRender header={header} />
+                      )}
+                    </TableHead>
+                  )
+                })}
+                {view.owner && !catalog && <TableHead>操作</TableHead>}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {adding && view.owner && (
+              <NewRow
+                org={org}
+                tab={tab}
+                view={view}
+                span={span}
+                save={save}
+                close={() => add(false)}
+              />
+            )}
+            {table.getRowModel().rows.map(({ original: item }) => (
+              <EditRow
+                key={item.id}
+                item={item}
+                tab={tab}
+                view={view}
+                org={org}
+                save={save}
+                dirty={(value) =>
+                  mark((prev) => {
+                    const next = new Set(prev)
+                    if (value) next.add(item.id)
+                    else next.delete(item.id)
+                    return next
+                  })
+                }
+              >
+                {item.position && view.owner && (
+                  <Actions
+                    key={item.revision}
+                    row={item.position}
+                    historyOnly={tab === '任職紀錄'}
+                    org={org}
+                    view={view}
+                    save={save}
+                    submit={submit}
+                  />
+                )}
+              </EditRow>
+            ))}
+            {!data.length && !adding && (
+              <TableRow>
+                <TableCell className="py-8 text-center text-muted-foreground" colSpan={span}>
+                  {filter ? '沒有符合的資料' : '尚無' + tab}
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}
+
+export function PositionsPanel({ org, submit, members, salaryLink }: Props) {
+  const client = useQueryClient()
+  const [adding, add] = useState(false)
+  const [dirty, mark] = useState<Set<string>>(new Set())
+  const [tab, setTab] = useState('職位')
+  const key = ['workspace', 'positions', org]
+  const query = useQuery({
+    queryKey: key,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const data = await submit({ op: 'positions', org, action: 'list' })
+      if (!positionsApi.positions.list.response(data)) throw Error('Invalid roster')
+      return data
+    },
+  })
+  const mutation = useMutation({
+    mutationFn: async (input: PositionInput) => {
+      const result = await submit(input)
+      if (!positionsApi.positions[input.action].response(result)) throw Error('Invalid response')
+    },
+    retry: false,
+    onSettled: async (_, error, input) => {
+      await client.invalidateQueries({ queryKey: key })
+      if (!error && (input.action === 'updateGrade' || input.action === 'createGrade'))
+        await client.invalidateQueries({ queryKey: ['workspace', 'workforce', org] })
+    },
+  })
+  const view = query.data
+  if (members)
+    return members(new Map(view?.rows.filter((r) => r.holder).map((r) => [r.holder, r.title])))
+  if (!view)
+    return query.isError ? (
+      <p role="alert">
+        無法載入人力編制。<Button onClick={() => void query.refetch()}>重試</Button>
+      </p>
+    ) : (
+      <p>載入中…</p>
+    )
+  const active = !view.owner && tab === '任職紀錄' ? '職位' : tab
+  return (
+    <section className="grid min-w-0 gap-4">
+      <nav aria-label="人力編制" className="flex flex-wrap items-center gap-2">
+        {['職位', '職系', '職等', '任職', ...(view.owner ? ['任職紀錄'] : [])].map((item) => (
+          <Button
+            key={item}
+            aria-pressed={active === item}
+            variant={active === item ? 'default' : 'outline'}
+            disabled={view.owner && (adding || dirty.size > 0 || mutation.isPending)}
+            onClick={() => setTab(item)}
+          >
+            {item}
+          </Button>
+        ))}
+        {view.owner && !adding && !dirty.size && salaryLink}
+      </nav>
+      {query.isError && (
+        <p role="alert">
+          資料更新失敗，請重新確認權限。
+          <Button onClick={() => void query.refetch()}>重新載入</Button>
+        </p>
       )}
+      <Grid
+        adding={adding}
+        add={add}
+        dirty={dirty}
+        mark={mark}
+        key={active}
+        org={org}
+        view={view}
+        tab={active}
+        save={mutation.mutateAsync}
+        submit={submit}
+      />
     </section>
   )
 }

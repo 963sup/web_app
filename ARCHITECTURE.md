@@ -360,7 +360,7 @@ AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage�
 
 ### Workforce 組織人力編制
 
-Workforce 獨占職系 `workforceFamilies`、職等 `operationsJobGrades`、職位及任職的寫入權。沿用職等鍵與識別，移除 Compensation 的建等命令。職位可各自引用一個同組織職系及職等。指派時保存兩個識別。組織頁按職等識別組合當期核准帶，限 Owner 取得金額。一般成員可看組織分類及公開任職現況。
+Workforce 獨占職系 `workforceFamilies`、職等 `operationsJobGrades`、職位及任職的寫入權。沿用職等鍵與識別，移除 Compensation 的建等命令。職位可各自引用一個同組織職系及職等。指派時保存兩個識別。組織頁按職等識別組合當期核准帶，限 Owner 取得金額。一般成員可看組織分類及公開任職現況。Owner 於表格行內編輯職位、職系與職等，原版本檢查、更新回執及稽核共用交易。更名與排序不改薪資帶識別或核准版本。
 
 [完整規格](src/modules/workforce/SPEC.md) 記錄組織職位、任職有效期間、企業資格、匯報與分階段驗收。已啟用組織職位與即時主職。企業任職與匯報仍為草案。組織與企業保有治理權；職位不授予任何系統角色。既有 Workforce Workspace 持續組合出勤、薪酬及結算。
 

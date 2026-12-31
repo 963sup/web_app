@@ -151,9 +151,9 @@ export async function dispatchResources(
               outcome: 'allowed',
               target: {
                 kind:
-                  action === 'workforce.create-grade'
+                  action === 'workforce.create-grade' || action === 'workforce.update-grade'
                     ? 'job-grade'
-                    : action === 'workforce.create-family'
+                    : action === 'workforce.create-family' || action === 'workforce.update-family'
                       ? 'job-family'
                       : 'position',
                 id,

@@ -33,10 +33,28 @@ export const assignment = shape({
 })
 export type Position = Value<typeof position>
 export type Assignment = Value<typeof assignment>
-export const family = shape({ id: text, code: text, name: text, organizationId: text })
+export const family = shape({
+  revision: optional(numeric),
+  id: text,
+  code: text,
+  name: text,
+  organizationId: text,
+})
 export type PositionStore = {
-  grades: () => Promise<Array<{ id: string; code: string; name: string; rank: number }>>
-  families: () => Promise<Array<Value<typeof family>>>
+  grades: () => Promise<
+    Array<{ revision: number; id: string; code: string; name: string; rank: number }>
+  >
+  families: () => Promise<Array<Value<typeof family> & { revision: number }>>
+  classification: (
+    kind: 'grade' | 'family',
+    code: string,
+  ) => Promise<{ id: string; revision: number } | null>
+  revise: (
+    code: string,
+    changes: { name: string; revision: number; rank?: number },
+    key: string,
+    signature: string,
+  ) => void
   addFamily: (item: Value<typeof family>) => void
   addGrade: (item: JobGrade) => void
 
