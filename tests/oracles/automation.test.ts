@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import {
   deliverClosure,
+  executeManual,
   matchClosure,
   workflows,
 } from '../../src/modules/automation/application/automation-workflow.services'
@@ -53,7 +54,9 @@ test.each(['queued', 'in_progress'])('pinned execution from %s', async (state) =
   const clear = { count: 0, outcome: 'clear' as const, number: null }
   const inspect = vi.fn(() => Promise.resolve(clear))
   const milestones = [milestone, next].map((id, i) => ({ id, number: i + 1, title: 'A' }))
-  const current = vi.fn<() => Promise<boolean | null>>().mockResolvedValue(true)
+  const current = vi
+    .fn<() => Promise<'current' | 'expired' | 'missing'>>()
+    .mockResolvedValue('current')
   const options = () => Promise.resolve({ milestones, labels: [] })
   const tracking = { options, eligible: yes, current, inspect }
   const execute = workflows.bind(null, store, tracking, repo, actor)
@@ -117,7 +120,7 @@ test.each(['queued', 'in_progress'])('pinned execution from %s', async (state) =
   expect(runs.size).toBe(2)
   const expired = await accept(),
     missing = await accept()
-  current.mockResolvedValueOnce(false).mockResolvedValueOnce(null)
+  current.mockResolvedValueOnce('expired').mockResolvedValueOnce('missing')
   await deliver(expired, 'start')
   await deliver(missing, 'start')
   expect(result(expired)).toMatchObject({
@@ -142,7 +145,20 @@ test.each(['queued', 'in_progress'])('pinned execution from %s', async (state) =
   expect(flow?.enabled).toBe(false)
   expect(runs.get(manual.requestId)?.status).toBe(state)
   await command(manual, 'start')
-  await command(manual, 'finish')
+  // Simulate a lost response after the final commit. Reconcile without another inspection.
+  const executeLost = () =>
+    executeManual(
+      { ...manual, id: flow?.id, repositoryId: key },
+      async (phase, context) => {
+        context.actor = actor
+        const response = await command(manual, phase)
+        if (phase === 'finish') throw Error('Lost response')
+        return response
+      },
+      (apply) => apply(store),
+    )
+  await expect(executeLost()).resolves.toEqual({ runId: manual.requestId })
+  await expect(executeLost()).resolves.toEqual({ runId: manual.requestId })
   expect(inspect).toHaveBeenCalledTimes(2)
   expect(inspect).toHaveBeenLastCalledWith(milestone, [], false, assignees)
   expect(runs.get(manual.requestId)).toMatchObject({

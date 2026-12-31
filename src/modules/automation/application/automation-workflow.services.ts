@@ -21,6 +21,78 @@ type Input = {
   active?: boolean
   repositoryId?: string
 }
+export type WorkflowPhase = 'accept' | 'start' | 'finish'
+export type ManualExecution = { actor?: string; step?: 'inspect' | 'track' }
+
+function pending(value: unknown) {
+  return !!value && typeof value === 'object' && 'pending' in value && value.pending === true
+}
+
+function matchesManual(run: Run, actor: string, input: Input) {
+  return (
+    !run.event &&
+    run.actor === actor &&
+    run.flow.id === input.id &&
+    run.flow.revision === input.revision &&
+    run.preview === (input.preview === undefined ? true : input.preview)
+  )
+}
+
+export async function executeManual<T>(
+  input: Input,
+  transact: (phase: WorkflowPhase, context: ManualExecution) => Promise<T>,
+  reconcile: (
+    apply: (store: WorkflowStore) => Promise<{ runId: string }>,
+  ) => Promise<{ runId: string }>,
+) {
+  const context: ManualExecution = {}
+  const first = await transact('accept', context)
+  const actor = context.actor
+  if (!pending(first)) return first
+  if (!actor) throw Error('Denied')
+  const key = input.repositoryId
+  const request = uuidV4(input.requestId ?? '')
+  if (!key) throw Error('Denied')
+  try {
+    const started = await transact('start', context)
+    if (!pending(started)) return started
+    return await transact('finish', context)
+  } catch {
+    // A lost commit response must never turn a completed run into a failure.
+    return reconcile(async (store) => {
+      const run = await store.run(key, request)
+      if (!run || !matchesManual(run, actor, input)) throw Error('Denied')
+      if (run.status !== 'completed') {
+        const now = Date.now()
+        const failure = context.step ?? 'inspect'
+        store.put(key, {
+          ...run,
+          status: 'completed',
+          ended: now,
+          conclusion: 'failure',
+          failure,
+          reason: failure === 'track' ? '請確認負責人資格及寫入權限' : '請確認版本、權限與來源',
+        })
+        store.audit(
+          key,
+          actor,
+          'failed:' + failure,
+          now,
+          { id: run.flow.id, revision: run.flow.revision, generation: run.generation },
+          run.id,
+        )
+      }
+      return { runId: run.id }
+    })
+  }
+}
+
+export async function executeClosure(transact: (phase: WorkflowPhase) => Promise<boolean>) {
+  for (const phase of ['accept', 'start', 'finish'] as const) {
+    if (!(await transact(phase))) return
+  }
+}
+
 export async function workflows(
   store: WorkflowStore,
   tracking: MilestoneTracking,
@@ -29,7 +101,7 @@ export async function workflows(
   input: Input,
   now: number,
   display: (id: string) => Promise<string>,
-  phase: 'accept' | 'start' | 'finish',
+  phase: WorkflowPhase,
   resolve: (term: string) => Promise<string>,
   authorized: (by: string, scope: string) => Promise<boolean>,
 ) {
@@ -105,14 +177,7 @@ export async function workflows(
   if (request) {
     const old = await store.run(key, request)
     if (old) {
-      if (
-        old.event ||
-        old.actor !== actor ||
-        old.flow.id !== id ||
-        old.flow.revision !== input.revision ||
-        old.preview !== preview
-      )
-        return reject('請求識別衝突')
+      if (!matchesManual(old, actor, input)) return reject('請求識別衝突')
       if (old.status === 'completed') return { runId: request }
       const target = { id, revision: old.flow.revision, generation: old.generation }
       if (!canWrite) {
@@ -337,7 +402,7 @@ export async function matchClosure(
 export async function deliverClosure(
   store: WorkflowStore,
   e: Dispatch,
-  phase: 'accept' | 'start' | 'finish',
+  phase: WorkflowPhase,
   now: number,
   resolve: (by: string, scope: string) => Promise<MilestoneTracking | null>,
 ) {
@@ -412,8 +477,8 @@ export async function deliverClosure(
   const tracking = await resolve(approval.by, approval.scope)
   if (!tracking) return stop('批准已失效或儲存庫已封存')
   const current = await tracking.current(e.milestone, e.transition)
-  if (current === null) return stop('來源已失效')
-  if (!current) return stop('關閉事件已過期', true)
+  if (current === 'expired') return stop('關閉事件已過期', true)
+  if (current !== 'current') return stop('來源已失效')
   if (!run) {
     if (phase !== 'accept') throw Error('Missing dispatch')
     const runId = crypto.randomUUID()

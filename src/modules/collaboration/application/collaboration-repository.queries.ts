@@ -178,6 +178,44 @@ export function anyRepositoryAccess(
   }
 }
 
+// Resolve against the current owner and policy in the caller's transaction.
+export function workflowApproval(
+  catalog: Catalog,
+  access: OrganizationAccess,
+  enterprise: EnterpriseScope,
+  eligible: (id: string) => Promise<boolean>,
+  target: { kind: 'personal' | 'organization'; ownerId: string; name: string; repository: string },
+) {
+  return async (by: string, scope: string): Promise<AnyRepositoryAccess | null> => {
+    if (!(await eligible(by))) return null
+    try {
+      const { kind, ownerId, name, repository } = target
+      const repo = await anyRepositoryAccess(catalog, access, by, enterprise)(kind, ownerId, name)
+      if (
+        repo.repositoryId !== repository ||
+        repo.approvalScope !== scope ||
+        !repo.canApproveActions ||
+        repo.archived
+      )
+        return null
+      return (requestedKind, owner, requestedName) => {
+        if (requestedKind !== kind || owner !== ownerId || requestedName !== name)
+          return Promise.reject(Error('Denied'))
+        return Promise.resolve({
+          repositoryId: repo.repositoryId,
+          owner: repo.owner,
+          name: repo.name,
+          permission: 'triage',
+          abilities: { ...capabilities(['triage']), createIssue: true },
+        })
+      }
+    } catch (error) {
+      if (error instanceof Error && ['Denied', 'Not found'].includes(error.message)) return null
+      throw error
+    }
+  }
+}
+
 export function repositoryAssigneeEligibility(
   repo: Catalog,
   access: OrganizationAccess,

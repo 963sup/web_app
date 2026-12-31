@@ -7,7 +7,7 @@ Run the repository milestone check manually or on milestone closure.
 Workflow definitions, immutable revisions, approval grants, dispatch receipts, runs and audit evidence.
 
 ## Decides
-Publish, enable, disable, approve, revoke, accept, resume and finish. Follow SPEC.md §§5–7 and 10–11.
+Publish, enable, disable, approve, revoke, accept, resume, finish and reconcile uncertain commits. Web supplies transactions. Collaboration resolves the current repository delegation. Issues classifies the milestone as current, expired or missing. Follow SPEC.md §§5–7 and 10–11.
 
 ## Consumes
 Collaboration repository access and Issues milestone tracking ports. Issues owns tracking uniqueness.

@@ -1,4 +1,11 @@
-import { workflows } from '../../modules/automation/application/automation-workflow.services'
+import {
+  executeManual,
+  workflows,
+} from '../../modules/automation/application/automation-workflow.services'
+import type {
+  ManualExecution,
+  WorkflowPhase,
+} from '../../modules/automation/application/automation-workflow.services'
 import { milestoneTracking } from '../../modules/issues/application/issues-milestone-tracking.services'
 import { actionsStore, enqueueClosure } from './actions.server'
 import { enqueueCommittedActivity } from './activity.server'
@@ -11,6 +18,7 @@ import {
   accessibleRepositories,
   anyRepositoryAccess,
   repositoryAssigneeEligibility,
+  workflowApproval,
 } from '../../modules/collaboration/application/collaboration-repository.queries'
 import { handleDiscussionsWorkspace } from '../../modules/discussions/adapters/discussions-workspace.inbound'
 import { discussionWorkQuery } from '../../modules/discussions/application/discussions-discussion-access.queries'
@@ -253,6 +261,10 @@ function narrowEnterpriseDetail(raw: unknown): {
 }
 
 type WorkspaceInput = {
+  requestId?: string
+  revision?: number
+  preview?: boolean
+  generation?: number
   op?: unknown
   owner?: string
   repo?: string
@@ -331,54 +343,20 @@ export async function workspace(token: string, payload: unknown) {
   const input: WorkspaceInput = payload
   if (typeof input.op !== 'string') throw Error('Invalid operation')
   const key = await digest(token)
-  const context: { actor?: string; step?: 'inspect' | 'track' } = {}
-  const execute = (phase: 'accept' | 'start' | 'finish') =>
-    executeWorkspace(key, input, phase, context)
-  const first = await execute('accept')
-  if (!isRecord(first) || first.pending !== true || input.op !== 'actions' || !context.actor)
-    return first
-  try {
-    await execute('start')
-    return await execute('finish')
-  } catch {
-    const actor = context.actor
-    return firebaseTransaction(async (db, tx) => {
-      const actions = actionsStore(db, tx)
-      const repoKey = input.repositoryId
-      const req = payload as { requestId: string }
-      if (!repoKey) throw Error('Denied')
-      const run = await actions.run(repoKey, req.requestId)
-      if (!run || run.event || run.actor !== actor) throw Error('Denied')
-      if (run.status !== 'completed') {
-        const now = Date.now()
-        actions.put(repoKey, {
-          ...run,
-          status: 'completed',
-          ended: now,
-          conclusion: 'failure',
-          reason:
-            context.step === 'track' ? '請確認負責人資格及寫入權限' : '請確認版本、權限與來源',
-          failure: context.step ?? 'inspect',
-        })
-        actions.audit(
-          repoKey,
-          actor,
-          'failed:' + (context.step ?? 'inspect'),
-          now,
-          { id: run.flow.id, revision: run.flow.revision, generation: run.generation },
-          run.id,
-        )
-      }
-      return { runId: run.id }
-    })
-  }
+  if (input.op !== 'actions' || input.action !== 'run')
+    return executeWorkspace(key, input, 'accept', {})
+  return executeManual(
+    input,
+    (phase, context) => executeWorkspace(key, input, phase, context),
+    (apply) => firebaseTransaction((db, tx) => apply(actionsStore(db, tx))),
+  )
 }
 
 async function executeWorkspace(
   key: string,
   input: WorkspaceInput,
-  phase: 'accept' | 'start' | 'finish',
-  context: { actor?: string; step?: 'inspect' | 'track' },
+  phase: WorkflowPhase,
+  context: ManualExecution,
 ) {
   const now = Date.now()
   let enqueuedCount = 0
@@ -433,27 +411,18 @@ async function executeWorkspace(
         pendingDiscussionEvents.push(event)
       }
 
-      const approvalCheck =
-        (owner: { kind: 'personal' | 'organization'; targetId: string }, repoKey: string) =>
-        async (by: string, scope: string) => {
-          if (!(await eligible(by))) return false
-          try {
-            const current = await anyRepositoryAccess(
-              repositories,
-              access,
-              by,
-              enterpriseScope,
-            )(owner.kind, owner.targetId, input.repo ?? '')
-            return (
-              current.repositoryId === repoKey &&
-              current.approvalScope === scope &&
-              !!current.canApproveActions
-            )
-          } catch (error) {
-            if (error instanceof Error && error.message === 'Denied') return false
-            throw error
-          }
-        }
+      const approvalCheck = (
+        owner: { kind: 'personal' | 'organization'; targetId: string },
+        repoKey: string,
+      ) => {
+        const resolve = workflowApproval(repositories, access, enterpriseScope, eligible, {
+          kind: owner.kind,
+          ownerId: owner.targetId,
+          name: input.repo ?? '',
+          repository: repoKey,
+        })
+        return async (by: string, scope: string) => !!(await resolve(by, scope))
+      }
       const op = input.op
 
       if (op === 'actions') {
@@ -493,8 +462,7 @@ async function executeWorkspace(
           (term) => directory.resolveUserTarget(term),
           approvalCheck(owner, repo.repositoryId),
         )
-        if ('pending' in answer) context.actor = actor
-        if ('error' in answer && phase !== 'accept') throw Error('Denied')
+        if (phase === 'accept') context.actor = actor
         enqueuedCount += enqueueCommittedActivity(
           outbox,
           pendingIssueEvents,

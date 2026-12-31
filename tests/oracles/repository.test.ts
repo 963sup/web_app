@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { workflowApproval } from '../../src/modules/collaboration/application/collaboration-repository.queries'
 import { repositoryName } from '../../src/modules/collaboration/domain/collaboration-repository-name.value-objects'
 import {
   archiveRepository,
@@ -126,6 +127,31 @@ test('enterprise policy caps org base permission and blocks internal repos and o
     team: () => Promise.resolve(null),
   }
 
+  const approve = workflowApproval(store, access, enterprise, () => Promise.resolve(true), {
+    kind: 'organization',
+    ownerId: 'acme',
+    name: 'core',
+    repository: repo.repositoryId,
+  })
+  const scope = 'organization:acme:0'
+  await expect(approve(member, scope)).resolves.toBeNull()
+  await expect(approve(owner, 'organization:acme:1')).resolves.toBeNull()
+  const delegated = await approve(owner, scope)
+  if (!delegated) throw Error('Missing delegation')
+  await expect(delegated('organization', 'acme', 'core')).resolves.toMatchObject({
+    permission: 'triage',
+    abilities: {
+      admin: false,
+      maintain: false,
+      write: false,
+      moderate: false,
+      editIssue: false,
+      createIssue: true,
+      triage: true,
+    },
+  })
+  await expect(delegated('organization', 'acme', 'other')).rejects.toThrow('Denied')
+  await expect(delegated('organization', 'other', 'core')).rejects.toThrow('Denied')
   const memberView = await repository(
     store,
     access,

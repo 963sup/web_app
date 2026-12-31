@@ -36,9 +36,10 @@ export function milestoneTracking(
       const targetMilestone = (await store.listMilestones(repo.repositoryId)).find(
         (m) => m.id === id,
       )
-      return targetMilestone
-        ? targetMilestone.state === 'closed' && targetMilestone.transition === transition
-        : null
+      if (!targetMilestone) return 'missing'
+      return targetMilestone.state === 'closed' && targetMilestone.transition === transition
+        ? 'current'
+        : 'expired'
     },
     async options() {
       const { milestones, labels } = await load()
