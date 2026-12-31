@@ -1,14 +1,13 @@
 import type {
-  GradeReader,
+  CatalogReader,
   JobReader,
-} from '../../src/modules/workforce/ports/workforce-grade.ports'
+} from '../../src/modules/workforce/ports/workforce-job.ports'
 import { describe, expect, it } from 'vitest'
 import { clockIn, clockOut } from '../../src/modules/attendance/domain/attendance-record.aggregates'
 import {
   compensationOperations,
   compensationRatePort,
 } from '../../src/modules/compensation/application/compensation-record.services'
-import { jobGrade } from '../../src/modules/workforce/domain/workforce-job-grade.aggregates'
 import {
   decideCompensation,
   proposeCompensation,
@@ -21,49 +20,39 @@ import {
   proposeSettlement,
 } from '../../src/modules/payroll/domain/payroll-settlement.aggregates'
 
-const grade = jobGrade({
-  id: 'g',
-  organizationId: 'o',
-  code: 'G1',
-  name: 'Junior',
-  rank: 1,
-  description: '',
-})
 const band: SalaryBand = {
   organizationId: 'o',
-  jobGradeId: 'g',
+  jobCode: 'ENG11',
   versionId: 'v1',
   minimum: 100,
   midpoint: 150,
   maximum: 200,
 }
 const input = {
+  basis: { assignmentId: 'a', seat: 'QA', title: 'QA', revision: 1 },
   id: 'c',
   organizationId: 'o',
   accountId: 'a',
   membershipRevision: 'm1',
-  jobGradeId: 'g',
+  jobCode: 'ENG11',
   rate: 150,
   effectiveFrom: 10,
 }
 
 function makeCompensationStore(
   initial: ReadonlyArray<Compensation> = [],
-): CompensationStore & GradeReader & JobReader {
+): CompensationStore & CatalogReader & JobReader {
   const records = new Map(initial.map((entry) => [entry.id, entry]))
   return {
     basis: () =>
       Promise.resolve({
         assignmentId: 'job',
-        position: 'QA',
+        seat: 'QA',
         title: 'QA',
         revision: 1,
-        familyId: '',
-        jobGradeId: grade.id,
+        jobCode: 'ENG11',
       }),
-    familyExists: () => Promise.resolve(true),
-    requirements: () => Promise.resolve([]),
-    grade: () => Promise.resolve(grade),
+    available: () => Promise.resolve(true),
 
     load: (id) => Promise.resolve(records.get(id) ?? null),
     create: (value) => {
@@ -83,13 +72,13 @@ function makeCompensationStore(
 
 describe('compensation domain', () => {
   it('rejects out-of-band rates and self approval', () => {
-    expect(() => proposeCompensation({ ...input, rate: 201 }, grade, band, 'manager', 0)).toThrow()
-    const pending = proposeCompensation(input, grade, band, 'manager', 0)
+    expect(() => proposeCompensation({ ...input, rate: 201 }, band, 'manager', 0)).toThrow()
+    const pending = proposeCompensation(input, band, 'manager', 0)
     expect(() => decideCompensation(pending, 'approved', 'manager', 1, 'ok')).toThrow()
   })
 
   it('prices completed attendance and requires independent approval', () => {
-    const pending = proposeCompensation(input, grade, band, 'manager', 0)
+    const pending = proposeCompensation(input, band, 'manager', 0)
     const approved = decideCompensation(pending, 'approved', 'owner', 1, 'ok')
     const attendance = clockIn('at', 'o', 'a', 's', 'r', 10, 'm1')
     expect(() =>
@@ -115,8 +104,6 @@ describe('compensation domain', () => {
     const records = makeCompensationStore()
     let activeBand: SalaryBand = band
     const bandStore = {
-      policy: () => Promise.resolve({ family: false, version: '' }),
-      activate: () => {},
       load: () => Promise.resolve(activeBand),
       list: () => Promise.resolve([activeBand]),
       save: (next: SalaryBand) => {
@@ -165,7 +152,7 @@ describe('compensation domain', () => {
 
 it('does not revive compensation after membership changes', () => {
   const approved = decideCompensation(
-    proposeCompensation(input, grade, band, 'manager', 0),
+    proposeCompensation(input, band, 'manager', 0),
     'approved',
     'owner',
     1,

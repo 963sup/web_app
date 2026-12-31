@@ -1,30 +1,21 @@
-import { jobGrade } from '../domain/workforce-job-grade.aggregates'
-import type { GradeReader, JobReader } from '../ports/workforce-grade.ports'
+import type { CatalogReader, JobReader } from '../ports/workforce-job.ports'
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
-import { assignment, family, position } from '../ports/workforce-position.ports'
+import { assignment, entry, seat } from '../ports/workforce-position.ports'
 import type { PositionStore } from '../ports/workforce-position.ports'
 import { numeric, shape, text } from '../../../shared/primitives/schema'
 
-function version(value: unknown) {
-  if (value === undefined) return 1
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1)
-    throw Error('Invalid revision')
-  return value
-}
+import { classification, validEntry } from '../domain/workforce-job.aggregates'
+
 export function positionStore(db: Database, tx: Transaction, org: string): PositionStore {
-  const positions = db.collection('workforcePositions'),
+  const positions = db.collection('workforceSeats'),
     jobs = db.collection('workforceAssignments'),
     locks = db.collection('workforcePrimary'),
     receipts = db.collection('workforceReceipts')
   const ref = (key: string) => org + ':' + key
-  function catalogRef(kind: 'grade' | 'family', code: string) {
-    const collection =
-      kind === 'grade' ? db.collection('operationsJobGrades') : db.collection('workforceFamilies')
-    return collection.doc(ref(encodeURIComponent(code)))
-  }
+  const catalog = db.collection('workforceCatalog')
   function decode(data: unknown, id: string) {
     if (
-      !position(data) ||
+      !seat(data) ||
       data.org !== org ||
       ref(data.code) !== id ||
       !Number.isSafeInteger(data.revision) ||
@@ -45,47 +36,27 @@ export function positionStore(db: Database, tx: Transaction, org: string): Posit
     return data
   }
   return {
-    grades: () => listJobGrades(db, tx, org),
-    async families() {
-      const docs = await tx.get(
-        db.collection('workforceFamilies').where('organizationId', '==', org),
-      )
-      return docs.docs
-        .map((doc) => {
-          const v: unknown = doc.data()
-          if (!family(v) || v.organizationId !== org || doc.id !== ref(v.code) || !v.id || !v.name)
-            throw Error('Invalid family')
-          return { ...v, revision: version(v.revision) }
+    async catalog() {
+      return (await tx.get(catalog.where('org', '==', org))).docs
+        .map((d) => {
+          const v: unknown = d.data()
+          if (
+            !entry(v) ||
+            v.org !== org ||
+            d.id !== ref(v.code) ||
+            !v.name.trim() ||
+            !Number.isSafeInteger(v.revision) ||
+            v.revision < 1 ||
+            !validEntry(v.code, v.maxGrade)
+          )
+            throw Error('Invalid catalog')
+          return v
         })
-        .sort((l, r) => l.code.localeCompare(r.code))
+        .sort((a, b) => a.code.localeCompare(b.code))
     },
-    async classification(kind, code) {
-      const data = (await tx.get(catalogRef(kind, code))).data()
-      if (!data) return null
-      if (
-        data.organizationId !== org ||
-        data.code !== code ||
-        !text(data.id) ||
-        !data.id ||
-        (kind === 'grade'
-          ? data.archived !== false || !Number.isSafeInteger(data.rank) || data.rank < 1
-          : !family(data))
-      )
-        throw Error('Invalid classification')
-      return { id: data.id, revision: version(data.revision) }
-    },
-    revise(code, changes, key, signature) {
-      tx.update(catalogRef('rank' in changes ? 'grade' : 'family', code), changes)
-      tx.create(receipts.doc(ref(key)), { signature, revision: changes.revision })
-    },
-    addFamily(item) {
-      tx.create(catalogRef('family', item.code), { ...item, revision: 1 })
-    },
-    addGrade(item) {
-      tx.create(catalogRef('grade', item.code), {
-        ...item,
-        revision: 1,
-      })
+    saveEntry(item, key, signature) {
+      tx.set(catalog.doc(ref(item.code)), item)
+      tx.create(receipts.doc(ref(key)), { signature, revision: item.revision })
     },
     async all() {
       return (await tx.get(positions.where('org', '==', org))).docs.map((d) =>
@@ -136,39 +107,19 @@ export function positionStore(db: Database, tx: Transaction, org: string): Posit
     },
   }
 }
-export async function listJobGrades(db: Database, tx: Transaction, org: string) {
-  const rows = await tx.get(db.collection('operationsJobGrades').where('organizationId', '==', org))
-  return rows.docs
-    .map((doc) => {
-      const row = doc.data()
-      if (
-        row.organizationId !== org ||
-        typeof row.code !== 'string' ||
-        doc.id !== org + ':' + encodeURIComponent(row.code) ||
-        typeof row.archived !== 'boolean'
-      )
-        throw Error('Invalid grade snapshot')
-      return {
-        ...jobGrade(row as Parameters<typeof jobGrade>[0]),
-        archived: row.archived,
-        revision: version(row.revision),
-      }
-    })
-    .filter((grade) => !grade.archived)
-    .sort((a, b) => a.rank - b.rank || a.code.localeCompare(b.code))
-    .map(({ id, code, name, rank, revision }) => ({ id, code, name, rank, revision }))
-}
-
-export function gradeReader(db: Database, tx: Transaction): GradeReader & JobReader {
-  const grades = db.collection('operationsJobGrades')
+export function jobReader(db: Database, tx: Transaction) {
+  const catalogs = new Map<string, ReturnType<PositionStore['catalog']>>()
+  function catalog(org: string) {
+    const existing = catalogs.get(org)
+    if (existing) return existing
+    const entries = positionStore(db, tx, org).catalog()
+    catalogs.set(org, entries)
+    return entries
+  }
   return {
-    async familyExists(org, id) {
-      return (await positionStore(db, tx, org).families()).some((entry) => entry.id === id)
-    },
-    async requirements(org) {
-      return (await positionStore(db, tx, org).all())
-        .filter((p) => p.state !== 'closed')
-        .map((p) => ({ jobGradeId: p.jobGradeId ?? '', familyId: p.familyId ?? '' }))
+    catalog,
+    async available(org, code) {
+      return !!classification(await catalog(org), code)
     },
     async basis(org, user, membership, at) {
       const store = positionStore(db, tx, org)
@@ -180,34 +131,21 @@ export function gradeReader(db: Database, tx: Transaction): GradeReader & JobRea
         job.membership !== membership ||
         job.end ||
         job.start > at ||
-        !job.jobGradeId
+        !job.jobCode
       )
         return null
       const p = await store.get(job.code)
-      if (
-        !p ||
-        p.state === 'closed' ||
-        p.assignment !== id ||
-        p.jobGradeId !== job.jobGradeId ||
-        (p.familyId ?? '') !== (job.familyId ?? '')
-      )
+      if (!p || p.state === 'closed' || p.assignment !== id || p.jobCode !== job.jobCode)
         return null
+      const role = classification(await catalog(org), job.jobCode)
+      if (!role) return null
       return {
         assignmentId: id,
-        position: p.code,
-        title: p.title,
+        seat: p.code,
+        title: role.title,
         revision: p.revision,
-        jobGradeId: job.jobGradeId,
-        familyId: job.familyId ?? '',
+        jobCode: job.jobCode,
       }
     },
-    async grade(org, id) {
-      const rows = await tx.get(grades.where('organizationId', '==', org).where('id', '==', id))
-      if (rows.empty) return null
-      if (rows.size !== 1) throw Error('Duplicate grade id')
-      const row = rows.docs[0].data()
-      if (typeof row.archived !== 'boolean') throw Error('Invalid grade snapshot')
-      return { ...jobGrade(row as Parameters<typeof jobGrade>[0]), archived: row.archived }
-    },
-  }
+  } satisfies CatalogReader & JobReader & { catalog: typeof catalog }
 }

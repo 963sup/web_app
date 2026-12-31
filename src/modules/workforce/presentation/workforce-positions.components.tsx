@@ -1,3 +1,4 @@
+import { parseJob } from '../../../shared/kernel/job-code'
 import { positionsApi } from '../application/workforce-api.dtos'
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -28,8 +29,8 @@ import { EditRow, NewRow } from './workforce-inline.components'
 import type { Item } from './workforce-inline.components'
 
 type HistoryRow = {
-  familyId?: string
-  jobGradeId?: string
+  familyName: string
+  jobCode: string
   title: string
   team: string
   label: string
@@ -55,11 +56,11 @@ const labels = {
   end: '結束任職',
   freeze: '凍結',
   resume: '解凍',
-  close: '永久關閉職位',
+  close: '永久關閉編制',
   history: '歷任紀錄',
 }
 type Action = keyof typeof labels
-type Position = Roster['rows'][number]
+type Seat = Roster['rows'][number]
 
 function Actions({
   row,
@@ -69,7 +70,7 @@ function Actions({
   submit,
   historyOnly,
 }: {
-  row: Position
+  row: Seat
   org: string
   view: Roster
   save: (input: PositionInput) => Promise<void>
@@ -140,9 +141,7 @@ function Actions({
         ) : history.data.length ? (
           history.data.map((h) => (
             <p key={h.start}>
-              {h.label} · {h.title} · {h.team} ·{' '}
-              {view.families.find((f) => f.id === h.familyId)?.name}{' '}
-              {view.grades.find((g) => g.id === h.jobGradeId)?.code} ·{' '}
+              {h.label} · {h.title} · {h.team} · {h.familyName} · {h.jobCode} ·{' '}
               {new Date(h.start).toLocaleString()} —{' '}
               {h.end ? new Date(h.end).toLocaleString() : '未結案'} {h.reason}
             </p>
@@ -236,8 +235,8 @@ function Grid({
 }) {
   const [filter, search] = useState('')
 
-  const catalog = tab === '職系' || tab === '職等'
-  const showBand = view.owner && tab !== '職系'
+  const catalog = tab === '職系' || tab === '職位'
+  const showBand = view.owner && !catalog
   const columns = useMemo(
     () =>
       helper.columns([
@@ -245,14 +244,14 @@ function Grid({
         helper.accessor('name', { header: catalog ? '名稱' : '職稱' }),
         ...(catalog
           ? [
-              ...(tab === '職等'
-                ? [helper.accessor('rank', { header: '排序', sortFn: 'basic' as const })]
+              ...(tab === '職位'
+                ? [helper.accessor('maxGrade', { header: '最高職等', sortFn: 'basic' as const })]
                 : []),
-              helper.accessor('count', { header: '職位數', sortFn: 'basic' as const }),
+              helper.accessor('count', { header: '編制數', sortFn: 'basic' as const }),
             ]
           : [
               helper.accessor('family', { header: '職系' }),
-              helper.accessor('grade', { header: '職等' }),
+              helper.accessor('grade', { header: '職務代碼' }),
               helper.accessor('team', { header: '團隊' }),
               helper.accessor('person', { header: '任職人員' }),
               helper.accessor('status', { header: '狀態' }),
@@ -264,37 +263,32 @@ function Grid({
     [catalog, showBand, tab],
   )
   const data = useMemo(() => {
-    function range(id?: string, familyId?: string) {
-      if (view.familyMode && !familyId) return catalog ? '依職系查閱矩陣' : '缺少職系'
-      const band = view.bands?.find(
-        (b) => b.jobGradeId === id && b.familyId === (view.familyMode ? familyId : undefined),
-      )
-      return !id
-        ? '—'
-        : band
-          ? [band.minimum, band.midpoint, band.maximum].join(' / ')
-          : '尚無生效薪資帶'
+    function range(id: string) {
+      const band = view.bands?.find((b) => b.jobCode === id)
+      return band ? [band.minimum, band.midpoint, band.maximum].join(' / ') : '尚無生效薪資帶'
     }
     const entries: Array<Item> = catalog
-      ? (tab === '職等' ? view.grades : view.families).map((entry) => ({
-          ...entry,
-          rank: view.grades.find((g) => g.id === entry.id)?.rank,
-          family: '',
-          grade: '',
-          team: '',
-          person: '',
-          status: '',
-          count: view.rows.filter(
-            (r) =>
-              r.state !== 'closed' && (tab === '職等' ? r.jobGradeId : r.familyId) === entry.id,
-          ).length,
-          band: range(entry.id),
-        }))
+      ? view.catalog
+          .filter((e) => (tab === '職位') === !!e.maxGrade)
+          .map((entry) => ({
+            ...entry,
+            id: entry.code,
+            family: '',
+            grade: '',
+            team: '',
+            person: '',
+            status: '',
+            count: view.rows.filter(
+              (r) =>
+                r.state !== 'closed' &&
+                (tab === '職位' ? parseJob(r.jobCode).position : parseJob(r.jobCode).family) ===
+                  entry.code,
+            ).length,
+            band: '',
+          }))
       : view.rows
           .filter((r) => tab !== '任職' || r.occupied)
           .map((r) => {
-            const family = view.families.find((f) => f.id === r.familyId),
-              grade = view.grades.find((g) => g.id === r.jobGradeId)
             return {
               id: r.code,
               code: r.code,
@@ -302,8 +296,8 @@ function Grid({
               revision: r.revision,
               position: r,
               count: 0,
-              family: family ? family.code + ' · ' + family.name : '未分職系',
-              grade: grade ? grade.code + ' · ' + grade.name : '未定職等',
+              family: r.familyName,
+              grade: r.jobCode,
               team: r.teamValid ? r.team || '未配置團隊' : '原團隊已失效',
               person: r.label || (r.occupied ? '資格失效' : '無現任'),
               status:
@@ -316,13 +310,13 @@ function Grid({
                       : r.occupied
                         ? '待結案'
                         : '空缺',
-              band: range(r.jobGradeId, r.familyId),
+              band: range(r.jobCode),
             }
           })
     return entries.filter(
       (i) =>
         dirty.has(i.id) ||
-        [i.name, i.code, i.family, i.grade, i.team, i.person, i.status, i.rank]
+        [i.name, i.code, i.family, i.grade, i.team, i.person, i.status, i.maxGrade]
           .join(' ')
           .toLowerCase()
           .includes(filter.trim().toLowerCase()),
@@ -339,7 +333,7 @@ function Grid({
           value={filter}
           onChange={(ev) => search(ev.target.value)}
         />
-        {view.owner && (catalog || tab === '職位') && (
+        {view.owner && (catalog || tab === '編制') && (
           <Button
             disabled={adding}
             onClick={() => {
@@ -351,21 +345,21 @@ function Grid({
           </Button>
         )}
       </div>
-      {tab === '職位' && (
+      {tab === '編制' && (
         <p className="text-sm text-muted-foreground">
-          共 {view.rows.length} 個職位 · 已任職 {view.rows.filter((r) => r.holder).length} ·
+          共 {view.rows.length} 個編制 · 已任職 {view.rows.filter((r) => r.holder).length} ·
           開放空缺{' '}
           {view.rows.filter((r) => !r.occupied && r.state === 'active' && r.teamValid).length}
         </p>
       )}
-      {view.owner && (catalog || tab === '職位') && (
+      {view.owner && (catalog || tab === '編制') && (
         <p className="text-xs text-muted-foreground">
           直接編輯，按 Enter 或離開欄位儲存，Esc 取消。
-          {tab === '職位'
-            ? '已任職須先結束任職才能變更職系與職等。'
-            : tab === '職等'
-              ? '排序由低至高，同職等共用薪資帶。'
-              : '職系可跨團隊共用。'}
+          {tab === '編制'
+            ? '先結束任職再調動。'
+            : tab === '職位'
+              ? '代碼為職系加一位數，職等由 1 開始。'
+              : '請用大寫英文字母，例如 ENG。'}
         </p>
       )}
       <div className="min-w-0 rounded-xl border">
@@ -463,7 +457,7 @@ export function PositionsPanel({ org, submit, members, matrix }: Props) {
   const client = useQueryClient()
   const [adding, add] = useState(false)
   const [dirty, mark] = useState<Set<string>>(new Set())
-  const [tab, setTab] = useState('職位')
+  const [tab, setTab] = useState('編制')
   const key = ['workspace', 'positions', org]
   const query = useQuery({
     queryKey: key,
@@ -498,14 +492,14 @@ export function PositionsPanel({ org, submit, members, matrix }: Props) {
     ) : (
       <p>載入中…</p>
     )
-  const active = !view.owner && tab === '任職紀錄' ? '職位' : tab
+  const active = !view.owner && tab === '任職紀錄' ? '編制' : tab
   return (
     <section className="grid min-w-0 gap-4">
       <nav aria-label="人力編制" className="flex flex-wrap items-center gap-2">
         {[
-          '職位',
+          '編制',
           '職系',
-          '職等',
+          '職位',
           '任職',
           ...(view.owner ? ['任職紀錄', ...(matrix ? ['薪資矩陣'] : [])] : []),
         ].map((item) => (

@@ -1,7 +1,7 @@
-import { Checkbox } from '@/interfaces/shadcn/checkbox'
-import { useMemo, useState } from 'react'
+import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import { useState } from 'react'
+import { availablePositions } from '../../../shared/kernel/job-code'
 import { useForm } from '@tanstack/react-form'
-import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import {
@@ -17,9 +17,8 @@ import type {
   CompensationViewProjection as View,
 } from '../application/compensation-api.dtos'
 
-type Grade = View['grades'][number]
 type Band = NonNullable<View['bands']>[number]
-type Cell = { grade: Grade; family?: Grade; band?: Band }
+type Cell = { jobCode: string; band?: Band }
 type Submit = (input: PayCommand) => Promise<boolean>
 function percent(n: number, d: number) {
   return d > 0 ? ((100 * n) / d).toFixed(1) + '%' : '—'
@@ -27,14 +26,12 @@ function percent(n: number, d: number) {
 function CellForm({
   cell,
   org,
-  switching,
   submit,
   close,
   busy,
 }: {
   cell: Cell
   org: string
-  switching: boolean
   submit: Submit
   close: () => void
   busy: boolean
@@ -45,7 +42,6 @@ function CellForm({
       minimum: String(cell.band?.minimum ?? ''),
       midpoint: String(cell.band?.midpoint ?? ''),
       maximum: String(cell.band?.maximum ?? ''),
-      activate: false,
     },
     onSubmit: async ({ value }) => {
       const minimum = Number(value.minimum),
@@ -63,9 +59,7 @@ function CellForm({
         await submit({
           action: 'proposeSalaryBand',
           organizationId: org,
-          jobGradeId: cell.grade.id,
-          ...(cell.family ? { familyId: cell.family.id } : {}),
-          ...(value.activate ? { activate: true } : {}),
+          jobCode: cell.jobCode,
           minimum,
           midpoint,
           maximum,
@@ -82,9 +76,7 @@ function CellForm({
         void form.handleSubmit()
       }}
     >
-      <strong>
-        {cell.grade.code} · {cell.family?.name ?? '共用'}
-      </strong>
+      <strong>{cell.jobCode}</strong>
       {(
         [
           ['minimum', '下限'],
@@ -109,19 +101,6 @@ function CellForm({
           )}
         </form.Field>
       ))}
-      {switching && (
-        <form.Field name="activate">
-          {(field) => (
-            <label className="whitespace-normal">
-              <Checkbox
-                checked={field.state.value}
-                onCheckedChange={(checked) => field.handleChange(checked)}
-              />{' '}
-              一併申請切換全組織選帶模式
-            </label>
-          )}
-        </form.Field>
-      )}
       {error && <p role="alert">{error}</p>}
       <Button type="submit" disabled={busy}>
         確認申請薪資帶
@@ -132,8 +111,6 @@ function CellForm({
     </form>
   )
 }
-const features = tableFeatures({})
-const helper = createColumnHelper<typeof features, Grade>()
 export function SalaryBandTable({
   view,
   org,
@@ -145,144 +122,113 @@ export function SalaryBandTable({
   submit: Submit
   busy: boolean
 }) {
-  const [familyMode, select] = useState(!!view.familyMode)
-  const [editing, edit] = useState<Cell>()
-  const switching = familyMode !== !!view.familyMode
-  const data = useMemo(() => [...view.grades], [view.grades])
-  const families = useMemo(
-    () => (familyMode ? (view.families ?? []) : [undefined]),
-    [view.families, familyMode],
+  const [family, select] = useState('')
+  const [editing, edit] = useState<string>()
+  const catalog = view.catalog ?? []
+  const roles = availablePositions(catalog, family)
+  const levels = Array.from(
+    { length: Math.max(0, ...roles.map((e) => e.maxGrade)) },
+    (_, i) => i + 1,
   )
-  const columns = useMemo(
-    () =>
-      helper.columns([
-        helper.accessor('code', { header: '職等' }),
-        ...families.map((f) =>
-          helper.display({
-            id: f?.id ?? 'common',
-            header: f ? f.code + ' · ' + f.name : '共用薪資帶',
-          }),
-        ),
-      ]),
-    [families],
-  )
-  const table = useTable({ features, columns, data })
-  const bands = new Map(view.bands?.map((b) => [b.jobGradeId + ':' + (b.familyId ?? ''), b]))
-  const mode = familyMode ? '職系 × 職等' : '職等制'
+  const bands = new Map(view.bands?.map((b) => [b.jobCode, b]))
   return (
-    <div className="grid min-w-0 gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {[false, true].map((value) => (
-          <Button
-            key={String(value)}
-            variant={value === familyMode ? 'default' : 'outline'}
-            aria-pressed={value === familyMode}
-            disabled={busy || !!editing}
-            onClick={() => select(value)}
-          >
-            {value ? '職系 × 職等' : '職等制'}
-            {value === !!view.familyMode ? ' · 生效中' : ''}
-          </Button>
-        ))}
-      </div>
-      {switching && (
-        <p className="rounded-lg border p-3 text-sm">
-          正在準備{mode}。先逐格核准，再於最後一格申請切換。另一位 Owner
-          核准時，所有未關閉職位都須有對應帶。
-        </p>
-      )}
-      <p className="text-sm text-muted-foreground">
-        每小時 Contribution · 下限／中點／上限。點選儲存格提案。相鄰指標依同欄下一職等計算。
-      </p>
-      {!data.length || !families.length ? (
-        <p>請先建立{!data.length ? '職等' : '職系'}。</p>
+    <div className="grid gap-3 min-w-0">
+      <label>
+        職系{' '}
+        <NativeSelect
+          aria-label="篩選職系"
+          value={family}
+          disabled={busy}
+          onChange={(event) => {
+            select(event.target.value)
+            edit(undefined)
+          }}
+        >
+          <NativeSelectOption value="">全部職系</NativeSelectOption>
+          {catalog
+            .filter((e) => !e.maxGrade && e.active)
+            .map((e) => (
+              <NativeSelectOption key={e.code} value={e.code}>
+                {e.code} · {e.name}
+              </NativeSelectOption>
+            ))}
+        </NativeSelect>
+      </label>
+      {!roles.length ? (
+        <p>請先建立有效職系與職位。</p>
       ) : (
-        <div className="min-w-0 rounded-xl border">
-          <Table>
-            <TableHeader>
-              {table.getHeaderGroups().map((group) => (
-                <TableRow key={group.id}>
-                  {group.headers.map((h) => (
-                    <TableHead key={h.id}>
-                      <table.FlexRender header={h} />
-                    </TableHead>
-                  ))}
-                </TableRow>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>職位</TableHead>
+              {levels.map((n) => (
+                <TableHead key={n}>{n} 等 · 每小時</TableHead>
               ))}
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows.map(({ original: grade, index }) => (
-                <TableRow key={grade.id}>
-                  <TableCell className="sticky left-0 bg-background font-medium">
-                    {grade.code}
-                    <br />
-                    {grade.name}
-                  </TableCell>
-                  {families.map((family) => {
-                    const suffix = ':' + (family?.id ?? ''),
-                      band = bands.get(grade.id + suffix),
-                      next = bands.get(data[index + 1]?.id + suffix)
-                    const active =
-                      editing && editing.grade.id === grade.id && editing.family?.id === family?.id
-                    return (
-                      <TableCell key={suffix}>
-                        {active ? (
-                          <CellForm
-                            cell={editing}
-                            switching={switching}
-                            submit={submit}
-                            org={org}
-                            busy={busy}
-                            close={() => edit(undefined)}
-                          />
-                        ) : (
-                          <>
-                            <Button
-                              aria-label={
-                                '編輯 ' + grade.code + ' ' + (family?.name ?? '共用') + ' 薪資帶'
-                              }
-                              variant="outline"
-                              disabled={busy || !!editing}
-                              onClick={() => edit({ grade, family, band })}
-                            >
-                              {band
-                                ? [band.minimum, band.midpoint, band.maximum].join(' / ')
-                                : '＋ 待設定'}
-                            </Button>
-                            {band && (
-                              <div className="mt-1 grid text-xs text-muted-foreground">
-                                <span>
-                                  展幅{' '}
-                                  <span>{percent(band.maximum - band.minimum, band.minimum)}</span>
-                                </span>
-                                {next && (
-                                  <>
-                                    <span>
-                                      中點增幅{' '}
-                                      {percent(next.midpoint - band.midpoint, band.midpoint)}
-                                    </span>
-                                    <span>
-                                      重疊額{' '}
-                                      {Math.max(
-                                        0,
-                                        Math.min(next.maximum, band.maximum) -
-                                          Math.max(next.minimum, band.minimum),
-                                      )}
-                                    </span>
-                                  </>
-                                )}
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </TableCell>
-                    )
-                  })}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {roles.map((r) => (
+              <TableRow key={r.code}>
+                <TableCell>
+                  {r.code} · {r.name}
+                </TableCell>
+                {levels.map((n) => {
+                  const jobCode = r.code + n,
+                    band = bands.get(jobCode),
+                    next = bands.get(r.code + (n + 1))
+                  return (
+                    <TableCell key={n}>
+                      {n > r.maxGrade ? (
+                        '—'
+                      ) : editing === jobCode ? (
+                        <CellForm
+                          cell={{ jobCode, band }}
+                          org={org}
+                          busy={busy}
+                          submit={submit}
+                          close={() => edit(undefined)}
+                        />
+                      ) : (
+                        <>
+                          <Button
+                            disabled={busy}
+                            variant="outline"
+                            aria-label={'編輯 ' + jobCode + ' 薪資帶'}
+                            onClick={() => edit(jobCode)}
+                          >
+                            {jobCode}
+                          </Button>
+                          {band ? (
+                            <div>
+                              {[band.minimum, band.midpoint, band.maximum].join(' / ')}
+                              <p>
+                                幅寬{' '}
+                                <span>{percent(band.maximum - band.minimum, band.minimum)}</span>
+                              </p>
+                              {next && n < r.maxGrade && (
+                                <p>
+                                  中點增幅 {percent(next.midpoint - band.midpoint, band.midpoint)} ·
+                                  重疊額{' '}
+                                  {Math.max(
+                                    0,
+                                    Math.min(band.maximum, next.maximum) -
+                                      Math.max(band.minimum, next.minimum),
+                                  )}
+                                </p>
+                              )}
+                            </div>
+                          ) : (
+                            ' 尚未設定'
+                          )}
+                        </>
+                      )}
+                    </TableCell>
+                  )
+                })}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
     </div>
   )

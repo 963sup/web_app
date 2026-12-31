@@ -151,11 +151,11 @@ export async function dispatchResources(
               outcome: 'allowed',
               target: {
                 kind:
-                  action === 'workforce.create-grade' || action === 'workforce.update-grade'
-                    ? 'job-grade'
-                    : action === 'workforce.create-family' || action === 'workforce.update-family'
-                      ? 'job-family'
-                      : 'position',
+                  action === 'workforce.family'
+                    ? 'job-family'
+                    : action === 'workforce.position'
+                      ? 'position'
+                      : 'seat',
                 id,
                 revision,
               },
@@ -169,22 +169,13 @@ export async function dispatchResources(
       input,
       now,
     )
-    if ('owner' in result && result.owner) {
-      const store = salaryBands(...transaction)
-      const policy = await store.policy(org)
-      const bands = (await store.list(org)).filter((band) => !!band.familyId === policy.family)
+    if ('owner' in result && result.owner)
       return {
         ...result,
-        familyMode: policy.family,
-        bands: bands.map(({ jobGradeId, familyId, minimum, midpoint, maximum }) => ({
-          ...(familyId ? { familyId } : {}),
-          jobGradeId,
-          minimum,
-          midpoint,
-          maximum,
-        })),
+        bands: (await salaryBands(...transaction).list(org)).map(
+          ({ jobCode, minimum, midpoint, maximum }) => ({ jobCode, minimum, midpoint, maximum }),
+        ),
       }
-    }
     return result
   }
   if (op === 'documents') {

@@ -1,7 +1,8 @@
-import { jobGrade } from '../domain/workforce-job-grade.aggregates'
+import { classification, validEntry } from '../domain/workforce-job.aggregates'
+import { parseJob } from '../../../shared/kernel/job-code'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
-import type { Assignment, Position, PositionStore } from '../ports/workforce-position.ports'
+import type { Assignment, PositionStore, Seat } from '../ports/workforce-position.ports'
 import type { PositionInput } from './workforce-api.dtos'
 
 export type Staffing = {
@@ -22,43 +23,27 @@ export async function positions(
     owner = role === 'owner'
   if (!role || !(await eligible(actor)) || (!owner && input.action !== 'list'))
     throw Error('Denied')
-  if (input.action === 'createGrade' || input.action === 'createFamily') {
-    const name = input.name.trim(),
-      code = input.code.trim().toUpperCase(),
-      id = crypto.randomUUID()
-    if (!name || name.length > 80 || !/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(code))
-      throw Error('Invalid classification')
-    const entry = { organizationId: org, code, name, id }
-    if (input.action === 'createGrade') {
-      const grade = jobGrade({ ...entry, rank: input.rank, description: '' })
-      if ((await store.grades()).some((g) => g.code.toUpperCase() === code))
-        throw Error('Grade exists')
-      store.addGrade(grade)
-    } else store.addFamily(entry)
-    audit(
-      input.action === 'createGrade' ? 'workforce.create-grade' : 'workforce.create-family',
-      id,
-      1,
-    )
-    return { id }
-  }
   if (input.action === 'list') {
+    const catalog = await store.catalog()
+    const names = new Map(catalog.map((e) => [e.code, e.name]))
     const rows = await Promise.all(
       (await store.all())
         .filter((p) => owner || p.state !== 'closed')
         .map(async (p) => {
           const a = p.assignment ? await store.current(p.assignment) : null
-          if (a && (a.end || a.code !== p.code)) throw Error('Invalid assignment')
+          if (a && (a.end || a.code !== p.code || a.jobCode !== p.jobCode))
+            throw Error('Invalid assignment')
           const valid =
             a &&
             a.start <= now &&
             (await access.membership(org, a.user)) === a.membership &&
             (await eligible(a.user))
+          const parts = parseJob(p.jobCode)
           return {
-            familyId: p.familyId ?? '',
-            jobGradeId: p.jobGradeId ?? '',
+            jobCode: p.jobCode,
             code: p.code,
-            title: p.title,
+            title: names.get(parts.position) ?? '',
+            familyName: names.get(parts.family) ?? '',
             team: p.team,
             state: p.state,
             revision: p.revision,
@@ -77,26 +62,19 @@ export async function positions(
     )
     return {
       owner,
-      families: (await store.families()).map(({ id, code, name, revision }) => ({
-        id,
-        code,
-        name,
-        revision,
-      })),
-      grades: await store.grades(),
+      catalog,
       rows,
       teams: options?.teams ?? [],
       people: people.filter((x) => x !== null),
     }
   }
-  const editingCatalog = input.action === 'updateGrade' || input.action === 'updateFamily'
-  const code = editingCatalog ? input.code : input.code.trim().toUpperCase()
-  if (!editingCatalog && !/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(code)) throw Error('Invalid code')
+  const code = input.code.trim().toUpperCase()
+  if (!/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(code)) throw Error('Invalid code')
   if (input.action === 'history')
     return Promise.all(
       (await store.history(code)).map(async (a) => ({
-        familyId: a.familyId ?? '',
-        jobGradeId: a.jobGradeId ?? '',
+        jobCode: a.jobCode,
+        familyName: a.familyName,
         title: a.title,
         team: a.team,
         label: await directory.displayUser(a.user),
@@ -113,25 +91,32 @@ export async function positions(
     if (prior.signature !== signature) throw Error('Operation conflict')
     return { revision: prior.revision }
   }
-  if (editingCatalog) {
+  if (input.action === 'saveEntry') {
+    const catalog = await store.catalog()
+    const old = catalog.find((e) => e.code === code)
+    const { maxGrade, active } = input
     const name = input.name.trim(),
       revision = input.revision + 1
-    if (!name || name.length > 80 || !Number.isSafeInteger(revision))
-      throw Error('Invalid classification')
-    const entry = await store.classification(
-      input.action === 'updateGrade' ? 'grade' : 'family',
-      code,
+    if (
+      !name ||
+      name.length > 80 ||
+      !Number.isSafeInteger(revision) ||
+      (old?.revision ?? 0) !== input.revision
     )
-    if (!entry || entry.id !== input.id || entry.revision !== input.revision)
       throw Error('Classification conflict')
-    if (input.action === 'updateGrade') {
-      if (!Number.isSafeInteger(input.rank) || input.rank < 1) throw Error('Invalid rank')
-      store.revise(code, { name, rank: input.rank, revision }, key, signature)
-      audit('workforce.update-grade', entry.id, revision)
-    } else {
-      store.revise(code, { name, revision }, key, signature)
-      audit('workforce.update-family', entry.id, revision)
+    if (
+      !validEntry(code, maxGrade) ||
+      (maxGrade > 0 && !catalog.some((e) => e.code === code.slice(0, -1) && e.active))
+    )
+      throw Error('Invalid classification')
+    const item = { code, name, maxGrade, active, revision, org }
+    if (old && (!active || maxGrade < old.maxGrade)) {
+      const next = catalog.map((e) => (e.code === code ? item : e))
+      if ((await store.all()).some((p) => p.state !== 'closed' && !classification(next, p.jobCode)))
+        throw Error('In use')
     }
+    store.saveEntry(item, key, signature)
+    audit(maxGrade ? 'workforce.position' : 'workforce.family', code, revision)
     return { revision }
   }
   const old = await store.get(code)
@@ -141,12 +126,12 @@ export async function positions(
     old?.state === 'closed' ||
     now < (old?.updatedAt ?? 0)
   )
-    throw Error('Position conflict')
-  const p: Position = {
+    throw Error('Seat conflict')
+  const p: Seat = {
     ...(old ?? {
       org,
       code,
-      title: '',
+      jobCode: '',
       team: '',
       generation: '',
       assignment: '',
@@ -161,18 +146,10 @@ export async function positions(
   switch (input.action) {
     case 'create':
     case 'update': {
-      const familyId = input.familyId ?? '',
-        jobGradeId = input.jobGradeId ?? ''
-      if (p.assignment && (familyId !== (p.familyId ?? '') || jobGradeId !== (p.jobGradeId ?? '')))
+      if (p.assignment && (p.jobCode !== input.jobCode || p.team !== input.team))
         throw Error('End assignment first')
-      if (familyId && !(await store.families()).some((f) => f.id === familyId))
-        throw Error('Invalid family')
-      if (jobGradeId && !(await store.grades()).some((g) => g.id === jobGradeId))
-        throw Error('Invalid grade')
-      p.familyId = familyId
-      p.jobGradeId = jobGradeId
-      p.title = input.title.trim()
-      if (!p.title || p.title.length > 80) throw Error('Invalid title')
+      if (!classification(await store.catalog(), input.jobCode)) throw Error('Invalid job')
+      p.jobCode = input.jobCode
       if (p.team !== input.team) {
         p.team = input.team
         p.generation = p.team ? ((await access.generation?.(org, p.team)) ?? '') : ''
@@ -193,10 +170,8 @@ export async function positions(
       p.state = 'closed'
       break
     case 'assign': {
-      if (p.jobGradeId && !(await store.grades()).some((g) => g.id === p.jobGradeId))
-        throw Error('Invalid grade')
-      if (p.familyId && !(await store.families()).some((f) => f.id === p.familyId))
-        throw Error('Invalid family')
+      const details = classification(await store.catalog(), p.jobCode)
+      if (!details) throw Error('Invalid job')
       const user = input.user
       if (
         p.assignment ||
@@ -216,9 +191,8 @@ export async function positions(
         id: p.assignment,
         start: now,
         end: 0,
-        familyId: p.familyId ?? '',
-        jobGradeId: p.jobGradeId ?? '',
-        title: p.title,
+        jobCode: p.jobCode,
+        ...details,
         team: p.team,
         generation: p.generation,
         assignedBy: actor,

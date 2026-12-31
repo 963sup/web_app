@@ -312,7 +312,7 @@ AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage�
   - **核心規則**：每個帳號同時至多一筆進行中出勤，保存連續儲存庫工時段並綁定 `membershipRevision`；支援 `unrestricted`、`location_required`、`geofence_required` 定位驗證與證據紀錄。
   - **驗證**：`tests/unit/attendance-location.test.ts`、`tests/integration/attendance.test.ts`。
 - **Compensation (`src/modules/compensation`)**：
-  - **擁有事實與集合**：`operationsCompensations`（唯一寫入者：`adapters/compensation-record.outbound.ts`）、`operationsSalaryPolicies`、`operationsSalaryBands`（`adapters/compensation-salary-band.outbound.ts`）、`operationsSalaryBandVersions`（`adapters/compensation-salary-band-version.outbound.ts`）。消費：`organization/access.ports`、`workforce/grade.ports`。對外契約：`compensation/rate.ports`。詳見 `src/modules/compensation/SPEC.md`。
+  - **擁有事實與集合**：`operationsCompensations`（唯一寫入者：`adapters/compensation-record.outbound.ts`）、`operationsSalaryBands`（`adapters/compensation-salary-band.outbound.ts`）、`operationsSalaryBandVersions`（`adapters/compensation-salary-band-version.outbound.ts`）。消費：`organization/access.ports`、`workforce/job.ports`。對外契約：`compensation/rate.ports`。詳見 `src/modules/compensation/SPEC.md`。
   - **核心規則**：薪資帶滿足 `0 <= minimum <= midpoint <= maximum`，版本提案須獨立核准並檢查 `baseVersionId`；個人薪酬須落於現行薪資帶並綁定 `membershipRevision` 與獨立核准。保留既有 `salaryBandOperation` 唯讀／管理相容入口。
   - **驗證**：`tests/unit/salary-band.test.ts`、`tests/unit/compensation.test.ts`、`tests/oracles/workforce.test.ts`。
 - **Payroll (`src/modules/payroll`)**：
@@ -360,7 +360,7 @@ AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage�
 
 ### Workforce 組織人力編制
 
-Workforce 獨占職系 `workforceFamilies`、職等 `operationsJobGrades`、職位及任職的寫入權。沿用職等鍵與識別，移除 Compensation 的建等命令。職位可各自引用一個同組織職系及職等。指派時保存兩個識別。組織頁按生效模式與任職分類組合當期核准帶，限 Owner 取得金額。一般成員可看組織分類及公開任職現況。Owner 於表格行內編輯職位、職系與職等，原版本檢查、更新回執及稽核共用交易。更名與排序不改薪資帶識別或核准版本。
+Workforce 管理 workforceCatalog、workforceSeats、任職及主職鎖。編制可共用完整職務代碼。
 
 [完整規格](src/modules/workforce/SPEC.md) 記錄組織職位、任職有效期間、企業資格、匯報與分階段驗收。已啟用組織職位與即時主職。企業任職與匯報仍為草案。組織與企業保有治理權；職位不授予任何系統角色。既有 Workforce Workspace 持續組合出勤、薪酬及結算。
 
@@ -409,7 +409,7 @@ orders: {
 
 ### 薪資矩陣（已啟用）
 
-[職務分類與任職事實](src/modules/workforce/SPEC.md) 由 Workforce 提供。[矩陣、版本與個人費率](src/modules/compensation/SPEC.md#salary-matrix) 由 Compensation 決定。Compensation 經 workforce/grade.ports 取得主職、職位與分類。人力編制內的矩陣支援職等制及職系 × 職等制。模式切換須獨立核准，個人核薪按有效任職與模式精確取帶。Workforce 不依賴 Compensation。Payroll 僅依已核准個人費率結算。
+[職務分類與任職](src/modules/workforce/SPEC.md) 透過 workforce/job.ports 提供同組織事實。[薪資矩陣](src/modules/compensation/SPEC.md#salary-matrix) 以完整職務代碼匹配。
 
 <a id="seven-scopes"></a>
 
@@ -436,7 +436,7 @@ orders: {
 |---|---|---|---|---|---|---|---|
 | 職系與職等（workforce） | 擬 查看適用分類 | 擬 標準範本 | 現 組織分類、擬 職涯軌道 | — | — | — | — |
 | 職位、職稱與任職（workforce） | 擬 任職與歷史 | 擬 集團編制 | 現 即時主職、擬 兼任 | 擬 配置 | 現 配置 | 擬 授權展示 | 擬 授權展示 |
-| 薪資帶（compensation） | — | 擬 對照範本 | 現 職等及職系矩陣 | — | — | — | — |
+| 薪資帶（compensation）        | —               | 擬 對照範本     | 現 職位與職等矩陣        | —           | —           | —           | —                           |
 | 個人費率（compensation） | 現 計酬對象 | — | 現 提案及獨立核准 | — | — | — | — |
 | 出勤與定位（attendance） | 現 打卡及轉場 | 擬 彙總 | 現 管理出勤 | 擬 授權彙總 | 擬 授權彙總 | — | 現 工作區段及定位政策的對象 |
 | 薪資結算（payroll） | 現 收款對象 | 擬 彙總 | 現 結算與付款 | — | — | — | 擬 成本歸屬 |

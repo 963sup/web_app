@@ -1063,11 +1063,11 @@ await test('finance, attendance, compensation, and payroll are separate activate
 })
 
 await test('workforce has only registered organization and identity dependencies', () => {
-  assert.ok(contexts.compensation.owns.includes('salary-policy'))
-  assert.ok(!contexts.workforce.owns.includes('salary-policy'))
-  assert.ok(contexts.workforce.owns.includes('job-grade'))
-  assert.ok(!contexts.compensation.owns.includes('job-grade'))
-  assert.ok(contexts.compensation.consumes.includes('workforce/grade.ports'))
+  assert.ok(contexts.compensation.owns.includes('salary-band'))
+  assert.ok(!contexts.workforce.owns.includes('salary-band'))
+  assert.ok(contexts.workforce.owns.includes('job-code'))
+  assert.ok(!contexts.compensation.owns.includes('job-code'))
+  assert.ok(contexts.compensation.consumes.includes('workforce/job.ports'))
   assert.deepEqual(contexts.workforce.consumes, [
     'organization/access.ports',
     'identity/directory.ports',
@@ -1288,15 +1288,10 @@ await test('each preserved operations* collection belongs solely to its owning o
       'operationsAttendanceLocationEvidence',
       'src/modules/attendance/adapters/attendance-record.outbound.ts',
     ],
-    ['operationsJobGrades', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
-    ['workforceFamilies', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
+    ['workforceCatalog', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
     [
       'operationsCompensations',
       'src/modules/compensation/adapters/compensation-record.outbound.ts',
-    ],
-    [
-      'operationsSalaryPolicies',
-      'src/modules/compensation/adapters/compensation-salary-band.outbound.ts',
     ],
     [
       'operationsSalaryBands',
@@ -1307,7 +1302,7 @@ await test('each preserved operations* collection belongs solely to its owning o
       'src/modules/compensation/adapters/compensation-salary-band-version.outbound.ts',
     ],
     ['operationsSettlements', 'src/modules/payroll/adapters/payroll-settlement.outbound.ts'],
-    ['workforcePositions', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
+    ['workforceSeats', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
     ['workforceAssignments', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
     ['workforcePrimary', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
     ['workforceReceipts', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],

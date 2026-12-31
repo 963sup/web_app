@@ -63,7 +63,7 @@ export function CompensationPanel({
       )
       return true
     } catch {
-      notify('未能確認操作。請檢查權限、任職、費率、版本與模式切換覆蓋範圍。')
+      notify('未能確認操作。請檢查權限、任職、職務代碼、費率與版本。')
       return false
     }
   }
@@ -75,16 +75,7 @@ export function CompensationPanel({
     )
   if (!view) return <p>載入中…</p>
   const job = view.members.find((m) => m.id === user)?.job
-  const band =
-    job && (!view.familyMode || job.familyId)
-      ? view.bands?.find(
-          (b) =>
-            b.jobGradeId === job.jobGradeId &&
-            b.familyId === (view.familyMode ? job.familyId : undefined),
-        )
-      : undefined
-  const grade = (id: string) => view.grades.find((g) => g.id === id)?.code ?? '未知職等'
-  const family = (id?: string) => view.families?.find((f) => f.id === id)?.name ?? '未分職系'
+  const band = view.bands?.find((b) => b.jobCode === job?.jobCode)
   const requests = matrix ? view.salaryRequests : view.compensationRequests
   return (
     <section className="grid min-w-0 gap-4">
@@ -136,13 +127,9 @@ export function CompensationPanel({
             ))}
           </NativeSelect>
           {user && (
-            <p>
-              {job
-                ? [job.title, family(job.familyId), grade(job.jobGradeId)].join(' · ')
-                : '無有效主職或尚未配置職等，請先至人力編制確認。'}
-            </p>
+            <p>{job ? [job.title, job.jobCode].join(' · ') : '無有效主職，請先至人力編制確認。'}</p>
           )}
-          {job && !band && <p>目前模式沒有符合的核准薪資帶，無法提案。</p>}
+          {job && !band && <p>此職務尚無核准薪資帶，無法提案。</p>}
           {band && (
             <>
               <p>
@@ -199,19 +186,13 @@ export function CompensationPanel({
         >
           <strong>
             {'minimum' in r
-              ? [
-                  r.familyId ? family(r.familyId) : '職等共用',
-                  grade(r.jobGradeId),
-                  [r.minimum, r.midpoint, r.maximum].join(' / '),
-                  r.activate ? '核准將切換全組織為' + (r.familyId ? '職系 × 職等' : '職等制') : '',
-                ]
+              ? [r.jobCode, [r.minimum, r.midpoint, r.maximum].join(' / ')]
                   .filter(Boolean)
                   .join(' · ')
               : [
                   r.label,
                   r.title,
-                  family(r.familyId),
-                  grade(r.jobGradeId),
+                  r.jobCode,
                   '時薪 ' + r.rate,
                   new Date(r.effectiveFrom).toLocaleString(),
                 ].join(' · ')}

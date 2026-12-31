@@ -1,4 +1,4 @@
-import type { GradeReader, JobReader } from '../../workforce/ports/workforce-grade.ports'
+import type { CatalogReader, JobReader } from '../../workforce/ports/workforce-job.ports'
 import { compensationOperations } from './compensation-record.services'
 import { salaryBandVersionOperations } from './compensation-salary-band-version.services'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
@@ -13,9 +13,7 @@ export type CompensationCommand =
   | {
       action: 'proposeSalaryBand'
       organizationId: string
-      jobGradeId: string
-      familyId?: string
-      activate?: boolean
+      jobCode: string
       minimum: number
       midpoint: number
       maximum: number
@@ -66,7 +64,7 @@ export async function executeCompensation(
     actor: string
     access: OrganizationAccess
     now: number
-    store: CompensationStore & GradeReader & JobReader
+    store: CompensationStore & CatalogReader & JobReader
     bands: SalaryBandStore
     versions: SalaryBandVersionStore
     permitted: CompensationAuthorization
@@ -104,14 +102,12 @@ export async function executeCompensation(
         id,
         {
           organizationId: org,
-          jobGradeId: str(row.jobGradeId),
-          ...(row.familyId === undefined ? {} : { familyId: str(row.familyId) }),
+          jobCode: str(row.jobCode),
           minimum: num(row.minimum),
           midpoint: num(row.midpoint),
           maximum: num(row.maximum),
         },
         now,
-        row.activate,
       )
       writeAudit('proposeSalaryBand', 'salary-band', id, org)
       return result

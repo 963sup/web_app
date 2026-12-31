@@ -1,13 +1,6 @@
+import type { CatalogEntry } from '../../../shared/kernel/job-code'
 import type { Commands } from '../../../shared/primitives/schema'
-import {
-  endpoint,
-  flag,
-  numeric,
-  one,
-  optional,
-  shape,
-  text,
-} from '../../../shared/primitives/schema'
+import { endpoint, numeric, one, optional, shape, text } from '../../../shared/primitives/schema'
 
 const org = { organizationId: text }
 const decision = {
@@ -21,9 +14,7 @@ export const compensationEndpoints = {
   proposeSalaryBand: endpoint(
     {
       ...org,
-      jobGradeId: text,
-      familyId: optional(text),
-      activate: optional(flag),
+      jobCode: text,
       minimum: numeric,
       midpoint: numeric,
       maximum: numeric,
@@ -45,20 +36,17 @@ export const compensationEndpoints = {
 
 export type PayCommand = Commands<typeof compensationEndpoints, never>
 export type CompensationViewProjection = Readonly<{
-  familyMode?: boolean
-  families?: ReadonlyArray<{ id: string; code: string; name: string }>
+  catalog?: ReadonlyArray<CatalogEntry>
   members: ReadonlyArray<
     Readonly<{
       id: string
       label: string
-      job?: { jobGradeId: string; familyId: string; title: string }
+      job?: { jobCode: string; title: string }
     }>
   >
-  grades: ReadonlyArray<Readonly<{ id: string; code: string; name: string }>>
   bands?: ReadonlyArray<
     Readonly<{
-      familyId?: string
-      jobGradeId: string
+      jobCode: string
       minimum: number
       midpoint: number
       maximum: number
@@ -67,9 +55,7 @@ export type CompensationViewProjection = Readonly<{
   salaryRequests: ReadonlyArray<
     Readonly<{
       id: string
-      jobGradeId: string
-      familyId?: string
-      activate?: boolean
+      jobCode: string
       minimum: number
       midpoint: number
       maximum: number
@@ -78,11 +64,10 @@ export type CompensationViewProjection = Readonly<{
   compensationRequests: ReadonlyArray<
     Readonly<{
       id: string
-      familyId?: string
       title?: string
       accountId: string
       label: string
-      jobGradeId: string
+      jobCode: string
       rate: number
       effectiveFrom: number
     }>

@@ -26,7 +26,7 @@ LINE 與 Telegram 各自處理 Webhook 證明及回覆格式。共用 messaging 
 
 ## 人力編制
 
-沿用 section=positions。工作區入口先由 Workforce 驗證成員資格，僅在清單結果確認為 Owner 時組合 Compensation 生效帶。薪酬提案與核准留在原交易入口，職等建立僅經 positions.createGrade。
+組織 positions 入口由 Workforce 驗證成員資格。只有 Owner 可管理職務目錄、編制及檢視薪資帶。
 
 人力編制以 TanStack Table 排序、Form 管理新增列、Query 依組織重讀與同步。shadcn 輸入欄使用原生鍵盤行為，避免攔截中文組字。修改及稽核由 Workforce 執行，入口只組裝授權後的資料。
 

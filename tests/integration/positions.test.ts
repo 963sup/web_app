@@ -41,15 +41,26 @@ test('position races, replay, revoked membership and history', async () => {
     action: 'create' as const,
     code: 'eng',
     team: '',
-    title: '工程師',
+    jobCode: 'ENG32',
     revision: 0,
     key: crypto.randomUUID(),
   }
   await expect(run(create, 'member')).rejects.toThrow('Denied')
   await expect(run({ ...create, org: 'outside' })).rejects.toThrow('Denied')
+  for (const code of ['ENG', 'ENG3'])
+    await run({
+      ...base,
+      action: 'saveEntry',
+      code,
+      maxGrade: code === 'ENG' ? 0 : 2,
+      revision: 0,
+      key: crypto.randomUUID(),
+      active: true,
+      name: code,
+    })
   await run(create)
   await expect(run(create)).resolves.toEqual({ revision: 1 })
-  await expect(run({ ...create, title: '不同' })).rejects.toThrow('conflict')
+  await expect(run({ ...create, jobCode: 'ENG31' })).rejects.toThrow('conflict')
   await run({ ...create, code: 'ops', key: crypto.randomUUID() })
   const assign = (code: string, user: string) => ({
     ...base,
@@ -64,6 +75,13 @@ test('position races, replay, revoked membership and history', async () => {
   const code = race[0].status === 'fulfilled' ? 'eng' : 'ops'
   await expect(run(assign(code, 'other'))).rejects.toThrow()
   const list = { ...base, action: 'list' as const }
+  await run(assign(code === 'eng' ? 'ops' : 'eng', 'second'))
+  expect(await run(list, 'member')).toMatchObject({
+    rows: [
+      { jobCode: 'ENG32', occupied: true },
+      { jobCode: 'ENG32', occupied: true },
+    ],
+  })
   expect(JSON.stringify(await run(list, 'member'))).toContain('lee')
   revision = 'v2'
   expect(JSON.stringify(await run(list, 'member'))).not.toContain('lee')
@@ -121,73 +139,37 @@ test('verified workspace composes organization, team, member visibility and posi
     revision,
     ...fields,
   })
-  const grade = { ...base, action: 'createGrade', code: 'G4', name: '資深', rank: 4 }
-  const family = { ...base, action: 'createFamily', code: 'QA', name: '品質' }
+  const grade = { ...command('saveEntry', 0), code: 'QA4', maxGrade: 4, name: '資深', active: true }
+  const family = { ...command('saveEntry', 0), code: 'QA', maxGrade: 0, name: '品質', active: true }
   await expect(workspace(worker.token, grade)).rejects.toThrow()
   await expect(workspace(worker.token, family)).rejects.toThrow()
-  await expect(workspace(boss.token, { ...grade, rank: 0 })).rejects.toThrow()
-  const { id: jobGradeId } = (await workspace(boss.token, grade)) as { id: string }
-  const { id: familyId } = (await workspace(boss.token, family)) as { id: string }
   await expect(workspace(boss.token, grade)).rejects.toThrow()
-  await expect(workspace(boss.token, family)).rejects.toThrow()
+  await workspace(boss.token, family)
+  await workspace(boss.token, grade)
+  for (const item of [family, grade])
+    await expect(workspace(boss.token, { ...item, key: crypto.randomUUID() })).rejects.toThrow()
   const other = 'alt' + crypto.randomUUID().slice(0, 8)
   await manage(boss.token, { org: other, op: 'create', name: 'Other' })
-  for (const link of [{ familyId }, { jobGradeId }]) {
+  for (const link of [{ jobCode: 'QA41' }, { jobCode: 'QA42' }]) {
     await expect(
       workspace(boss.token, {
-        ...command('create', 0, { title: '外部', team: '' }),
+        ...command('create', 0, { team: '' }),
         ...link,
         org: other,
       }),
     ).rejects.toThrow()
   }
   const db = connectFirebase('demo-web-app').firestore
-  const legacy = {
-    organizationId: other,
-    id: crypto.randomUUID(),
-    name: '舊職等',
-    code: 'L1',
-    rank: 1,
-    description: '',
-    archived: false,
-  }
-  await db
-    .collection('operationsJobGrades')
-    .doc(other + ':L1')
-    .create(legacy)
-  await expect(workspace(boss.token, { ...list, org: other })).resolves.toMatchObject({
-    grades: [{ id: legacy.id, code: 'L1' }],
-  })
-  await workspace(boss.token, {
-    ...command('create', 0, { title: '既有職等', team: '', jobGradeId: legacy.id }),
-    org: other,
-  })
-  const rename = {
-    ...base,
-    action: 'updateFamily',
-    id: familyId,
-    code: 'QA',
-    revision: 1,
-    key: crypto.randomUUID(),
-    name: '品質工程',
-  }
-  const reorder = {
-    ...base,
-    action: 'updateGrade',
-    id: jobGradeId,
-    code: 'G4',
-    revision: 1,
-    key: crypto.randomUUID(),
-    name: '高階',
-    rank: 6,
-  }
+  for (const item of [family, grade])
+    await workspace(boss.token, { ...item, org: other, key: crypto.randomUUID() })
+  const rename = { ...family, revision: 1, key: crypto.randomUUID(), name: '品質工程' }
+  const reorder = { ...grade, revision: 1, key: crypto.randomUUID(), name: '高階', maxGrade: 6 }
   for (const change of [rename, reorder]) {
     await expect(workspace(worker.token, change)).rejects.toThrow()
-    await expect(workspace(boss.token, { ...change, org: other })).rejects.toThrow()
+    await expect(workspace(boss.token, { ...change, org: other, revision: 2 })).rejects.toThrow()
     await expect(workspace(boss.token, { ...change, id: 'wrong' })).rejects.toThrow()
     await expect(workspace(boss.token, { ...change, name: ' ' })).rejects.toThrow()
-    if ('rank' in change)
-      await expect(workspace(boss.token, { ...change, rank: 1.5 })).rejects.toThrow()
+    await expect(workspace(boss.token, { ...change, maxGrade: 1.5 })).rejects.toThrow()
     await expect(workspace(boss.token, change)).resolves.toEqual({ revision: 2 })
     await expect(workspace(boss.token, change)).resolves.toEqual({ revision: 2 })
     await expect(workspace(boss.token, { ...change, name: '重用' })).rejects.toThrow()
@@ -197,29 +179,36 @@ test('verified workspace composes organization, team, member visibility and posi
     (doc) => doc.data(),
   )
   for (const [action, id] of [
-    ['workforce.update-grade', jobGradeId],
-    ['workforce.update-family', familyId],
+    ['workforce.position', 'QA4'],
+    ['workforce.family', 'QA'],
   ]) {
-    const events = audits.filter((event) => event.action === action)
+    const events = audits.filter((e) => e.action === action && e.target.revision === 2)
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({ target: { id, revision: 2 } })
   }
   await expect(workspace(boss.token, list)).resolves.toMatchObject({
-    grades: [{ id: jobGradeId, code: 'G4', name: '高階', rank: 6, revision: 2 }],
-    families: [{ id: familyId, name: '品質工程', revision: 2 }],
+    catalog: [
+      { code: 'QA', name: '品質工程', revision: 2 },
+      { code: 'QA4', name: '高階', maxGrade: 6, revision: 2 },
+    ],
   })
-  const legacyChange = { ...reorder, org: other, code: 'L1', id: legacy.id }
+  const concurrent = { ...reorder, org: other }
   const race = await Promise.allSettled(
     ['甲', '乙'].map((name) =>
-      workspace(boss.token, { ...legacyChange, name, key: crypto.randomUUID() }),
+      workspace(boss.token, { ...concurrent, name, key: crypto.randomUUID() }),
     ),
   )
   expect(race.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
   await expect(workspace(boss.token, { ...list, org: other })).resolves.toMatchObject({
-    grades: [{ id: legacy.id, revision: 2 }],
+    catalog: [
+      { code: 'QA', revision: 1 },
+      { code: 'QA4', revision: 2 },
+    ],
   })
-  const fields = { team: 'quality', title: '品管', familyId, jobGradeId }
-  for (const invalid of [{ familyId: 'unknown' }, { jobGradeId: 'unknown' }])
+  const fields = { team: 'quality', jobCode: 'QA42' }
+  for (const invalid of ['QA47', 'QA40', 'QA4', 'QA042', 'QA72', 'XX42'].map((jobCode) => ({
+    jobCode,
+  })))
     await expect(
       workspace(boss.token, command('create', 0, { ...fields, ...invalid })),
     ).rejects.toThrow()
@@ -239,20 +228,25 @@ test('verified workspace composes organization, team, member visibility and posi
   await workspace(boss.token, command('assign', 3, { user: worker.userId }))
   await expect(workspace(worker.token, list)).resolves.not.toHaveProperty('bands')
   await expect(
-    workspace(boss.token, command('update', 4, { ...fields, jobGradeId: '' })),
+    workspace(boss.token, command('update', 4, { ...fields, jobCode: 'QA43' })),
   ).rejects.toThrow()
   await expect(workspace(worker.token, list)).resolves.toMatchObject({
     owner: false,
     people: [],
-    rows: [{ holder: worker.userId, title: '品管' }],
+    rows: [{ holder: worker.userId, title: '高階' }],
   })
   await expect(workspace(boss.token, command('close', 4))).rejects.toThrow()
-  await workspace(boss.token, command('update', 4, { ...fields, title: '品管主管' }))
-  await workspace(boss.token, command('end', 5, { reason: '調任' }))
-  await workspace(boss.token, command('close', 6))
+  await workspace(boss.token, { ...reorder, revision: 2, key: crypto.randomUUID(), name: '主管' })
+  await expect(
+    workspace(boss.token, { ...rename, revision: 2, key: crypto.randomUUID(), active: false }),
+  ).rejects.toThrow()
+  await workspace(boss.token, command('end', 4, { reason: '調任' }))
+  await workspace(boss.token, command('close', 5))
   await expect(workspace(worker.token, list)).resolves.toMatchObject({ rows: [] })
   await expect(
     workspace(boss.token, { ...base, action: 'history', code: 'QA' }),
-  ).resolves.toMatchObject([{ familyId, jobGradeId, title: '品管', reason: '調任' }])
-  await expect(workspace(boss.token, command('resume', 7))).rejects.toThrow()
+  ).resolves.toMatchObject([
+    { familyName: '品質工程', jobCode: 'QA42', title: '高階', reason: '調任' },
+  ])
+  await expect(workspace(boss.token, command('resume', 6))).rejects.toThrow()
 }, 30000)

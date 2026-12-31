@@ -37,8 +37,6 @@
 
 ## 人力編制
 
-positions.test.ts 以兩個組織與舊格式職等文件驗證識別及權限。governance.test.ts 以獨立核准驗證薪資帶回讀。workforce.spec.ts 模擬 API，操作職系、職等、新增職位與指派主職。
-
-positions.test.ts 透過模擬器對同一舊職等並行改名，驗證只提交一次。工作區測試比對職系與職等的稽核目標及版本。workforce.spec.ts 以模擬回應製造編輯衝突，檢查使用者確認前不覆寫。
+positions.test.ts 驗證目錄、編制、多人共用代碼、版本競爭與歷史。governance.test.ts 驗證獨立核准及薪資帶版本。
 
 沿用 governance.test.ts 的雙 Owner 情境測試核准交易，workforce.spec.ts 驗證選格提案及個人核薪的請求欄位。沿用既有競爭版本神諭。

@@ -5,7 +5,6 @@ import type { Approval } from './compensation-approval.value-objects'
 
 export type SalaryBandVersion = Readonly<{
   id: string
-  activateFrom?: string
   baseVersionId: string | null
   band: SalaryBand
   approval: Approval

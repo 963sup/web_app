@@ -4,7 +4,7 @@
 
 > **AI Agent 與開發者導覽**：操作規範見 [`AGENTS.md`](AGENTS.md)，系統架構與業務邊界見 [`ARCHITECTURE.md`](ARCHITECTURE.md)，機器執行的路徑與相依白名單見 [`architecture.config.mjs`](architecture.config.mjs)。
 
-[Workforce 組織職位與主職](src/modules/workforce/SPEC.md) 已接入組織的人力編制與成員分頁。Owner 可在表格建立與編輯職位、職系及職等，離開欄位即儲存。任免仍須確認。企業職位、代理與匯報關係另行規劃。
+[Workforce 組織職位與主職](src/modules/workforce/SPEC.md) 已接入組織的人力編制與成員分頁。Owner 可在表格建立與編輯職系、職位及編制，離開欄位即儲存。任免仍須確認。企業職位、代理與匯報關係另行規劃。
 
 ## 規格與設計導覽
 
@@ -133,7 +133,7 @@ Bot 權限一律依發言者已綁定的個人帳號即時驗證。於 LINE 或 
 
 - **Finance**（[`src/modules/finance/SPEC.md`](src/modules/finance/SPEC.md)）：唯一擁有平台／企業／組織／帳號錢包（`operationsWallets`）、不可變交易紀錄（`operationsTransactions`）與保留型預算配置；貢獻值發行限受信任伺服器入口並依 `WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID` 驗證。
 - **Attendance**（[`src/modules/attendance/SPEC.md`](src/modules/attendance/SPEC.md)）：有效成員於具寫入或管理權的組織儲存庫打卡（`clockIn`）、跨儲存庫切換工時段（`transferAttendance`）與簽退（`clockOut`）。組織 Owner 可依儲存庫設定定位政策（`unrestricted`、`location_required`、`geofence_required`），每次出勤紀錄對應定位驗證證據。
-- **Compensation**（[`src/modules/compensation/SPEC.md`](src/modules/compensation/SPEC.md)）：組織 Owner 在人力編制的薪資矩陣管理職等制或職系 × 職等薪資帶（`minimum <= midpoint <= maximum`），版本提案與個人薪酬提案須由另一名獨立組織 Owner 核准或駁回並填寫理由。
+- **Compensation**（[`src/modules/compensation/SPEC.md`](src/modules/compensation/SPEC.md)）：組織 Owner 在人力編制的薪資矩陣管理完整職務代碼的薪資帶（`minimum <= midpoint <= maximum`），版本提案與個人薪酬提案須由另一名獨立組織 Owner 核准或駁回並填寫理由。
 - **Payroll**（[`src/modules/payroll/SPEC.md`](src/modules/payroll/SPEC.md)）：透過公開 Ports 讀取已完成出勤與區間薪酬提案結算，經另一名獨立組織 Owner 核准後於同一交易內經由 Finance 轉帳給付至成員個人錢包。
 - **Documents**（[`src/modules/documents/SPEC.md`](src/modules/documents/SPEC.md)）：於組織頁 `文件` 分區（`/$owner?section=documents`）管理組織範圍的 Markdown 文件與不可變單調整數版本（`v1, v2, ...`）；組織 Owner 建立與修改（樂觀版號衝突保留草稿），有效組織成員可唯讀檢視與查閱歷史版本。
 
@@ -157,7 +157,7 @@ Bot 權限一律依發言者已綁定的個人帳號即時驗證。於 LINE 或 
 - 收件匣按 updatedAt 降序與 id 升序翻頁，條件變更從第一頁開始。每次請求重新驗證存取權。未讀總數仍需讀取未讀集合，稀疏搜尋可能掃描多頁。
 - pnpm agent focus notification 會列出原生 AST 宣告、候選測試與 Intent 摘要。建置、型別檢查與瀏覽器測試依序執行，避免同時寫入翻譯產物。
 
-[薪資矩陣規格](src/modules/compensation/SPEC.md#salary-matrix) 涵蓋職系、雙軌、版本核准和舊制相容性。
+[薪資矩陣規格](src/modules/compensation/SPEC.md#salary-matrix) 涵蓋職務代碼、適用範圍及版本核准。
 
 ## 如何判讀文件
 

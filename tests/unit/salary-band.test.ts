@@ -7,12 +7,10 @@ import type { OrganizationAccess } from '../../src/modules/organization/ports/or
 test('salary bands are unique per organization and level, owner-only and validated', async () => {
   const rows = new Map<string, SalaryBand>()
   const store: SalaryBandStore = {
-    policy: () => Promise.resolve({ family: false, version: '' }),
-    activate: () => {},
     load: (org, level) => Promise.resolve(rows.get(org + ':' + level) ?? null),
     list: (org) => Promise.resolve([...rows.values()].filter((b) => b.organizationId === org)),
     save: (band) => {
-      rows.set(band.organizationId + ':' + band.jobGradeId, band)
+      rows.set(band.organizationId + ':' + band.jobCode, band)
     },
   }
   const access: OrganizationAccess = {
@@ -26,7 +24,7 @@ test('salary bands are unique per organization and level, owner-only and validat
   }
   const band = {
     organizationId: 'ACME',
-    jobGradeId: ' L1 ',
+    jobCode: 'ENG11',
     versionId: 'v1',
     minimum: 10,
     midpoint: 20,
@@ -42,7 +40,7 @@ test('salary bands are unique per organization and level, owner-only and validat
   expect(rows.size).toBe(0)
   store.save({
     organizationId: 'acme',
-    jobGradeId: 'L1',
+    jobCode: 'ENG11',
     versionId: 'v1',
     minimum: 10,
     midpoint: 20,

@@ -7,12 +7,15 @@ import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-sel
 import { TableCell, TableRow } from '@/interfaces/shadcn/table'
 import type { PositionInput, Roster } from '../application/workforce-api.dtos'
 
+import { availablePositions, familyPattern, positionPattern } from '../../../shared/kernel/job-code'
+
 export type Item = {
+  active?: boolean
   code: string
   id: string
   name: string
   revision: number
-  rank?: number
+  maxGrade?: number
   position?: Roster['rows'][number]
   family: string
   grade: string
@@ -28,9 +31,10 @@ type Props = {
   tab: string
   save: (input: PositionInput) => Promise<void>
 }
-type Choice = 'familyId' | 'jobGradeId' | 'team'
+type Choice = 'jobCode' | 'team'
 function ChoiceField({
   disabled,
+  creating = false,
   field,
   view,
   value,
@@ -38,57 +42,123 @@ function ChoiceField({
   label,
 }: {
   disabled: boolean
+  creating?: boolean
   field: Choice
   view: Roster
   value: string
   change: (v: string) => void
   label: string
 }) {
+  const [family, setFamily] = useState('')
+  const [role, setRole] = useState('')
+  const [query, search] = useState('')
+  const roles = field === 'jobCode' ? availablePositions(view.catalog, family) : []
   const options =
     field === 'team'
       ? view.teams.map((id) => ({ id, label: id }))
-      : (field === 'familyId' ? view.families : view.grades).map((i) => ({
-          id: i.id,
-          label: i.code + ' · ' + i.name,
-        }))
+      : roles
+          .filter((e) => !role || e.code === role)
+          .flatMap((e) =>
+            Array.from({ length: e.maxGrade }, (_, i) => ({
+              id: e.code + (i + 1),
+              label: e.code + (i + 1) + ' · ' + e.name + ' · ' + (i + 1) + ' 等',
+            })),
+          )
   return (
-    <NativeSelect
-      disabled={disabled}
-      aria-label={label}
-      value={value}
-      className="min-w-32"
-      onChange={(event) => change(event.target.value)}
-    >
-      <NativeSelectOption value="">未指定</NativeSelectOption>
-      {value && !options.some((o) => o.id === value) && (
-        <NativeSelectOption disabled value={value}>
-          已失效
-        </NativeSelectOption>
+    <div className="grid gap-1">
+      {field === 'jobCode' && creating && (
+        <>
+          <Input
+            aria-label="搜尋完整職務代碼"
+            placeholder="例如 ENG32"
+            value={query}
+            onChange={(e) => {
+              const v = e.target.value.trim().toUpperCase()
+              search(v)
+              setFamily('')
+              setRole('')
+              change(options.some((o) => o.id === v) ? v : '')
+            }}
+          />
+          <NativeSelect
+            aria-label="職系"
+            value={family}
+            onChange={(e) => {
+              setFamily(e.target.value)
+              setRole('')
+              search('')
+              change('')
+            }}
+          >
+            <NativeSelectOption value="">全部職系</NativeSelectOption>
+            {view.catalog
+              .filter((e) => !e.maxGrade && e.active)
+              .map((e) => (
+                <NativeSelectOption key={e.code} value={e.code}>
+                  {e.code} · {e.name}
+                </NativeSelectOption>
+              ))}
+          </NativeSelect>
+          <NativeSelect
+            aria-label="職位"
+            value={role}
+            onChange={(e) => {
+              setRole(e.target.value)
+              search('')
+              change('')
+            }}
+          >
+            <NativeSelectOption value="">全部職位</NativeSelectOption>
+            {roles.map((e) => (
+              <NativeSelectOption key={e.code} value={e.code}>
+                {e.code} · {e.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </>
       )}
-      {options.map((o) => (
-        <NativeSelectOption key={o.id} value={o.id}>
-          {o.label}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
+      <NativeSelect
+        disabled={disabled}
+        aria-label={label}
+        value={value}
+        className="min-w-32"
+        onChange={(event) => {
+          search('')
+          change(event.target.value)
+        }}
+      >
+        <NativeSelectOption value="">未指定</NativeSelectOption>
+        {value && !options.some((o) => o.id === value) && (
+          <NativeSelectOption disabled value={value}>
+            已失效
+          </NativeSelectOption>
+        )}
+        {options
+          .filter((o) => o.id.startsWith(query))
+          .map((o) => (
+            <NativeSelectOption key={o.id} value={o.id}>
+              {o.label}
+            </NativeSelectOption>
+          ))}
+      </NativeSelect>
+    </div>
   )
 }
 const labels = {
   code: '代碼',
   name: '名稱',
-  rank: '排序',
-  familyId: '職系',
-  jobGradeId: '職等',
+  maxGrade: '最高職等',
+  jobCode: '職務代碼',
   team: '所屬團隊',
 }
 type Field = keyof typeof labels
 function labelFor(tab: string, field: Field) {
   if (field === 'code') return tab + '代碼'
-  if (field === 'name') return tab === '職位' ? '職稱' : tab + '名稱'
+  if (field === 'name') return tab + '名稱'
   return labels[field]
 }
-function validRank(rank: string) {
-  return Number.isSafeInteger(Number(rank)) && Number(rank) > 0
+function validGrade(maxGrade: string) {
+  return Number.isSafeInteger(Number(maxGrade)) && Number(maxGrade) > 0 && Number(maxGrade) <= 9
 }
 export function NewRow({
   org,
@@ -102,23 +172,24 @@ export function NewRow({
   const [pending, setPending] = useState(false)
   const composing = useRef(false)
   const fields: Array<Field> =
-    tab === '職位'
-      ? ['code', 'name', 'familyId', 'jobGradeId', 'team']
-      : tab === '職等'
-        ? ['code', 'name', 'rank']
+    tab === '編制'
+      ? ['code', 'jobCode', 'team']
+      : tab === '職位'
+        ? ['code', 'name', 'maxGrade']
         : ['code', 'name']
   const form = useForm({
-    defaultValues: { code: '', name: '', rank: '', familyId: '', jobGradeId: '', team: '' },
+    defaultValues: { code: '', name: '', maxGrade: '', jobCode: '', team: '' },
     onSubmit: async ({ value }) => {
       const code = value.code.trim().toUpperCase(),
         name = value.name.trim()
       if (
-        !/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(code) ||
-        !name ||
+        (tab === '編制'
+          ? !value.jobCode || !/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(code)
+          : !name || !(tab === '職系' ? familyPattern : positionPattern).test(code)) ||
         name.length > 80 ||
-        (tab === '職等' && !validRank(value.rank))
+        (tab === '職位' && !validGrade(value.maxGrade))
       ) {
-        fail('請填妥代碼、名稱與必要欄位。代碼限英數、底線及連字號，排序須為正整數。')
+        fail('請檢查代碼及必要欄位。職系如 ENG，職位如 ENG3，最高職等為 1–9。')
         return
       }
       const base = { op: 'positions' as const, code, org }
@@ -126,20 +197,24 @@ export function NewRow({
       fail('')
       try {
         await save(
-          tab === '職位'
+          tab === '編制'
             ? {
                 ...base,
                 action: 'create',
                 revision: 0,
                 key: crypto.randomUUID(),
-                title: name,
-                familyId: value.familyId,
-                jobGradeId: value.jobGradeId,
+                jobCode: value.jobCode,
                 team: value.team,
               }
-            : tab === '職系'
-              ? { ...base, action: 'createFamily', name }
-              : { ...base, action: 'createGrade', name, rank: Number(value.rank) },
+            : {
+                ...base,
+                action: 'saveEntry',
+                revision: 0,
+                key: crypto.randomUUID(),
+                active: true,
+                name,
+                maxGrade: tab === '職系' ? 0 : Number(value.maxGrade),
+              },
         )
         close()
       } catch {
@@ -158,7 +233,8 @@ export function NewRow({
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget) || composing.current || error) return
         const v = form.state.values
-        if (v.code && v.name && (tab !== '職等' || v.rank)) commit()
+        if (v.code && (tab === '編制' ? v.jobCode : v.name && (tab !== '職位' || v.maxGrade)))
+          commit()
       }}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229 || pending)
@@ -178,8 +254,9 @@ export function NewRow({
           <form.Field name={field}>
             {(f) => {
               const label = labelFor(tab, field)
-              return field === 'team' || field === 'jobGradeId' || field === 'familyId' ? (
+              return field === 'team' || field === 'jobCode' ? (
                 <ChoiceField
+                  creating
                   disabled={pending}
                   field={field}
                   view={view}
@@ -193,8 +270,8 @@ export function NewRow({
                   autoFocus={field === 'code'}
                   aria-label={label}
                   placeholder={label}
-                  type={field === 'rank' ? 'number' : 'text'}
-                  min={field === 'rank' ? 1 : undefined}
+                  type={field === 'maxGrade' ? 'number' : 'text'}
+                  min={field === 'maxGrade' ? 1 : undefined}
                   maxLength={field === 'code' ? 32 : 80}
                   value={f.state.value}
                   readOnly={pending}
@@ -231,7 +308,7 @@ export function NewRow({
   )
 }
 
-type Patch = Partial<Record<Exclude<Field, 'code'>, string>>
+type Patch = Partial<Record<Exclude<Field, 'code'>, string>> & { active?: boolean }
 export function EditRow({
   item,
   org,
@@ -267,21 +344,18 @@ export function EditRow({
     const patch = next.patch
     const old = base.position
     const name = (patch.name ?? base.name).trim()
-    const rank = patch.rank ?? String(base.rank)
-    if (!name || name.length > 80 || (tab === '職等' && !validRank(rank))) {
-      fail('名稱不可空白，排序須為正整數。')
+    const maxGrade = patch.maxGrade ?? String(base.maxGrade)
+    if (!name || name.length > 80 || (tab === '職位' && !validGrade(maxGrade))) {
+      fail('名稱不可空白，最高職等為 1–9。')
       return
     }
-    const familyId = patch.familyId ?? old?.familyId ?? '',
-      jobGradeId = patch.jobGradeId ?? old?.jobGradeId ?? '',
+    const jobCode = patch.jobCode ?? old?.jobCode ?? '',
       team = patch.team ?? old?.team ?? ''
     if (
       name === base.name &&
-      (tab !== '職等' || Number(rank) === base.rank) &&
-      (!old ||
-        (familyId === (old.familyId ?? '') &&
-          jobGradeId === (old.jobGradeId ?? '') &&
-          team === old.team))
+      (patch.active ?? base.active) === base.active &&
+      (tab !== '職位' || Number(maxGrade) === base.maxGrade) &&
+      (!old || (jobCode === old.jobCode && team === old.team))
     ) {
       clear()
       return
@@ -298,10 +372,14 @@ export function EditRow({
     try {
       await save(
         old
-          ? { ...common, action: 'update', title: name, familyId, jobGradeId, team }
-          : tab === '職等'
-            ? { ...common, action: 'updateGrade', id: base.id, name, rank: Number(rank) }
-            : { ...common, action: 'updateFamily', id: base.id, name },
+          ? { ...common, action: 'update', jobCode, team }
+          : {
+              ...common,
+              action: 'saveEntry',
+              name,
+              maxGrade: Number(maxGrade),
+              active: patch.active ?? base.active ?? true,
+            },
       )
       clear()
       mark(true)
@@ -312,15 +390,15 @@ export function EditRow({
       setSaving(false)
     }
   }
-  function textCell(field: 'name' | 'rank', value: string) {
+  function textCell(field: 'name' | 'maxGrade', value: string) {
     if (!editable) return value
     return (
       <Input
-        className={field === 'rank' ? 'w-20' : 'min-w-36'}
+        className={field === 'maxGrade' ? 'w-20' : 'min-w-36'}
         aria-label={item.code + ' ' + labelFor(tab, field)}
         value={draft?.patch[field] ?? value}
-        type={field === 'rank' ? 'number' : 'text'}
-        min={field === 'rank' ? 1 : undefined}
+        type={field === 'maxGrade' ? 'number' : 'text'}
+        min={field === 'maxGrade' ? 1 : undefined}
         maxLength={80}
         readOnly={saving}
         onCompositionStart={() => {
@@ -348,7 +426,7 @@ export function EditRow({
     )
   }
   function choice(field: Choice, current: string, label: string) {
-    if (!editable || (field !== 'team' && p?.occupied)) return label
+    if (!editable || p?.occupied) return label
     return (
       <ChoiceField
         disabled={saving}
@@ -372,22 +450,38 @@ export function EditRow({
             {saving ? '儲存中…' : error ? '未儲存' : saved ? '已儲存' : ''}
           </span>
         </TableCell>
-        <TableCell>{textCell('name', item.name)}</TableCell>
+        <TableCell>{p ? item.name : textCell('name', item.name)}</TableCell>
         {p ? (
           <>
-            <TableCell>{choice('familyId', p.familyId ?? '', item.family)}</TableCell>
-            <TableCell>{choice('jobGradeId', p.jobGradeId ?? '', item.grade)}</TableCell>
+            <TableCell>{item.family}</TableCell>
+            <TableCell>{choice('jobCode', p.jobCode, item.grade)}</TableCell>
             <TableCell>{choice('team', p.team, item.team)}</TableCell>
             <TableCell>{item.person}</TableCell>
             <TableCell>{item.status}</TableCell>
           </>
         ) : (
           <>
-            {tab === '職等' && <TableCell>{textCell('rank', String(item.rank))}</TableCell>}
-            <TableCell>{item.count}</TableCell>
+            {tab === '職位' && <TableCell>{textCell('maxGrade', String(item.maxGrade))}</TableCell>}
+            <TableCell>
+              {item.count}{' '}
+              {editable ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={saving || !!draft}
+                  onClick={() => void commit(change({ active: !item.active }))}
+                >
+                  {item.active ? '停用' : '啟用'}
+                </Button>
+              ) : !item.active ? (
+                '已停用'
+              ) : (
+                ''
+              )}
+            </TableCell>
           </>
         )}
-        {view.owner && tab !== '職系' && <TableCell>{item.band}</TableCell>}
+        {p && view.owner && <TableCell>{item.band}</TableCell>}
         {p && view.owner && <TableCell>{!draft && !saving && children}</TableCell>}
       </TableRow>
       {error && (
@@ -395,7 +489,7 @@ export function EditRow({
           <TableCell colSpan={9} className="whitespace-normal">
             <span role="alert">
               {conflict ? '版本衝突，請核對最新資料。' : error} 目前值：
-              {[item.name, item.rank, item.family, item.grade, item.team]
+              {[item.name, item.maxGrade, item.family, item.grade, item.team]
                 .filter(Boolean)
                 .join(' · ')}
             </span>

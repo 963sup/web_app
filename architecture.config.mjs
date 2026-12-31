@@ -18,9 +18,9 @@ export const contexts = {
   },
   compensation: {
     purpose: 'Own salary bands, version proposals, and approved member compensation rates',
-    owns: ['salary-policy', 'salary-band', 'salary-band-version', 'compensation'],
+    owns: ['salary-band', 'salary-band-version', 'compensation'],
     decides: ['salary-band', 'compensation'],
-    consumes: ['organization/access.ports', 'workforce/grade.ports'],
+    consumes: ['organization/access.ports', 'workforce/job.ports'],
   },
   payroll: {
     purpose: 'Own settlement proposals, pay calculations, approvals, and atomic payout results',
@@ -124,7 +124,7 @@ export const contexts = {
   },
   workforce: {
     purpose: 'Manage organization positions and immediate primary assignments',
-    owns: ['job-family', 'job-grade', 'position', 'position-assignment'],
+    owns: ['job-family', 'job-code', 'position', 'position-assignment'],
     decides: ['position'],
     consumes: ['organization/access.ports', 'identity/directory.ports'],
   },
@@ -980,13 +980,8 @@ const protectedCollections = new Map([
     'operationsAttendanceLocationEvidence',
     'src/modules/attendance/adapters/attendance-record.outbound.ts',
   ],
-  ['operationsJobGrades', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
-  ['workforceFamilies', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
+  ['workforceCatalog', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
   ['operationsCompensations', 'src/modules/compensation/adapters/compensation-record.outbound.ts'],
-  [
-    'operationsSalaryPolicies',
-    'src/modules/compensation/adapters/compensation-salary-band.outbound.ts',
-  ],
   [
     'operationsSalaryBands',
     'src/modules/compensation/adapters/compensation-salary-band.outbound.ts',
@@ -996,7 +991,7 @@ const protectedCollections = new Map([
     'src/modules/compensation/adapters/compensation-salary-band-version.outbound.ts',
   ],
   ['operationsSettlements', 'src/modules/payroll/adapters/payroll-settlement.outbound.ts'],
-  ['workforcePositions', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
+  ['workforceSeats', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
   ['workforceAssignments', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
   ['workforcePrimary', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
   ['workforceReceipts', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],

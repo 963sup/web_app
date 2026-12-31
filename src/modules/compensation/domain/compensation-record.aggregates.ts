@@ -10,16 +10,13 @@ export type Compensation = Readonly<{
   organizationId: string
   accountId: string
   membershipRevision: string
-  basis?: {
+  basis: {
     assignmentId: string
-    position: string
+    seat: string
     title: string
     revision: number
-    familyId: string
-    jobGradeId: string
-    policyVersion: string
   }
-  jobGradeId: string
+  jobCode: string
   rate: number
   effectiveFrom: number
   band: SalaryBand
@@ -28,21 +25,21 @@ export type Compensation = Readonly<{
 
 export function proposeCompensation(
   input: Omit<Compensation, 'approval' | 'band'>,
-  grade: { id: string; organizationId: string; archived: boolean },
   band: SalaryBand,
   actor: string,
   at: number,
 ): Compensation {
   const range = salaryBand(band)
   if (
+    !input.basis.assignmentId.trim() ||
+    !input.basis.seat.trim() ||
+    !Number.isSafeInteger(input.basis.revision) ||
+    input.basis.revision < 1 ||
     !input.id.trim() ||
     !input.accountId.trim() ||
     !input.membershipRevision.trim() ||
-    grade.archived ||
-    input.organizationId !== grade.organizationId ||
     input.organizationId !== range.organizationId ||
-    input.jobGradeId !== grade.id ||
-    range.jobGradeId !== grade.id ||
+    range.jobCode !== input.jobCode ||
     nonNegativeRate(input.rate) < range.minimum ||
     input.rate > range.maximum ||
     !Number.isSafeInteger(input.effectiveFrom) ||

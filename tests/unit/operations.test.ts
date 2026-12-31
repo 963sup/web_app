@@ -17,7 +17,7 @@ describe('split domain baseline', () => {
     }
     const band = {
       organizationId: 'org',
-      jobGradeId: 'L1',
+      jobCode: 'ENG11',
       versionId: 'v1',
       minimum: 10,
       midpoint: 20,

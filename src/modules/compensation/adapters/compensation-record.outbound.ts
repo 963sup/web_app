@@ -11,9 +11,11 @@ function restore(id: string, row: Compensation): Compensation {
     row.id !== id ||
     !row.accountId ||
     !row.membershipRevision ||
-    !row.jobGradeId ||
+    !row.basis.assignmentId ||
+    !row.basis.seat ||
+    !row.jobCode ||
     row.organizationId !== band.organizationId ||
-    row.jobGradeId !== band.jobGradeId ||
+    row.jobCode !== band.jobCode ||
     nonNegativeRate(row.rate) < band.minimum ||
     row.rate > band.maximum ||
     !Number.isSafeInteger(row.effectiveFrom) ||
@@ -66,8 +68,8 @@ export async function pendingCompensations(
           {
             id: value.id,
             accountId: value.accountId,
-            ...(value.basis ? { title: value.basis.title, familyId: value.basis.familyId } : {}),
-            jobGradeId: value.jobGradeId,
+            title: value.basis.title,
+            jobCode: value.jobCode,
             rate: value.rate,
             effectiveFrom: value.effectiveFrom,
             membershipRevision: value.membershipRevision,

@@ -1,8 +1,4 @@
-import {
-  gradeReader,
-  listJobGrades,
-  positionStore,
-} from '../../modules/workforce/adapters/workforce-position.outbound'
+import { jobReader } from '../../modules/workforce/adapters/workforce-position.outbound'
 import {
   attendanceLocations,
   attendanceSettlementSource,
@@ -172,7 +168,7 @@ export async function workforceOperation(token: string, input: unknown) {
     }
     const organizations = registry(db, tx)
     const access = accessQuery(organizations)
-    const compensationStore = { ...compensations(db, tx), ...gradeReader(db, tx) }
+    const compensationStore = { ...compensations(db, tx), ...jobReader(db, tx) }
     const checkMemberCompensation = async (request: {
       actorAccountId: string
       organizationId: string
@@ -232,15 +228,13 @@ export async function workforceOperation(token: string, input: unknown) {
                       }))
                     )
                       return null
-                    const { id, accountId, jobGradeId, rate, effectiveFrom } = request
+                    const { id, accountId, jobCode, rate, effectiveFrom } = request
                     return {
                       id,
                       accountId,
-                      ...(request.title
-                        ? { title: request.title, familyId: request.familyId }
-                        : {}),
+                      ...(request.title ? { title: request.title } : {}),
                       label: memberLabel(accountId),
-                      jobGradeId,
+                      jobCode,
                       rate,
                       effectiveFrom,
                     }
@@ -274,17 +268,14 @@ export async function workforceOperation(token: string, input: unknown) {
                 return job
                   ? {
                       ...member,
-                      job: { jobGradeId: job.jobGradeId, familyId: job.familyId, title: job.title },
+                      job: { jobCode: job.jobCode, title: job.title },
                     }
                   : member
               }),
             ),
             ...(owner
               ? {
-                  familyMode: (await salaryBands(db, tx).policy(org)).family,
-                  families: (await positionStore(db, tx, org).families()).map(
-                    ({ id, code, name }) => ({ id, code, name }),
-                  ),
+                  catalog: await compensationStore.catalog(org),
                 }
               : {}),
             activeLocationPolicy: active
@@ -293,9 +284,6 @@ export async function workforceOperation(token: string, input: unknown) {
             attendance: active
               ? { organizationId: active.organizationId, clockInAt: active.clockInAt }
               : null,
-            grades: owner
-              ? (await listJobGrades(db, tx, org)).map(({ id, code, name }) => ({ id, code, name }))
-              : [],
             bands: owner ? await salaryBands(db, tx).list(org) : [],
             salaryRequests: owner ? await pendingSalaryBands(db, tx, org, actor) : [],
             compensationRequests,

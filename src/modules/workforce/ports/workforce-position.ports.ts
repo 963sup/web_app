@@ -1,18 +1,15 @@
-import type { JobGrade } from '../domain/workforce-job-grade.aggregates'
-import { numeric, one, optional, shape, text } from '../../../shared/primitives/schema'
+import { flag, numeric, one, shape, text } from '../../../shared/primitives/schema'
 import type { Value } from '../../../shared/primitives/schema'
 
 const core = {
-  familyId: optional(text),
-  jobGradeId: optional(text),
+  jobCode: text,
   org: text,
   code: text,
-  title: text,
   team: text,
   generation: text,
   revision: numeric,
 }
-export const position = shape({
+export const seat = shape({
   ...core,
   state: one('active', 'frozen', 'closed'),
   assignment: text,
@@ -22,6 +19,8 @@ export const position = shape({
 })
 export const assignment = shape({
   ...core,
+  title: text,
+  familyName: text,
   id: text,
   user: text,
   membership: text,
@@ -31,38 +30,24 @@ export const assignment = shape({
   reason: text,
   endedBy: text,
 })
-export type Position = Value<typeof position>
+export type Seat = Value<typeof seat>
 export type Assignment = Value<typeof assignment>
-export const family = shape({
-  revision: optional(numeric),
-  id: text,
+export const entry = shape({
   code: text,
   name: text,
-  organizationId: text,
+  maxGrade: numeric,
+  revision: numeric,
+  active: flag,
+  org: text,
 })
 export type PositionStore = {
-  grades: () => Promise<
-    Array<{ revision: number; id: string; code: string; name: string; rank: number }>
-  >
-  families: () => Promise<Array<Value<typeof family> & { revision: number }>>
-  classification: (
-    kind: 'grade' | 'family',
-    code: string,
-  ) => Promise<{ id: string; revision: number } | null>
-  revise: (
-    code: string,
-    changes: { name: string; revision: number; rank?: number },
-    key: string,
-    signature: string,
-  ) => void
-  addFamily: (item: Value<typeof family>) => void
-  addGrade: (item: JobGrade) => void
-
-  all: () => Promise<Array<Position>>
-  get: (code: string) => Promise<Position | null>
+  catalog: () => Promise<Array<Value<typeof entry>>>
+  saveEntry: (item: Value<typeof entry>, key: string, signature: string) => void
+  all: () => Promise<Array<Seat>>
+  get: (code: string) => Promise<Seat | null>
   history: (code: string) => Promise<Array<Assignment>>
   current: (id: string) => Promise<Assignment>
   primary: (user: string) => Promise<string | null>
   receipt: (key: string) => Promise<{ signature: string; revision: number } | null>
-  commit: (p: Position, key: string, signature: string, a?: Assignment) => void
+  commit: (p: Seat, key: string, signature: string, a?: Assignment) => void
 }
