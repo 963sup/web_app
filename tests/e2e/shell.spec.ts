@@ -503,6 +503,14 @@ test('home shortcut restores the assigned closed issue filters after reload', as
     .click()
   await expect(scope).toHaveValue('assigned')
   await expect(state).toHaveValue('closed')
+  await state.selectOption('open')
+  await expect(page).not.toHaveURL(/[?&]state=/)
+  await expect(scope).toHaveValue('assigned')
+  await scope.selectOption('all')
+  await expect(page).not.toHaveURL(/[?&]scope=/)
+  await page.reload()
+  await expect(state).toHaveValue('open')
+  await expect(scope).toHaveValue('all')
 })
 
 test('mobile search opens only local repository and issue links', async ({ page, baseURL }) => {

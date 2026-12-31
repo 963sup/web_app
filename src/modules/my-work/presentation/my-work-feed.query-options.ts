@@ -24,12 +24,6 @@ export type MyWorkFiltersState = {
   locked: MyWorkDiscussionLocked
 }
 
-const myWorkQueryKeys = {
-  all: ['my-work'] as const,
-  feed: (userId: string, kind: MyWorkKind, filters: MyWorkFiltersState) =>
-    ['my-work', userId, kind, filters] as const,
-}
-
 export function myWorkFeedQueryOptions(
   userId: string,
   kind: MyWorkKind,
@@ -38,7 +32,7 @@ export function myWorkFeedQueryOptions(
   enabled = true,
 ) {
   return infiniteQueryOptions({
-    queryKey: myWorkQueryKeys.feed(userId, kind, filters),
+    queryKey: ['my-work', userId, kind, filters] as const,
     initialPageParam: '',
     queryFn: ({ pageParam }) => fetcher(pageParam || undefined),
     getNextPageParam: (page) => page.nextCursor ?? undefined,

@@ -24,7 +24,6 @@ import type {
 import type { MyWorkFiltersState } from './my-work-feed.query-options'
 
 const categoryLabels: Record<string, string> = {
-  all: '全部',
   general: '一般',
   qna: '問答',
   ideas: '提案',
@@ -39,19 +38,13 @@ const categoryIcons: Record<string, IconName> = {
 }
 
 function countActiveAdvanced(kind: MyWorkKind, filters: MyWorkFiltersState) {
-  let count = 0
-  if (filters.repository) count += 1
-  if (filters.author) count += 1
-  if (filters.sort !== 'updated') count += 1
-  if (kind === 'issues') {
-    if (filters.label) count += 1
-    if (filters.assignee) count += 1
-  } else {
-    if (filters.category !== 'all') count += 1
-    if (filters.answered !== 'all') count += 1
-    if (filters.locked !== 'all') count += 1
-  }
-  return count
+  const specific =
+    kind === 'issues'
+      ? [filters.label, filters.assignee]
+      : [filters.category !== 'all', filters.answered !== 'all', filters.locked !== 'all']
+  return [filters.repository, filters.author, filters.sort !== 'updated', ...specific].filter(
+    Boolean,
+  ).length
 }
 
 function IssueRow({ item }: { item: MyWorkIssueItemDto }) {
@@ -157,9 +150,34 @@ export function MyWorkFeed({
   onResetFilters: () => void
   onLoadMore: () => void
 }) {
-  const [searchOpen, setSearchOpen] = useState(Boolean(filters.search))
+  const [draftSearch, setDraftSearch] = useState<string | null>(filters.search || null)
   const [sheetOpen, setSheetOpen] = useState(false)
-  const [draftSearch, setDraftSearch] = useState(filters.search)
+  const searchOpen = draftSearch !== null
+  function select<TKey extends keyof MyWorkFiltersState>(
+    key: TKey,
+    options: ReadonlyArray<[MyWorkFiltersState[TKey], string]>,
+    label?: string,
+  ) {
+    return (
+      <NativeSelect
+        aria-label={label}
+        size={label ? 'sm' : 'default'}
+        className={label ? 'shrink-0' : 'w-full'}
+        value={filters[key]}
+        onChange={(event) => {
+          const option = options.find(([value]) => value === event.target.value)
+          if (option) onChangeFilters({ [key]: option[0] })
+        }}
+      >
+        {options.map(([value, text]) => (
+          <NativeSelectOption key={value} value={value}>
+            {text}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    )
+  }
+
   const activeCount = countActiveAdvanced(kind, filters)
   const baseItems = data?.items ?? []
   const items = [...baseItems, ...extraItems]
@@ -174,81 +192,47 @@ export function MyWorkFeed({
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
         {kind === 'issues' ? (
           <>
-            <NativeSelect
-              aria-label="議題狀態"
-              size="sm"
-              value={filters.state}
-              onChange={(event) => {
-                const value = event.target.value
-                if (value === 'open' || value === 'closed' || value === 'all') {
-                  onChangeFilters({ state: value })
-                }
-              }}
-              className="shrink-0"
-            >
-              <NativeSelectOption value="open">開啟中</NativeSelectOption>
-              <NativeSelectOption value="closed">已關閉</NativeSelectOption>
-              <NativeSelectOption value="all">全部狀態</NativeSelectOption>
-            </NativeSelect>
-            <NativeSelect
-              aria-label="個人範圍"
-              size="sm"
-              value={filters.scope}
-              onChange={(event) => {
-                const value = event.target.value
-                if (value === 'all' || value === 'created' || value === 'assigned') {
-                  onChangeFilters({ scope: value })
-                }
-              }}
-              className="shrink-0"
-            >
-              <NativeSelectOption value="all">全部</NativeSelectOption>
-              <NativeSelectOption value="created">我建立的</NativeSelectOption>
-              <NativeSelectOption value="assigned">指派給我</NativeSelectOption>
-            </NativeSelect>
+            {select(
+              'state',
+              [
+                ['open', '開啟中'],
+                ['closed', '已關閉'],
+                ['all', '全部狀態'],
+              ],
+              '議題狀態',
+            )}
+            {select(
+              'scope',
+              [
+                ['all', '全部'],
+                ['created', '我建立的'],
+                ['assigned', '指派給我'],
+              ],
+              '個人範圍',
+            )}
           </>
         ) : (
           <>
-            <NativeSelect
-              aria-label="討論分類"
-              size="sm"
-              value={filters.category}
-              onChange={(event) => {
-                const value = event.target.value
-                if (
-                  value === 'all' ||
-                  value === 'general' ||
-                  value === 'qna' ||
-                  value === 'ideas' ||
-                  value === 'announcements'
-                ) {
-                  onChangeFilters({ category: value })
-                }
-              }}
-              className="shrink-0"
-            >
-              {(['all', 'general', 'qna', 'ideas', 'announcements'] as const).map((cat) => (
-                <NativeSelectOption key={cat} value={cat}>
-                  {cat === 'all' ? '全部分類' : categoryLabels[cat]}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            <NativeSelect
-              aria-label="解答狀態"
-              size="sm"
-              value={filters.answered}
-              onChange={(event) => {
-                const value = event.target.value
-                if (value === 'all' || value === 'answered' || value === 'unanswered') {
-                  onChangeFilters({ answered: value })
-                }
-              }}
-              className="shrink-0"
-            >
-              <NativeSelectOption value="all">全部狀態</NativeSelectOption>
-              <NativeSelectOption value="unanswered">未解答</NativeSelectOption>
-              <NativeSelectOption value="answered">已解答</NativeSelectOption>
-            </NativeSelect>
+            {select(
+              'category',
+              [
+                ['all', '全部分類'],
+                ['general', categoryLabels.general],
+                ['qna', categoryLabels.qna],
+                ['ideas', categoryLabels.ideas],
+                ['announcements', categoryLabels.announcements],
+              ],
+              '討論分類',
+            )}
+            {select(
+              'answered',
+              [
+                ['all', '全部狀態'],
+                ['unanswered', '未解答'],
+                ['answered', '已解答'],
+              ],
+              '解答狀態',
+            )}
             <Button
               type="button"
               size="sm"
@@ -271,13 +255,9 @@ export function MyWorkFeed({
           className="h-7 shrink-0 gap-1 whitespace-nowrap text-xs"
           onClick={() => {
             if (searchOpen) {
-              setSearchOpen(false)
-              setDraftSearch('')
+              setDraftSearch(null)
               if (filters.search) onChangeFilters({ search: '' })
-            } else {
-              setDraftSearch(filters.search)
-              setSearchOpen(true)
-            }
+            } else setDraftSearch(filters.search)
           }}
         >
           <Icon name="search" className="size-3.5" />
@@ -363,20 +343,11 @@ export function MyWorkFeed({
               {kind === 'discussions' && (
                 <label className="grid gap-1 text-xs text-muted-foreground">
                   <span>鎖定狀態</span>
-                  <NativeSelect
-                    value={filters.locked}
-                    onChange={(event) => {
-                      const value = event.target.value
-                      if (value === 'all' || value === 'locked' || value === 'unlocked') {
-                        onChangeFilters({ locked: value })
-                      }
-                    }}
-                    className="w-full"
-                  >
-                    <NativeSelectOption value="all">全部</NativeSelectOption>
-                    <NativeSelectOption value="unlocked">未鎖定</NativeSelectOption>
-                    <NativeSelectOption value="locked">已鎖定</NativeSelectOption>
-                  </NativeSelect>
+                  {select('locked', [
+                    ['all', '全部'],
+                    ['unlocked', '未鎖定'],
+                    ['locked', '已鎖定'],
+                  ])}
                 </label>
               )}
 
@@ -400,19 +371,10 @@ export function MyWorkFeed({
 
               <label className="grid gap-1 text-xs text-muted-foreground">
                 <span>排序</span>
-                <NativeSelect
-                  value={filters.sort}
-                  onChange={(event) => {
-                    const value = event.target.value
-                    if (value === 'updated' || value === 'created') {
-                      onChangeFilters({ sort: value })
-                    }
-                  }}
-                  className="w-full"
-                >
-                  <NativeSelectOption value="updated">最近更新</NativeSelectOption>
-                  <NativeSelectOption value="created">最新建立</NativeSelectOption>
-                </NativeSelect>
+                {select('sort', [
+                  ['updated', '最近更新'],
+                  ['created', '最新建立'],
+                ])}
               </label>
 
               <div className="flex items-center justify-between gap-2 pt-2">
@@ -422,7 +384,7 @@ export function MyWorkFeed({
                   variant="ghost"
                   onClick={() => {
                     onResetFilters()
-                    setDraftSearch('')
+                    if (searchOpen) setDraftSearch('')
                   }}
                 >
                   重設條件

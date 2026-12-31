@@ -77,25 +77,17 @@ export function useMyWorkPage(
     .flatMap<MyWorkIssueItemDto | MyWorkDiscussionItemDto>((page) => page.items)
   function updateWorkFilters(patch: Partial<MyWorkFiltersState>) {
     const next = { ...filters, ...patch }
+    const fields =
+      kind === 'issues'
+        ? (['state', 'scope', 'label', 'assignee'] as const)
+        : (['category', 'answered', 'locked', 'scope'] as const)
+    if (kind === 'discussions' && next.scope === 'assigned') next.scope = 'all'
+    const keys = ['repository', 'search', 'sort', 'author', ...fields] as const
     onChange({
-      section: section ?? 'issues',
-      ...(next.repository ? { repository: next.repository } : {}),
-      ...(next.search ? { search: next.search } : {}),
-      ...(next.sort !== 'updated' ? { sort: next.sort } : {}),
-      ...(next.author ? { author: next.author } : {}),
-      ...(section === 'issues'
-        ? {
-            ...(next.state !== 'open' ? { state: next.state } : {}),
-            ...(next.scope !== 'all' ? { scope: next.scope } : {}),
-            ...(next.label ? { label: next.label } : {}),
-            ...(next.assignee ? { assignee: next.assignee } : {}),
-          }
-        : {
-            ...(next.category !== 'all' ? { category: next.category } : {}),
-            ...(next.answered !== 'all' ? { answered: next.answered } : {}),
-            ...(next.locked !== 'all' ? { locked: next.locked } : {}),
-            ...(next.scope === 'created' ? { scope: 'created' } : {}),
-          }),
+      section: kind,
+      ...Object.fromEntries(
+        keys.filter((key) => next[key] !== defaultWorkFilters[key]).map((key) => [key, next[key]]),
+      ),
     })
   }
   return {
