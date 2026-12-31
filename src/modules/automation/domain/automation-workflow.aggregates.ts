@@ -1,194 +1,203 @@
 import { uuidV4 } from '../../../shared/primitives/values'
 
-export type Revision = {
+/** Canonical logical principal identifier for repository Actions Bot executions. */
+export const ACTIONS_BOT_ID = '00000000-0000-4000-8000-000000000001'
+
+/** Registered step declaration stored inside an immutable workflow revision. */
+export type WorkflowStepSpec = {
+  id: 'inspect' | 'track' | 'summary'
+  action: 'issues/list@v1' | 'issues/create@v1' | 'summary/record@v1'
+  sideEffect: 'read' | 'write'
+}
+
+/** Canonical ordered step pipeline for the `milestone@1` workflow template. */
+export const MILESTONE_WORKFLOW_STEPS: ReadonlyArray<WorkflowStepSpec> = [
+  { id: 'inspect', action: 'issues/list@v1', sideEffect: 'read' },
+  { id: 'track', action: 'issues/create@v1', sideEffect: 'write' },
+  { id: 'summary', action: 'summary/record@v1', sideEffect: 'read' },
+]
+
+/** Event trigger configuration owned by an immutable workflow revision. */
+export type MilestoneClosedTrigger = {
+  kind: 'milestone.closed'
+  milestone: string
+  target: string
+}
+
+/** Immutable definition snapshot published each time workflow configuration changes. */
+export type WorkflowRevision = {
   id: string
   name: string
   revision: number
-  milestone: string
-  target: string
-  labels: Array<string>
-  assignees: Array<string>
-  closed: boolean
   template: 'milestone@1'
+  triggers: {
+    manual: true
+    event: MilestoneClosedTrigger | null
+  }
+  config: {
+    milestone: string
+    target: string
+    labels: Array<string>
+    assignees: Array<string>
+  }
+  permissions: {
+    issues: 'write'
+  }
+  steps: Array<WorkflowStepSpec>
 }
-type Approval = { by: string; scope: string; revision: number; grant: number }
-export type Workflow = Revision & {
+
+/**
+ * Stateful workflow aggregate root.
+ *
+ * `revision` numbers immutable {@link WorkflowRevision} definitions.
+ * `generation` guards concurrent management writes (edit, toggle, approve, revoke).
+ * `activeGrantId` points to an independent Grant aggregate; null means unapproved.
+ */
+export type Workflow = {
+  id: string
   enabled: boolean
+  revision: number
   generation: number
-  approval: Approval | null
+  activeGrantId: string | null
+  definition: WorkflowRevision
 }
-export function definition({
-  id,
-  name,
-  revision,
-  milestone,
-  target,
-  labels,
-  assignees,
-  closed,
-  template,
-}: Workflow): Revision {
-  return { id, name, revision, milestone, target, labels, assignees, closed, template }
+
+/** Extracts a defensive copy of the immutable {@link WorkflowRevision}. */
+export function snapshotRevision(revision: WorkflowRevision): WorkflowRevision {
+  return {
+    id: revision.id,
+    name: revision.name,
+    revision: revision.revision,
+    template: revision.template,
+    triggers: {
+      manual: true,
+      event: revision.triggers.event ? { ...revision.triggers.event } : null,
+    },
+    config: {
+      milestone: revision.config.milestone,
+      target: revision.config.target,
+      labels: [...revision.config.labels],
+      assignees: [...revision.config.assignees],
+    },
+    permissions: { issues: revision.permissions.issues },
+    steps: revision.steps.map((step) => ({ ...step })),
+  }
 }
-export function sameDefinition(a: Revision, b: Revision) {
-  const equal = (x: Array<string>, y: Array<string>) =>
-    x.length === y.length && x.every((v) => y.includes(v))
+
+/** Compares two definitions using normalized names and set equality for labels/assignees. */
+export function sameDefinition(a: WorkflowRevision, b: WorkflowRevision): boolean {
+  const equalSet = (x: Array<string>, y: Array<string>) =>
+    x.length === y.length && x.every((item) => y.includes(item))
   return (
     a.name === b.name &&
-    a.milestone === b.milestone &&
-    a.closed === b.closed &&
-    equal(a.labels, b.labels) &&
-    equal(a.assignees, b.assignees)
+    a.config.milestone === b.config.milestone &&
+    Boolean(a.triggers.event) === Boolean(b.triggers.event) &&
+    (a.triggers.event?.milestone ?? null) === (b.triggers.event?.milestone ?? null) &&
+    equalSet(a.config.labels, b.config.labels) &&
+    equalSet(a.config.assignees, b.config.assignees)
   )
 }
-type Result =
-  | { outcome: 'expired'; count: null; number: null }
-  | {
-      count: number
-      number: number | null
-      outcome: 'clear' | 'preview' | 'existing' | 'closed' | 'created'
-    }
-export type Run = {
-  id: string
-  flow: Revision
-  generation: number
-  event?: { id: string; transition: number; at: number; approval: Approval }
-  reason?: string
-  actor: string
-  preview: boolean
-  attempt: 1
-  started: number
-  ended: number | null
-  status: 'queued' | 'in_progress' | 'completed'
-  conclusion: null | 'success' | 'failure'
-  result: Result | null
-  failure: null | 'inspect' | 'track'
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
 }
-function checkRevision(f: Revision) {
+
+/** Validates an immutable {@link WorkflowRevision} and rejects legacy or malformed shapes. */
+export function checkRevision(value: unknown): WorkflowRevision {
+  if (!isRecord(value)) throw Error('Invalid workflow revision')
   if (
-    typeof f !== 'object' ||
-    (f.template as unknown) !== 'milestone@1' ||
-    !Number.isSafeInteger(f.revision) ||
-    f.revision < 1 ||
-    typeof f.closed !== 'boolean' ||
-    typeof f.name !== 'string' ||
-    !f.name.trim() ||
-    f.name.length > 120 ||
-    typeof f.target !== 'string' ||
-    !f.target ||
-    !Array.isArray(f.labels) ||
-    f.labels.length > 10 ||
-    f.labels.some((x) => typeof x !== 'string' || !x || x.includes(',')) ||
-    new Set(f.labels).size !== f.labels.length
+    'approval' in value ||
+    'enabled' in value ||
+    'generation' in value ||
+    'version' in value ||
+    'activeGrantId' in value
   )
-    throw Error('Invalid workflow')
+    throw Error('Invalid revision snapshot')
   if (
-    !Array.isArray(f.assignees) ||
-    f.assignees.length > 10 ||
-    new Set(f.assignees).size !== f.assignees.length
+    typeof value.id !== 'string' ||
+    value.template !== 'milestone@1' ||
+    typeof value.revision !== 'number' ||
+    !Number.isSafeInteger(value.revision) ||
+    value.revision < 1 ||
+    typeof value.name !== 'string' ||
+    !value.name.trim() ||
+    value.name.length > 120 ||
+    !isRecord(value.triggers) ||
+    value.triggers.manual !== true ||
+    !isRecord(value.permissions) ||
+    value.permissions.issues !== 'write' ||
+    !Array.isArray(value.steps) ||
+    value.steps.length === 0
   )
-    throw Error('Invalid assignees')
-  f.assignees.forEach((x) => uuidV4(x))
-  uuidV4(f.id)
-  uuidV4(f.milestone)
-  return f
+    throw Error('Invalid workflow revision')
+  if (!isRecord(value.config)) throw Error('Invalid workflow config')
+  const config = value.config
+  if (
+    typeof config.milestone !== 'string' ||
+    typeof config.target !== 'string' ||
+    !config.target ||
+    !Array.isArray(config.labels) ||
+    config.labels.length > 10 ||
+    config.labels.some((label) => typeof label !== 'string' || !label || label.includes(',')) ||
+    new Set(config.labels).size !== config.labels.length ||
+    !Array.isArray(config.assignees) ||
+    config.assignees.length > 10 ||
+    new Set(config.assignees).size !== config.assignees.length
+  )
+    throw Error('Invalid workflow config')
+  uuidV4(value.id)
+  uuidV4(config.milestone)
+  for (const assignee of config.assignees) {
+    if (typeof assignee !== 'string') throw Error('Invalid workflow config')
+    uuidV4(assignee)
+  }
+  const event = value.triggers.event
+  if (event !== null) {
+    if (
+      !isRecord(event) ||
+      event.kind !== 'milestone.closed' ||
+      event.milestone !== config.milestone ||
+      typeof event.target !== 'string' ||
+      !event.target
+    )
+      throw Error('Invalid workflow trigger')
+  }
+  const validStepIds = new Set(['inspect', 'track', 'summary'])
+  const validActions = new Set(['issues/list@v1', 'issues/create@v1', 'summary/record@v1'])
+  for (const step of value.steps) {
+    if (
+      !isRecord(step) ||
+      typeof step.id !== 'string' ||
+      typeof step.action !== 'string' ||
+      !validStepIds.has(step.id) ||
+      !validActions.has(step.action) ||
+      (step.sideEffect !== 'read' && step.sideEffect !== 'write')
+    )
+      throw Error('Invalid workflow step spec')
+  }
+  return value as WorkflowRevision
 }
-function checkApproval(a: Approval, f: Revision, generation: number) {
-  uuidV4(a.by)
+
+/** Validates a stateful {@link Workflow} aggregate root. */
+export function checkWorkflow(value: unknown): Workflow {
+  if (!isRecord(value)) throw Error('Invalid workflow')
+  if ('approval' in value || 'version' in value) throw Error('Legacy workflow rejected')
+  if (typeof value.id !== 'string') throw Error('Invalid workflow')
+  uuidV4(value.id)
+  const definition = checkRevision(value.definition)
   if (
-    !f.closed ||
-    typeof a.scope !== 'string' ||
-    !a.scope ||
-    a.revision !== f.revision ||
-    !Number.isSafeInteger(a.grant) ||
-    a.grant <= a.revision ||
-    a.grant > generation
-  )
-    throw Error('Invalid approval')
-}
-export function checkFlow(f: Workflow) {
-  checkRevision(f)
-  if (
-    'version' in f ||
-    typeof f.enabled !== 'boolean' ||
-    !Number.isSafeInteger(f.generation) ||
-    f.generation < f.revision
+    definition.id !== value.id ||
+    definition.revision !== value.revision ||
+    typeof value.enabled !== 'boolean' ||
+    typeof value.generation !== 'number' ||
+    !Number.isSafeInteger(value.generation) ||
+    value.generation < definition.revision
   )
     throw Error('Invalid workflow state')
-  if (f.approval !== null) checkApproval(f.approval, f, f.generation)
-  return f
-}
-export function checkRun(r: Run) {
-  checkRevision(r.flow)
-  if ('approval' in r.flow || 'enabled' in r.flow || 'generation' in r.flow || 'version' in r.flow)
-    throw Error('Invalid revision snapshot')
-  if ('event' in r && !r.event) throw Error('Invalid milestone event')
-  if (r.event) {
-    uuidV4(r.event.id)
-    checkApproval(r.event.approval, r.flow, r.generation)
-    if (
-      r.preview ||
-      !Number.isSafeInteger(r.event.at) ||
-      !Number.isSafeInteger(r.event.transition) ||
-      r.event.transition < 1
-    )
-      throw Error('Invalid milestone event')
+  if (value.activeGrantId !== null) {
+    if (typeof value.activeGrantId !== 'string') throw Error('Invalid workflow grant link')
+    uuidV4(value.activeGrantId)
+    if (!definition.triggers.event) throw Error('Invalid grant on manual workflow')
   }
-  uuidV4(r.id)
-  uuidV4(r.actor)
-  if (
-    !Number.isSafeInteger(r.generation) ||
-    r.generation < r.flow.revision ||
-    (r.attempt as unknown) !== 1 ||
-    typeof r.preview !== 'boolean' ||
-    !Number.isSafeInteger(r.started)
-  )
-    throw Error('Invalid run')
-  if (r.status === 'completed') {
-    if (!Number.isSafeInteger(r.ended)) throw Error('Invalid end')
-    if (
-      r.conclusion === 'failure' &&
-      ['inspect', 'track'].includes(r.failure ?? '') &&
-      r.result === null
-    )
-      return r
-    const v = r.result
-    if (v?.outcome === 'expired') {
-      if (
-        !r.event ||
-        r.conclusion !== 'success' ||
-        r.failure !== null ||
-        (v.count as unknown) !== null ||
-        (v.number as unknown) !== null
-      )
-        throw Error('Invalid skipped event')
-      return r
-    }
-    if (
-      r.conclusion !== 'success' ||
-      r.failure !== null ||
-      !v ||
-      !Number.isSafeInteger(v.count) ||
-      v.count < 0 ||
-      !['clear', 'preview', 'existing', 'closed', 'created'].includes(v.outcome) ||
-      (v.outcome !== 'clear' && !v.count) ||
-      (v.outcome === 'preview' && !r.preview) ||
-      (v.outcome === 'created' && r.preview)
-    )
-      throw Error('Invalid result')
-    if (
-      ['created', 'closed', 'existing'].includes(v.outcome)
-        ? !Number.isSafeInteger(v.number) || !v.number || v.number < 1
-        : (v.number as unknown) !== null
-    )
-      throw Error('Invalid link')
-  } else if (
-    !['queued', 'in_progress'].includes(r.status) ||
-    r.conclusion !== null ||
-    r.result !== null ||
-    r.ended !== null ||
-    r.failure !== null
-  )
-    throw Error('Invalid progress')
-  return r
+  return value as Workflow
 }

@@ -1,200 +1,81 @@
-# Repository Actions 規格 v3｜Workflows
+# Repository Actions 規格 v5｜Clean Break 架構
 
-M0～M5 已有實作。本文定義工作流程生命週期，第 11 節列出驗收條件。設計理由與切換策略見 [DESIGN.md](./DESIGN.md) 第 5 節。
+本文定義重構後的 Repository Actions 契約。核心採 **四個正交聚合（Workflow / Grant / TriggerReceipt / Run）**、**靜態 Trigger/Action 註冊**、**三態錯誤模型（`retryable` / `terminal` / `uncertain`）** 與 **GitHub Actions 語意平替（`run_number`、人工對帳、失敗重跑、不可變版本歷史）**。舊版內嵌 `approval`、`version` 以及缺乏 `number` / `rerunOf` 的 Run 格式直接拒絕，不保留相容分支。
 
-## 1. 範圍
+## 1. 範圍與責任邊界
 
-每個 Workflow 屬於一個 Repository，以固定 ID 辨識。改名保留歷史。手動與事件觸發共用流程、授權檢查及執行紀錄。Run 成功只表示檢查完成，異常是否解除須重新查證。
+每個 Workflow 屬於一個固定 ID 的 Repository。`automation` 只負責「何時觸發、用哪一版跑、誰授權跑、跑到哪一步」；業務事實、權限上限與業務去重鍵由原業務模組擁有。
 
-| 階段 | 交付內容                                                 |
-| ---- | -------------------------------------------------------- |
-| M0   | Repository → Actions → Workflows、首次使用、最近執行紀錄 |
-| M1   | 模板、配置、建立、編輯、啟停與不可變版本                 |
-| M2   | 手動預覽、正式執行、單一 Job 與循序 Steps                |
-| M3   | Summary、Logs、授權、去重、恢復與稽核                    |
-| M4   | Event Trigger、Milestone 關閉事件、Actions Bot           |
-| M5   | 新建追蹤單時自動指派、通知與 My Work                     |
+- `organization` / `enterprise`：組織角色、團隊與適用政策。
+- `collaboration`：Ownership、封存、協作者資格、ownership scope 與 Repository 有效權限。
+- `automation`：Workflow、不可變 `WorkflowRevision`、獨立 `Grant`、`TriggerReceipt`、`Run`（含遞增 `number`、`rerunOf`、持久化 `steps[]` 與 `attempt`）與靜態註冊表契約。
+- `issues`：Milestone、Issue、編號、追蹤關聯去重及 Assignees 資格。
+- `platform` / `interfaces`：Outbox、稽核、交易組裝與靜態 `TriggerSpec` / `ActionSpec` 注入。
 
-共用治理另行驗收。M4、M5 只消費有效權限，不要求先完成全部角色管理畫面。
+## 2. 四個正交聚合
 
-## 2. 責任邊界
+| 聚合 | 集合路徑（位於 `repositoryActions/{repositoryId}` 下） | 職責 |
+| --- | --- | --- |
+| **Workflow + Revision** | `workflows/{workflowId}`、`versions/{revision}` | `Workflow` 只保存 `id`、`enabled`、`revision`、`generation`、`activeGrantId` 與目前 `definition`（不可變 `WorkflowRevision`）。 |
+| **Grant** | `grants/{grantId}` | 獨立背景授權聚合：`id`、`workflowId`、`revision`、`scope`、`grantedBy`、`permissions`、`status`（`active` / `revoked`）、`createdAt`、`revokedAt`、`revokedBy`。 |
+| **TriggerReceipt** | `events/{receiptKey}` | 通用去重收據：`{kind}:{triggerKey}:{workflowId}` 對應唯一 `runId`（`manual` 用 `requestId`、`milestone.closed` 用 `eventId`）。 |
+| **Run** | `runs/{runId}`、`meta/runCounter` | 執行帳本：釘住遞增 `number`（`#1, #2, ...`）、`workflowId`、`rerunOf`、不可變 `revision` 快照、`generation`、`actor`、`preview`、`attempt`、可選 `event`（含 `grantId`、`grantedBy`、`scope`）、狀態、結論、`errorKind`、`result` 與真實持久化 `steps[]`。 |
 
-- `organization` 管理組織角色、成員與 Team 分配。`enterprise` 提供適用政策。
-- `collaboration` 判定 Ownership、封存、協作者資格和 Repository 有效權限。
-- `automation` 管理模板、版本、觸發匹配、Run 和步驟紀錄。
-- `issues` 管理 Milestone、Issue、編號、追蹤關聯及 Assignees。
-- 平台提供授權、Outbox 和稽核。`notifications` 處理通知，My Work 查詢已指派工作。跨模組只用已登記的公開契約或事件。
+## 3. 生命週期與狀態轉換
 
-## 3. 入口與操作
+### 3.1 管理交易
 
-手機與桌面共用 **Repository → Actions → Workflows**。Repository 只有一個 Actions 入口。Issues 可直接開啟同一 Workflow。
+| 操作 | 前提與效果 | `revision` | `generation` | `Grant` / `activeGrantId` |
+| --- | --- | --- | --- | --- |
+| Create | 驗證定義，建立 Enabled 流程，不啟動 Run | 1 | 1 | `null` |
+| Edit（有變更） | 發布不可變新版，保留 `enabled` | +1 | +1 | 舊 Grant 設為 `revoked`，`activeGrantId` 清為 `null` |
+| Disable | Enabled → Disabled，阻止新受理 | 不變 | +1 | **保留 active** |
+| Enable | Disabled → Enabled，不補跑 | 不變 | +1 | **保留現況** |
+| Approve | 已啟用、有事件觸發、具批准權且非同人同範圍重複批准 | 不變 | +1 | 若有舊 Grant 先撤銷；新建全新 UUID `Grant`，指向 `activeGrantId` |
+| Revoke | 具批准/撤銷權，停用時亦可撤銷 | 不變 | +1 | 將目前 Grant 設為 `revoked`，`activeGrantId` 清為 `null` |
+| Reconcile | 具 Write 權且目標 Run 為 `needs_reconciliation`；將其收斂為 `completed/success` 或 `completed/failure` 並寫入稽核 | 不變 | 不變 | 不變 |
+| Re-run | 具 Write 權且來源 Run 為 `completed/failure`；以新 `number`、`attempt + 1`、`rerunOf` 釘住來源不可變 `revision`，改由當前操作者手動執行（絕不沿用舊 Grant） | 釘住來源快照 | 釘住來源快照 | 不沿用 |
+| 無有效變更 | 同定義編輯、同啟停狀態、無可撤銷 Grant、同人同範圍同版本重複批准 | 不變 | 不變 | 不變 |
 
-| 畫面                             | 行為                                                                                                            |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| 首次使用                         | 有建立權限者直接看到 Choose a workflow，唯讀者看到空白說明                                                      |
-| All workflows                    | 由新到舊顯示 Runs，選取 Workflow 後只顯示該流程的紀錄                                                           |
-| New workflow → Choose a workflow | 顯示模板用途、必要權限與寫入效果，選 Configure                                                                  |
-| Configure / Edit                 | 欄位有標籤與驗證，取消不儲存                                                                                    |
-| Workflow                         | 顯示名稱、版本、目標、Triggers、啟停和授權狀態。依權限顯示 Edit、Enable / Disable workflow、Run workflow        |
-| Workflow run → Summary           | 顯示事件、Actor、執行身分、時間、版本、模式、結論、Job Summary 及可見的 Issue 連結。選取 Job 查看 Steps 和 Logs |
+### 3.2 Run、Step 與三態錯誤
 
-區分載入中、無流程、尚無 Run、無權及讀取失敗。不可見資源不得洩露名稱、數量或識別碼。
+| `RunStatus` | 條件 | 結果 |
+| --- | --- | --- |
+| `queued` | 首次通過受理並建立 `TriggerReceipt` | 等待推進 |
+| `in_progress` | `start` 階段開始執行 `inspect` | 步驟狀態寫入 `steps[]` |
+| `needs_reconciliation` | 發生 `uncertain` 錯誤（回應遺失、無法確認副作用） | `conclusion: null`、`errorKind: 'uncertain'`，**禁止直接重試**，須經 `reconcile` 人工收尾 |
+| `completed` | 檢查/寫入完成、人工對帳收尾，或遇到 `terminal` 錯誤 | `conclusion: 'success' \| 'failure'`，保留 `steps[]` 與安全原因 |
 
-## 4. 內建模板「異常自動建立 Issue」
+不變量：
+- `rerunOf === null` 時 `attempt` MUST 為 `1`；`rerunOf !== null` 時 `attempt >= 2` 且 `rerunOf !== id`。
+- `number` MUST 為大於等於 `1` 的安全整數，於 repo 範圍交易遞增。
 
-| 欄位       | 規則                                            |
-| ---------- | ----------------------------------------------- |
-| Name       | 必填，去除首尾空白後不得為空                    |
-| Repository | 固定當前儲存庫                                  |
-| Milestone  | 必選一個可見里程碑，顯示編號與標題，儲存穩定 ID |
-| Labels     | 選填，只能選本庫既有標籤                        |
-| Triggers   | 預設保留手動執行，M4 可另選 Milestone closed    |
-| Assignees  | M5 選填，預設無人，最多 10 人                   |
+錯誤分類契約：
+1. **`retryable`**：暫時性衝突、逾時或連線中斷 → 拋回呼叫端/Outbox 重試，**不標記為失敗**。
+2. **`terminal`**：無權、封存、Grant 失效、目標無效、負責人失格 → 終結為 `completed / failure`。
+3. **`uncertain`**：副作用結果未確認 → 寫入 `needs_reconciliation`，必須先對帳。
 
-指定里程碑已關閉且至少有一筆未結 Issue 時，建立「確認里程碑 #N 的未結工作」。內文包含原因、未結數量及可見的來源連結。追蹤單不掛回該里程碑，不修改原工作、不留言、不自動結案。標籤與指派只套用於新單。
+## 4. 查詢與 UI 投影
 
-## 5. Workflow 管理與手動執行
+- `listWorkflowsView` 使用記憶體快取去除重複 `display(id)` 呼叫，並限制單次讀取 `runs` 上限（預設 50）。
+- `listWorkflowRevisions` 採按需載入，唯讀投影不可變 `versions/{rev}` 歷史。
+- 對前端**永不輸出 `grantId`、`scope` 或內部 `generation` 授權判斷細節**；僅投影 `approvalStatus`（`none` / `active` / `needs_reapproval` / `blocked`）、`approvalAction`（`approve` / `revoke` / `null`）、`canResume`、`canRerun` 與 `canReconcile`。
+- Summary 直接呈現 `run.steps[]` 持久化摘要、總耗時與各步驟耗時，不於 UI 重複維護狀態文案對照表。
+- Runs 列表顯示 `#number`、耗時與 `Attempt`，支援依狀態/觸發類型篩選及關鍵字搜尋。
 
-### 5.1 管理交易
+## 5. 驗收條件（L01～L12）
 
-Workflow 只有 Enabled、Disabled。Revision 發布後不可改寫。Approval 可空，僅適用自動寫入。除建立外，先核對當前操作權、封存狀態與預期 generation，再判斷是否有變更。過期命令拒絕並提示重新載入，即使內容相同也不能覆蓋新狀態。
-
-| 操作       | 前提與效果                                                       | revision | generation | Approval                           |
-| ---------- | ---------------------------------------------------------------- | -------- | ---------- | ---------------------------------- |
-| Create     | 驗證定義，建立 Enabled 流程，不啟動 Run                          | 1        | 1          | 無                                 |
-| Edit       | 可在兩種狀態編輯。有效變更發布新定義，保留啟停狀態               | +1       | +1         | 清除                               |
-| Disable    | Enabled → Disabled，停止新受理                                   | 不變     | +1         | 保留                               |
-| Enable     | Disabled → Enabled，恢復新受理，不補跑                           | 不變     | +1         | 保留現況                           |
-| Approve    | 已啟用且訂閱關閉事件，批准人有權授予當前版本                     | 不變     | +1         | 以更新後的 generation 建立新 grant |
-| Revoke     | 有撤銷權，停用時亦可撤銷                                         | 不變     | +1         | 清除                               |
-| 無有效變更 | 原樣編輯、已在目標啟停狀態、無批准可撤銷、同一人重複相同有效批准 | 不變     | 不變       | 不變                               |
-
-比較編輯內容時，名稱去除首尾空白，負責人去重，標籤與負責人按集合比較。名稱、模板版本、目標 ID、標籤、負責人或 Trigger 改變才發布。衍生顯示文字及管理欄位不參與比較。無變更時不寫新版或成功變更紀錄。模板更新不覆寫既有流程。暫不永久刪除。
-
-### 5.2 手動受理
-
-- 新請求須具手動執行權，流程已啟用且確認的 revision 仍為目前版本。版本不符須重新確認。手動執行不要求 Approval。
-- `workflow_dispatch` 預設 preview 為 true。預覽只讀業務資料，可保存 Run 和稽核，不開單、不指派、不通知、不呼叫付費模型。
-- 正式執行須顯示目標、寫入內容與預定負責人，明確確認後以新 Request ID 受理。重送與受理後變更依第 10 節。
-
-## 6. M4 Event Trigger
-
-1. **事件成立**。Issues 僅在 open → closed 的交易保存狀態及 Outbox 事件。包含 Event ID、Repository ID、Milestone ID、Actor、發生時間與關閉序號。回滾不投遞，重新關閉產生新事件與序號。
-2. **匹配**。手動與 milestone closed 可共存，既有流程不自動訂閱。只匹配當時同庫同一目標、已啟用、已訂閱且批准有效的流程。每個匹配項固定 Workflow ID、revision、generation 和 grant。
-3. **先查收據**。以 Repository ID、Event ID、Workflow ID 唯一識別。已有收據先驗證事件與原 Run 一致，再依第 10 節恢復或返回。收據損壞或缺少對應 Run 時明確失敗，不當成首次投遞。
-4. **首次受理**。核對匹配快照、啟停、訂閱、目標、關閉序號、第 7 節有效授權與封存狀態。過期或不再符合時記錄略過原因，不建 Run、不套用新設定。符合時原子建立收據與正式 Run。版本和 grant 均不加入去重鍵。
-5. **投遞**。提交後嘗試投遞，暫時失敗依平台策略重試，耗盡進入 dead letter 並可追查。後續失敗不回滾已提交的關閉操作。
-
-## 7. Ownership 與執行身分
-
-| Repository | 誰可授權自動寫入       | 有效限制                                        |
-| ---------- | ---------------------- | ----------------------------------------------- |
-| 個人       | 個人 Owner             | 個人儲存庫政策與有效授權                        |
-| 組織       | 具該庫自動寫入批准權者 | Enterprise、Organization 與 Repository 適用政策 |
-
-- 手動執行沿用發起人當前權限。事件的 Actor 是關閉里程碑的人。自動執行及新單作者顯示 Actions Bot，Assignees 是工作負責人。
-- Bot 是限定 Repository、Run、Job 的邏輯身分，不建立登入帳號、不加入 Team、不保存個人憑證。Job 結束即失效。
-- 有效操作取政策上限、有效委派、Workflow 宣告與 Action 允許操作的交集。預覽限 `issues: read`，正式最多 `issues: write`，其餘為 `none`。僅允許本模板的查詢、開單及 M5 新單指派。
-- 有效批准須同時符合 Repository、Workflow、revision、原 grant 與當前 ownership scope，批准人仍有有效資格，且政策允許。Ownership 轉移後原 scope 失效，須重新批准。撤銷後即使同一人對同版本重批也產生不同 grant。啟用不恢復已撤銷的批准。
-- 區分未批准、已批准、目前受政策或資格阻擋、Ownership 異動須重批。有效性由當前權限推導，不能把畫面狀態當授權。
-- 工作流程屬於 Repository。建立者離職不移轉個人權限，仍有效的儲存庫委派可繼續使用。
-
-## 8. M5 自動指派
-
-- Configure / Edit 提供可搜尋的 Assignees 多選。使用穩定使用者 ID，排除重複、跨庫及不合資格者。Team 可承接角色，這一版只指派個人。
-- 手動及事件 Run 共用版本設定。預覽顯示預定人選與資格問題。正式新建前由 Issues 在交易中逐人重驗。
-- 若任一指定人已失去資格，整筆新建失敗，留下安全原因，不部分指派、不擅自授權。未選人仍可正常開單。
-- 透過 `issues/create@v1` 一次建立含 Assignees 的 Issue。已有追蹤單時保留人工指派，不追加、不取代、不重發通知。
-- 提交後沿用 Issues 事件與收件偏好，符合通知條件者每人至多收到一次該次指派通知。My Work 依目前可見性顯示工作。通知重試不重建 Issue。
-
-## 9. P0～P4 授權契約
-
-[Organization](../organization/DESIGN.md) 管理組織角色、分配及基本權限。[Collaboration](../collaboration/DESIGN.md) 管理六種庫角色、單庫分配及有效操作。Actions 不另設角色管理頁。個人庫沿用第 7 節。
-
-- 分別驗證查閱、配置、手動執行、批准及撤銷自動寫入。只顯示當前可用操作，伺服器在受理與寫入時重驗。
-- 管理組織 Actions 政策不等於取得單庫寫入或批准權。事件 Actor 的授權只決定原業務操作，Bot 使用受限委派。
-- 自動寫入受 Member privileges 限制。撤銷或收緊政策後不得沿用舊快取。Assignees 由 Issues 重新驗證。
-
-## 10. 執行、冪等與稽核
-
-單一 Job `check` 依序執行可信清單內的操作。驗證輸入、輸出及版本，拒絕跨範圍參照和任意指令。
-
-| Step    | 行為                                                                      |
-| ------- | ------------------------------------------------------------------------- |
-| inspect | `issues/list@v1` 查完整範圍，輸出異常判斷、未結數量和追蹤參照             |
-| track   | 僅在 inspect 成功、命中且正式執行時以 `issues/create@v1` 建立或沿用追蹤單 |
-| summary | 彙整建立、沿用、指派、略過或失敗原因。前序失敗仍保留摘要                  |
-
-### 10.1 受理、恢復與終態
-
-先保存 Run，固定 Workflow ID、Revision 快照、Actor 與觸發資料。手動固定 preview，事件固定原批准、Event ID、發生時間與關閉序號。每次讀取先驗證可見性。手動重送在庫內以 Request ID 查原 Run，Actor、流程、版本、模式或輸入不一致即拒絕。事件依第 6 節查收據。
-
-| 目前狀態              | 條件                               | 結果                                    |
-| --------------------- | ---------------------------------- | --------------------------------------- |
-| 尚未受理              | 新請求通過第 5 或 6 節             | queued                                  |
-| queued                | 開始同一次執行                     | in_progress                             |
-| queued 或 in_progress | 確認授權失效、封存或不可恢復的失敗 | completed / failure，保留安全原因       |
-| in_progress           | 完成檢查，包含可確認的無異常或略過 | completed / success，記錄效果或略過原因 |
-| completed             | 相同請求或事件重送                 | 返回原結果，不重做、不倒退              |
-
-完成前 conclusion 與結束時間皆空。每個 Run 只有一次 Attempt。Run 與 Job 結論為 success 或 failure，Step 可 skipped。重送未完成 Run 從持久化狀態繼續，不重新受理。暫時中斷先核對效果，不把讀取失敗視為空結果。
-
-### 10.2 在途變更與寫入交易
-
-| 受理後變更                  | 手動 Run           | 事件 Run             |
-| --------------------------- | ------------------ | -------------------- |
-| 停用或再啟用                | 依原快照繼續       | 依原快照與原批准繼續 |
-| 發布新版                    | 仍用確認的舊版     | 舊批准失效，禁止寫入 |
-| 撤銷或替換批准              | 不影響手動權限     | 禁止沿用新批准       |
-| 權限、政策或 Ownership 改變 | 重驗發起人當前資格 | 重驗第 7 節原委派    |
-| 儲存庫封存                  | 禁止寫入           | 禁止寫入             |
-
-寫入交易不再以 enabled 或 generation 拒絕已受理 Run。先重驗有效授權，再由 Issues 核對目標、未結工作、追蹤關聯與必要資格。事件目標已重開或關閉序號不符時略過，不處理下一次關閉。來源失效或無法判定時須失敗，不得當成狀態已解除。
-
-- Repository ID、檢查類型與 Milestone ID 唯一決定追蹤關聯。跨流程、版本、Run 或併發最多一張。已結案則略過並提示人工確認，禁止重開或另建。
-- 條件重查、去重、編號、建單、指派、關聯、事件入列與 Run 完成須原子提交。無法確認既有效果時標示失敗待核對，禁止盲目重建。摘要失敗須保留已發生的效果。
-- 無權、停用或過期時拒絕新執行。執行中撤權、封存、來源失效或查詢失敗須停止寫入並記錄失敗，不得回報無異常。
-- 可還原版本、觸發、授權、Run、步驟結果、去重與關聯。稽核記錄配置、授權、啟停、觸發、拒絕及結果，含時間、操作者、執行身分、範圍、revision、generation、適用的 grant、事件、Run、Step 與必要參照。禁止記錄憑證、完整敏感輸入或未過濾錯誤。
-
-## 11. 驗收條件
-
-| 編號      | 驗收結果                                                                                                                            |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| M0-01～03 | 手機與桌面入口唯一，區分唯讀與可建立空畫面。Issues 和 Actions 共用版本及歷史，切換流程正確篩選 Runs                                 |
-| M1-01～02 | 模板更新不影響既有流程，衝突不覆蓋，停用阻止新 Run，重新啟用不補跑                                                                  |
-| M2-01～03 | 未關閉、無未結工作或異常已解除均不開單。兩筆未結工作預覽零寫入，正式只建一張，原工作不變                                            |
-| M3-01～04 | 同請求重送十次只有一個 Run，兩人併發各有 Run 且只建一單。中斷可核對，結案不重開，跨庫、撤權、封存及讀取失敗均安全處理，重啟可查歷史 |
-| M4-01     | 同庫指定里程碑首次關閉觸發一次。重複關閉、交易回滾、其他目標及未訂閱均不觸發                                                        |
-| M4-02     | 同事件投遞十次，每個匹配流程各一個 Run，共用一張追蹤單。重開再關閉產生新 Run，延遲舊事件不寫入                                      |
-| M4-03     | 個人庫與組織庫各驗一次。Actor、Bot、授權人可區分，版本變更、轉移、撤銷及封存後舊授權不可寫入                                        |
-| M4-04     | 投遞中斷可恢復，重試耗盡可追查。手動預覽及執行仍可用                                                                                |
-| M5-01     | 無人、單人、多人均可建單。重複人選去重，超過 10 人拒絕                                                                              |
-| M5-02     | 指定人失去資格時無部分寫入。預覽、沿用及已結案均不變更指派                                                                          |
-| M5-03     | 新單出現在合資格負責人的 My Work，通知遵循偏好，重送不重複                                                                          |
-| P4-A      | 單獨持有 Moderate 可關閉里程碑並觸發已授權流程，但不可編輯或手動執行。Write 不可自行批准。                                          |
-| P4-B      | 取走 Team 授權後按剩餘來源判定。政策撤銷自動寫入時，已排隊 Run 不得開單。                                                           |
-
-### 生命週期驗收與主驗責任
-
-L01～L10 是驗收條件，可共用操作歷史。下表指定主驗位置，不代表已覆蓋。拒絕案例配合法對照。L03～L07 分別從 queued、in_progress 驗證，除指定變更外其餘條件保持有效。
-
-- **生命週期**：先沿用現有獨立反例。若仍缺跨操作驗證，最多新增一個共用 Oracle，檢查定義快照不可變、舊委派不可沿用、受理與終態不可倒退。從規格獨立推導預期結果，保留可重現的反例種子，不複製實作或為每個編號建模。
-- **Automation / Roles**：分別沿用 `tests/integration/automation.test.ts`、`tests/integration/roles.test.ts`，只補缺少的交易或授權證據。L02、L07 按風險拆分，同一操作歷史不跨層重演。
-- **瀏覽器**：沿用 `tests/e2e/automation.spec.ts`，手機與桌面只驗證可見版本、可用操作及結果提示，不在 UI 重演下表或判定 grant。
-
-| 編號 | 主驗                                    | 操作歷史與可觀察結果                                                                                                                            |
-| ---- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| L01  | 生命週期                                | 建立 → 批准 → 停用 → 啟用，revision 始終 1，generation 依序 1、2、3、4，grant 維持 2。有效編輯後 revision 2、generation 5、批准清空，舊定義不變 |
-| L02  | 生命週期（無變更）、Automation（併發）  | 原樣儲存、僅調整集合順序、重複設定相同狀態均不升版、不換 grant。兩個不同有效命令共用預期 generation，僅一個提交                                 |
-| L03  | 生命週期                                | 受理 → 停用 → 恢復，手動與事件各沿用原 Run 成功。停用期間拒絕新 Run                                                                             |
-| L04  | 生命週期                                | 手動受理 → 改版 → 完成，使用舊目標與人選。未受理的舊版確認必須重做                                                                              |
-| L05  | 生命週期                                | 事件受理 → 改版或撤銷 → 同人重批，原 Run 失敗且零業務寫入。相同批准變動不阻止合法手動 Run                                                       |
-| L06  | Roles                                   | 事件受理 → Ownership 轉移，原委派不得寫入。轉回原 Owner 亦須重批                                                                                |
-| L07  | Roles（授權與政策）、Automation（封存） | 撤去必要權限、政策禁止或封存後，受影響 Run 失敗且無新單、指派或通知。仍有其他有效授權來源者依當前權限判定                                       |
-| L08  | 生命週期                                | 事件匹配 → 停用 → 啟用 → 首次投遞，舊事件記錄略過且無 Run。新事件正常受理                                                                       |
-| L09  | Automation                              | 已完成後重送只返回原結果。衝突請求、損壞收據或缺失原 Run 均不得建立替代 Run                                                                     |
-| L10  | Automation                              | 寫入前中斷無部分效果，提交後中斷可讀回同一結果。讀取失敗不顯示無異常，預覽全程零業務寫入                                                        |
-
-## 12. 後續範圍
-
-其他事件、所有里程碑匹配、Cron、Cancel / Re-run、並行編排、Matrix、Reusable Workflow、Environment 核准、Secrets、Artifact、AI、跨庫執行、自訂指令、自由編排與 Marketplace 留在 DESIGN.md。未交付功能不顯示可操作入口。
+| 編號 | 主驗 | 驗證重點 |
+| --- | --- | --- |
+| L01 | Oracle | 建立 → 批准 → 停用 → 啟用：`revision` 維持 1、`generation` 依序 1→2→3→4、Grant 保持同 UUID 且 `active`；有效編輯發布 `revision` 2 並撤銷舊 Grant。 |
+| L02 | Oracle + Automation | 無變更編輯、集合順序調整、重複啟停或同人重複批准均不升版、不換 Grant；併發管理寫入僅一筆提交。 |
+| L03 | Oracle | 受理 → 停用 → 恢復：已受理的手動與事件 Run 照常完成；停用期間拒絕新 Run。 |
+| L04 | Oracle | 手動受理 → 改版 → 完成：沿用原不可變 `revision` 快照；舊版新確認必須重做。 |
+| L05 | Oracle | 事件受理 → 撤銷/改版 → 同人重批：重批產生新 Grant UUID，舊 Run 因原 Grant 已 `revoked` 與 `activeGrantId` 不符而失敗、零業務寫入。 |
+| L06 | Roles | Ownership 轉移後 `approvalStatus` 為 `needs_reapproval`，原 Grant 不得寫入（轉回原 Owner 亦同）。 |
+| L07 | Roles + Automation | 撤權、政策封鎖或封存後，受影響 Run 失敗且零新單、指派或通知。 |
+| L08 | Oracle | 事件匹配 → 停用 → 啟用 → 首次投遞：記錄略過且無 Run，不補跑。 |
+| L09 | Oracle + Automation | 已完成重送僅返回原結果；衝突請求、損壞收據、缺失 Run 皆拒絕。 |
+| L10 | Oracle + Automation | `retryable` 維持進行中可重試；`uncertain` 進入 `needs_reconciliation` 並阻擋盲目重跑；寫入結果與 `steps[]` 原子提交。 |
+| L11 | Oracle | `needs_reconciliation` 僅能透過受權 `reconcile` 收斂為 `confirm_success` 或 `confirm_failure`；對非待對帳 Run 或無寫入權者拒絕；完成後不可再對帳。 |
+| L12 | Oracle | 僅 `completed/failure` 可透過 `rerun` 產生新 Run（新 `number`、`attempt + 1`、`rerunOf` 指向原 Run、釘住原 `revision`、不沿用舊 Grant）；`versions` 歷史按降冪回傳且不外洩 `grantId`/`scope`。 |

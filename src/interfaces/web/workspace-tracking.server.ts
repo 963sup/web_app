@@ -7,9 +7,21 @@ import { validateWorkspaceResult } from './workspace-contract'
 import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
 import { repositoryAccess } from './workspace-access.server'
 import {
+  findAssigneeCandidate,
+  listWorkflowNames,
+  listWorkflowRevisions,
+  listWorkflowsView,
+} from '../../modules/automation/application/automation-workflow.queries'
+import {
+  dispatchManual,
+  dispatchRerun,
   executeManual,
+  executeRerun,
+  manageGrant,
   pending,
-  workflows,
+  publishWorkflow,
+  reconcileRun,
+  toggleWorkflow,
 } from '../../modules/automation/application/automation-workflow.services'
 import type { ManualAttempt } from '../../modules/automation/application/automation-workflow.services'
 import { milestoneTracking } from '../../modules/issues/application/issues-milestone-tracking.services'
@@ -28,6 +40,7 @@ type TrackingRequest = Extract<
   WorkspaceRequest,
   { op: 'actions' | 'issue' | 'milestone' | 'issueRelation' | 'discussion' }
 >
+
 export async function dispatchTracking(key: string, input: TrackingRequest) {
   const closureId =
     input.op === 'milestone' && input.action === 'state' && input.state === 'closed'
@@ -48,6 +61,8 @@ export async function dispatchTracking(key: string, input: TrackingRequest) {
   }
   if (input.op === 'actions' && input.action === 'run')
     return validateWorkspaceResult(input, await executeManual(input, transact, reconcileManual))
+  if (input.op === 'actions' && input.action === 'rerun')
+    return validateWorkspaceResult(input, await executeRerun(input, transact, reconcileManual))
   return (await transact()).result
 }
 
@@ -84,6 +99,7 @@ async function track(
     })
     return async (by: string, scope: string) => !!(await resolve(by, scope))
   }
+
   if (op === 'actions') {
     const issues = issueStore(...transaction)
     const actions = actionsStore(...transaction)
@@ -111,22 +127,77 @@ async function track(
         attempt?.report('track')
       },
     )
-    const answer = await workflows(
-      actions,
-      tracking,
-      repo,
-      actor,
-      input,
-      now,
-      (id) => directory.displayUser(id),
-      attempt?.phase ?? 'accept',
-      (term) => directory.resolveUserTarget(term),
-      approvalCheck(owner, repo.repositoryId),
-    )
+
+    let answer: unknown
+    switch (input.action) {
+      case 'names':
+        answer = await listWorkflowNames(actions, repo.repositoryId)
+        break
+      case 'revisions':
+        answer = await listWorkflowRevisions(actions, repo.repositoryId, input.id, (id) =>
+          directory.displayUser(id),
+        )
+        break
+      case 'list':
+        answer = await listWorkflowsView(
+          actions,
+          tracking,
+          repo,
+          actor,
+          (id) => directory.displayUser(id),
+          approvalCheck(owner, repo.repositoryId),
+        )
+        break
+      case 'candidate':
+        answer = await findAssigneeCandidate(
+          tracking,
+          input.term,
+          (term) => directory.resolveUserTarget(term),
+          (id) => directory.displayUser(id),
+        )
+        break
+      case 'create':
+      case 'edit':
+        answer = await publishWorkflow(actions, tracking, repo, actor, input, now)
+        break
+      case 'toggle':
+        answer = await toggleWorkflow(actions, repo, actor, input, now)
+        break
+      case 'approve':
+      case 'revoke':
+        answer = await manageGrant(actions, repo, actor, input, now)
+        break
+      case 'run':
+        answer = await dispatchManual(
+          actions,
+          tracking,
+          repo,
+          actor,
+          input,
+          now,
+          attempt?.phase ?? 'accept',
+        )
+        break
+      case 'rerun':
+        answer = await dispatchRerun(
+          actions,
+          tracking,
+          repo,
+          actor,
+          input,
+          now,
+          attempt?.phase ?? 'accept',
+        )
+        break
+      case 'reconcile':
+        answer = await reconcileRun(actions, repo, actor, input, now)
+        break
+    }
 
     commitActivity()
     return answer
   }
+
   let response: unknown
   if (op !== 'discussion') {
     response = await handleIssuesWorkspace(

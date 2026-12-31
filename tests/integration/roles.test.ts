@@ -162,7 +162,7 @@ test('repository operations combine direct, all-repository, parent team and poli
     await call('actions', 'approve', { id: queued.id, generation: 1, repositoryId: id })
     await call('milestone', 'state', { number: 2, state: 'closed' })
     const root = db.collection('repositoryActions').doc(id)
-    const job = (await root.collection('runs').where('flow.id', '==', queued.id).get()).docs[0]
+    const job = (await root.collection('runs').where('workflowId', '==', queued.id).get()).docs[0]
     expect(job.get('conclusion')).toBe('success')
     const event = (await db.collection('outboxEvents').where('aggregateId', '==', id).get()).docs
       .map((d) => d.data() as OutboxEvent)
@@ -170,7 +170,15 @@ test('repository operations combine direct, all-repository, parent team and poli
     if (!event) throw Error('Missing closure')
     const deniedRecovery = async () => {
       for (const status of ['queued', 'in_progress']) {
-        await job.ref.set({ ...job.data(), status, ended: null, result: null, conclusion: null })
+        await job.ref.set({
+          ...job.data(),
+          status,
+          ended: null,
+          result: null,
+          conclusion: null,
+          failure: null,
+          errorKind: null,
+        })
         await processClosure(event)
         expect((await job.ref.get()).get('conclusion')).toBe('failure')
       }

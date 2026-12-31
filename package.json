@@ -3,19 +3,18 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": "26.15.0",
-    "pnpm": "12.29.0"
+    "node": ">=22.0.0"
   },
   "scripts": {
     "agent": "node scripts/agent.mjs",
-    "dev": "node --env-file-if-exists=.env node_modules/vite/bin/vite.js",
-    "dev:ai": "pnpm dev --mode ai --host localhost --port 5173 --strictPort",
+    "dev": "node --env-file-if-exists=.env node_modules/vite/bin/vite.js --host 0.0.0.0 --port 3000",
+    "dev:ai": "npm run dev -- --mode ai --host localhost --port 5173 --strictPort",
     "build": "vite build",
-    "preview": "vite preview",
+    "preview": "vite preview --host 0.0.0.0 --port 3000",
     "i18n:compile": "paraglide-js compile --project ./project.inlang",
-    "lint": "pnpm i18n:compile && pnpm lint:prepared",
+    "lint": "npm run i18n:compile && npm run lint:prepared",
     "lint:prepared": "oxlint --type-aware --deny-warnings .",
-    "typecheck": "pnpm i18n:compile && tsc",
+    "typecheck": "npm run i18n:compile && tsc",
     "format:check": "oxfmt --check scripts/agent.mjs scripts/agent.test.mjs src tests vite.config.ts playwright.config.ts oxlint.config.ts oxfmt.config.ts .dependency-cruiser.mjs architecture.config.mjs scripts/check-structure.mjs scripts/architecture-docs.mjs knip.json tooling/oracle-lint/eslint.config.mjs",
     "format:write": "oxfmt --write scripts/agent.mjs scripts/agent.test.mjs src tests vite.config.ts playwright.config.ts oxlint.config.ts oxfmt.config.ts .dependency-cruiser.mjs architecture.config.mjs scripts/check-structure.mjs scripts/architecture-docs.mjs knip.json tooling/oracle-lint/eslint.config.mjs",
     "analyze:knip": "knip --no-progress",
@@ -25,10 +24,10 @@
     "test:e2e": "playwright test",
     "test:integration": "vitest run tests/integration",
     "dev:firebase": "bash scripts/firebase.sh start",
-    "check:architecture": "node --test scripts/agent.test.mjs && pnpm check:dependencies && pnpm check:oracles && node --test tests/contracts/*.test.mjs",
-    "check": "pnpm build && pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:architecture && pnpm test && pnpm analyze:knip",
+    "check:architecture": "node --test scripts/agent.test.mjs && npm run check:dependencies && npm run check:oracles && node --test tests/contracts/*.test.mjs",
+    "check": "npm run build && npm run typecheck && npm run lint && npm run format:check && npm run check:architecture && npm run test && npm run analyze:knip",
     "firebase:exec": "bash scripts/firebase.sh exec",
-    "check:oracles": "pnpm --dir tooling/oracle-lint exec bash -c \"cd ../.. && eslint --config tooling/oracle-lint/eslint.config.mjs src tests\""
+    "check:oracles": "npm --prefix tooling/oracle-lint exec -- bash -c \"cd ../.. && eslint --config tooling/oracle-lint/eslint.config.mjs src tests\""
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
@@ -123,5 +122,25 @@
       "@tanstack/start-server-core",
       "@tanstack/virtual-file-routes"
     ]
+  },
+  "workspaces": ["tooling/oracle-lint"],
+  "overrides": {
+    "@tanstack/cli>diff": "^8.0.3",
+    "@tanstack/publish-config>simple-git": "^4.0.1",
+    "@microsoft/api-extractor>minimatch": "^3.1.4",
+    "@microsoft/api-extractor>lodash": "^4.18.1",
+    "@microsoft/tsdoc-config>ajv": "^8.18.0",
+    "@vue/language-core>minimatch": "^11.0.8",
+    "@rushstack/node-core-library>ajv": "^8.18.0",
+    "@tanstack/cli>zod": "4.6.7",
+    "@tanstack/create>zod": "4.6.7"
+  },
+  "packageExtensions": {
+    "@oxc-parser/binding-wasm32-wasi@0.120.0": {
+      "dependencies": {
+        "@emnapi/core": "1.11.3",
+        "@emnapi/runtime": "1.11.3"
+      }
+    }
   }
 }

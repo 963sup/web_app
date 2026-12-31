@@ -17,7 +17,11 @@ export default defineConfig(async ({ command, mode }) => ({
             key: readFileSync(process.env.DEV_TLS_KEY || ''),
           },
         }
-      : undefined,
+      : {
+          host: '0.0.0.0',
+          port: 3000,
+          allowedHosts: true as const,
+        },
   resolve: { tsconfigPaths: true },
   plugins: [
     ...(command === 'serve' && process.env.TANSTACK_DEVTOOLS === '1'

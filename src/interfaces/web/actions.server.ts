@@ -14,6 +14,7 @@ import {
 } from '../../modules/collaboration/application/collaboration-repository.queries'
 import { enqueueOutboxEvent } from '../../platform/execution/outbox.server'
 import type { OutboxEvent, OutboxWriter } from '../../platform/execution/outbox.contract'
+import { ACTIONS_BOT_ID } from '../../modules/automation/domain/automation-workflow.aggregates'
 import {
   deliverClosure,
   executeClosure,
@@ -37,7 +38,7 @@ export function actionsStore(
 ) {
   const sink = auditSink(db, tx)
   return workflowStore(db, tx, (repo, actor, event, at, target, run, issue, eventId) => {
-    const { id, revision, generation, grant } = target ?? {}
+    const { id, revision, generation, grantId } = target ?? {}
     const [operation, reason] = event.split(':')
     recordAudit(
       sink,
@@ -47,11 +48,14 @@ export function actionsStore(
         channel: 'web',
         scope: { kind: 'repository', id: repo },
         action: 'actions.' + operation,
-        outcome: operation === 'rejected' || operation === 'failed' ? 'denied' : 'allowed',
+        outcome:
+          operation === 'rejected' || operation === 'failed' || operation === 'uncertain'
+            ? 'denied'
+            : 'allowed',
         target: id ? { kind: 'workflow', id, revision } : { kind: 'repository', id: repo },
         summary: {
           ...(generation ? { generation } : {}),
-          ...(grant ? { grant } : {}),
+          ...(grantId ? { grantId } : {}),
           ...(eventId ? { eventId, executor: 'Actions Bot' } : {}),
           run: run ?? null,
           issue: issue ?? null,
@@ -77,50 +81,51 @@ export async function enqueueClosure(
 ) {
   const matches = await matchClosure(store, event, authorized)
   const messages = matches.length ? matches : [event]
-  for (const payload of messages)
+  for (const payload of messages) {
     enqueueOutboxEvent(
       outbox,
       {
-        id: 'closure-' + event.event + ('-' + ('workflow' in payload ? payload.workflow : 'none')),
+        id: 'closure-' + event.event + '-' + ('workflow' in payload ? payload.workflow : 'none'),
         type: 'actions.milestone.closed',
         aggregateId: event.repository,
         payload: { ...payload },
       },
       event.at,
     )
+  }
 }
 
 export async function processClosure(message: OutboxEvent) {
   try {
-    const e = JSON.parse(message.payload) as Dispatch
-    if (e.repository !== message.aggregateId || message.type !== 'actions.milestone.closed')
+    const dispatch = JSON.parse(message.payload) as Dispatch
+    if (dispatch.repository !== message.aggregateId || message.type !== 'actions.milestone.closed')
       throw Error('Invalid closure')
-    if (!e.workflow) return
+    if (!dispatch.workflow) return
     await executeClosure((phase) => {
       const now = Date.now()
       return firebaseTransaction(async (db, tx) => {
-        const actions = actionsStore(db, tx),
-          events: Array<IssueActivityEvent> = []
-        const more = await deliverClosure(actions, e, phase, now, async (by, scope) => {
-          const accounts = accountStore(db, tx),
-            access = accessQuery(registry(db, tx)),
-            repositories = catalog(db, tx),
-            enterprise = scopeQuery(groups(db, tx), access)
+        const actions = actionsStore(db, tx)
+        const events: Array<IssueActivityEvent> = []
+        const more = await deliverClosure(actions, dispatch, phase, now, async (by, scope) => {
+          const accounts = accountStore(db, tx)
+          const access = accessQuery(registry(db, tx))
+          const repositories = catalog(db, tx)
+          const enterprise = scopeQuery(groups(db, tx), access)
           const eligible = (id: string) => isEligibleAccount(accounts, id)
           const delegated = await workflowApproval(
             repositories,
             access,
             enterprise,
             eligible,
-            e,
+            dispatch,
           )(by, scope)
           if (!delegated) return null
           return milestoneTracking(
             issueStore(db, tx),
             sequences(db, tx),
             delegated,
-            '00000000-0000-4000-8000-000000000001',
-            e,
+            ACTIONS_BOT_ID,
+            dispatch,
             now,
             {
               assigneeEligible: repositoryAssigneeEligibility(

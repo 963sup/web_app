@@ -45,9 +45,9 @@ export const contexts = {
     consumes: ['identity/directory.ports'],
   },
   automation: {
-    purpose: 'Own repository workflows, immutable revisions, manual and milestone-triggered runs',
-    owns: ['workflow', 'workflow-run'],
-    decides: ['workflow', 'workflow-run'],
+    purpose: 'Own repository workflows, immutable revisions, independent grants, receipts and runs',
+    owns: ['workflow', 'workflow-grant', 'workflow-run'],
+    decides: ['workflow', 'workflow-grant', 'workflow-run'],
     consumes: ['collaboration/repository-access.ports', 'issues/milestone-tracking.ports'],
   },
   project: {
@@ -314,6 +314,7 @@ export const serverScopes = {
     'src/interfaces/web/activity.server.ts',
     'src/modules/automation/adapters/automation-workflow.outbound.ts',
     'src/modules/automation/application/automation-workflow.services.ts',
+    'src/modules/automation/domain/automation-workflow.aggregates.ts',
     'src/modules/collaboration/adapters/collaboration-catalog.outbound.ts',
     'src/modules/collaboration/application/collaboration-repository.queries.ts',
     'src/modules/enterprise/adapters/enterprise-enterprise.outbound.ts',
@@ -450,6 +451,7 @@ export const serverScopes = {
     'src/interfaces/web/workspace-access.server.ts',
     'src/interfaces/web/workspace-context.server.ts',
     'src/interfaces/web/workspace-contract.ts',
+    'src/modules/automation/application/automation-workflow.queries.ts',
     'src/modules/automation/application/automation-workflow.services.ts',
     'src/modules/collaboration/application/collaboration-repository.queries.ts',
     'src/modules/discussions/adapters/discussions-discussion.outbound.ts',

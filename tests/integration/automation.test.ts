@@ -149,7 +149,15 @@ test('Actions pins versions, rechecks access and deduplicates dispatch and miles
       const original = (await pending.get()).data()
       await restrict()
       for (const status of ['queued', 'in_progress']) {
-        await pending.set({ ...original, status, ended: null, result: null, conclusion: null })
+        await pending.set({
+          ...original,
+          status,
+          ended: null,
+          result: null,
+          conclusion: null,
+          failure: null,
+          errorKind: null,
+        })
         await expect(run(false, request, token, 2)).resolves.toHaveProperty('error')
         expect((await pending.get()).get('conclusion')).toBe('failure')
       }
@@ -207,15 +215,17 @@ test('Actions pins versions, rechecks access and deduplicates dispatch and miles
     )
     if (!message) throw Error('missing event')
     for (let j = 0; j < 10; j++) await processClosure(message)
-    const receipt = root.collection('events').doc(JSON.parse(message.payload).event + '_' + x)
+    const receipt = root
+      .collection('events')
+      .doc('milestone.closed:' + JSON.parse(message.payload).event + ':' + x)
     const original = (await receipt.get()).data()
     if (!original) throw Error('Missing receipt')
     for (const broken of [null, crypto.randomUUID()]) {
-      await receipt.set({ run: broken })
+      await receipt.set({ ...original, runId: broken })
       await expect(processClosure(message)).rejects.toThrow('actions_delivery_failed')
     }
     await receipt.set(original)
-    expect(JSON.stringify(await list())).not.toContain('"grant":')
+    expect(JSON.stringify(await list())).not.toContain('"grantId":')
     await transition('closed')
     const work = (await workspace(b.token, {
       op: 'myWork',
