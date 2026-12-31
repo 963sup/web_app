@@ -96,24 +96,28 @@ export async function deliverClosure(
   )
     throw Error('Invalid dispatch')
 
-  const receiptKey = closureReceiptKey(eventId, workflowId)
-  const prior = await store.receipt(key, receiptKey)
-  const run = prior ? await store.run(key, prior.runId) : undefined
+  const priorRun = async () => {
+    const receiptKey = closureReceiptKey(eventId, workflowId)
+    const prior = await store.receipt(key, receiptKey)
+    const run = prior ? await store.run(key, prior.runId) : undefined
 
-  if (
-    run &&
-    (run.event?.id !== eventId ||
-      run.event.transition !== dispatch.transition ||
-      run.event.at !== dispatch.at ||
-      run.event.grantId !== grantId ||
-      run.generation !== dispatch.generation ||
-      run.revision.config.milestone !== dispatch.milestone ||
-      run.workflowId !== workflowId ||
-      run.revision.revision !== dispatch.revision ||
-      run.actor !== dispatch.actor)
-  )
-    throw Error('Invalid receipt')
-  if (prior && !run) throw Error('Missing run')
+    if (
+      run &&
+      (run.event?.id !== eventId ||
+        run.event.transition !== dispatch.transition ||
+        run.event.at !== dispatch.at ||
+        run.event.grantId !== grantId ||
+        run.generation !== dispatch.generation ||
+        run.revision.config.milestone !== dispatch.milestone ||
+        run.workflowId !== workflowId ||
+        run.revision.revision !== dispatch.revision ||
+        run.actor !== dispatch.actor)
+    )
+      throw Error('Invalid receipt')
+    if (prior && !run) throw Error('Missing run')
+    return { receiptKey, run }
+  }
+  const { receiptKey, run } = await priorRun()
   if (run?.status === 'completed' || run?.status === 'needs_reconciliation') return false
 
   const flow = await store.flow(key, workflowId)

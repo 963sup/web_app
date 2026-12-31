@@ -130,31 +130,34 @@ export async function repository(
     } else throw Error('Unknown operation')
     return subject
   }
-  const grantSubject = await resolveSubject()
-  const previous = (await repo.matching(owner, name, [grantSubject])).at(0)?.level
-  const removing = action === 'revoke' || action === 'unteam' || action === 'unenterprise'
-  const next = removing ? null : level
-  if (input.revision !== detail.revision || input.repositoryId !== record.repositoryId)
-    throw Error('Stale access')
-  if (!rights.admin && rights.subjects.has(grantSubject)) throw Error('Self grant')
-  if (
-    (next === 'admin' || previous === 'admin' || (removing && previous === 'maintain')) &&
-    input.confirmed !== true
-  )
-    throw Error('Confirmation required')
-  if (!removing) {
-    if (!isLevel(level) || !grantLevels(identity.kind).includes(level)) throw Error('Invalid level')
-    repo.grant({ owner, name, subject: grantSubject, level })
-  } else repo.revoke(owner, name, grantSubject)
-  if (previous !== (next ?? undefined)) repo.save({ ...record, revision: detail.revision + 1 })
-  return {
-    owner,
-    name,
-    repositoryId: record.repositoryId,
-    subject: grantSubject,
-    previous: previous ?? null,
-    next: next ?? null,
+  const changeGrant = async (grantSubject: ReturnType<typeof encodeSubject>) => {
+    const previous = (await repo.matching(owner, name, [grantSubject])).at(0)?.level
+    const removing = action === 'revoke' || action === 'unteam' || action === 'unenterprise'
+    const next = removing ? null : level
+    if (input.revision !== detail.revision || input.repositoryId !== record.repositoryId)
+      throw Error('Stale access')
+    if (!rights.admin && rights.subjects.has(grantSubject)) throw Error('Self grant')
+    if (
+      (next === 'admin' || previous === 'admin' || (removing && previous === 'maintain')) &&
+      input.confirmed !== true
+    )
+      throw Error('Confirmation required')
+    if (!removing) {
+      if (!isLevel(level) || !grantLevels(identity.kind).includes(level))
+        throw Error('Invalid level')
+      repo.grant({ owner, name, subject: grantSubject, level })
+    } else repo.revoke(owner, name, grantSubject)
+    if (previous !== (next ?? undefined)) repo.save({ ...record, revision: detail.revision + 1 })
+    return {
+      owner,
+      name,
+      repositoryId: record.repositoryId,
+      subject: grantSubject,
+      previous: previous ?? null,
+      next: next ?? null,
+    }
   }
+  return changeGrant(await resolveSubject())
 }
 export async function prepareDeparture(
   repo: Catalog,

@@ -7,6 +7,7 @@ import {
 import type { Selection } from '../../modules/automation/presentation/automation-workflows.components'
 
 import { callWorkspace } from '../web/workspace-api'
+import { workspaceLoadError } from './-workspace'
 import { LoadError } from '../shadcn/load-error'
 
 export const Route = createFileRoute('/$owner/$repo/actions')({
@@ -31,7 +32,7 @@ function Page() {
   const reload = () => void refetch()
   if (isPending) return <p>載入中…</p>
   if (isError)
-    return <LoadError message={'無法讀取自動化流程。'} actionLabel="重試" onAction={reload} />
+    return <LoadError message={workspaceLoadError} actionLabel="重試" onAction={reload} />
   return (
     <Workflows
       key={JSON.stringify([data.repositoryId, search])}

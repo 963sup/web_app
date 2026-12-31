@@ -65,6 +65,38 @@ function safeSummarySegment(raw: unknown): string | undefined {
   return clean
 }
 
+function repositoryAuditDetails(
+  input: RepositoryInput,
+  actor: string,
+  result: object,
+  rawAction: string | undefined,
+) {
+  const repoName = safeAuditId(input.name, actor)
+  const summary: Record<string, AuditSummaryValue> = {}
+  if ('subject' in result && typeof result.subject === 'string') {
+    for (const k of ['repositoryId', 'subject', 'previous', 'next'] as const) {
+      const value: unknown = Reflect.get(result, k)
+      if (typeof value === 'string' || value === null) summary[k] = value
+    }
+  }
+  const levelSeg = safeSummarySegment(input.level)
+  if (levelSeg) summary.level = levelSeg
+  const targetOwnerSeg = safeSummarySegment(input.targetOwnerId)
+  if (rawAction === 'transfer' && targetOwnerSeg) summary.to = targetOwnerSeg
+  const sourceScope = repositoryAuditScope(input, actor)
+  const scopes = [sourceScope]
+  if (rawAction === 'transfer' && input.targetKind === 'organization') {
+    const targetScope = scopeFromOrg(input.targetOwnerId)
+    if (
+      targetScope.kind === 'organization' &&
+      (sourceScope.kind !== 'organization' || sourceScope.id !== targetScope.id)
+    ) {
+      scopes.push(targetScope)
+    }
+  }
+  return { scopes, repoName, summary }
+}
+
 function repositoryAuditScope(input: RepositoryInput, actor: string): AuditScope {
   if (input.kind === 'organization') return scopeFromOrg(input.ownerId)
   return { kind: 'account', id: actor }
@@ -272,29 +304,12 @@ export async function manage(token: string, raw: unknown) {
           input,
         )
         if (auditAction) {
-          const repoName = safeAuditId(input.name, actor)
-          const summary: Record<string, AuditSummaryValue> = {}
-          if ('subject' in result && typeof result.subject === 'string') {
-            for (const k of ['repositoryId', 'subject', 'previous', 'next'] as const) {
-              const value: unknown = Reflect.get(result, k)
-              if (typeof value === 'string' || value === null) summary[k] = value
-            }
-          }
-          const levelSeg = safeSummarySegment(input.level)
-          if (levelSeg) summary.level = levelSeg
-          const targetOwnerSeg = safeSummarySegment(input.targetOwnerId)
-          if (rawAction === 'transfer' && targetOwnerSeg) summary.to = targetOwnerSeg
-          const sourceScope = repositoryAuditScope(input, actor)
-          const scopes = [sourceScope]
-          if (rawAction === 'transfer' && input.targetKind === 'organization') {
-            const targetScope = scopeFromOrg(input.targetOwnerId)
-            if (
-              targetScope.kind === 'organization' &&
-              (sourceScope.kind !== 'organization' || sourceScope.id !== targetScope.id)
-            ) {
-              scopes.push(targetScope)
-            }
-          }
+          const { scopes, repoName, summary } = repositoryAuditDetails(
+            input,
+            actor,
+            result,
+            rawAction,
+          )
           for (const scope of scopes)
             recordAudit(
               audit,

@@ -105,13 +105,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** Validates an immutable {@link WorkflowRevision} and rejects legacy or malformed shapes. */
 export function checkRevision(value: unknown): WorkflowRevision {
   if (!isRecord(value)) throw Error('Invalid workflow revision')
-  if (
-    'approval' in value ||
-    'enabled' in value ||
-    'generation' in value ||
-    'version' in value ||
-    'activeGrantId' in value
-  )
+  if (['approval', 'enabled', 'generation', 'version', 'activeGrantId'].some((key) => key in value))
     throw Error('Invalid revision snapshot')
   if (
     typeof value.id !== 'string' ||

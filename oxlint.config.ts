@@ -8,6 +8,7 @@ export default defineConfig({
   categories: { ...tanstackConfig.categories, correctness: 'warn' },
   options: { ...tanstackConfig.options, typeAware: true },
   overrides: [
+    { files: ['src/**/*.{ts,tsx}'], rules: { complexity: ['error', 45] } },
     ...(tanstackConfig.overrides ?? []),
     {
       files: [

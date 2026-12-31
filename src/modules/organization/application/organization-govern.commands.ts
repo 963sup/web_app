@@ -58,17 +58,18 @@ export async function govern(
   const record = await repo.load(org)
   if (!record) throw Error('Denied')
   const self = await repo.member(org, actor)
-  if (op === 'accept' || op === 'decline') {
+  const reply = async (response: 'accept' | 'decline') => {
     const invite = await repo.invitation(org, actor)
     if (!invite || invite.id !== id) throw Error('Denied')
-    if (op === 'accept' && invite.status === 'accepted' && self) return { org }
-    const status = respond(invite, actor, Date.now(), op)
+    if (response === 'accept' && invite.status === 'accepted' && self) return { org }
+    const status = respond(invite, actor, Date.now(), response)
     if (self) throw Error('Already joined')
     if (status === 'accepted')
       repo.join({ org, userId: actor, revision: crypto.randomUUID(), role: 'member' })
     repo.send({ ...invite, status })
     return { org }
   }
+  if (op === 'accept' || op === 'decline') return reply(op)
   if (!self) throw Error('Denied')
   const revision = record.governanceRevision ?? 0
   const grants = record.allocations ?? []
@@ -99,7 +100,7 @@ export async function govern(
     return changeAccess(repo, org, record, input, eligible)
   uuidV4(target)
   const member = await repo.member(org, target)
-  if (op === 'invite' || op === 'revoke') {
+  const invitation = async () => {
     const prior = await repo.invitation(org, target)
     if (op === 'revoke') {
       if (!prior || prior.id !== id || prior.status !== 'pending') throw Error('Denied')
@@ -112,6 +113,7 @@ export async function govern(
     repo.send({ org, target, id: next, status: 'pending', expires: Date.now() + 604800000 })
     return { id: next }
   }
+  if (op === 'invite' || op === 'revoke') return invitation()
   if (!member || (op !== 'owner' && op !== 'member' && op !== 'remove')) throw Error('Denied')
   if (op === 'owner' && !(await eligible(target))) throw Error('Denied')
   const owners = transition(self.role, member.role, op, record.owners)

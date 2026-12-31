@@ -44,29 +44,32 @@ function tooManyRequests(retryAfterMs: number) {
     'Retry-After': String(Math.max(1, Math.ceil(retryAfterMs / 1000))),
   })
 }
+async function flush(request: Request) {
+  const secret = process.env.WEB_APP_OUTBOX_SECRET
+  if (!secret || request.headers.get('x-outbox-secret') !== secret) return json(null, 403)
+  const limit = await enforceRateLimit(FLUSH_RATE_LIMIT, 'flush')
+  if (!limit.allowed) return tooManyRequests(limit.retryAfterMs)
+  return json(await flushNotificationOutbox())
+}
+async function webhook(request: Request, url: URL) {
+  const provider = url.pathname.split('/').pop() ?? ''
+  if (provider !== 'line' && provider !== 'telegram') throw Error('Invalid webhook')
+  const limit = await enforceRateLimit(
+    provider === 'line' ? WEBHOOK_LINE_LIMIT : WEBHOOK_TELEGRAM_LIMIT,
+    clientSubject(request),
+  )
+  if (!limit.allowed) return tooManyRequests(limit.retryAfterMs)
+  const raw = await request.text()
+  if (provider === 'line') return json(await receiveLineWebhook(raw, request.headers))
+  return json(await receiveTelegramWebhook(raw, request.headers))
+}
 export async function identityRequest(request: Request) {
   const url = new URL(request.url)
   try {
     if (request.method !== 'POST') return json(null, 405)
-    if (url.pathname === '/api/internal/notifications/flush') {
-      const secret = process.env.WEB_APP_OUTBOX_SECRET
-      if (!secret || request.headers.get('x-outbox-secret') !== secret) return json(null, 403)
-      const limit = await enforceRateLimit(FLUSH_RATE_LIMIT, 'flush')
-      if (!limit.allowed) return tooManyRequests(limit.retryAfterMs)
-      return json(await flushNotificationOutbox())
-    }
-    if (url.pathname !== '/api/identity' && url.pathname !== '/api/ai') {
-      const provider = url.pathname.split('/').pop() ?? ''
-      if (provider !== 'line' && provider !== 'telegram') throw Error('Invalid webhook')
-      const limit = await enforceRateLimit(
-        provider === 'line' ? WEBHOOK_LINE_LIMIT : WEBHOOK_TELEGRAM_LIMIT,
-        clientSubject(request),
-      )
-      if (!limit.allowed) return tooManyRequests(limit.retryAfterMs)
-      const raw = await request.text()
-      if (provider === 'line') return json(await receiveLineWebhook(raw, request.headers))
-      return json(await receiveTelegramWebhook(raw, request.headers))
-    }
+    if (url.pathname === '/api/internal/notifications/flush') return await flush(request)
+    if (url.pathname !== '/api/identity' && url.pathname !== '/api/ai')
+      return await webhook(request, url)
     const origin = process.env.WEB_APP_ORIGIN
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
     if (

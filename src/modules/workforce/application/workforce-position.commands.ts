@@ -76,15 +76,7 @@ export async function positions(staff: Staffing, actor: string, input: PositionI
   switch (input.action) {
     case 'create':
     case 'update': {
-      if (p.assignment && (p.jobCode !== input.jobCode || p.team !== input.team))
-        throw Error('End assignment first')
-      if (!classification(await store.catalog(), input.jobCode)) throw Error('Invalid job')
-      p.jobCode = input.jobCode
-      if (p.team !== input.team) {
-        p.team = input.team
-        p.generation = p.team ? ((await access.generation?.(org, p.team)) ?? '') : ''
-        if (p.team && !p.generation) throw Error('Invalid team')
-      }
+      await configureSeat(staff, p, input, org)
       break
     }
     case 'freeze':
@@ -277,4 +269,21 @@ async function appoint(
     endedBy: '',
   }
   return { job, priorJob }
+}
+
+async function configureSeat(
+  { access, store }: Staffing,
+  p: Seat,
+  input: Extract<PositionInput, { action: 'create' | 'update' }>,
+  org: string,
+) {
+  if (p.assignment && (p.jobCode !== input.jobCode || p.team !== input.team))
+    throw Error('End assignment first')
+  if (!classification(await store.catalog(), input.jobCode)) throw Error('Invalid job')
+  p.jobCode = input.jobCode
+  if (p.team !== input.team) {
+    p.team = input.team
+    p.generation = p.team ? ((await access.generation?.(org, p.team)) ?? '') : ''
+    if (p.team && !p.generation) throw Error('Invalid team')
+  }
 }

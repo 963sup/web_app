@@ -204,3 +204,33 @@ test('settlement decisions and payment stay attached to the eligible row', async
     { action: 'paySettlement', organizationId: 'studio', attendanceId: 'b' },
   ])
 })
+
+test('organization audit reads are restricted to owners', async ({ page }) => {
+  const scopes: Array<string> = []
+  await page.route('**/api/identity', (route) => {
+    const { operation: op } = route.request().postDataJSON()
+    if (op?.op === 'audit') {
+      scopes.push(op.scopeId)
+      return route.fulfill({ json: [] })
+    }
+    if (op?.op === 'owner' && op.owner === 'other')
+      return route.fulfill({
+        json: {
+          kind: 'organization',
+          org: 'other',
+          name: 'Other',
+          role: 'member',
+          canAdmin: false,
+          repos: [],
+          teams: [],
+          projects: [],
+        },
+      })
+    return route.fallback()
+  })
+  await page.goto('/studio?section=audit')
+  await expect(page.getByText('目前尚無任何組織治理稽核紀錄。')).toBeVisible()
+  await page.goto('/other?section=audit')
+  await expect(page.getByText('只有組織擁有者可檢視稽核紀錄。')).toBeVisible()
+  expect(scopes).toEqual(['studio'])
+})

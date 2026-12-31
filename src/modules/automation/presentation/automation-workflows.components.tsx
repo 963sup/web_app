@@ -828,12 +828,28 @@ function WorkflowDetail({
 }
 
 /** Main Repository Actions view rendering workflows, independent grant status, and persisted run history. */
+
+function selectionVersion(mode: Selection['mode'], flow?: Flow) {
+  return mode === 'edit' ? flow?.generation : flow?.revision
+}
+function invalidSelection(
+  search: Selection,
+  flow: Flow | undefined,
+  run: Run | undefined,
+  canWrite: boolean,
+  initial: number | undefined,
+) {
+  const { mode } = search
+  if ((search.flow && !flow) || (search.run && !run) || (mode && !canWrite)) return true
+  if (mode !== 'edit' && mode !== 'dispatch') return false
+  return !flow || initial !== selectionVersion(mode, flow) || (mode === 'dispatch' && !flow.canRun)
+}
 export function Workflows({ data, owner, repo, search, send, go, reload }: Props) {
   const { flows, runs, canWrite } = data
   const { mode } = search
   const flow = flows.find((item) => item.id === search.flow)
   const run = runs.find((item) => item.id === search.run)
-  const [initialVersion] = useState(mode === 'edit' ? flow?.generation : flow?.revision)
+  const [initialVersion] = useState(selectionVersion(mode, flow))
   const editing = mode === 'edit' ? flow : undefined
 
   const [preview, setPreview] = useState(true)
@@ -843,7 +859,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
   const [runFilter, setRunFilter] = useState<RunFilter>('all')
   const [runQuery, setRunQuery] = useState('')
 
-  const isRunActive = run ? run.status === 'queued' || run.status === 'in_progress' : false
+  const isRunActive = run ? runFilters.active(run) : false
   const client = useQueryClient()
   const normalizedQuery = runQuery.trim().toLowerCase()
   const visibleRuns = runs.filter((item) => {
@@ -899,14 +915,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
     })
   }
 
-  const invalid =
-    ((mode === 'edit' || mode === 'dispatch') &&
-      initialVersion !== (mode === 'edit' ? flow?.generation : flow?.revision)) ||
-    (search.flow && !flow) ||
-    (search.run && !run) ||
-    (mode === 'dispatch' && !flow?.canRun) ||
-    (mode && !canWrite) ||
-    ((mode === 'edit' || mode === 'dispatch') && !flow)
+  const invalid = invalidSelection(search, flow, run, canWrite, initialVersion)
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 break-words px-3 py-4">

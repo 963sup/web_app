@@ -23,10 +23,7 @@ const defaultPolicy = {
   allowOutsideCollaborators: true,
   maxBasePermission: 'write' as const,
 }
-export function capPermission(
-  base: BasePermission,
-  max: 'none' | 'read' | 'write',
-): BasePermission {
+function capPermission(base: BasePermission, max: 'none' | 'read' | 'write'): BasePermission {
   if (max === 'none' || base === 'none') return 'none'
   return max === 'read' ? 'read' : base
 }

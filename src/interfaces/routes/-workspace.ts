@@ -2,6 +2,7 @@ import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation } from '@tanstack/react-router'
 import { useCallback } from 'react'
 
+export const workspaceLoadError = '無法載入此頁面，請確認登入狀態、網址與存取權限。'
 const workspaceQueryRootKey = ['workspace'] as const
 
 function workspaceQueryKey(key: string) {
@@ -38,7 +39,7 @@ export function useWorkspace<T>(key: string, loader: () => Promise<T>, enabled =
   return {
     data: query.data ?? null,
     loading: query.isPending,
-    error: query.isError ? '無法載入此頁面，請確認登入狀態、網址與存取權限。' : '',
+    error: query.isError ? workspaceLoadError : '',
     reload,
   }
 }

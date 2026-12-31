@@ -35,24 +35,25 @@ export async function manageTeam(
   if (action === 'list') return listTeams(repo, self)
   const team = teamSlug(input.team ?? '')
   const existing = await teams.find(team)
-  if (action === 'create' || action === 'move' || action === 'delete') {
+  const changeTree = async (operation: 'create' | 'move' | 'delete') => {
     if (
-      !permits(role, undefined, action) ||
-      (action === 'create' ? existing !== undefined : !existing)
+      !permits(role, undefined, operation) ||
+      (operation === 'create' ? existing !== undefined : !existing)
     )
       throw Error('Denied')
-    if (action === 'delete') {
+    if (operation === 'delete') {
       if ((await teams.hasChildren(team)) || (await teams.roster(team, '')).length)
         throw Error('Team not empty')
       teams.deleteTeam(team)
     } else {
-      if (action === 'move' && typeof input.parent !== 'string') throw Error('Missing parent')
+      if (operation === 'move' && typeof input.parent !== 'string') throw Error('Missing parent')
       const parent = input.parent === '' || input.parent === undefined ? '' : teamSlug(input.parent)
       await ancestry(async (id) => (await teams.find(id))?.parent, team, parent)
       teams.save({ team, parent })
     }
     return { team }
   }
+  if (action === 'create' || action === 'move' || action === 'delete') return changeTree(action)
   if (!existing) throw Error('Missing team')
   if (action === 'candidates') {
     const manager = role === 'owner' ? undefined : await teams.direct(team, userId)
