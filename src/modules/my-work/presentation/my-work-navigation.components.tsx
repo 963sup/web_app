@@ -8,7 +8,7 @@ import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
-type DomainKey = 'issues' | 'discussions' | 'projects' | 'repository'
+export type DomainKey = 'issues' | 'discussions' | 'projects' | 'repository'
 export function WorkNavigation({
   userId,
   counts,

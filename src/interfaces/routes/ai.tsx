@@ -2,13 +2,13 @@ import { Suspense, lazy, useMemo, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { fetchServerSentEvents, useChat } from '@tanstack/ai-react'
-import { AssistantView } from '../../modules/ai/presentation/ai-assistant.components'
+import { AssistantView, prepare } from '../../modules/ai/presentation/ai-assistant.components'
 import type {
   AssistantLabels,
   AssistantTask,
 } from '../../modules/ai/presentation/ai-assistant.components'
 import { identitySessionQueryOptions } from '../../modules/identity/presentation/identity-session.query-options'
-import { prepare } from '../web/ai-preview'
+import { callWorkspace } from '../web/workspace-api'
 import { sendIdentity } from '../web/identity-login'
 import * as labels from '../i18n/generated/messages.js'
 
@@ -96,7 +96,19 @@ function AssistantRoute() {
       onSelectTask={(next) => {
         taskRef.current = next
       }}
-      onPreview={(task, query) => prepare(task, query)}
+      onPreview={(task, query) =>
+        prepare(task, query, {
+          inbox: () =>
+            callWorkspace({ op: 'notification', action: 'list', unreadOnly: true, limit: 6 }),
+          work: (kind, search) =>
+            callWorkspace({ op: 'myWork', kind, state: 'open', scope: 'all', search, limit: 6 }),
+          enterprise: (enterprise) =>
+            callWorkspace({ op: 'enterprise', action: 'details', enterprise }),
+          project: (owner, number) =>
+            callWorkspace({ op: 'project', action: 'view', owner, number }),
+          home: () => callWorkspace({ op: 'home' }),
+        })
+      }
       onSend={(text) => {
         partialRef.current = false
         void sendMessage(text)

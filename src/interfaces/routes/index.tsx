@@ -20,7 +20,7 @@ import { useWorkspace } from './-workspace'
 import { Pin, QuickAccess } from '../../modules/identity/presentation/identity-shortcuts.components'
 import { Tools } from './-shell'
 
-type DomainKey = 'issues' | 'discussions' | 'projects' | 'repository'
+import type { DomainKey } from '../../modules/my-work/presentation/my-work-navigation.components'
 
 const validDomains = new Set<DomainKey>(['issues', 'discussions', 'projects', 'repository'])
 
