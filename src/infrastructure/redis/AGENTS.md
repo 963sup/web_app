@@ -1,7 +1,7 @@
 # Context: Infrastructure — Redis (`src/infrastructure/redis`)
 
 ## Purpose
-Server-only cache and rate-limiting client wiring (`@upstash/redis`).
+Reserved server-only cache and rate-limiting adapter (no source files yet; `@upstash/redis` is not installed).
 
 ## Owns
 - Redis client initialization and cache/rate-limit key namespace conventions (`*.server.ts`).
@@ -17,7 +17,6 @@ Server-only cache and rate-limiting client wiring (`@upstash/redis`).
 - Keep critical writes and durable idempotency receipts in the owning Firestore transaction.
 
 ## Rejected Transitions
-- Exposing Redis credentials or clients to browser code.
 - Using cache state as an authoritative authorization source.
 
 ## Failure Semantics

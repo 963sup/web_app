@@ -1,7 +1,7 @@
 # Context: Interfaces — Web (`src/interfaces/web`)
 
 ## Purpose
-Web HTTP/browser transport wrappers and registered server-side use-case composition files (`provider`, `identity`, `session`, `governance`, `operations`, `workspace`, `activity`, `notifications` `.server.ts`).
+Web HTTP/browser transport wrappers and registered server-side use-case composition files (`serverScopes` in `architecture.config.mjs`).
 
 ## Owns
 - `provider.server.ts` — verified provider selection.

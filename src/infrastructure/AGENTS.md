@@ -4,7 +4,7 @@
 External provider SDKs, environment parsing, observability sinks, and technical implementations of `platform/*/*.port.ts`.
 
 ## Owns
-- Technical client/transport adapters across the 8 registered areas: `config`, `firebase`, `redis`, `line`, `telegram`, `http`, `messaging`, `observability`.
+- Technical client/transport adapters across the areas registered in `architecture.config.mjs` (`infrastructure`, currently including `ai`).
 
 ## Decides
 - Runtime split (`*.server.ts` vs `*.client.ts`, respecting `serverOnly` flags) and provider SDK encapsulation.
@@ -15,7 +15,7 @@ External provider SDKs, environment parsing, observability sinks, and technical 
 
 ## Invariants
 - Keep modules flat within each area.
-- Keep business collection names, domain mappers, and authorization inside the owning module's `adapters/*.outbound.ts`.
+- Keep business collection names, domain mappers, and authorization inside the owning module's `adapters/*.outbound.ts`; only registered technical ledgers and runtime primitives (`aiUsage`, `aiReservations`, `sessions`, `auditLogs`, `outboxEvents`, `rateLimits`, `idempotencyReceipts`, `counters`, `botReceipts`, `botGroups`) live in `infrastructure/firebase/`.
 - Inject configuration and cross-provider dependencies at trusted composition boundaries.
 - Adding a new area requires registering runtime, `uses`, and `sdk` in `architecture.config.mjs`, writing its `AGENTS.md`, and adding valid + rejected cases in `tests/contracts/architecture.test.mjs`.
 

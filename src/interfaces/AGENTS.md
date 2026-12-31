@@ -16,7 +16,7 @@ Transport and UI boundary (`routes/`, `web/`, `messaging/`, `line/`, `telegram/`
 - Narrow composed server operations and `shadcn/` primitives.
 
 ## Invariants
-- Keep single-module views and hooks in the owning module's `presentation/`; compose cross-module layouts in route-local `-*.tsx`/`-*.ts` helpers.
+- Keep business views, forms, hooks, and feature state in the owning module's `presentation/`; compose multiple modules directly inside `src/interfaces/routes/*.tsx`. Route-local `-*.tsx`/`-*.ts` helpers are strictly for module-free shell, router, and browser chrome (enforced by `presentation-only` in `.dependency-cruiser.mjs`).
 - Validate form inputs client-side for immediate UX while rechecking permissions, pricing, and transitions in the owning server use case.
 - Keep transaction assembly private to trusted composition boundaries with no global service locator.
 - Extract shared channel input mapping only when actual callers share it.

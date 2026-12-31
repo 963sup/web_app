@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -1078,17 +1079,81 @@ await test('Home, Owner and Explore compose module views without owning forms, w
   assert.equal(result.status, 0, result.stdout + result.stderr)
 })
 
-await test('all business routes delegate forms, feature state, and browser storage to modules', () => {
-  const excluded = new Set(['__root.tsx', '-shell.tsx'])
+await test('all business routes and route helpers delegate forms, feature state, and browser storage to modules', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'route-ui-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const scan = (paths) =>
+    spawnSync(
+      resolve('node_modules/.bin/ast-grep'),
+      ['scan', '--inline-rules', JSON.stringify(routeUiRule), ...paths],
+      { encoding: 'utf8' },
+    )
+  const fixture = join(dir, 'route.tsx')
+  const check = (code) => {
+    writeFileSync(fixture, code)
+    return scan([fixture]).status
+  }
+  assert.equal(check('const view = <SettingsMenu onSave={save} />; useQuery(opts)'), 0)
+  for (const violation of [
+    '<form/>',
+    '<Input/>',
+    '<Textarea/>',
+    'useState(false)',
+    'useReducer(r, {})',
+    'useMutation({})',
+    "localStorage.getItem('draft')",
+  ]) {
+    assert.equal(check(violation), 1, violation)
+  }
+  const excluded = new Set(['__root.tsx', '-shell.tsx', '-appearance.ts'])
   const routes = readdirSync('src/interfaces/routes')
-    .filter((file) => file.endsWith('.tsx') && !excluded.has(file))
+    .filter((file) => /[.]tsx?$/.test(file) && !excluded.has(file))
     .map((file) => 'src/interfaces/routes/' + file)
-  const result = spawnSync(
-    resolve('node_modules/.bin/ast-grep'),
-    ['scan', '--inline-rules', JSON.stringify(routeUiRule), ...routes],
-    { encoding: 'utf8' },
-  )
+  const result = scan(routes)
   assert.equal(result.status, 0, result.stdout + result.stderr)
+})
+
+void test('all registered AGENTS.md files declare the exact 8 sections and valid references', () => {
+  const required = [
+    '## Purpose',
+    '## Owns',
+    '## Decides',
+    '## Consumes',
+    '## Invariants',
+    '## Rejected Transitions',
+    '## Failure Semantics',
+    '## Verification',
+  ]
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+  const scripts = new Set(Object.keys(pkg.scripts ?? {}))
+  const builtins = new Set(['install', 'exec', 'dlx', 'run', 'add', 'remove'])
+  for (const path of guidance) {
+    const content = readFileSync(path, 'utf8')
+    for (const heading of required) {
+      assert.equal(content.includes(heading), true, path + ' missing ' + heading)
+    }
+    for (const match of content.matchAll(/`pnpm ([a-z][a-z0-9:_-]*)(?:\s|`|')/g)) {
+      if (!builtins.has(match[1])) {
+        assert.equal(
+          scripts.has(match[1]),
+          true,
+          path + ' references missing script pnpm ' + match[1],
+        )
+      }
+    }
+    for (const match of content.matchAll(
+      /`((?:src|tests|scripts|tooling|\.github)\/[a-zA-Z0-9._\-/$]+)`/g,
+    )) {
+      const ref = match[1]
+      if (ref.includes('*') || ref.includes('<') || ref.includes('{') || ref.includes('$')) continue
+      assert.equal(existsSync(ref), true, path + ' references missing path ' + ref)
+    }
+    assert.equal(
+      /\b\d+\s+(?:registered\s+)?(?:areas|modules|contexts|layers|entries)\b/i.test(content),
+      false,
+      path + ' hardcodes a registry count instead of referencing architecture.config.mjs',
+    )
+  }
 })
 
 await test('technical ledger and canonical handle index each have one owner', () => {

@@ -7,7 +7,7 @@ Continuous integration pipelines enforcing repository checks, Firebase Emulator 
 - Workflow YAML definitions governing CI jobs, toolchain pinning, and per-job GitHub Actions `permissions`.
 
 ## Decides
-- Which verification jobs gate each commit and the exact toolchain versions executed in CI (`node 26.15.0`, `pnpm 12.29.0`, `JDK 25`).
+- Which verification jobs gate each commit and the CI runtime configuration declared in `verification.yml` (`node-version-file: .node-version`, `package.json` `packageManager`, Temurin JDK `25`).
 
 ## Consumes
 - Root `package.json` scripts (`pnpm check`, `pnpm firebase:exec 'pnpm test:integration'`, `pnpm test:e2e`).
@@ -15,7 +15,7 @@ Continuous integration pipelines enforcing repository checks, Firebase Emulator 
 ## Invariants
 - Grant minimal `permissions` per job.
 - Verify CI status against the exact commit SHA.
-- Pin exact Node (`26.15.0`), pnpm (`12.29.0`), and JDK (`25`) versions matching repository requirements.
+- Keep `.node-version` and `package.json` `packageManager` aligned with `verification.yml` (currently absent from workspace; resolve before relying on CI).
 
 ## Rejected Transitions
 - Auto-rewriting `ARCHITECTURE.md` inside CI.

@@ -20,7 +20,6 @@ Firebase Admin and Web SDK connections plus platform port implementations (`admi
 
 ## Rejected Transitions
 - Creating `admin.client.ts` or importing `firebase-admin`, `@vercel/oidc`, or `google-auth-library` from `*.client.ts`.
-- Importing peer infrastructure areas other than `config` and `observability`.
 - Placing business collection names, domain converters, or authorization logic here.
 
 ## Failure Semantics

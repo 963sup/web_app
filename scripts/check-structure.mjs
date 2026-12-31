@@ -1,7 +1,9 @@
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import {
   allowed,
+  compositionRouteRule,
+  routeUiRule,
   shadcnControlRule,
   validateCollectionAccess,
   validateUsage,
@@ -51,17 +53,28 @@ if (!process.exitCode) {
 }
 
 if (!process.exitCode && !process.argv.includes('--write-docs')) {
-  const run = spawnSync(
-    'ast-grep',
-    [
-      'scan',
-      '--inline-rules',
-      JSON.stringify(shadcnControlRule),
-      'src/interfaces/routes',
-      'src/modules',
-    ],
-    { stdio: 'inherit' },
-  )
-  if (run.error) throw run.error
-  if (run.status !== 0) process.exitCode = 1
+  const excludedRouteUi = new Set(['__root.tsx', '-shell.tsx', '-appearance.ts'])
+  const routeFiles = existsSync('src/interfaces/routes')
+    ? readdirSync('src/interfaces/routes')
+        .filter((file) => /[.]tsx?$/.test(file) && !excludedRouteUi.has(file))
+        .map((file) => 'src/interfaces/routes/' + file)
+    : []
+  const compositionFiles = ['index', '$owner.index', 'explore']
+    .map((name) => 'src/interfaces/routes/' + name + '.tsx')
+    .filter((file) => existsSync(file))
+  const scans = [
+    [shadcnControlRule, ['src/interfaces/routes', 'src/modules']],
+    [routeUiRule, routeFiles],
+    [compositionRouteRule, compositionFiles],
+  ]
+  for (const [rule, targets] of scans) {
+    if (!targets.length) continue
+    const run = spawnSync(
+      'ast-grep',
+      ['scan', '--inline-rules', JSON.stringify(rule), ...targets],
+      { stdio: 'inherit' },
+    )
+    if (run.error) throw run.error
+    if (run.status !== 0) process.exitCode = 1
+  }
 }

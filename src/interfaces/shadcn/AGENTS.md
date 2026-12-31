@@ -21,7 +21,7 @@ Sole shared UI primitive library (`pnpm exec shadcn add <component>`), including
 - Composing business views inside `shadcn/`.
 
 ## Failure Semantics
-- Native controls placed outside `src/interfaces/shadcn/` fail the `shadcn-controls` ast-grep policy.
+- Native controls placed outside `src/interfaces/shadcn/` fail `shadcnControlRule` in `scripts/check-structure.mjs` (scanning `src/interfaces/routes` and `src/modules`).
 
 ## Verification
 - `pnpm check:architecture`
