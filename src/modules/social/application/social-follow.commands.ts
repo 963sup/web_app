@@ -14,10 +14,6 @@ export type SocialInput = {
   target?: string
 }
 
-function stripAtPrefix(label: string): string {
-  return label.startsWith('@') ? label.slice(1) : label
-}
-
 async function resolvePersonalTarget(directory: UserDirectoryPort, raw: unknown) {
   const resolved = await directory.resolveOwner(raw)
   if (resolved.kind !== 'personal') throw Error('Only personal accounts can be followed')
@@ -62,7 +58,7 @@ export async function follow(
         const label = await directory.displayUser(accountId)
         return {
           accountId,
-          handle: stripAtPrefix(label),
+          handle: label.startsWith('@') ? label.slice(1) : label,
           isSelf: accountId === actor,
           isFollowing: followingSet.has(accountId),
         }

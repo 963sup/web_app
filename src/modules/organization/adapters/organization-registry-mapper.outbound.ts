@@ -14,8 +14,11 @@ type Row = Record<string, unknown>
 export function organization(id: string, r: Row) {
   invariant(
     (r.discussionRepositoryId === undefined || typeof r.discussionRepositoryId === 'string') &&
-      r.org === id &&
-      login(id) === id &&
+      r.org === id,
+  )
+  const org = login(id)
+  invariant(
+    org === id &&
       typeof r.name === 'string' &&
       typeof r.owners === 'number' &&
       Number.isSafeInteger(r.owners) &&
@@ -23,7 +26,7 @@ export function organization(id: string, r: Row) {
       (r.basePermission === undefined || isBaseRepositoryPermission(r.basePermission)),
   )
   return {
-    ...create(login(id), r.name),
+    ...create(org, r.name),
     ...restoreGovernance(r),
     owners: r.owners,
     ...(r.discussionRepositoryId === undefined
@@ -33,13 +36,10 @@ export function organization(id: string, r: Row) {
   }
 }
 function scope(id: string, org: unknown, user: unknown) {
-  invariant(
-    typeof org === 'string' &&
-      login(org) === org &&
-      typeof user === 'string' &&
-      id === org + '_' + uuidV4(user),
-  )
-  return { org: login(org), userId: user }
+  invariant(typeof org === 'string')
+  const normalizedOrg = login(org)
+  invariant(normalizedOrg === org && typeof user === 'string' && id === org + '_' + uuidV4(user))
+  return { org: normalizedOrg, userId: user }
 }
 export function membership(id: string, r: Row): Membership {
   const { role, revision } = r
@@ -67,14 +67,15 @@ export function invitation(id: string, r: Row): Invitation {
   return { org, target: userId, status, expires: timestamp(expires), id: uuidV4(r.id) }
 }
 export function team(id: string, r: Row) {
+  const slug = teamSlug(id)
   invariant(
-    teamSlug(id) === id &&
+    slug === id &&
       id === r.team &&
       typeof r.parent === 'string' &&
       r.parent !== id &&
       (!r.parent || teamSlug(r.parent) === r.parent),
   )
-  return { team: teamSlug(id), parent: r.parent }
+  return { team: slug, parent: r.parent }
 }
 export function assignment(id: string, r: Row): Assignment {
   invariant(

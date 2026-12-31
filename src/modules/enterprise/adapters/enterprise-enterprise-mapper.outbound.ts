@@ -3,9 +3,10 @@ import { normalizeEnterprisePolicy, slug, teamId } from '../domain/enterprise-en
 
 type Row = Record<string, unknown>
 export function enterpriseRecord(id: string, r: Row) {
+  invariant(r.slug === id)
+  const enterprise = slug(id)
   invariant(
-    r.slug === id &&
-      slug(id) === id &&
+    enterprise === id &&
       Array.isArray(r.owners) &&
       r.owners.length > 0 &&
       r.owners.every((owner) => typeof owner === 'string') &&
@@ -16,35 +17,37 @@ export function enterpriseRecord(id: string, r: Row) {
   )
   const owners = r.owners.map((owner) => uuidV4(owner))
   invariant(new Set(owners).size === owners.length)
-  return { slug: slug(id), name: r.name, owners, policy: normalizeEnterprisePolicy(r.policy) }
+  return { slug: enterprise, name: r.name, owners, policy: normalizeEnterprisePolicy(r.policy) }
 }
 export function affiliation(id: string, r: Row) {
+  invariant(id === r.org && canonicalSlug(id) === id && typeof r.enterprise === 'string')
+  const enterprise = slug(r.enterprise)
   invariant(
-    id === r.org &&
-      canonicalSlug(id) === id &&
-      typeof r.enterprise === 'string' &&
-      slug(r.enterprise) === r.enterprise &&
+    enterprise === r.enterprise &&
       typeof r.active === 'boolean' &&
       typeof r.id === 'string' &&
       typeof r.requester === 'string',
   )
   return {
     org: id,
-    enterprise: slug(r.enterprise),
+    enterprise,
     active: r.active,
     id: uuidV4(r.id),
     requester: uuidV4(r.requester),
   }
 }
 export function teamRecord(id: string, r: Row) {
-  invariant(id === r.team && teamId(id) === id)
-  return teamId(id)
+  invariant(id === r.team)
+  const team = teamId(id)
+  invariant(team === id)
+  return team
 }
 export function teamMembership(id: string, r: Row) {
   const { team, user, link, membership, org } = r
+  invariant(typeof team === 'string')
+  const normalizedTeam = teamId(team)
   invariant(
-    typeof team === 'string' &&
-      teamId(team) === team &&
+    normalizedTeam === team &&
       typeof user === 'string' &&
       id === team + '_' + uuidV4(user) &&
       typeof org === 'string' &&
@@ -53,7 +56,7 @@ export function teamMembership(id: string, r: Row) {
       typeof membership === 'string',
   )
   return {
-    team: teamId(team),
+    team: normalizedTeam,
     org,
     user,
     link: uuidV4(link),

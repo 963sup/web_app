@@ -9,7 +9,7 @@ export function resolvePrincipal(session: VerifiedSession | null, nowMs: number)
     !session ||
     session.revoked !== false ||
     typeof session.userId !== 'string' ||
-    !session.userId.trim() ||
+    !session.userId ||
     session.userId.trim() !== session.userId ||
     !Number.isSafeInteger(nowMs) ||
     !Number.isSafeInteger(session.issuedAtMs) ||
