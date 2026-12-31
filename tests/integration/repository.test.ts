@@ -178,7 +178,13 @@ test('repository ownership, direct and inherited access, revocation', async () =
     }
     const track = (active: boolean) => workspace(b.token, { op: 'followOrganization', org, active })
     await expect(track(true)).rejects.toThrow()
+    const choices = (token: string) => workspace(token, { op: 'repo', owner: org, repo: 'roadmap' })
+    await expect(choices(a.token)).resolves.toMatchObject({ grantChoices: { members: [] } })
     await join()
+    await expect(choices(a.token)).resolves.toMatchObject({
+      grantChoices: { members: [{ userId: b.userId }] },
+    })
+    await expect(choices(b.token)).resolves.toMatchObject({ grantChoices: { members: [] } })
     expect(await op(b.token, 'view')).toMatchObject({ relationship: 'collaborator' })
     await team(a.token, 'create', 'root')
     await team(a.token, 'create', 'child', 'root')

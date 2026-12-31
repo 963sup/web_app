@@ -916,6 +916,29 @@ async function executeWorkspace(
             publicRepo.ownerKind === 'personal'
               ? ownerId === actor
               : Boolean(await access.role(ownerId, actor))
+          const members: Array<{ userId: string; label: string }> = []
+          if (
+            publicRepo.ownerKind === 'organization' &&
+            publicRepo.canAdmin &&
+            canViewProjects &&
+            !publicRepo.archived
+          ) {
+            let cursor = ''
+            for (;;) {
+              const page = await organizations.list('org', ownerId, cursor)
+              const candidates = page.filter((m) => m.role === 'member' && m.userId !== actor)
+              const choices = await Promise.all(
+                candidates.map(async ({ userId }) =>
+                  (await eligible(userId))
+                    ? { userId, label: await directory.displayUser(userId) }
+                    : null,
+                ),
+              )
+              members.push(...choices.filter((m) => m !== null))
+              if (page.length < 25) break
+              cursor = ownerId + '_' + page[24].userId
+            }
+          }
           const [repoSubs, issueItems, discussionItems, projectItems] = await Promise.all([
             notifications.listSubscriptionsForRepository(repositoryId),
             issues.list(repositoryId),
@@ -924,6 +947,7 @@ async function executeWorkspace(
           ])
           return {
             ...publicRepo,
+            grantChoices: { ...publicRepo.grantChoices, members },
             ...(publicRepo.canAdmin ? { repositoryId } : {}),
             ...(await repositories.starSummary(actor, repositoryId)),
             subscription: repoSubs.find((item) => item.accountId === actor)?.state ?? null,

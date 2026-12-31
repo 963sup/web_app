@@ -27,7 +27,11 @@ export type RepoDetailView = {
   archived?: boolean
   allowInternalRepositories?: boolean
   allowOutsideCollaborators?: boolean
-  grantChoices: { teams: Array<string>; enterpriseTeams: Array<string> }
+  grantChoices: {
+    members: Array<{ userId: string; label: string }>
+    teams: Array<string>
+    enterpriseTeams: Array<string>
+  }
   grants: Array<{ type: string; target: string; label: string; level: string }>
   canWrite: boolean
   canAdmin: boolean
@@ -100,7 +104,7 @@ export function CollaborationRepositoryOverview({
     try {
       await onMutate(payload)
     } catch {
-      setNote('操作失敗，請重新載入並確認狀態、政策限制、對象 @handle 或權限設定。')
+      setNote('操作失敗，請重新載入並確認狀態、政策限制、授權對象 或權限設定。')
     } finally {
       setBusy(false)
     }
@@ -346,16 +350,20 @@ export function CollaborationRepositoryOverview({
                   setChange({
                     action: grantType,
                     target: formValue(form, 'target'),
+                    label: organization
+                      ? form.querySelector<HTMLSelectElement>('select[name=target]')
+                          ?.selectedOptions[0]?.text
+                      : undefined,
                     level: formValue(form, 'level'),
                   })
                   setGrantType(null)
                 }}
               >
-                {grantType === 'grant' ? (
+                {!organization ? (
                   <Input
                     name="target"
                     required
-                    placeholder={organization ? '成員 @handle' : '協作者 @handle'}
+                    placeholder="協作者 @handle"
                     className="min-w-0 flex-1"
                   />
                 ) : (
@@ -363,18 +371,26 @@ export function CollaborationRepositoryOverview({
                     name="target"
                     required
                     defaultValue=""
-                    aria-label="選擇授權團隊"
+                    aria-label={grantType === 'grant' ? '選擇授權成員' : '選擇授權團隊'}
                     className="w-full"
                   >
-                    <NativeSelectOption value="">選擇團隊</NativeSelectOption>
-                    {(grantType === 'team'
-                      ? data.grantChoices.teams
-                      : data.grantChoices.enterpriseTeams
-                    ).map((team) => (
-                      <NativeSelectOption key={team} value={team}>
-                        {team}
-                      </NativeSelectOption>
-                    ))}
+                    <NativeSelectOption value="">
+                      {grantType === 'grant' ? '選擇成員' : '選擇團隊'}
+                    </NativeSelectOption>
+                    {grantType === 'grant'
+                      ? data.grantChoices.members.map(({ userId, label }) => (
+                          <NativeSelectOption key={userId} value={userId}>
+                            {label}
+                          </NativeSelectOption>
+                        ))
+                      : (grantType === 'team'
+                          ? data.grantChoices.teams
+                          : data.grantChoices.enterpriseTeams
+                        ).map((team) => (
+                          <NativeSelectOption key={team} value={team}>
+                            {team}
+                          </NativeSelectOption>
+                        ))}
                   </NativeSelect>
                 )}
                 <NativeSelect aria-label="儲存庫角色" name="level">

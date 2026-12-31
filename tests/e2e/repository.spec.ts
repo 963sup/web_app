@@ -247,7 +247,11 @@ for (const ownerKind of ['personal', 'organization']) {
             repositoryId: 'demo',
             sources: [],
             grants,
-            grantChoices: { teams: ['design'], enterpriseTeams: [] },
+            grantChoices: {
+              members: org ? [{ userId: 'alex-id', label: '@alex' }] : [],
+              teams: ['design'],
+              enterpriseTeams: [],
+            },
           },
         })
       if (
@@ -258,13 +262,13 @@ for (const ownerKind of ['personal', 'organization']) {
         o.revision === 1
       ) {
         if (
-          (o.action === 'grant' && o.target === '@alex') ||
+          (o.action === 'grant' && o.target === (org ? 'alex-id' : '@alex')) ||
           (org && o.action === 'team' && o.target === 'design')
         )
           grants.push({
             type: o.action === 'grant' ? 'user' : 'team',
             target: o.target,
-            label: o.target,
+            label: o.action === 'grant' ? '@alex' : o.target,
             level: o.level,
           })
       }
@@ -277,7 +281,10 @@ for (const ownerKind of ['personal', 'organization']) {
     await expect(button('添加團隊')).toHaveCount(org ? 1 : 0)
     const role = page.getByLabel('儲存庫角色')
     await expect(role.locator('option')).toHaveCount(org ? 6 : 2)
-    await page.getByPlaceholder(org ? '成員 @handle' : '協作者 @handle').fill('@alex')
+    if (org) {
+      await expect(page.locator('input[name=target]')).toHaveCount(0)
+      await page.getByLabel('選擇授權成員').selectOption({ label: '@alex' })
+    } else await page.getByPlaceholder('協作者 @handle').fill('@alex')
     await role.selectOption('write')
     await button('授權').click()
     await button('確認變更').click()
