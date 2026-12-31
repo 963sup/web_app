@@ -572,15 +572,13 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
           }
         >,
       ) {
+        const target = await resolveRepo(command.owner, command.repo)
+        const slug = target.ownerHandle + '/' + target.name
         if (command.kind === 'viewIssue') {
-          const target = await resolveRepo(command.owner, command.repo)
           const res = await runIssue({ ...target, action: 'view', number: command.number })
           if (!('issue' in res)) throw Error('Not found')
-          const ref = target.ownerHandle + '/' + target.name + '#' + res.issue.number
-          const url = makeUrl(
-            origin,
-            '/' + target.ownerHandle + '/' + target.name + '/issues/' + res.issue.number,
-          )
+          const ref = slug + '#' + res.issue.number
+          const url = makeUrl(origin, '/' + slug + '/issues/' + res.issue.number)
           if (input.chatType === 'group') {
             return '非公開議題 ' + ref + '，請點連結查看或於 1:1 對話查詢\n' + url
           }
@@ -597,22 +595,14 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         }
 
         if (command.kind === 'listIssues') {
-          const target = await resolveRepo(command.owner, command.repo)
           const res = await runIssue({ ...target, action: 'list' })
           if (!('items' in res)) throw Error('Not found')
-          const url = makeUrl(origin, '/' + target.ownerHandle + '/' + target.name + '/issues')
+          const url = makeUrl(origin, '/' + slug + '/issues')
           if (input.chatType === 'group') {
-            return (
-              '非公開議題清單（' +
-              target.ownerHandle +
-              '/' +
-              target.name +
-              '），請點連結查看或於 1:1 對話查詢\n' +
-              url
-            )
+            return '非公開議題清單（' + slug + '），請點連結查看或於 1:1 對話查詢\n' + url
           }
           if (!res.items.length) {
-            return '目前沒有議題（' + target.ownerHandle + '/' + target.name + '）\n' + url
+            return '目前沒有議題（' + slug + '）\n' + url
           }
           const top = res.items
             .slice(0, 8)
@@ -625,15 +615,10 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
                 '] ' +
                 item.title,
             )
-          return [
-            target.ownerHandle + '/' + target.name + ' 議題（共 ' + res.items.length + ' 筆）：',
-            ...top,
-            url,
-          ].join('\n')
+          return [slug + ' 議題（共 ' + res.items.length + ' 筆）：', ...top, url].join('\n')
         }
 
         if (command.kind === 'createIssue') {
-          const target = await resolveRepo(command.owner, command.repo)
           const created = await runIssue({
             ...target,
             action: 'create',
@@ -641,44 +626,36 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
             body: command.body,
           })
           if (!('number' in created) || typeof created.number !== 'number') throw Error('Failed')
-          const ref = target.ownerHandle + '/' + target.name + '#' + created.number
-          const url = makeUrl(
-            origin,
-            '/' + target.ownerHandle + '/' + target.name + '/issues/' + created.number,
-          )
+          const ref = slug + '#' + created.number
+          const url = makeUrl(origin, '/' + slug + '/issues/' + created.number)
           return remember('已建立議題 ' + ref + '\n' + url)
         }
 
+        const closing = command.kind === 'closeIssue'
         if (command.kind === 'commentIssue') {
-          const target = await resolveRepo(command.owner, command.repo)
           await runIssue({
             ...target,
             action: 'comment',
             number: command.number,
             body: command.body,
           })
-          const ref = target.ownerHandle + '/' + target.name + '#' + command.number
-          const url = makeUrl(
-            origin,
-            '/' + target.ownerHandle + '/' + target.name + '/issues/' + command.number,
-          )
-          return remember('已留言於議題 ' + ref + '\n' + url)
+        } else {
+          await runIssue({
+            ...target,
+            action: 'state',
+            number: command.number,
+            state: closing ? 'closed' : 'open',
+            reason: closing ? command.reason : undefined,
+          })
         }
-
-        const target = await resolveRepo(command.owner, command.repo)
-        await runIssue({
-          ...target,
-          action: 'state',
-          number: command.number,
-          state: command.kind === 'closeIssue' ? 'closed' : 'open',
-          reason: command.kind === 'closeIssue' ? command.reason : undefined,
-        })
-        const ref = target.ownerHandle + '/' + target.name + '#' + command.number
-        const url = makeUrl(
-          origin,
-          '/' + target.ownerHandle + '/' + target.name + '/issues/' + command.number,
-        )
-        return remember((command.kind === 'closeIssue' ? '已結案 ' : '已重開 ') + ref + '\n' + url)
+        const prefix = {
+          commentIssue: '已留言於議題 ',
+          closeIssue: '已結案 ',
+          reopenIssue: '已重開 ',
+        }[command.kind]
+        const ref = slug + '#' + command.number
+        const url = makeUrl(origin, '/' + slug + '/issues/' + command.number)
+        return remember(prefix + ref + '\n' + url)
       }
       async function discussionReply(
         command: Extract<
@@ -686,19 +663,17 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
           { kind: 'viewDiscussion' | 'listDiscussions' | 'createDiscussion' | 'commentDiscussion' }
         >,
       ) {
+        const target = await resolveRepo(command.owner, command.repo)
+        const slug = target.ownerHandle + '/' + target.name
         if (command.kind === 'viewDiscussion') {
-          const target = await resolveRepo(command.owner, command.repo)
           const res = await runDiscussion({
             action: 'view',
             ...target,
             number: command.number,
           })
           if (!('discussion' in res)) throw Error('Not found')
-          const ref = target.ownerHandle + '/' + target.name + ' 討論 #' + res.discussion.number
-          const url = makeUrl(
-            origin,
-            '/' + target.ownerHandle + '/' + target.name + '/discussions/' + res.discussion.number,
-          )
+          const ref = slug + ' 討論 #' + res.discussion.number
+          const url = makeUrl(origin, '/' + slug + '/discussions/' + res.discussion.number)
           if (input.chatType === 'group') {
             return '非公開討論 ' + ref + '，請點連結查看或於 1:1 對話查詢\n' + url
           }
@@ -714,25 +689,17 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         }
 
         if (command.kind === 'listDiscussions') {
-          const target = await resolveRepo(command.owner, command.repo)
           const res = await runDiscussion({
             action: 'list',
             ...target,
           })
           if (!('items' in res)) throw Error('Not found')
-          const url = makeUrl(origin, '/' + target.ownerHandle + '/' + target.name + '/discussions')
+          const url = makeUrl(origin, '/' + slug + '/discussions')
           if (input.chatType === 'group') {
-            return (
-              '非公開討論清單（' +
-              target.ownerHandle +
-              '/' +
-              target.name +
-              '），請點連結查看或於 1:1 對話查詢\n' +
-              url
-            )
+            return '非公開討論清單（' + slug + '），請點連結查看或於 1:1 對話查詢\n' + url
           }
           if (!res.items.length) {
-            return '目前沒有討論（' + target.ownerHandle + '/' + target.name + '）\n' + url
+            return '目前沒有討論（' + slug + '）\n' + url
           }
           const top = res.items
             .slice(0, 8)
@@ -746,15 +713,10 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
                 item.title +
                 (item.answered ? ' ✓' : ''),
             )
-          return [
-            target.ownerHandle + '/' + target.name + ' 討論（共 ' + res.items.length + ' 筆）：',
-            ...top,
-            url,
-          ].join('\n')
+          return [slug + ' 討論（共 ' + res.items.length + ' 筆）：', ...top, url].join('\n')
         }
 
         if (command.kind === 'createDiscussion') {
-          const target = await resolveRepo(command.owner, command.repo)
           const created = await runDiscussion({
             action: 'create',
             ...target,
@@ -762,43 +724,18 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
             body: command.body,
           })
           if (!('number' in created) || typeof created.number !== 'number') throw Error('Failed')
-          const url = makeUrl(
-            origin,
-            '/' + target.ownerHandle + '/' + target.name + '/discussions/' + created.number,
-          )
-          return remember(
-            '已發起討論 ' +
-              target.ownerHandle +
-              '/' +
-              target.name +
-              ' #' +
-              created.number +
-              '\n' +
-              url,
-          )
+          const url = makeUrl(origin, '/' + slug + '/discussions/' + created.number)
+          return remember('已發起討論 ' + slug + ' #' + created.number + '\n' + url)
         }
 
-        const target = await resolveRepo(command.owner, command.repo)
         await runDiscussion({
           action: 'comment',
           ...target,
           number: command.number,
           body: command.body,
         })
-        const url = makeUrl(
-          origin,
-          '/' + target.ownerHandle + '/' + target.name + '/discussions/' + command.number,
-        )
-        return remember(
-          '已回覆討論 ' +
-            target.ownerHandle +
-            '/' +
-            target.name +
-            ' #' +
-            command.number +
-            '\n' +
-            url,
-        )
+        const url = makeUrl(origin, '/' + slug + '/discussions/' + command.number)
+        return remember('已回覆討論 ' + slug + ' #' + command.number + '\n' + url)
       }
       async function projectReply(
         command: Extract<Command, { kind: 'projectAddIssue' | 'projectAddDraft' }>,

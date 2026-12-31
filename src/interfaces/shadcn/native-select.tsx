@@ -42,3 +42,32 @@ function NativeSelectOption({ className, ...props }: React.ComponentProps<'optio
 }
 
 export { NativeSelect, NativeSelectOption }
+
+export function SelectFilter({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  options: ReadonlyArray<string>
+  value: string
+  onChange: (value: string) => void
+}) {
+  if (!options.length) return null
+  return (
+    <NativeSelect
+      aria-label={label + '篩選'}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="h-8 shrink-0 text-xs"
+    >
+      <NativeSelectOption value="">{label}</NativeSelectOption>
+      {options.map((option) => (
+        <NativeSelectOption key={option} value={option}>
+          {option}
+        </NativeSelectOption>
+      ))}
+    </NativeSelect>
+  )
+}

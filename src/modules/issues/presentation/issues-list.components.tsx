@@ -3,7 +3,7 @@ import { IssueLabels, LabelBadges } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { Input } from '@/interfaces/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import { NativeSelect, NativeSelectOption, SelectFilter } from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
 import { useForm, useStore } from '@tanstack/react-form'
 import { useHotkey } from '@tanstack/react-hotkeys'
@@ -206,51 +206,24 @@ export function IssuesList({
           <NativeSelectOption value="closed">已關閉</NativeSelectOption>
           <NativeSelectOption value="all">全部</NativeSelectOption>
         </NativeSelect>
-        {labelOptions.length > 0 && (
-          <NativeSelect
-            aria-label="標籤篩選"
-            value={labelFilter}
-            onChange={(e) => setFilters({ ...filters, labelFilter: e.target.value })}
-            className="h-8 shrink-0 text-xs"
-          >
-            <NativeSelectOption value="">標籤</NativeSelectOption>
-            {labelOptions.map((label) => (
-              <NativeSelectOption key={label} value={label}>
-                {label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        )}
-        {authorOptions.length > 0 && (
-          <NativeSelect
-            aria-label="建立者篩選"
-            value={authorFilter}
-            onChange={(e) => setFilters({ ...filters, authorFilter: e.target.value })}
-            className="h-8 shrink-0 text-xs"
-          >
-            <NativeSelectOption value="">建立者</NativeSelectOption>
-            {authorOptions.map((author) => (
-              <NativeSelectOption key={author} value={author}>
-                {author}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        )}
-        {assigneeOptions.length > 0 && (
-          <NativeSelect
-            aria-label="指派篩選"
-            value={assigneeFilter}
-            onChange={(e) => setFilters({ ...filters, assigneeFilter: e.target.value })}
-            className="h-8 shrink-0 text-xs"
-          >
-            <NativeSelectOption value="">指派</NativeSelectOption>
-            {assigneeOptions.map((assignee) => (
-              <NativeSelectOption key={assignee} value={assignee}>
-                {assignee}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        )}
+        <SelectFilter
+          label="標籤"
+          options={labelOptions}
+          value={labelFilter}
+          onChange={(value) => setFilters({ ...filters, labelFilter: value })}
+        />
+        <SelectFilter
+          label="建立者"
+          options={authorOptions}
+          value={authorFilter}
+          onChange={(value) => setFilters({ ...filters, authorFilter: value })}
+        />
+        <SelectFilter
+          label="指派"
+          options={assigneeOptions}
+          value={assigneeFilter}
+          onChange={(value) => setFilters({ ...filters, assigneeFilter: value })}
+        />
       </div>
 
       {data.canWrite && creating && (

@@ -75,6 +75,29 @@ export function IssuesDetail({
     }
   }
 
+  function removeButton({ removeAction, ref }: RelationItem) {
+    if (!removeAction) return null
+    return (
+      <Button
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          ref &&
+          void act({
+            op: 'issueRelation',
+            action: removeAction,
+            targetOwner: ref.ownerHandle,
+            targetRepo: ref.repo,
+            targetNumber: ref.number,
+          })
+        }
+        className="text-muted-foreground hover:text-rose-300"
+      >
+        移除
+      </Button>
+    )
+  }
+
   const current = data.issue
 
   return (
@@ -298,26 +321,7 @@ export function IssuesDetail({
               {relations.subIssues.map((item) => (
                 <div key={item.issueId} className="flex items-center justify-between gap-2">
                   <RelationChip item={item} />
-                  {item.removeAction && (
-                    <Button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        item.ref &&
-                        item.removeAction &&
-                        void act({
-                          op: 'issueRelation',
-                          action: item.removeAction,
-                          targetOwner: item.ref.ownerHandle,
-                          targetRepo: item.ref.repo,
-                          targetNumber: item.ref.number,
-                        })
-                      }
-                      className="text-muted-foreground hover:text-rose-300"
-                    >
-                      移除
-                    </Button>
-                  )}
+                  {removeButton(item)}
                 </div>
               ))}
             </div>
@@ -330,26 +334,7 @@ export function IssuesDetail({
                   <span>
                     受阻於 <RelationChip item={item} />
                   </span>
-                  {item.removeAction && (
-                    <Button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        item.ref &&
-                        item.removeAction &&
-                        void act({
-                          op: 'issueRelation',
-                          action: item.removeAction,
-                          targetOwner: item.ref.ownerHandle,
-                          targetRepo: item.ref.repo,
-                          targetNumber: item.ref.number,
-                        })
-                      }
-                      className="text-muted-foreground hover:text-rose-300"
-                    >
-                      移除
-                    </Button>
-                  )}
+                  {removeButton(item)}
                 </div>
               ))}
               {relations.blocking.map((item) => (

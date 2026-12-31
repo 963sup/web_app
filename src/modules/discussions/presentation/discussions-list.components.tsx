@@ -4,7 +4,7 @@ import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import type { IconName } from '@/interfaces/shadcn/icon'
 import { Input } from '@/interfaces/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import { NativeSelect, NativeSelectOption, SelectFilter } from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { useDebouncedValue } from '@tanstack/react-pacer'
@@ -148,21 +148,12 @@ export function DiscussionsList({
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        {authorOptions.length > 0 && (
-          <NativeSelect
-            aria-label="建立者篩選"
-            value={authorFilter}
-            onChange={(e) => setFilters({ ...filters, authorFilter: e.target.value })}
-            className="h-8 shrink-0 text-xs"
-          >
-            <NativeSelectOption value="">建立者</NativeSelectOption>
-            {authorOptions.map((author) => (
-              <NativeSelectOption key={author} value={author}>
-                {author}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        )}
+        <SelectFilter
+          label="建立者"
+          options={authorOptions}
+          value={authorFilter}
+          onChange={(value) => setFilters({ ...filters, authorFilter: value })}
+        />
         <Button
           type="button"
           size="sm"
