@@ -53,7 +53,7 @@ export async function enterprise(
   if (!group) throw Error('Denied')
   const admin = isEnterpriseOwner(group, actor)
   const org = input.org ? access.scope(input.org) : ''
-  if (action === 'request' || action === 'approve' || action === 'detach') {
+  const changeAffiliation = async () => {
     if (!org) throw Error('Missing organization')
     const link = await repo.link(org)
     const owner = (await access.role(org, actor)) === 'owner'
@@ -78,6 +78,8 @@ export async function enterprise(
     }
     return { org }
   }
+  if (action === 'request' || action === 'approve' || action === 'detach')
+    return changeAffiliation()
   if (!admin) throw Error('Denied')
   if (action === 'policy') {
     const current = normalizeEnterprisePolicy(group.policy)
@@ -98,7 +100,7 @@ export async function enterprise(
     repo.updatePolicy(key, nextPolicy)
     return { policy: nextPolicy }
   }
-  if (action === 'addOwner' || action === 'removeOwner') {
+  const updateOwners = async () => {
     if (typeof target !== 'string' || !/^[-a-f0-9]{36}$/.test(target)) throw Error('Invalid target')
     if (action === 'addOwner') {
       if (!(await eligible(target))) throw Error('Denied')
@@ -118,6 +120,7 @@ export async function enterprise(
     repo.updateOwners(key, next)
     return { owners: next }
   }
+  if (action === 'addOwner' || action === 'removeOwner') return updateOwners()
   const team = teamId(input.team ?? '')
   const exists = await repo.team(key, team)
   if (action === 'createTeam' && !exists) {

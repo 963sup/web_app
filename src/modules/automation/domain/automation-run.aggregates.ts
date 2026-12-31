@@ -156,11 +156,7 @@ function checkStep(step: unknown) {
     throw Error('Invalid run step')
 }
 
-/** Validates all persisted invariants on a {@link Run} aggregate. */
-export function checkRun(value: unknown): Run {
-  if (!isRecord(value)) throw Error('Invalid run')
-  const revision = checkRevision(value.revision)
-  if (value.workflowId !== revision.id) throw Error('Invalid run workflow link')
+function checkTrigger(value: Record<string, unknown>) {
   if ('event' in value && !value.event) throw Error('Invalid milestone event')
   if (value.event !== undefined) {
     if (!isRecord(value.event)) throw Error('Invalid milestone event')
@@ -184,6 +180,63 @@ export function checkRun(value: unknown): Run {
     uuidV4(event.grantId)
     uuidV4(event.grantedBy)
   }
+}
+function checkCompletion(value: Record<string, unknown>) {
+  if (typeof value.ended !== 'number' || !Number.isSafeInteger(value.ended))
+    throw Error('Invalid run end')
+  if (value.conclusion === 'failure') {
+    if (
+      typeof value.failure !== 'string' ||
+      !['inspect', 'track'].includes(value.failure) ||
+      value.result !== null ||
+      (value.errorKind !== 'terminal' && value.errorKind !== 'retryable')
+    )
+      throw Error('Invalid failed run')
+    return
+  }
+  if (!isRecord(value.result)) throw Error('Invalid run result')
+  const result = value.result
+  if (result.outcome === 'expired') {
+    if (
+      !value.event ||
+      value.conclusion !== 'success' ||
+      value.failure !== null ||
+      value.errorKind !== null ||
+      result.count !== null ||
+      result.number !== null
+    )
+      throw Error('Invalid skipped event')
+    return
+  }
+  if (
+    value.conclusion !== 'success' ||
+    value.failure !== null ||
+    value.errorKind !== null ||
+    typeof result.count !== 'number' ||
+    !Number.isSafeInteger(result.count) ||
+    result.count < 0 ||
+    typeof result.outcome !== 'string' ||
+    !['clear', 'preview', 'existing', 'closed', 'created'].includes(result.outcome) ||
+    (result.outcome !== 'clear' && !result.count) ||
+    (result.outcome === 'preview' && !value.preview) ||
+    (result.outcome === 'created' && value.preview)
+  )
+    throw Error('Invalid run result')
+  if (
+    ['created', 'closed', 'existing'].includes(result.outcome)
+      ? typeof result.number !== 'number' ||
+        !Number.isSafeInteger(result.number) ||
+        result.number < 1
+      : result.number !== null
+  )
+    throw Error('Invalid run link')
+}
+/** Validates all persisted invariants on a {@link Run} aggregate. */
+export function checkRun(value: unknown): Run {
+  if (!isRecord(value)) throw Error('Invalid run')
+  const revision = checkRevision(value.revision)
+  if (value.workflowId !== revision.id) throw Error('Invalid run workflow link')
+  checkTrigger(value)
   if (typeof value.id !== 'string' || typeof value.actor !== 'string') throw Error('Invalid run')
   uuidV4(value.id)
   uuidV4(value.actor)
@@ -214,54 +267,7 @@ export function checkRun(value: unknown): Run {
   value.steps.forEach(checkStep)
 
   if (value.status === 'completed') {
-    if (typeof value.ended !== 'number' || !Number.isSafeInteger(value.ended))
-      throw Error('Invalid run end')
-    if (value.conclusion === 'failure') {
-      if (
-        typeof value.failure !== 'string' ||
-        !['inspect', 'track'].includes(value.failure) ||
-        value.result !== null ||
-        (value.errorKind !== 'terminal' && value.errorKind !== 'retryable')
-      )
-        throw Error('Invalid failed run')
-      return value as Run
-    }
-    if (!isRecord(value.result)) throw Error('Invalid run result')
-    const result = value.result
-    if (result.outcome === 'expired') {
-      if (
-        !value.event ||
-        value.conclusion !== 'success' ||
-        value.failure !== null ||
-        value.errorKind !== null ||
-        result.count !== null ||
-        result.number !== null
-      )
-        throw Error('Invalid skipped event')
-      return value as Run
-    }
-    if (
-      value.conclusion !== 'success' ||
-      value.failure !== null ||
-      value.errorKind !== null ||
-      typeof result.count !== 'number' ||
-      !Number.isSafeInteger(result.count) ||
-      result.count < 0 ||
-      typeof result.outcome !== 'string' ||
-      !['clear', 'preview', 'existing', 'closed', 'created'].includes(result.outcome) ||
-      (result.outcome !== 'clear' && !result.count) ||
-      (result.outcome === 'preview' && !value.preview) ||
-      (result.outcome === 'created' && value.preview)
-    )
-      throw Error('Invalid run result')
-    if (
-      ['created', 'closed', 'existing'].includes(result.outcome)
-        ? typeof result.number !== 'number' ||
-          !Number.isSafeInteger(result.number) ||
-          result.number < 1
-        : result.number !== null
-    )
-      throw Error('Invalid run link')
+    checkCompletion(value)
   } else if (value.status === 'needs_reconciliation') {
     if (
       value.conclusion !== null ||

@@ -1,3 +1,4 @@
+import type { Repository } from '../domain/collaboration-repository.aggregates'
 import type { AnyRepositoryAccess } from '../ports/collaboration-repository-access.ports'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import { decodeSubject, encodeSubject } from '../domain/collaboration-grant-subject.value-objects'
@@ -87,58 +88,8 @@ export async function repository(
   }
   if (action === 'access') return accessGrants(repo, access, identity, name, rights.link)
   assertNotArchived(record)
-  if (action === 'transfer') {
-    const nextKind = input.targetKind
-    const nextOwnerRaw = input.targetOwnerId ?? ''
-    const nextIdentity = repositoryOwner(
-      nextKind,
-      nextKind === 'organization' ? access.scope(nextOwnerRaw) : nextOwnerRaw,
-    )
-    if (nextIdentity.key === owner) throw Error('Same owner')
-    const nextRights = await authority(access, actor, enterprise, nextIdentity)
-    if (!nextRights.admin) throw Error('Denied')
-    if (await repo.load(nextIdentity.key, name)) throw Error('Already exists')
-    const keepInternal =
-      record.visibility.kind === 'internal' &&
-      nextKind === 'organization' &&
-      Boolean(nextRights.link) &&
-      nextRights.link === record.visibility.affiliationId &&
-      nextRights.policy.allowInternalRepositories
-    const nextVisibility = keepInternal ? record.visibility : visibility(undefined)
-    const moved = transferRepository(record, nextIdentity.key, nextVisibility)
-    const existingGrants = await repo.grants(owner, name)
-    const keep: Array<(typeof existingGrants)[number]> = []
-    for (const g of existingGrants) {
-      const decoded = decodeSubject(g.subject)
-      let compatible = false
-      if (decoded.kind === 'user') {
-        if (nextKind === 'personal') {
-          compatible = decoded.account !== nextIdentity.scope
-        } else {
-          const targetRole = await access.role(nextIdentity.scope, decoded.account)
-          compatible =
-            targetRole !== 'owner' &&
-            (Boolean(targetRole) || nextRights.policy.allowOutsideCollaborators)
-        }
-      } else if (decoded.kind === 'enterprise') {
-        compatible = nextKind === 'organization' && decoded.affiliation === nextRights.link
-      }
-      if (
-        compatible &&
-        (nextKind === 'organization'
-          ? g.level !== 'admin'
-          : g.level === 'read' || g.level === 'write')
-      )
-        keep.push(g)
-    }
-    for (const g of existingGrants) repo.revoke(owner, name, g.subject)
-    for (const g of keep) {
-      repo.grant({ ...g, owner: nextIdentity.key })
-    }
-    repo.save(moved)
-    repo.delete(owner, name)
-    return { owner: nextIdentity.key, name, repositoryId: moved.repositoryId }
-  }
+  if (action === 'transfer')
+    return moveRepository(repo, access, actor, input, enterprise, record, owner, name)
   if (action === 'visibility') {
     if (
       kind !== 'organization' ||
@@ -152,36 +103,40 @@ export async function repository(
     })
     return { owner, name }
   }
-  let subject: ReturnType<typeof encodeSubject>
-  if (action === 'enterpriseTeam' || action === 'unenterprise') {
-    if (!rights.link) throw Error('Not affiliated')
-    const team = await enterprise.team(scope, target)
-    if (!team) throw Error('Unknown enterprise team')
-    subject = encodeSubject({ kind: 'enterprise', affiliation: rights.link, team })
-  } else if (action === 'team' || action === 'unteam') {
-    if (kind !== 'organization') throw Error('Invalid scope')
-    const team = await access.team(scope, target)
-    if (!team) throw Error('Unknown team')
-    subject = encodeSubject({ kind: 'team', org: scope, team })
-  } else if (action === 'grant' || action === 'revoke') {
-    subject = encodeSubject({ kind: 'user', account: target })
-    if (action === 'grant') {
-      const targetOrgRole = kind === 'organization' ? await access.role(scope, target) : null
-      if (
-        target === actor ||
-        !(await eligible(target)) ||
-        targetOrgRole === 'owner' ||
-        (kind === 'organization' && !targetOrgRole && !detail.controls.outside)
-      )
-        throw Error('Denied')
-    }
-  } else throw Error('Unknown operation')
-  const previous = (await repo.matching(owner, name, [subject])).at(0)?.level
+  const resolveSubject = async () => {
+    let subject: ReturnType<typeof encodeSubject>
+    if (action === 'enterpriseTeam' || action === 'unenterprise') {
+      if (!rights.link) throw Error('Not affiliated')
+      const team = await enterprise.team(scope, target)
+      if (!team) throw Error('Unknown enterprise team')
+      subject = encodeSubject({ kind: 'enterprise', affiliation: rights.link, team })
+    } else if (action === 'team' || action === 'unteam') {
+      if (kind !== 'organization') throw Error('Invalid scope')
+      const team = await access.team(scope, target)
+      if (!team) throw Error('Unknown team')
+      subject = encodeSubject({ kind: 'team', org: scope, team })
+    } else if (action === 'grant' || action === 'revoke') {
+      subject = encodeSubject({ kind: 'user', account: target })
+      if (action === 'grant') {
+        const targetOrgRole = kind === 'organization' ? await access.role(scope, target) : null
+        if (
+          target === actor ||
+          !(await eligible(target)) ||
+          targetOrgRole === 'owner' ||
+          (kind === 'organization' && !targetOrgRole && !detail.controls.outside)
+        )
+          throw Error('Denied')
+      }
+    } else throw Error('Unknown operation')
+    return subject
+  }
+  const grantSubject = await resolveSubject()
+  const previous = (await repo.matching(owner, name, [grantSubject])).at(0)?.level
   const removing = action === 'revoke' || action === 'unteam' || action === 'unenterprise'
   const next = removing ? null : level
   if (input.revision !== detail.revision || input.repositoryId !== record.repositoryId)
     throw Error('Stale access')
-  if (!rights.admin && rights.subjects.has(subject)) throw Error('Self grant')
+  if (!rights.admin && rights.subjects.has(grantSubject)) throw Error('Self grant')
   if (
     (next === 'admin' || previous === 'admin' || (removing && previous === 'maintain')) &&
     input.confirmed !== true
@@ -189,14 +144,14 @@ export async function repository(
     throw Error('Confirmation required')
   if (!removing) {
     if (!isLevel(level) || !grantLevels(identity.kind).includes(level)) throw Error('Invalid level')
-    repo.grant({ owner, name, subject, level })
-  } else repo.revoke(owner, name, subject)
+    repo.grant({ owner, name, subject: grantSubject, level })
+  } else repo.revoke(owner, name, grantSubject)
   if (previous !== (next ?? undefined)) repo.save({ ...record, revision: detail.revision + 1 })
   return {
     owner,
     name,
     repositoryId: record.repositoryId,
-    subject,
+    subject: grantSubject,
     previous: previous ?? null,
     next: next ?? null,
   }
@@ -238,4 +193,66 @@ export async function setRepositoryStar(
   const { repositoryId } = await repoAccess(owner.kind, owner.targetId, input.repo)
   await repositories.setStar(actor, repositoryId, input.active, now)
   return { starred: input.active }
+}
+
+async function moveRepository(
+  repo: Catalog,
+  access: OrganizationAccess,
+  actor: string,
+  input: RepositoryInput,
+  enterprise: EnterpriseScope,
+  record: Repository,
+  owner: string,
+  name: string,
+) {
+  const nextKind = input.targetKind
+  const nextOwnerRaw = input.targetOwnerId ?? ''
+  const nextIdentity = repositoryOwner(
+    nextKind,
+    nextKind === 'organization' ? access.scope(nextOwnerRaw) : nextOwnerRaw,
+  )
+  if (nextIdentity.key === owner) throw Error('Same owner')
+  const nextRights = await authority(access, actor, enterprise, nextIdentity)
+  if (!nextRights.admin) throw Error('Denied')
+  if (await repo.load(nextIdentity.key, name)) throw Error('Already exists')
+  const keepInternal =
+    record.visibility.kind === 'internal' &&
+    nextKind === 'organization' &&
+    Boolean(nextRights.link) &&
+    nextRights.link === record.visibility.affiliationId &&
+    nextRights.policy.allowInternalRepositories
+  const nextVisibility = keepInternal ? record.visibility : visibility(undefined)
+  const moved = transferRepository(record, nextIdentity.key, nextVisibility)
+  const existingGrants = await repo.grants(owner, name)
+  const keep: Array<(typeof existingGrants)[number]> = []
+  for (const g of existingGrants) {
+    const decoded = decodeSubject(g.subject)
+    let compatible = false
+    if (decoded.kind === 'user') {
+      if (nextKind === 'personal') {
+        compatible = decoded.account !== nextIdentity.scope
+      } else {
+        const targetRole = await access.role(nextIdentity.scope, decoded.account)
+        compatible =
+          targetRole !== 'owner' &&
+          (Boolean(targetRole) || nextRights.policy.allowOutsideCollaborators)
+      }
+    } else if (decoded.kind === 'enterprise') {
+      compatible = nextKind === 'organization' && decoded.affiliation === nextRights.link
+    }
+    if (
+      compatible &&
+      (nextKind === 'organization'
+        ? g.level !== 'admin'
+        : g.level === 'read' || g.level === 'write')
+    )
+      keep.push(g)
+  }
+  for (const g of existingGrants) repo.revoke(owner, name, g.subject)
+  for (const g of keep) {
+    repo.grant({ ...g, owner: nextIdentity.key })
+  }
+  repo.save(moved)
+  repo.delete(owner, name)
+  return { owner: nextIdentity.key, name, repositoryId: moved.repositoryId }
 }

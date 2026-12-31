@@ -99,6 +99,19 @@ export async function issue(
   const canTriage = !archived && repo.abilities.triage
   const { action } = input
 
+  function activitySource() {
+    return {
+      eventId: crypto.randomUUID(),
+      repositoryId: repo.repositoryId,
+      ownerKind: kind,
+      ownerId,
+      ownerHandle,
+      repoName: repo.name,
+      actor,
+      occurredAt: now,
+    } as const
+  }
+
   async function selectedLabels(previous: ReadonlyArray<string> = []) {
     const selected = parseLabels(input.labels)?.map(canonicalSlug)
     if (!selected || (!selected.length && !previous.length)) return selected
@@ -128,7 +141,8 @@ export async function issue(
   if (action === 'list')
     return issueList(store, repo, archived, canWrite, canTriage, canManageLabels)
 
-  if (action === 'create') {
+  if (action === 'create') return create()
+  async function create() {
     if (archived) throw Error('Repository archived')
     if (
       !repo.abilities.createIssue ||
@@ -161,22 +175,15 @@ export async function issue(
     )
     store.save(created)
     hooks?.emitActivity?.({
-      eventId: crypto.randomUUID(),
+      ...activitySource(),
       type: 'issues.created',
-      repositoryId: repo.repositoryId,
-      ownerKind: kind,
-      ownerId,
-      ownerHandle,
-      repoName: repo.name,
       issueNumber: created.number,
       title: created.title,
-      actor,
       assignees: created.assignees,
       mentionedAccountIds,
       threadAuthor: actor,
       participantIds: [actor],
       summary: '建立了議題 #' + created.number,
-      occurredAt: now,
     })
     return { number: created.number, id: created.id }
   }
@@ -205,22 +212,15 @@ export async function issue(
       ...new Set([existing.author, ...existingComments.map((c) => c.author), actor]),
     ]
     hooks?.emitActivity?.({
-      eventId: crypto.randomUUID(),
+      ...activitySource(),
       type: 'issues.commented',
-      repositoryId: repo.repositoryId,
-      ownerKind: kind,
-      ownerId,
-      ownerHandle,
-      repoName: repo.name,
       issueNumber: existing.number,
       title: existing.title,
-      actor,
       assignees: existing.assignees,
       mentionedAccountIds,
       threadAuthor: existing.author,
       participantIds: participants,
       summary: '在議題 #' + existing.number + ' 新增了留言',
-      occurredAt: now,
     })
     return { id: created.id }
   }
@@ -239,39 +239,36 @@ export async function issue(
     return { number: updated.number }
   }
 
-  if (action === 'state') {
-    const updated = setIssueState(existing, input.state, input.reason, now)
-    const existingComments = await store.comments(existing.id)
+  const current = existing
+  if (action === 'state') return changeState()
+  async function changeState() {
+    const updated = setIssueState(current, input.state, input.reason, now)
+    const existingComments = await store.comments(current.id)
     store.save(updated)
-    const participants = [...new Set([existing.author, ...existingComments.map((c) => c.author)])]
+    const participants = [...new Set([current.author, ...existingComments.map((c) => c.author)])]
     hooks?.emitActivity?.({
-      eventId: crypto.randomUUID(),
+      ...activitySource(),
       type: 'issues.state-changed',
-      repositoryId: repo.repositoryId,
-      ownerKind: kind,
-      ownerId,
-      ownerHandle,
-      repoName: repo.name,
       issueNumber: updated.number,
       title: updated.title,
-      actor,
       assignees: updated.assignees,
       mentionedAccountIds: [],
-      threadAuthor: existing.author,
+      threadAuthor: current.author,
       participantIds: participants,
       summary:
         updated.state === 'closed'
           ? '關閉了議題 #' + updated.number
           : '重新開啟了議題 #' + updated.number,
-      occurredAt: now,
-      previousState: existing.state,
+
+      previousState: current.state,
       issueState: updated.state,
       issueCreatedAt: updated.createdAt,
     })
     return { number: updated.number, state: updated.state }
   }
 
-  if (action === 'assign' || action === 'setAssignees') {
+  if (action === 'assign' || action === 'setAssignees') return assign()
+  async function assign() {
     const targetList =
       input.assignees ?? (action === 'assign' && input.assignee ? [input.assignee] : [])
     const verified = await verifyAssignees(
@@ -282,28 +279,21 @@ export async function issue(
       targetList,
     )
     const merged =
-      action === 'setAssignees' ? verified : cleanAssignees([...existing.assignees, ...verified])
-    const added = merged.filter((id) => !existing.assignees.includes(id))
-    const updated = setIssueAssignees(existing, merged, now)
+      action === 'setAssignees' ? verified : cleanAssignees([...current.assignees, ...verified])
+    const added = merged.filter((id) => !current.assignees.includes(id))
+    const updated = setIssueAssignees(current, merged, now)
     store.save(updated)
     if (added.length) {
       hooks?.emitActivity?.({
-        eventId: crypto.randomUUID(),
+        ...activitySource(),
         type: 'issues.assigned',
-        repositoryId: repo.repositoryId,
-        ownerKind: kind,
-        ownerId,
-        ownerHandle,
-        repoName: repo.name,
         issueNumber: updated.number,
         title: updated.title,
-        actor,
         assignees: added,
         mentionedAccountIds: [],
-        threadAuthor: existing.author,
-        participantIds: [existing.author],
+        threadAuthor: current.author,
+        participantIds: [current.author],
         summary: '將議題 #' + updated.number + ' 指派給您',
-        occurredAt: now,
       })
     }
     return { number: updated.number, assignees: updated.assignees }
