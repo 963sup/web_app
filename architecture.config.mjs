@@ -323,15 +323,12 @@ export const serverScopes = {
   ],
   'src/interfaces/web/workspace.server.ts': [
     'src/infrastructure/firebase/runtime.server.ts',
-    'src/interfaces/web/actions.server.ts',
-    'src/interfaces/web/notifications.server.ts',
     'src/interfaces/web/workspace-context.server.ts',
     'src/interfaces/web/workspace-contract.ts',
     'src/interfaces/web/workspace-directory.server.ts',
     'src/interfaces/web/workspace-overview.server.ts',
     'src/interfaces/web/workspace-resources.server.ts',
     'src/interfaces/web/workspace-tracking.server.ts',
-    'src/modules/automation/application/automation-workflow.services.ts',
     'src/platform/session/session.server.ts',
   ],
   'src/interfaces/web/workspace-contract.ts': [
@@ -432,10 +429,10 @@ export const serverScopes = {
     'src/modules/project/adapters/project-workspace.inbound.ts',
   ],
   'src/interfaces/web/workspace-tracking.server.ts': [
-    'src/infrastructure/firebase/outbox.server.ts',
     'src/infrastructure/firebase/sequence.server.ts',
     'src/interfaces/web/actions.server.ts',
     'src/interfaces/web/activity.server.ts',
+    'src/interfaces/web/notifications.server.ts',
     'src/interfaces/web/workspace-access.server.ts',
     'src/interfaces/web/workspace-context.server.ts',
     'src/interfaces/web/workspace-contract.ts',
@@ -448,6 +445,7 @@ export const serverScopes = {
     'src/modules/issues/adapters/issues-workspace.inbound.ts',
     'src/modules/issues/application/issues-milestone-tracking.services.ts',
     'src/modules/issues/domain/issues-issue-activity.events.ts',
+    'src/platform/execution/outbox.contract.ts',
   ],
   'src/interfaces/web/activity.server.ts': [
     'src/infrastructure/firebase/outbox.server.ts',
@@ -476,7 +474,6 @@ export const serverScopes = {
     'src/modules/issues/domain/issues-issue-activity.events.ts',
     'src/modules/discussions/domain/discussions-discussion-activity.events.ts',
     'src/infrastructure/firebase/bot.server.ts',
-    'src/infrastructure/firebase/outbox.server.ts',
     'src/infrastructure/firebase/runtime.server.ts',
     'src/infrastructure/firebase/sequence.server.ts',
     'src/interfaces/messaging/bot-command.server.ts',
@@ -500,6 +497,7 @@ export const serverScopes = {
     'src/modules/project/application/project-project.commands.ts',
     'src/platform/execution/bot.port.ts',
     'src/platform/session/session.server.ts',
+    'src/platform/execution/outbox.contract.ts',
   ],
   'src/interfaces/messaging/bot-account.server.ts': [
     'src/modules/identity/application/identity-account.services.ts',

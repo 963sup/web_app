@@ -1,5 +1,5 @@
 import { enqueueCommittedActivity } from '../web/activity.server'
-import { drainOutboxAfterCommit } from '../web/notifications.server'
+import { withOutboxTransaction } from '../web/notifications.server'
 import type { IssueActivityEvent } from '../../modules/issues/domain/issues-issue-activity.events'
 import type { DiscussionActivityEvent } from '../../modules/discussions/domain/discussions-discussion-activity.events'
 import {
@@ -47,7 +47,7 @@ import { catalog } from '../../modules/collaboration/adapters/collaboration-cata
 import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
 import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
 import { botStore } from '../../infrastructure/firebase/bot.server'
-import { outboxWriter } from '../../infrastructure/firebase/outbox.server'
+import type { OutboxWriter } from '../../platform/execution/outbox.contract'
 import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
 
 async function withBotGroupStore<T>(run: (bots: ReturnType<typeof botStore>) => Promise<T>) {
@@ -55,6 +55,7 @@ async function withBotGroupStore<T>(run: (bots: ReturnType<typeof botStore>) => 
 }
 
 async function withBotExecutionStores<T>(
+  now: number,
   run: (
     repository: ReturnType<typeof accountStore>,
     organizations: ReturnType<typeof registry>,
@@ -65,10 +66,10 @@ async function withBotExecutionStores<T>(
     sequence: ReturnType<typeof sequenceStore>,
     bots: ReturnType<typeof botStore>,
     discussions: ReturnType<typeof discussionStore>,
-    outbox: ReturnType<typeof outboxWriter>,
+    outbox: OutboxWriter,
   ) => Promise<T>,
 ) {
-  return firebaseTransaction((db, tx) =>
+  return withOutboxTransaction(now, (db, tx, outbox) =>
     run(
       accountStore(db, tx),
       registry(db, tx),
@@ -79,7 +80,7 @@ async function withBotExecutionStores<T>(
       sequenceStore(db, tx),
       botStore(db, tx),
       discussionStore(db, tx),
-      outboxWriter(db, tx),
+      outbox,
     ),
   )
 }
@@ -181,9 +182,9 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
   if (isMutation && !receiptKey) return '缺少訊息識別碼，無法執行指令。'
   const now = Date.now()
 
-  let enqueuedCount = 0
   try {
-    const committedReply = await withBotExecutionStores(
+    return await withBotExecutionStores(
+      now,
       async (
         accounts,
         organizations,
@@ -198,10 +199,10 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
       ) => {
         const issueEvents: Array<IssueActivityEvent> = []
         const discussionEvents: Array<DiscussionActivityEvent> = []
-        enqueuedCount = 0
+
         function remember(reply: string) {
           if (receiptKey) bots.recordReceipt(receiptKey, reply, now + receiptTtlMs)
-          enqueuedCount = enqueueCommittedActivity(outbox, issueEvents, discussionEvents, now)
+          enqueueCommittedActivity(outbox, issueEvents, discussionEvents, now)
           return reply
         }
 
@@ -908,8 +909,6 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         )
       },
     )
-    if (enqueuedCount > 0) await drainOutboxAfterCommit(now)
-    return committedReply
   } catch (error) {
     const message = error instanceof Error ? error.message : ''
     if (message === 'NO_REPO_BINDING') {

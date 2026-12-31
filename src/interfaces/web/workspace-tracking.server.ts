@@ -1,15 +1,19 @@
 import { discussionStore } from '../../modules/discussions/adapters/discussions-discussion.outbound'
 import { issueStore } from '../../modules/issues/adapters/issues-issue.outbound'
-import { outboxWriter } from '../../infrastructure/firebase/outbox.server'
+import type { OutboxWriter } from '../../platform/execution/outbox.contract'
+import { withOutboxTransaction } from './notifications.server'
+import { workspaceContext } from './workspace-context.server'
+import { validateWorkspaceResult } from './workspace-contract'
 import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
 import { repositoryAccess } from './workspace-access.server'
-import { workflows } from '../../modules/automation/application/automation-workflow.services'
-import type {
-  ManualExecution,
-  WorkflowPhase,
+import {
+  executeManual,
+  pending,
+  workflows,
 } from '../../modules/automation/application/automation-workflow.services'
+import type { ManualAttempt } from '../../modules/automation/application/automation-workflow.services'
 import { milestoneTracking } from '../../modules/issues/application/issues-milestone-tracking.services'
-import { actionsStore, enqueueClosure } from './actions.server'
+import { actionsStore, enqueueClosure, reconcileManual } from './actions.server'
 import { enqueueCommittedActivity } from './activity.server'
 import {
   repositoryAssigneeEligibility,
@@ -22,22 +26,46 @@ import type { IssueActivityEvent } from '../../modules/issues/domain/issues-issu
 import type { WorkspaceRequest } from './workspace-contract'
 import type { WorkspaceContext, WorkspaceTransaction } from './workspace-context.server'
 
-export async function dispatchTracking(
+type TrackingRequest = Extract<
+  WorkspaceRequest,
+  { op: 'actions' | 'issue' | 'milestone' | 'issueRelation' | 'discussion' }
+>
+export async function dispatchTracking(key: string, input: TrackingRequest) {
+  const closureId =
+    input.op === 'milestone' && input.action === 'state' && input.state === 'closed'
+      ? crypto.randomUUID()
+      : undefined
+  function transact(attempt?: ManualAttempt) {
+    const now = Date.now()
+    return withOutboxTransaction(now, async (db, tx, outbox) => {
+      attempt?.report('inspect')
+      const transaction: WorkspaceTransaction = [db, tx]
+      const session = await workspaceContext(key, now, transaction)
+      if (attempt?.actor !== undefined && session.actor !== attempt.actor) throw Error('Denied')
+      const result = await track(transaction, session, input, outbox, closureId, attempt)
+      if (!attempt || attempt.phase === 'finish' || !pending(result))
+        validateWorkspaceResult(input, result)
+      return { actor: session.actor, result }
+    })
+  }
+  if (input.op === 'actions' && input.action === 'run')
+    return validateWorkspaceResult(input, await executeManual(input, transact, reconcileManual))
+  return (await transact()).result
+}
+
+async function track(
   transaction: WorkspaceTransaction,
   { actor, now }: WorkspaceContext,
-  input: Extract<
-    WorkspaceRequest,
-    { op: 'actions' | 'issue' | 'milestone' | 'issueRelation' | 'discussion' }
-  >,
-  phase: WorkflowPhase,
-  context: ManualExecution,
-  enqueue: (count: number) => void,
+  input: TrackingRequest,
+  outbox: OutboxWriter,
+  closureId: string | undefined,
+  attempt?: ManualAttempt,
 ) {
   const { op } = input
   const { repositories, access, enterpriseScope, repoAccess, directory, eligible } =
     repositoryAccess(transaction, actor)
   const sequence = sequenceStore(...transaction)
-  const outbox = outboxWriter(...transaction)
+
   const assigneeEligible = repositoryAssigneeEligibility(
     repositories,
     access,
@@ -55,7 +83,7 @@ export async function dispatchTracking(
   }
 
   const commitActivity = () =>
-    enqueue(enqueueCommittedActivity(outbox, pendingIssueEvents, pendingDiscussionEvents, now))
+    enqueueCommittedActivity(outbox, pendingIssueEvents, pendingDiscussionEvents, now)
   const approvalCheck = (
     owner: { kind: 'personal' | 'organization'; targetId: string },
     repoKey: string,
@@ -72,7 +100,6 @@ export async function dispatchTracking(
     const issues = issueStore(...transaction)
     const actions = actionsStore(...transaction)
 
-    context.step = 'inspect'
     const owner = await directory.resolveOwner(input.owner)
     const target = {
       kind: owner.kind,
@@ -93,7 +120,7 @@ export async function dispatchTracking(
         emitActivity: emitIssue,
       },
       () => {
-        context.step = 'track'
+        attempt?.report('track')
       },
     )
     const answer = await workflows(
@@ -104,11 +131,11 @@ export async function dispatchTracking(
       input,
       now,
       (id) => directory.displayUser(id),
-      phase,
+      attempt?.phase ?? 'accept',
       (term) => directory.resolveUserTarget(term),
       approvalCheck(owner, repo.repositoryId),
     )
-    if (phase === 'accept') context.actor = actor
+
     commitActivity()
     return answer
   }
@@ -123,24 +150,23 @@ export async function dispatchTracking(
         assigneeEligible,
         onClose: async (repoKey, milestone, transition) => {
           const owner = await directory.resolveOwner(input.owner)
-          enqueue(
-            await enqueueClosure(
-              actionsStore(...transaction),
-              outbox,
-              {
-                repository: repoKey,
-                milestone,
-                transition,
-                actor,
-                at: now,
-                event: crypto.randomUUID(),
-                kind: owner.kind,
-                ownerId: owner.targetId,
-                ownerHandle: owner.slug,
-                name: input.repo,
-              },
-              approvalCheck(owner, repoKey),
-            ),
+          if (!closureId) throw Error('Unexpected closure')
+          await enqueueClosure(
+            actionsStore(...transaction),
+            outbox,
+            {
+              repository: repoKey,
+              milestone,
+              transition,
+              actor,
+              at: now,
+              event: closureId,
+              kind: owner.kind,
+              ownerId: owner.targetId,
+              ownerHandle: owner.slug,
+              name: input.repo,
+            },
+            approvalCheck(owner, repoKey),
           )
         },
         emitActivity: emitIssue,

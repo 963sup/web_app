@@ -247,6 +247,12 @@ await test('context cycles and unused permissions fail even when files are acycl
 
 await test('real dependency graph rejects forbidden edges and accepts declared contracts', (t) => {
   const graphRegistry = {
+    automation: {
+      purpose: 'Workflow execution',
+      owns: ['workflow'],
+      decides: ['workflow'],
+      consumes: [],
+    },
     organization: {
       purpose: 'Organization access',
       owns: ['access'],
@@ -329,6 +335,35 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ],
     ['interfaces/web/notifications.server', 'interfaces/web/actions.server', null],
     ['interfaces/web/notifications.server', 'infrastructure/firebase/runtime.server', null],
+    ['interfaces/web/notifications.server', 'infrastructure/firebase/outbox.server', null],
+    [
+      'interfaces/web/workspace.server',
+      'modules/automation/application/automation-workflow.services',
+      'server-scope-workspace',
+    ],
+    [
+      'interfaces/web/workspace.server',
+      'interfaces/web/notifications.server',
+      'server-scope-workspace',
+    ],
+    ['interfaces/web/workspace.server', 'interfaces/web/actions.server', 'server-scope-workspace'],
+    [
+      'interfaces/web/workspace-tracking.server',
+      'modules/automation/application/automation-workflow.services',
+      null,
+    ],
+    ['interfaces/web/workspace-tracking.server', 'interfaces/web/notifications.server', null],
+    [
+      'interfaces/web/workspace-tracking.server',
+      'infrastructure/firebase/outbox.server',
+      'server-scope-workspace-tracking',
+    ],
+    ['interfaces/messaging/bot.server', 'interfaces/web/notifications.server', null],
+    [
+      'interfaces/messaging/bot.server',
+      'infrastructure/firebase/outbox.server',
+      'server-scope-bot',
+    ],
     [
       'interfaces/web/notifications.server',
       'modules/orders/domain/orders-order.entities',

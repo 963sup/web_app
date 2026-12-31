@@ -23,9 +23,14 @@ type Input = {
   repositoryId?: string
 }
 export type WorkflowPhase = 'accept' | 'start' | 'finish'
-export type ManualExecution = { actor?: string; step?: 'inspect' | 'track' }
+type Step = 'inspect' | 'track'
+export type ManualAttempt = Readonly<{
+  phase: WorkflowPhase
+  actor?: string
+  report: (step: Step) => void
+}>
 
-function pending(value: unknown) {
+export function pending(value: unknown) {
   return !!value && typeof value === 'object' && 'pending' in value && value.pending === true
 }
 
@@ -41,31 +46,33 @@ function matchesManual(run: Run, actor: string, input: Input) {
 
 export async function executeManual<T>(
   input: Input,
-  transact: (phase: WorkflowPhase, context: ManualExecution) => Promise<T>,
+  transact: (attempt: ManualAttempt) => Promise<{ actor: string; result: T }>,
   reconcile: (
     apply: (store: WorkflowStore) => Promise<{ runId: string }>,
   ) => Promise<{ runId: string }>,
 ) {
-  const context: ManualExecution = {}
-  const first = await transact('accept', context)
-  const actor = context.actor
+  let step: Step = 'inspect'
+  const report = (value: Step) => {
+    step = value
+  }
+  const { actor, result: first } = await transact({ phase: 'accept', report })
   if (!pending(first)) return first
   if (!actor) throw Error('Denied')
   const key = input.repositoryId
   const request = uuidV4(input.requestId ?? '')
   if (!key) throw Error('Denied')
   try {
-    const started = await transact('start', context)
+    const { result: started } = await transact({ phase: 'start', actor, report })
     if (!pending(started)) return started
-    return await transact('finish', context)
+    return (await transact({ phase: 'finish', actor, report })).result
   } catch {
     // A lost commit response must never turn a completed run into a failure.
+    const now = Date.now()
     return reconcile(async (store) => {
       const run = await store.run(key, request)
       if (!run || !matchesManual(run, actor, input)) throw Error('Denied')
       if (run.status !== 'completed') {
-        const now = Date.now()
-        const failure = context.step ?? 'inspect'
+        const failure = step
         store.put(key, {
           ...run,
           status: 'completed',

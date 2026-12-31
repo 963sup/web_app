@@ -1,5 +1,6 @@
 import type { Database, Transaction } from './admin.server'
 import type {
+  OutboxClaim,
   OutboxEvent,
   OutboxStatus,
   OutboxStore,
@@ -60,9 +61,6 @@ const defaultLeaseMs = 30_000
 export function outboxStore(db: Database): OutboxStore {
   const events = db.collection('outboxEvents')
   return {
-    enqueue(event) {
-      void events.doc(safeDocId(event.id)).create(event)
-    },
     async claimDue(nowMs, limit) {
       return db.runTransaction(async (tx) => {
         const snap = await tx.get(
@@ -72,34 +70,24 @@ export function outboxStore(db: Database): OutboxStore {
             .orderBy('availableAtMs', 'asc')
             .limit(limit),
         )
-        const claimed: Array<OutboxEvent> = []
+        const claimed: Array<OutboxClaim> = []
         for (const doc of snap.docs) {
           const event = restoreEvent(doc.id, doc.data())
-          tx.update(doc.ref, { availableAtMs: nowMs + defaultLeaseMs })
-          claimed.push(event)
+          const lease = crypto.randomUUID()
+          tx.update(doc.ref, { lease, availableAtMs: nowMs + defaultLeaseMs })
+          claimed.push({ lease, event })
         }
         return claimed
       })
     },
-    async markDelivered(id, deliveredAtMs) {
-      await events.doc(safeDocId(id)).update({
-        status: 'delivered',
-        deliveredAtMs,
-        lastError: null,
-      })
-    },
-    async markRetry(id, attempts, nextAvailableAtMs, errorCode) {
-      await events.doc(safeDocId(id)).update({
-        attempts,
-        availableAtMs: nextAvailableAtMs,
-        lastError: errorCode,
-      })
-    },
-    async markDeadLetter(id, attempts, errorCode) {
-      await events.doc(safeDocId(id)).update({
-        status: 'dead_letter',
-        attempts,
-        lastError: errorCode,
+
+    async settle({ event, lease }, outcome) {
+      const ref = events.doc(safeDocId(event.id))
+      return db.runTransaction(async (tx) => {
+        const current = (await tx.get(ref)).data()
+        if (!current || current.status !== 'pending' || current.lease !== lease) return false
+        tx.update(ref, { ...outcome, lease: null })
+        return true
       })
     },
   }

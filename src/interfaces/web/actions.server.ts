@@ -63,6 +63,12 @@ export function actionsStore(
   })
 }
 
+export function reconcileManual(
+  apply: (store: ReturnType<typeof workflowStore>) => Promise<{ runId: string }>,
+) {
+  return firebaseTransaction((db, tx) => apply(actionsStore(db, tx)))
+}
+
 export async function enqueueClosure(
   store: ReturnType<typeof workflowStore>,
   outbox: OutboxWriter,
@@ -75,14 +81,13 @@ export async function enqueueClosure(
     enqueueOutboxEvent(
       outbox,
       {
-        id: crypto.randomUUID(),
+        id: 'closure-' + event.event + ('-' + ('workflow' in payload ? payload.workflow : 'none')),
         type: 'actions.milestone.closed',
         aggregateId: event.repository,
         payload: { ...payload },
       },
       event.at,
     )
-  return messages.length
 }
 
 export async function processClosure(message: OutboxEvent) {
@@ -91,10 +96,10 @@ export async function processClosure(message: OutboxEvent) {
     if (e.repository !== message.aggregateId || message.type !== 'actions.milestone.closed')
       throw Error('Invalid closure')
     if (!e.workflow) return
-    await executeClosure((phase) =>
-      firebaseTransaction(async (db, tx) => {
-        const now = Date.now(),
-          actions = actionsStore(db, tx),
+    await executeClosure((phase) => {
+      const now = Date.now()
+      return firebaseTransaction(async (db, tx) => {
+        const actions = actionsStore(db, tx),
           events: Array<IssueActivityEvent> = []
         const more = await deliverClosure(actions, e, phase, now, async (by, scope) => {
           const accounts = accountStore(db, tx),
@@ -131,8 +136,8 @@ export async function processClosure(message: OutboxEvent) {
         })
         enqueueCommittedActivity(createOutboxWriter(db, tx), events, [], now)
         return more
-      }),
-    )
+      })
+    })
   } catch {
     throw Error('actions_delivery_failed')
   }

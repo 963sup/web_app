@@ -25,14 +25,13 @@ export type OutboxWriter = {
   enqueue: (event: OutboxEvent) => void
 }
 
-export type OutboxStore = OutboxWriter & {
-  claimDue: (nowMs: number, limit: number) => Promise<Array<OutboxEvent>>
-  markDelivered: (id: string, deliveredAtMs: number) => Promise<void>
-  markRetry: (
-    id: string,
-    attempts: number,
-    nextAvailableAtMs: number,
-    errorCode: string,
-  ) => Promise<void>
-  markDeadLetter: (id: string, attempts: number, errorCode: string) => Promise<void>
+export type OutboxClaim = Readonly<{ event: OutboxEvent; lease: string }>
+type Settlement =
+  | { status: 'delivered'; deliveredAtMs: number; lastError: null }
+  | { status: 'pending'; attempts: number; availableAtMs: number; lastError: string }
+  | { status: 'dead_letter'; attempts: number; lastError: string }
+
+export type OutboxStore = {
+  claimDue: (nowMs: number, limit: number) => Promise<Array<OutboxClaim>>
+  settle: (claim: OutboxClaim, outcome: Settlement) => Promise<boolean>
 }

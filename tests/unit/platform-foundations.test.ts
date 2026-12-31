@@ -26,7 +26,11 @@ import type {
   IdempotencyReceipt,
   IdempotencyStore,
 } from '../../src/platform/execution/idempotency.contract'
-import type { OutboxEvent, OutboxStore } from '../../src/platform/execution/outbox.contract'
+import type {
+  OutboxEvent,
+  OutboxStore,
+  OutboxWriter,
+} from '../../src/platform/execution/outbox.contract'
 import type {
   RateLimitBucket,
   RateLimitStore,
@@ -53,9 +57,9 @@ function memoryIdempotency(): IdempotencyStore {
   }
 }
 
-function memoryOutbox(): { store: OutboxStore; rows: Map<string, OutboxEvent> } {
+function memoryOutbox(): { store: OutboxStore & OutboxWriter; rows: Map<string, OutboxEvent> } {
   const rows = new Map<string, OutboxEvent>()
-  const store: OutboxStore = {
+  const store: OutboxStore & OutboxWriter = {
     enqueue: (event) => {
       if (rows.has(event.id)) throw new Error('Already exists')
       rows.set(event.id, event)
@@ -65,28 +69,13 @@ function memoryOutbox(): { store: OutboxStore; rows: Map<string, OutboxEvent> } 
         [...rows.values()]
           .filter((e) => e.status === 'pending' && e.availableAtMs <= nowMs)
           .sort((a, b) => a.availableAtMs - b.availableAtMs)
-          .slice(0, limit),
+          .slice(0, limit)
+          .map((event) => ({ event, lease: event.id })),
       ),
-    markDelivered: (id, deliveredAtMs) => {
-      const row = rows.get(id)
-      if (row) rows.set(id, { ...row, status: 'delivered', deliveredAtMs, lastError: null })
-      return Promise.resolve()
-    },
-    markRetry: (id, attempts, nextAvailableAtMs, errorCode) => {
-      const row = rows.get(id)
-      if (row)
-        rows.set(id, {
-          ...row,
-          attempts,
-          availableAtMs: nextAvailableAtMs,
-          lastError: errorCode,
-        })
-      return Promise.resolve()
-    },
-    markDeadLetter: (id, attempts, errorCode) => {
-      const row = rows.get(id)
-      if (row) rows.set(id, { ...row, status: 'dead_letter', attempts, lastError: errorCode })
-      return Promise.resolve()
+    settle: ({ event }, outcome) => {
+      if (rows.get(event.id) !== event) return Promise.resolve(false)
+      rows.set(event.id, { ...event, ...outcome })
+      return Promise.resolve(true)
     },
   }
   return { store, rows }
@@ -463,4 +452,31 @@ test('auditReader enforces bounded limits, safe scope IDs, and skips malformed e
   await expect(
     auditReader(fakeDb as never).list({ scopeKind: 'enterprise', scopeId: 'bad/id' }),
   ).rejects.toThrow('Invalid audit doc ID')
+})
+
+test('lost delivery acknowledgement never schedules a second settlement', async () => {
+  const { store } = memoryOutbox()
+  enqueueOutboxEvent(
+    store,
+    { id: 'ack', type: 'issue.closed', aggregateId: 'repo', payload: {} },
+    100,
+  )
+  const settle = vi.fn(store.settle).mockRejectedValueOnce(Error('ack lost'))
+  await expect(
+    deliverOutboxBatch({ ...store, settle }, () => Promise.resolve(), { nowMs: 100 }),
+  ).rejects.toThrow('ack lost')
+  expect(settle).toHaveBeenCalledTimes(1)
+  expect(settle.mock.calls[0][1].status).toBe('delivered')
+})
+
+test('a superseded claim cannot report delivery or retry', async () => {
+  const { store } = memoryOutbox()
+  for (const id of ['a', 'b'])
+    enqueueOutboxEvent(store, { id, type: 'issue.closed', aggregateId: 'repo', payload: {} }, 100)
+  const summary = await deliverOutboxBatch(
+    { ...store, settle: () => Promise.resolve(false) },
+    (e) => (e.id === 'a' ? Promise.resolve() : Promise.reject(Error('offline'))),
+    { nowMs: 100 },
+  )
+  expect(summary).toEqual({ delivered: 0, retried: 0, deadLettered: 0 })
 })

@@ -2,7 +2,8 @@ import { processClosure } from './actions.server'
 import { processActivityOutboxEvent } from './activity.server'
 import { notificationDelivery } from '../../modules/notifications/infrastructure/notifications-delivery.di'
 import { deliverOutboxBatch } from '../../platform/execution/outbox.server'
-import { firebaseOutbox } from '../../infrastructure/firebase/runtime.server'
+import { outboxWriter } from '../../infrastructure/firebase/outbox.server'
+import { firebaseOutbox, firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
 import { logStartup } from '../../infrastructure/observability/logging.server'
 
 export async function flushNotificationOutbox(nowMs = Date.now(), limit = 25) {
@@ -21,15 +22,35 @@ export async function flushNotificationOutbox(nowMs = Date.now(), limit = 25) {
   )
 }
 
-/**
- * Best-effort immediate drain after a primary transaction commits durable outbox rows.
- * Failures leave pending rows intact for scheduled retry via /api/internal/notifications/flush.
- */
-export async function drainOutboxAfterCommit(nowMs = Date.now(), limit = 25, followUp = false) {
-  try {
-    await flushNotificationOutbox(nowMs, limit)
-    if (followUp) await flushNotificationOutbox(Date.now(), limit)
-  } catch {
-    logStartup('outbox.drain.deferred')
+type TransactionArgs = Parameters<Parameters<typeof firebaseTransaction>[0]>
+type Writer = ReturnType<typeof outboxWriter>
+
+// The transaction can replay the entire callback. Only its committed return value escapes.
+export async function withOutboxTransaction<T>(
+  now: number,
+  run: (db: TransactionArgs[0], tx: TransactionArgs[1], writer: Writer) => Promise<T>,
+) {
+  const committed = await firebaseTransaction(async (db, tx) => {
+    let dirty = false,
+      followUp = false
+    const writer = outboxWriter(db, tx)
+    const result = await run(db, tx, {
+      enqueue(event) {
+        writer.enqueue(event)
+        dirty = true
+        if (event.type === 'actions.milestone.closed') followUp = true
+      },
+    })
+    return { result, dirty, followUp }
+  })
+  if (committed.dirty) {
+    try {
+      await flushNotificationOutbox(now)
+      if (committed.followUp) await flushNotificationOutbox(Date.now())
+    } catch {
+      // Durable rows remain available for the scheduled worker.
+      logStartup('outbox.drain.deferred')
+    }
   }
+  return committed.result
 }

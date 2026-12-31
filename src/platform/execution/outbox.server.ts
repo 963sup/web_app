@@ -108,24 +108,27 @@ export async function deliverOutboxBatch(
   let retried = 0
   let deadLettered = 0
 
-  for (const event of due) {
+  for (const claim of due) {
+    const { event } = claim
     if (event.status !== 'pending' || event.availableAtMs > now) continue
     try {
       await deliver(event)
-      await store.markDelivered(event.id, now)
-      delivered += 1
     } catch (error) {
-      const nextAttempts = event.attempts + 1
-      const code = safeErrorCode(error)
-      if (nextAttempts >= maxAttempts) {
-        await store.markDeadLetter(event.id, nextAttempts, code)
-        deadLettered += 1
+      const attempts = event.attempts + 1
+      const lastError = safeErrorCode(error)
+      if (attempts >= maxAttempts) {
+        if (await store.settle(claim, { status: 'dead_letter', attempts, lastError }))
+          deadLettered++
       } else {
-        const delay = computeBackoffMs(nextAttempts, baseDelayMs, maxDelayMs)
-        await store.markRetry(event.id, nextAttempts, now + delay, code)
-        retried += 1
+        const availableAtMs = now + computeBackoffMs(attempts, baseDelayMs, maxDelayMs)
+        if (await store.settle(claim, { status: 'pending', attempts, availableAtMs, lastError }))
+          retried++
       }
+      continue
     }
+    // A lost acknowledgement is not a delivery failure. Leave the lease to expire.
+    if (await store.settle(claim, { status: 'delivered', deliveredAtMs: now, lastError: null }))
+      delivered++
   }
   return Object.freeze({ delivered, retried, deadLettered })
 }

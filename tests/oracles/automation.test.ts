@@ -94,6 +94,9 @@ test.each(['queued', 'in_progress'])('pinned execution from %s', async (state) =
   const snapshot = runs.get(manual.requestId)
   if (!snapshot) throw Error('Missing manual run')
   expect(checkRun(snapshot)).toBe(snapshot)
+  await expect(command({ ...manual, preview: false })).resolves.toHaveProperty('error')
+  expect(runs.get(manual.requestId)).toEqual(snapshot)
+
   for (const corrupt of [
     { event: null },
     { flow: { ...snapshot.flow, generation: 1 } },
@@ -113,6 +116,11 @@ test.each(['queued', 'in_progress'])('pinned execution from %s', async (state) =
   await deliver(first, 'start')
   await deliver(first, 'finish')
   expect(result(first)?.conclusion).toBe('success')
+  await expect(deliver(first, 'accept')).resolves.toBe(false)
+  await expect(deliver({ ...first, transition: first.transition + 1 }, 'accept')).rejects.toThrow(
+    'Invalid receipt',
+  )
+
   expect(inspect).toHaveBeenCalledTimes(1)
   await command({ action: 'toggle', active: true })
   expect(flow).toMatchObject({ revision: 1, generation: 4, approval: { grant: 2 } })
@@ -149,11 +157,10 @@ test.each(['queued', 'in_progress'])('pinned execution from %s', async (state) =
   const executeLost = () =>
     executeManual(
       { ...manual, id: flow?.id, repositoryId: key },
-      async (phase, context) => {
-        context.actor = actor
+      async ({ phase }) => {
         const response = await command(manual, phase)
         if (phase === 'finish') throw Error('Lost response')
-        return response
+        return { actor, result: response }
       },
       (apply) => apply(store),
     )
