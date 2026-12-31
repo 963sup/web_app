@@ -1,3 +1,4 @@
+import { resolveGovernanceAuditAction } from './governance-audit.server'
 import { parseGovernance } from './workspace-contract'
 import { sessionPort } from './session.server'
 import { capPermission } from '../../modules/collaboration/application/collaboration-repository.queries'
@@ -7,6 +8,7 @@ import type { RepositoryInput } from '../../modules/collaboration/application/co
 import { handleEnterpriseGovernance } from '../../modules/enterprise/adapters/enterprise-governance.inbound'
 import {
   affiliatedTeams,
+  assertEnterpriseOwnerCoverage,
   scopeQuery,
 } from '../../modules/enterprise/application/enterprise-scope.queries'
 import {
@@ -22,7 +24,7 @@ import {
 import { handleOrganizationGovernance } from '../../modules/organization/adapters/organization-governance.inbound'
 import {
   accessQuery,
-  canManageOrganization,
+  assertOrganizationOwnerCoverage,
   teamNames,
 } from '../../modules/organization/application/organization-access.queries'
 import { login } from '../../modules/organization/domain/organization-login.value-objects'
@@ -38,81 +40,6 @@ import { sessions } from '../../infrastructure/firebase/session.server'
 import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
 import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
 import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.outbound'
-
-// Fail-closed semantic allowlists: read-only governance queries are never audited.
-const ENTERPRISE_AUDIT_EVENTS: Readonly<Record<string, string>> = {
-  create: 'enterprise.create',
-  request: 'enterprise.org-requested',
-  approve: 'enterprise.org-approved',
-  detach: 'enterprise.org-detached',
-  createTeam: 'enterprise.team-created',
-  add: 'enterprise.team-member-added',
-  drop: 'enterprise.team-member-removed',
-  addOwner: 'enterprise.owner-added',
-  removeOwner: 'enterprise.owner-removed',
-  policy: 'enterprise.policy-updated',
-}
-
-const REPOSITORY_AUDIT_EVENTS: Readonly<Record<string, string>> = {
-  create: 'repository.create',
-  edit: 'repository.edit',
-  visibility: 'repository.visibility-changed',
-  archive: 'repository.archived',
-  unarchive: 'repository.unarchived',
-  transfer: 'repository.transferred',
-  grant: 'repository.access-granted',
-  revoke: 'repository.access-revoked',
-  team: 'repository.team-granted',
-  unteam: 'repository.team-revoked',
-  enterpriseTeam: 'repository.enterprise-team-granted',
-  unenterprise: 'repository.enterprise-team-revoked',
-}
-
-const ORGANIZATION_AUDIT_EVENTS: Readonly<Record<string, string>> = {
-  create: 'organization.create',
-  invite: 'organization.member-invited',
-  revoke: 'organization.invitation-revoked',
-  accept: 'organization.invitation-accepted',
-  decline: 'organization.invitation-declined',
-  owner: 'organization.member-promoted',
-  member: 'organization.member-demoted',
-  remove: 'organization.member-removed',
-  discussionSource: 'organization.discussion-source-changed',
-  basePermission: 'organization.base-permission-changed',
-  roleAssignment: 'organization.role-assigned',
-}
-
-const ORGANIZATION_TEAM_AUDIT_EVENTS: Readonly<Record<string, string>> = {
-  create: 'organization.team-created',
-  move: 'organization.team-moved',
-  delete: 'organization.team-deleted',
-  add: 'organization.team-member-added',
-  drop: 'organization.team-member-removed',
-  promote: 'organization.team-member-promoted',
-  demote: 'organization.team-member-demoted',
-}
-
-export function resolveGovernanceAuditAction(
-  op: string,
-  rawAction: string | undefined,
-): string | null {
-  if (op === 'enterprise') {
-    return rawAction && Object.hasOwn(ENTERPRISE_AUDIT_EVENTS, rawAction)
-      ? ENTERPRISE_AUDIT_EVENTS[rawAction]
-      : null
-  }
-  if (op === 'repository') {
-    return rawAction && Object.hasOwn(REPOSITORY_AUDIT_EVENTS, rawAction)
-      ? REPOSITORY_AUDIT_EVENTS[rawAction]
-      : null
-  }
-  if (op === 'team') {
-    return rawAction && Object.hasOwn(ORGANIZATION_TEAM_AUDIT_EVENTS, rawAction)
-      ? ORGANIZATION_TEAM_AUDIT_EVENTS[rawAction]
-      : null
-  }
-  return Object.hasOwn(ORGANIZATION_AUDIT_EVENTS, op) ? ORGANIZATION_AUDIT_EVENTS[op] : null
-}
 
 function safeAuditId(raw: unknown, fallback = 'unknown'): string {
   if (typeof raw !== 'string') return fallback
@@ -171,42 +98,8 @@ export async function changeStatus(userId: string, status: 'active' | 'suspended
     const accounts = accountStore(db, tx)
     if (status === 'suspended') {
       const eligible = (id: string) => isEligibleAccount(accounts, id)
-      const enterprises = groups(db, tx)
-      for (const entSlug of await enterprises.owned(userId)) {
-        const group = await enterprises.get(entSlug)
-        if (!group) continue
-        let otherActive = false
-        for (const owner of group.owners) {
-          if (owner !== userId && (await eligible(owner))) {
-            otherActive = true
-            break
-          }
-        }
-        if (!otherActive) throw Error('Last active owner')
-      }
-      const organizations = registry(db, tx)
-      const access = accessQuery(organizations)
-      for (const orgSlug of await access.organizations(userId)) {
-        if (!(await canManageOrganization(access, orgSlug, userId))) continue
-        let otherActive = false
-        let cursor = ''
-        for (;;) {
-          const page = await organizations.list('org', orgSlug, cursor)
-          for (const member of page) {
-            if (
-              member.userId !== userId &&
-              member.role === 'owner' &&
-              (await eligible(member.userId))
-            ) {
-              otherActive = true
-              break
-            }
-          }
-          if (otherActive || page.length < 25) break
-          cursor = orgSlug + '_' + page[24].userId
-        }
-        if (!otherActive) throw Error('Last active owner')
-      }
+      await assertEnterpriseOwnerCoverage(groups(db, tx), userId, eligible)
+      await assertOrganizationOwnerCoverage(registry(db, tx), userId, eligible)
     }
     await changeAccountStatus(accounts, sessionPort(sessions(db, tx)), userId, status, now)
     recordAudit(

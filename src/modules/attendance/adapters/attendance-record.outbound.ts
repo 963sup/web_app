@@ -4,7 +4,6 @@ import {
   clockOut,
   transferAttendance,
   validateLocationPolicy,
-  verifyAttendanceLocation,
 } from '../domain/attendance-record.aggregates'
 import type {
   Attendance,
@@ -105,7 +104,6 @@ export function attendanceLocations(db: Database, tx: Transaction) {
         location,
       })
     },
-    verify: verifyAttendanceLocation,
   }
 }
 

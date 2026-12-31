@@ -1,4 +1,5 @@
 {
+  "packageManager": "pnpm@12.29.0",
   "name": "web-app",
   "private": true,
   "type": "module",
@@ -15,8 +16,8 @@
     "lint": "npm run i18n:compile && npm run lint:prepared",
     "lint:prepared": "oxlint --type-aware --deny-warnings .",
     "typecheck": "npm run i18n:compile && tsc",
-    "format:check": "oxfmt --check scripts/agent.mjs scripts/agent.test.mjs src tests vite.config.ts playwright.config.ts oxlint.config.ts oxfmt.config.ts .dependency-cruiser.mjs architecture.config.mjs scripts/check-structure.mjs scripts/architecture-docs.mjs knip.json tooling/oracle-lint/eslint.config.mjs",
-    "format:write": "oxfmt --write scripts/agent.mjs scripts/agent.test.mjs src tests vite.config.ts playwright.config.ts oxlint.config.ts oxfmt.config.ts .dependency-cruiser.mjs architecture.config.mjs scripts/check-structure.mjs scripts/architecture-docs.mjs knip.json tooling/oracle-lint/eslint.config.mjs",
+    "format:check": "oxfmt --check scripts/agent.mjs scripts/agent.test.mjs src tests vite.config.ts playwright.config.ts oxlint.config.ts oxfmt.config.ts .dependency-cruiser.mjs architecture.config.mjs scripts/check-structure.mjs scripts/architecture-docs.mjs knip.json oxlint.architecture.mjs tooling/architecture.mjs tooling/check-oracles.mjs",
+    "format:write": "oxfmt --write scripts/agent.mjs scripts/agent.test.mjs src tests vite.config.ts playwright.config.ts oxlint.config.ts oxfmt.config.ts .dependency-cruiser.mjs architecture.config.mjs scripts/check-structure.mjs scripts/architecture-docs.mjs knip.json oxlint.architecture.mjs tooling/architecture.mjs tooling/check-oracles.mjs",
     "analyze:knip": "knip --no-progress",
     "check:dependencies": "node scripts/check-structure.mjs --check-docs",
     "architecture:sync": "node scripts/check-structure.mjs --write-docs",
@@ -27,7 +28,7 @@
     "check:architecture": "node --test scripts/agent.test.mjs && npm run check:dependencies && npm run check:oracles && node --test tests/contracts/*.test.mjs",
     "check": "npm run build && npm run typecheck && npm run lint && npm run format:check && npm run check:architecture && npm run test && npm run analyze:knip",
     "firebase:exec": "bash scripts/firebase.sh exec",
-    "check:oracles": "npm --prefix tooling/oracle-lint exec -- bash -c \"cd ../.. && eslint --config tooling/oracle-lint/eslint.config.mjs src tests\""
+    "check:oracles": "node tooling/check-oracles.mjs && oxlint -c oxlint.architecture.mjs src tests --deny-warnings"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
@@ -123,7 +124,6 @@
       "@tanstack/virtual-file-routes"
     ]
   },
-  "workspaces": ["tooling/oracle-lint"],
   "overrides": {
     "@tanstack/cli>diff": "^8.0.3",
     "@tanstack/publish-config>simple-git": "^4.0.1",

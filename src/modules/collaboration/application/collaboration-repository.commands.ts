@@ -1,3 +1,5 @@
+import type { AnyRepositoryAccess } from '../ports/collaboration-repository-access.ports'
+import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import { decodeSubject, encodeSubject } from '../domain/collaboration-grant-subject.value-objects'
 import type { EnterpriseScope } from '../../enterprise/ports/enterprise-scope.ports'
 import { visibility } from '../domain/collaboration-visibility.value-objects'
@@ -20,7 +22,7 @@ import {
   sharedRepositories,
   view,
 } from './collaboration-repository.queries'
-import type { Catalog } from '../domain/collaboration-repository.repositories'
+import type { Catalog, WorkspaceCatalog } from '../domain/collaboration-repository.repositories'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 
 export type RepositoryInput = {
@@ -215,4 +217,25 @@ export async function prepareDeparture(
       if (record) repo.save({ ...record, revision: (record.revision ?? 0) + 1 })
     for (const grant of grants) repo.revoke(grant.owner, grant.name, subject)
   }
+}
+
+export async function setRepositoryStar(
+  {
+    repositories,
+    directory,
+    repoAccess,
+  }: {
+    repositories: Pick<WorkspaceCatalog, 'setStar'>
+    directory: Pick<UserDirectoryPort, 'resolveOwner'>
+    repoAccess: AnyRepositoryAccess
+  },
+  actor: string,
+  input: { owner: unknown; repo?: string; active: boolean },
+  now: number,
+) {
+  if (!input.repo) throw Error('Invalid star')
+  const owner = await directory.resolveOwner(input.owner)
+  const { repositoryId } = await repoAccess(owner.kind, owner.targetId, input.repo)
+  await repositories.setStar(actor, repositoryId, input.active, now)
+  return { starred: input.active }
 }

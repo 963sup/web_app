@@ -4,7 +4,7 @@ import {
   attendances,
   completedAttendanceChoices,
 } from '../../modules/attendance/adapters/attendance-record.outbound'
-import { attendanceOperations } from '../../modules/attendance/application/attendance-record.services'
+import { recordAttendance } from '../../modules/attendance/application/attendance-record.services'
 import { anyRepositoryAccess } from '../../modules/collaboration/application/collaboration-repository.queries'
 import {
   compensations,
@@ -305,52 +305,21 @@ export async function workforceOperation(token: string, input: unknown) {
             row.action === 'clockOut'
               ? null
               : await repoAccess('organization', org, str(row.repositoryName))
-          const operations = attendanceOperations(store, actor, async (request) => {
-            if (request.accountId !== actor || request.organizationId !== org) return false
-            if (request.action === 'clockOut') return true
-            const revision = await access.membership(org, actor)
-            return (
-              !!revision &&
-              (!current || current.membershipRevision === revision) &&
-              !!target &&
-              target.repositoryId === request.repositoryId &&
-              target.abilities.write &&
-              !target.archived
-            )
+          const result = await recordAttendance({
+            store,
+            actor,
+            org,
+            current,
+            target,
+            now,
+            action: row.action,
+            location: row.location,
+            locations: attendanceLocations(db, tx),
+            membership: () => access.membership(org, actor),
           })
-          const repositoryId =
-            row.action === 'clockOut'
-              ? current?.segments.at(-1)?.repositoryId
-              : target?.repositoryId
-          if (!repositoryId) throw Error('Denied')
-          const locations = attendanceLocations(db, tx)
-          const policy = await locations.policy(repositoryId)
-          const evidence = locations.verify(policy, row.location, now)
-          if (row.action === 'clockOut') {
-            const result = await operations.clockOut(now)
-            locations.record(result.id, 'clockOut', repositoryId, now, policy, evidence)
-            writeAudit('clockOut', 'attendance', result.id, org, { repositoryId })
-            return result
-          }
-          if (!target) throw Error('Denied')
-          if (row.action === 'clockIn') {
-            const membershipRevision = await access.membership(org, actor)
-            if (!membershipRevision) throw Error('Denied')
-            const result = await operations.clockIn(
-              crypto.randomUUID(),
-              org,
-              crypto.randomUUID(),
-              target.repositoryId,
-              now,
-              membershipRevision,
-            )
-            locations.record(result.id, 'clockIn', repositoryId, now, policy, evidence)
-            writeAudit('clockIn', 'attendance', result.id, org, { repositoryId })
-            return result
-          }
-          const result = await operations.transfer(crypto.randomUUID(), target.repositoryId, now)
-          locations.record(result.id, 'transferAttendance', repositoryId, now, policy, evidence)
-          writeAudit('transferAttendance', 'attendance', result.id, org, { repositoryId })
+          writeAudit(row.action, 'attendance', result.id, org, {
+            repositoryId: result.segments.at(-1)!.repositoryId,
+          })
           return result
         }
         case 'createGrade':

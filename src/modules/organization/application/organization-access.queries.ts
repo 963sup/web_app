@@ -208,3 +208,32 @@ export async function memberships(repo: Registry, user: string) {
 export async function teamNames(repo: Registry, org: string) {
   return (await repo.teams(org).all()).map((t) => t.team)
 }
+
+export async function assertOrganizationOwnerCoverage(
+  organizations: Registry,
+  userId: string,
+  eligible: (id: string) => Promise<boolean>,
+) {
+  const access = accessQuery(organizations)
+  for (const orgSlug of await access.organizations(userId)) {
+    if (!(await canManageOrganization(access, orgSlug, userId))) continue
+    let otherActive = false
+    let cursor = ''
+    for (;;) {
+      const page = await organizations.list('org', orgSlug, cursor)
+      for (const member of page) {
+        if (
+          member.userId !== userId &&
+          member.role === 'owner' &&
+          (await eligible(member.userId))
+        ) {
+          otherActive = true
+          break
+        }
+      }
+      if (otherActive || page.length < 25) break
+      cursor = orgSlug + '_' + page[24].userId
+    }
+    if (!otherActive) throw Error('Last active owner')
+  }
+}

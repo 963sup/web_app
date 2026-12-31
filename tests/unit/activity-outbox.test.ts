@@ -1,8 +1,5 @@
 import { expect, test } from 'vitest'
 import {
-  ACTIVITY_DISCUSSION_NOTIFY_TYPE,
-  ACTIVITY_ISSUE_ACHIEVE_TYPE,
-  ACTIVITY_ISSUE_NOTIFY_TYPE,
   enqueueCommittedActivity,
   processActivityOutboxEvent,
   transactionActivity,
@@ -63,9 +60,9 @@ test('enqueueCommittedActivity writes isolated notify and achieve outbox records
     'act-discussion-notify-' + discussionEvent.eventId,
   ])
   expect(enqueued.map((e) => e.type)).toEqual([
-    ACTIVITY_ISSUE_NOTIFY_TYPE,
-    ACTIVITY_ISSUE_ACHIEVE_TYPE,
-    ACTIVITY_DISCUSSION_NOTIFY_TYPE,
+    'activity.issue.notify',
+    'activity.issue.achieve',
+    'activity.discussion.notify',
   ])
   expect(enqueued.every((e) => e.status === 'pending' && e.aggregateId === 'repo-1')).toBe(true)
 })
@@ -87,7 +84,7 @@ test('processActivityOutboxEvent fails loudly on unsupported type or corrupt pay
     'Unsupported activity outbox type',
   )
   await expect(
-    processActivityOutboxEvent({ ...base, type: ACTIVITY_ISSUE_NOTIFY_TYPE, payload: '{}' }, 1000),
+    processActivityOutboxEvent({ ...base, type: 'activity.issue.notify', payload: '{}' }, 1000),
   ).rejects.toThrow('Invalid issue activity payload')
 })
 
@@ -99,5 +96,5 @@ test('aborted channel attempt never leaks into a retry', () => {
   const retry = transactionActivity(sink, 2)
   retry.emitDiscussion(discussionEvent)
   expect(retry.commitActivity()).toBe(1)
-  expect(staged.map((e) => e.type)).toEqual([ACTIVITY_DISCUSSION_NOTIFY_TYPE])
+  expect(staged.map((e) => e.type)).toEqual(['activity.discussion.notify'])
 })

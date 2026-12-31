@@ -135,10 +135,10 @@ test('settlement uses selected attendance and never asks for an internal ID', as
   })
   await page.goto('/studio')
   await page.getByRole('link', { name: /^結算/ }).click()
-  await page.getByRole('button', { name: '建立結算', exact: true }).click()
-  await page.getByLabel('出勤紀錄').selectOption('attendance-1')
-  await page.getByRole('button', { name: '確認建立結算' }).click()
-  await expect(page.getByText('建立結算完成')).toBeVisible()
+  await page.getByRole('button', { name: '提出結算', exact: true }).click()
+  await page.getByLabel('已完成出勤').selectOption('attendance-1')
+  await page.getByRole('button', { name: '確認提出結算' }).click()
+  await expect(page.getByText('提出結算完成')).toBeVisible()
 })
 
 test('owner selects one discussion source and a member opens its existing discussions', async ({

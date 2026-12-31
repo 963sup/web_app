@@ -18,9 +18,9 @@ import { repositoryAssigneeEligibility } from '../../modules/collaboration/appli
 import { enqueueOutboxEvent } from '../../platform/execution/outbox.server'
 import type { OutboxEvent, OutboxWriter } from '../../platform/execution/outbox.contract'
 
-export const ACTIVITY_ISSUE_NOTIFY_TYPE = 'activity.issue.notify'
-export const ACTIVITY_ISSUE_ACHIEVE_TYPE = 'activity.issue.achieve'
-export const ACTIVITY_DISCUSSION_NOTIFY_TYPE = 'activity.discussion.notify'
+const ACTIVITY_ISSUE_NOTIFY_TYPE = 'activity.issue.notify'
+const ACTIVITY_ISSUE_ACHIEVE_TYPE = 'activity.issue.achieve'
+const ACTIVITY_DISCUSSION_NOTIFY_TYPE = 'activity.discussion.notify'
 
 async function withNotificationFanoutStores<T>(
   run: (

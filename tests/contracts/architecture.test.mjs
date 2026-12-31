@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -404,6 +405,22 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
       'modules/orders/domain/orders-order.entities',
       'server-scope-governance',
     ],
+    ['interfaces/web/governance.server', 'interfaces/web/governance-audit.server', null],
+    [
+      'interfaces/web/governance-audit.server',
+      'interfaces/web/session.server',
+      'server-scope-governance-audit',
+    ],
+    [
+      'interfaces/web/workspace-resources.server',
+      'modules/collaboration/application/collaboration-repository.commands',
+      null,
+    ],
+    [
+      'interfaces/web/workspace.server',
+      'modules/collaboration/application/collaboration-repository.commands',
+      'server-scope-workspace',
+    ],
     [
       'interfaces/web/workspace-resources.server',
       'modules/collaboration/application/collaboration-repository.queries',
@@ -787,20 +804,74 @@ await test('transitive isolation survives removal of direct boundary rules', (t)
   assert.ok(run('routes-only-modules').includes('routes-only-presentation-reach'))
 })
 
-const lint = (input, filename = 'src/interfaces/line/webhook/access.server.ts') =>
-  spawnSync(
-    resolve('tooling/oracle-lint/node_modules/.bin/eslint'),
-    [
-      '--config',
-      'tooling/oracle-lint/eslint.config.mjs',
-      '--stdin',
-      '--stdin-filename',
-      filename,
-      '-f',
-      'json',
-    ],
-    { input, encoding: 'utf8' },
+function lint(input, filename = 'src/interfaces/line/webhook/access.server.ts') {
+  const cwd = mkdtempSync(join(tmpdir(), 'web-oxlint-'))
+  try {
+    const file = join(cwd, filename)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, input)
+    writeFileSync(
+      join(cwd, 'rules.mjs'),
+      'export {default} from ' +
+        JSON.stringify(pathToFileURL(resolve('oxlint.architecture.mjs')).href),
+    )
+    const result = spawnSync(
+      resolve('node_modules/.bin/oxlint'),
+      ['-c', 'rules.mjs', '-f', 'json', filename],
+      { cwd, encoding: 'utf8' },
+    )
+    assert.ifError(result.error)
+    const report = JSON.parse(result.stdout)
+    assert.equal(report.number_of_files, 1, result.stdout)
+    const diagnostics = report.diagnostics
+    for (const d of diagnostics) assert.ok(d.code, d.message)
+    return { ...result, diagnostics }
+  } finally {
+    rmSync(cwd, { recursive: true, force: true })
+  }
+}
+function lines(result, code) {
+  return result.diagnostics
+    .filter((d) => !code || d.code === code)
+    .map((d) => d.labels[0].span.line)
+    .sort((a, b) => a - b)
+}
+await test('Oxlint checks actual Oracle test names, decision owners, server scopes and probes', () => {
+  const suite = 'tests/oracles/automation.test.ts'
+  assert.deepEqual(
+    lines(
+      lint("import {test} from 'vitest'; test.only('x',()=>{})", suite),
+      'vitest(no-focused-tests)',
+    ),
+    [1],
   )
+  assert.deepEqual(
+    lines(
+      lint("import {test} from 'vitest'; test.skip('x',()=>{})", suite),
+      'vitest(no-disabled-tests)',
+    ),
+    [1],
+  )
+  assert.equal(lint("import {test} from 'vitest'; test('x',()=>{})", suite).status, 0)
+  const app = 'src/modules/issues/application/issues-issue.commands.ts'
+  assert.deepEqual(lines(lint('function canTransfer(){}', app), 'architecture(decision)'), [1])
+  assert.deepEqual(
+    lines(
+      lint('export default 1', 'src/interfaces/web/operations.server.ts'),
+      'architecture(wiring)',
+    ),
+    [1],
+  )
+  assert.deepEqual(
+    lines(lint('globalThis.__oracleProbe?.("web#state",true)', app), 'architecture(probe-form)'),
+    [1],
+  )
+  const valid = lint(
+    "function run(){const probing=typeof process === 'undefined' ? false : process.env.NODE_ENV !== 'production'; probing && globalThis.__oracleProbe?.('web#state',true)}",
+    app,
+  )
+  assert.equal(valid.status, 0, valid.stdout)
+})
 await test('runtime paths must reduce to literal module edges', () => {
   const file = 'src/interfaces/routes/orders.tsx'
   const rejected = lint(
@@ -814,10 +885,7 @@ await test('runtime paths must reduce to literal module edges', () => {
     file,
   )
   assert.equal(rejected.status, 1, rejected.stderr)
-  assert.deepEqual(
-    JSON.parse(rejected.stdout)[0].messages.map((m) => m.line),
-    [2, 3, 4, 5],
-  )
+  assert.deepEqual(lines(rejected), [2, 3, 4, 5])
   const accepted = lint(
     "const loaders={details:()=>import('./details')}; export const load=key=>loaders[key]()",
     file,
@@ -835,10 +903,7 @@ await test('service aliases, destructuring and nested wrappers fail closed', () 
     ].join('\n'),
   )
   assert.equal(rejected.status, 1, rejected.stderr)
-  assert.deepEqual(
-    JSON.parse(rejected.stdout)[0].messages.map((m) => m.line),
-    [2, 3, 4, 5],
-  )
+  assert.deepEqual(lines(rejected), [2, 3, 4, 5])
   const accepted = lint(
     "import {getServices as get} from './root.server'; export async function find(id:string){const user=await get().auth.getUser(id);return {id:user.uid}}",
   )
@@ -855,12 +920,7 @@ await test('server wiring rejects service forwarding and allows an operation', (
     ].join('\n'),
   )
   assert.equal(rejected.status, 1, rejected.stderr)
-  assert.deepEqual(
-    JSON.parse(rejected.stdout)[0]
-      .messages.filter((m) => m.ruleId === 'no-restricted-syntax')
-      .map((m) => m.line),
-    [2, 3, 4, 5],
-  )
+  assert.deepEqual(lines(rejected, 'architecture(wiring)'), [2, 3, 4, 5])
   const accepted = lint('export function lookup(id:string){return getServices().auth.getUser(id)}')
   assert.equal(accepted.status, 0, accepted.stdout + accepted.stderr)
 })
@@ -940,7 +1000,7 @@ await test('Identity eligibility drives a membership command through a public co
 })
 
 await test('renaming a foreign policy cannot relocate its decision predicate', async () => {
-  const { decisionOwnership } = await import('../../tooling/oracle-lint/eslint.config.mjs')
+  const { decisionOwnership } = await import('../../tooling/architecture.mjs')
   const rule = decisionOwnership({ billing: { decides: ['refund'] } })
   const findings = []
   const visit = (filename) =>
@@ -1229,4 +1289,18 @@ await test('each preserved operations* collection belongs solely to its owning o
     assert.doesNotThrow(() => validateCollectionAccess(owner, code), collection)
     assert.throws(() => validateCollectionAccess(outsider, code), collection)
   }
+})
+
+await test('source policy rejects suppression and unvalidated Oracle DSL adoption', async () => {
+  const { checkSource } = await import('../../tooling/check-oracles.mjs')
+  const file = 'tests/oracles/example.test.ts'
+  for (const text of [
+    '// oxlint' + '-disable',
+    '/* eslint' + '-disable architecture/wiring */',
+    "import { x } from '@tanstack/" + "oracles'",
+  ]) {
+    assert.throws(() => checkSource(file, text))
+  }
+  assert.throws(() => checkSource('tests/example.oracle.ts', ''))
+  assert.doesNotThrow(() => checkSource(file, "import {test} from 'vitest'"))
 })

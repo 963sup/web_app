@@ -1,20 +1,20 @@
 # Context: Tooling (`tooling`)
 
 ## Purpose
-Isolated developer-tooling workspaces whose dependency constraints conflict with or must stay separated from the main application runtime.
+Repository-local Oxlint architecture rules and independent source checks.
 
 ## Owns
-- Workspace boundaries under `tooling/` (currently `tooling/oracle-lint`).
+- Architecture plugin, suppression guard and vendored probe rule.
 
 ## Decides
-- Whether a tool requires an isolated workspace with documented version constraints and rationale.
+- Keep architecture checks on the root Oxlint toolchain.
 
 ## Consumes
 - Root lockfile verification (`pnpm install --frozen-lockfile`) and repository target paths scanned by each tool.
 
 ## Invariants
 - Tool-only dependencies remain completely isolated from root `package.json` `dependencies`.
-- Every new workspace documents its exact version constraint and rationale before addition.
+- Preserve the MIT license for vendor/probe-form.mjs from @tanstack/eslint-plugin-oracles 0.0.2. Review upstream changes explicitly.
 
 ## Rejected Transitions
 - Placing application source code or runtime helpers inside `tooling/`.

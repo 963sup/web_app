@@ -129,7 +129,7 @@ src/
   router.tsx
   routeTree.gen.ts                 # 自動生成，禁止手改
   modules/
-    <module>/                      # identity | organization | enterprise | collaboration | operations | issues | discussions | project | notifications
+    <module>/                      # 模組清單由 architecture.config.mjs 的 contexts 定義
       AGENTS.md
       domain/                      # 扁平結構，<module>-<name>.{aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions}.ts
       ports/                       # 扁平結構，六邊形進出埠契約 <module>-<name>.ports.ts
@@ -176,7 +176,7 @@ tests/
   oracles/[<capability>]/
   e2e/[<capability>]/
 scripts/
-tooling/oracle-lint/
+tooling/
 .github/workflows/
 ```
 
@@ -196,7 +196,7 @@ tooling/oracle-lint/
 ### 驗證邊界
 
 - `pnpm check`：依序執行 `build`、`typecheck`、`lint`、`format:check`、`check:architecture`、`test`（unit / general contracts / oracles）與 `analyze:knip`。
-- `pnpm check:architecture`：執行檔案白名單與相依圖（含 `ARCHITECTURE.md` 同步核對）、Oracle ESLint（`tooling/oracle-lint`），以及 Node 測試（`tests/contracts/architecture.test.mjs`、`tests/contracts/matrix.test.mjs`）。
+- `pnpm check:architecture`：執行檔案白名單與相依圖（含 `ARCHITECTURE.md` 同步核對）、Oxlint 架構規則，以及 Node 測試（`tests/contracts/architecture.test.mjs`、`tests/contracts/matrix.test.mjs`）。
 - `pnpm firebase:exec 'pnpm test:integration'`：在 Firebase Emulator（`demo-web-app`）驗證持久化與交易。
 - `pnpm test:e2e`：以 Playwright 驗證瀏覽器公開行為。
 - `scripts/`、`tooling/`、`.github/workflows/` 各有 `AGENTS.md` 局部指引；檔案白名單與相依圖針對 `src/` 與 `tests/`。
@@ -398,5 +398,5 @@ orders: {
 - **Shared 門檻**：`src/shared/` 每個檔案須至少有 2 個獨立直接消費方（同一模組或同一技術層多檔僅計 1 次），且相依路徑不可離開 `shared/`。
 - **瀏覽器隔離**：`interfaces/{web,line/mini-app,telegram/mini-app}/*.client.ts`、`modules/*/presentation/`、`interfaces/shadcn/` 與 `interfaces` 中的 client 模組不可直接或經中介抵達任何 `.server.ts`。
 - **跨模組契約**：`modules/A` 僅可引用已登錄 `consumes` 的 `modules/B` `*.ports.ts` 與 `*.events.ts`；消費者在內部轉換外部契約，禁止在自己的 `*.ports.ts`、`*.dtos.ts` 或 `*.events.ts` 轉匯其他模組的契約。
-- **動態載入與服務綁定**：手寫 TypeScript 禁止計算式模組路徑、`require` 與 `import.meta.glob`；需要延遲載入時以靜態鍵映射字面匯入（例如 `{ details: () => import('./details') }`）。`interfaces/{web,messaging,line,telegram}/*.server.ts` 依 `architecture.config.mjs` 的 `serverScopes` 採具名靜態匯入與具名函式宣告提供操作，ESLint 追蹤 `getServices()` 綁定（含別名），禁止轉匯、預設匯出或直接回傳服務／SDK 實例。
-- **治理驗證**：`pnpm check:architecture` 依序執行檔案白名單、dependency-cruiser、`ARCHITECTURE.md` 同步核對、Oracle ESLint 及暫存目錄隔離正反例與變異測試。
+- **動態載入與服務綁定**：手寫 TypeScript 禁止計算式模組路徑、`require` 與 `import.meta.glob`；需要延遲載入時以靜態鍵映射字面匯入（例如 `{ details: () => import('./details') }`）。`interfaces/{web,messaging,line,telegram}/*.server.ts` 依 `architecture.config.mjs` 的 `serverScopes` 採具名靜態匯入與具名函式宣告提供操作，Oxlint 追蹤 `getServices()` 綁定（含別名），禁止轉匯、預設匯出或直接回傳服務／SDK 實例。
+- **治理驗證**：`pnpm check:architecture` 依序執行檔案白名單、dependency-cruiser、`ARCHITECTURE.md` 同步核對、Oracle Oxlint 及暫存目錄隔離正反例與變異測試。

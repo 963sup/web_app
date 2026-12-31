@@ -1,6 +1,5 @@
-import oracles from '@tanstack/eslint-plugin-oracles'
-import parser from '@typescript-eslint/parser'
-import { contexts } from '../../architecture.config.mjs'
+import probeForm from './vendor/probe-form.mjs'
+import { contexts } from '../architecture.config.mjs'
 
 // Resolve the actual import binding, including renamed imports and shadowed names.
 // A raw getter may only be used to invoke a method on a service immediately.
@@ -110,46 +109,42 @@ export function decisionOwnership(registry) {
   }
 }
 
-export default [
-  {
-    files: ['src/**/*.ts', 'src/**/*.tsx'],
-    plugins: { ownership: { rules: { decision: decisionOwnership(contexts) } } },
-    rules: { 'ownership/decision': 'error', 'no-restricted-syntax': ['error', ...staticModules] },
-  },
-
-  { ignores: ['src/routeTree.gen.ts', 'src/interfaces/i18n/generated/**'] },
-  { files: ['**/*.ts', '**/*.tsx'], languageOptions: { parser } },
-  {
-    files: [
-      'src/interfaces/web/{provider,notifications,identity,session,governance,workspace}.server.ts',
-      'src/interfaces/messaging/{bot,bot-account}.server.ts',
-      'src/interfaces/{line,telegram}/webhook/*.server.ts',
-    ],
-    plugins: { architecture: { rules: { 'service-access': serviceAccess } } },
-
-    rules: {
-      'architecture/service-access': 'error',
-      'no-restricted-syntax': [
-        'error',
-        ...staticModules,
-        {
-          selector: 'ImportNamespaceSpecifier, ImportExpression',
-          message: 'Use named static imports in server wiring.',
-        },
-        {
-          selector:
-            'ExportAllDeclaration, ExportDefaultDeclaration, ExportNamedDeclaration:not([declaration.type="FunctionDeclaration"])',
-          message:
-            'Server wiring exposes named operation functions only. Do not forward imported services.',
-        },
-        {
-          selector:
-            'ReturnStatement > CallExpression[callee.name="getServices"], ReturnStatement > MemberExpression[object.callee.name="getServices"]',
-          message: 'Keep raw services inside server wiring.',
-        },
-      ],
+function restrict(entries) {
+  return {
+    meta: { type: 'problem', schema: [] },
+    create(context) {
+      return Object.fromEntries(
+        entries.map(({ selector, message }) => [
+          selector,
+          (node) => context.report({ node, message }),
+        ]),
+      )
     },
+  }
+}
+const wiring = [
+  {
+    selector: 'ImportNamespaceSpecifier, ImportExpression',
+    message: 'Use named static imports in server wiring.',
   },
-  oracles.configs.recommended,
-  oracles.configs.production,
+  {
+    selector:
+      'ExportAllDeclaration, ExportDefaultDeclaration, ExportNamedDeclaration:not([declaration.type="TSTypeAliasDeclaration"]):not([declaration.type="FunctionDeclaration"])',
+    message:
+      'Server wiring exposes named operation functions only. Do not forward imported services.',
+  },
+  {
+    selector:
+      'ReturnStatement > CallExpression[callee.name="getServices"], ReturnStatement > MemberExpression[object.callee.name="getServices"]',
+    message: 'Keep raw services inside server wiring.',
+  },
 ]
+export default {
+  rules: {
+    decision: decisionOwnership(contexts),
+    'service-access': serviceAccess,
+    syntax: restrict(staticModules),
+    wiring: restrict(wiring),
+    'probe-form': probeForm,
+  },
+}

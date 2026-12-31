@@ -2,11 +2,11 @@
 
 基於 TanStack Start 的模組化單體開發基座，整合 LINE、Telegram、Firebase、shadcn/ui、TanStack、Vitest、Playwright 與 ast-grep。預裝 SDK 預設不連接正式服務。
 
-> **AI Agent 與開發者導覽**：操作規範見 [`AGENTS.md`](AGENTS.md)，系統架構與九大業務邊界見 [`ARCHITECTURE.md`](ARCHITECTURE.md)，機器執行的路徑與相依白名單見 [`architecture.config.mjs`](architecture.config.mjs)。
+> **AI Agent 與開發者導覽**：操作規範見 [`AGENTS.md`](AGENTS.md)，系統架構與業務邊界見 [`ARCHITECTURE.md`](ARCHITECTURE.md)，機器執行的路徑與相依白名單見 [`architecture.config.mjs`](architecture.config.mjs)。
 
 ## 環境需求與初次使用
 
-- **Node.js**：`26.15.0`（見 `.node-version` 與 `package.json`）
+- **Node.js**：`26.15.0`（見 `.node-version`）
 - **pnpm**：`12.29.0`
 - **JDK**：`25`（僅執行 Firebase 本機模擬器時需要）
 
@@ -25,10 +25,10 @@ pnpm dev
 | 指令 | 用途 |
 | --- | --- |
 | `pnpm check` | 依序執行 `build`、`typecheck`、`lint`、`format:check`、`check:architecture`、`test`、`analyze:knip` |
-| `pnpm check:architecture` | 檢查路徑白名單、相依邊界、文件同步、Oracle ESLint 與 `tests/contracts/*.test.mjs` |
+| `pnpm check:architecture` | 檢查路徑白名單、相依邊界、文件同步、Oxlint 架構規則 與 `tests/contracts/*.test.mjs` |
 | `pnpm check:dependencies` | 核對目錄、實際匯入、使用情況與 `ARCHITECTURE.md` 生成區 |
 | `pnpm architecture:sync` | 審查跨區變更後更新 `ARCHITECTURE.md` 的原始碼方向圖與相依矩陣 |
-| `pnpm check:oracles` | 於隔離工作區 `tooling/oracle-lint` 執行 TanStack Oracle ESLint（因 ESLint TS 解析器需求，僅該工具內使用 TypeScript 6；應用程式維持 TypeScript 7） |
+| `pnpm check:oracles` | 使用 Oxlint 檢查模組決策、服務綁定、Probe 與 Vitest 停用或聚焦測試，禁止以行內註解停用檢查。 |
 | `pnpm test` | 執行 Vitest 單元、一般契約與 Oracle 測試 |
 | `pnpm firebase:exec 'pnpm test:integration'` | 啟動本機模擬器執行整合測試 |
 | `pnpm test:e2e` | 執行 Playwright 端對端測試（首次需先執行 `pnpm exec playwright install --with-deps chromium`） |

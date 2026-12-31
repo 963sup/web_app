@@ -26,3 +26,5 @@ Property-based and invariant oracle suites verifying domain laws and reproducibl
 
 ## Verification
 - `pnpm test`
+
+Vitest and fast-check suites here use ordinary *.test.ts names. Oxlint rejects focused and disabled tests. Production probe syntax is checked independently. TanStack Oracle DSL files and imports require an explicit migration of the law, ownership, model purity, property, registration and seed checks before adoption. The @tanstack/oracles package supplies agent guidance.

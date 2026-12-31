@@ -1,3 +1,4 @@
+import { setRepositoryStar } from '../../modules/collaboration/application/collaboration-repository.commands'
 import {
   issueLookup,
   issueWorkQuery,
@@ -85,11 +86,7 @@ export async function dispatchResources(
   }
 
   if (op === 'star') {
-    if (!input.repo) throw Error('Invalid star')
-    const owner = await directory.resolveOwner(input.owner)
-    const { repositoryId } = await repoAccess(owner.kind, owner.targetId, input.repo)
-    await repositories.setStar(actor, repositoryId, input.active, now)
-    return { starred: input.active }
+    return setRepositoryStar({ repositories, directory, repoAccess }, actor, input, now)
   }
   if (op === 'weeklyTrending' || op === 'recommendedRepos' || op === 'stars')
     return repositoryDiscovery(repositories, access, actor, enterpriseScope, op, now, ownerHandle)

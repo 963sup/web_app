@@ -16,7 +16,7 @@ import {
   rateLimitKey,
 } from '../../src/platform/execution/rate-limit.server'
 import { auditReader, auditSink } from '../../src/infrastructure/firebase/audit.server'
-import { resolveGovernanceAuditAction } from '../../src/interfaces/web/governance.server'
+import { resolveGovernanceAuditAction } from '../../src/interfaces/web/governance-audit.server'
 import { idempotencyStore } from '../../src/infrastructure/firebase/idempotency.server'
 import { outboxStore, outboxWriter } from '../../src/infrastructure/firebase/outbox.server'
 import { rateLimitStore } from '../../src/infrastructure/firebase/rate-limit.server'

@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest'
-import { attendanceOperations } from '../../src/modules/attendance/application/attendance-record.services'
+import {
+  attendanceOperations,
+  recordAttendance,
+} from '../../src/modules/attendance/application/attendance-record.services'
 import {
   validateLocationPolicy,
   verifyAttendanceLocation,
@@ -60,4 +63,46 @@ test('attendance rejects duplicate clock-in and preserves membership revision ac
   const finished = await ops.clockOut(300)
   expect(finished.membershipRevision).toBe('rev-1')
   expect(finished.clockOutAt).toBe(300)
+})
+
+test('attendance writes evidence only for accepted transitions and allows clock-out after membership loss', async () => {
+  let active: Attendance | null = null
+  const events: Array<string> = []
+  const store = {
+    active: () => Promise.resolve(active),
+    create: (value: Attendance) => {
+      active = value
+    },
+    save: (value: Attendance) => {
+      active = value.clockOutAt === undefined ? value : null
+    },
+  }
+  const deps = {
+    actor: 'acct',
+    org: 'org',
+    store,
+    now: 100,
+    location: null,
+    current: null,
+    target: { repositoryId: 'repo', abilities: { write: true } },
+    membership: () => Promise.resolve('v1'),
+    locations: {
+      policy: () =>
+        Promise.resolve(validateLocationPolicy({ mode: 'unrestricted', maxAccuracy: 100 })),
+      record: (_id: string, action: string, repositoryId: string) => {
+        events.push(action + ':' + repositoryId)
+      },
+    },
+  }
+  const current = await recordAttendance({ ...deps, action: 'clockIn' })
+  const revoked = { ...deps, current, now: 200, membership: () => Promise.resolve(null) }
+  await expect(
+    recordAttendance({
+      ...revoked,
+      action: 'transferAttendance',
+      target: { ...deps.target, repositoryId: 'other' },
+    }),
+  ).rejects.toThrow('Denied')
+  await recordAttendance({ ...revoked, action: 'clockOut', target: null })
+  expect(events).toEqual(['clockIn:repo', 'clockOut:repo'])
 })

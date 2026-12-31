@@ -1,8 +1,9 @@
+import { enqueueDeliveryTask } from './notifications-delivery.services'
 import type { RepositoryAssigneeEligibility } from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { DiscussionActivityEvent } from '../../discussions/domain/discussions-discussion-activity.events'
 import type { AccountChannelLookup } from '../../identity/ports/identity-channel-binding.ports'
 import type { IssueActivityEvent } from '../../issues/domain/issues-issue-activity.events'
-import type { OutboxEvent, OutboxWriter } from '../../../platform/execution/outbox.contract'
+import type { OutboxWriter } from '../../../platform/execution/outbox.contract'
 import type { RepositoryId } from '../../../shared/kernel/repository-id'
 import { timestamp, uuidV4 } from '../../../shared/primitives/values'
 import { upsertNotificationFromActivity } from '../domain/notifications-notification.aggregates'
@@ -66,10 +67,6 @@ type NormalizedActivity = Readonly<{
   occurredAt: number
 }>
 
-function safeOutboxId(dedupeKey: string): string {
-  return dedupeKey.replaceAll('/', '_').replaceAll('\0', '').slice(0, 160)
-}
-
 function isValidUuid(value: string): boolean {
   try {
     uuidV4(value)
@@ -77,31 +74,6 @@ function isValidUuid(value: string): boolean {
   } catch {
     return false
   }
-}
-
-function enqueueDeliveryTask(outbox: OutboxWriter, task: ChannelDeliveryTask, now: number) {
-  const event: OutboxEvent = Object.freeze({
-    id: safeOutboxId(task.dedupeKey),
-    type: 'notifications.deliver.' + task.provider,
-    aggregateId: task.notificationId,
-    payload: JSON.stringify({
-      provider: task.provider,
-      issuer: task.issuer,
-      subject: task.subject,
-      recipientId: task.recipientId,
-      notificationId: task.notificationId,
-      reason: task.reason,
-      text: task.text,
-      deepLinkPath: task.deepLinkPath,
-    }),
-    status: 'pending',
-    attempts: 0,
-    createdAtMs: now,
-    availableAtMs: now,
-    deliveredAtMs: null,
-    lastError: null,
-  })
-  outbox.enqueue(event)
 }
 
 async function processNormalizedActivity(

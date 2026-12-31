@@ -25,7 +25,6 @@
         "firebase-tools",
         "grammy"
       ]
-    },
-    "tooling/oracle-lint": {}
+    }
   }
 }

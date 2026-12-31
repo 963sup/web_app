@@ -7,7 +7,7 @@ Repository-wide operating contract for `web_app`, an enterprise governance, ERP 
 - **Source-of-truth registry**:
   - `architecture.config.mjs` — machine-enforced file path whitelist, layer grants, `contexts` (`purpose`/`owns`/`decides`/`consumes`), `platform`, `infrastructure`, `serverScopes`, `external`.
   - `ARCHITECTURE.md` — five-area design, diagrams, trust boundaries, generated dependency matrix (`<!-- architecture:begin -->` .. `<!-- architecture:end -->`).
-  - `package.json` — `engines.node` (`>=22.0.0`) and canonical scripts (no pinned `packageManager` field).
+  - `package.json` — `engines.node` (`>=22.0.0`) and canonical scripts (CI Node 26.15.0, pnpm@12.29.0).
   - `src/routeTree.gen.ts`, `src/interfaces/i18n/generated/*` — build-generated outputs.
   - `**/AGENTS.md` — nested context contracts; read the target directory chain before editing.
 - **Five-area placement map** (exact registries live solely in `architecture.config.mjs`):

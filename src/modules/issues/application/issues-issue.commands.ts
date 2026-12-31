@@ -271,8 +271,9 @@ export async function issue(
     return { number: updated.number, state: updated.state }
   }
 
-  if (action === 'assign') {
-    const targetList = input.assignees ?? (input.assignee ? [input.assignee] : [])
+  if (action === 'assign' || action === 'setAssignees') {
+    const targetList =
+      input.assignees ?? (action === 'assign' && input.assignee ? [input.assignee] : [])
     const verified = await verifyAssignees(
       hooks?.assigneeEligible,
       kind,
@@ -280,7 +281,8 @@ export async function issue(
       repoName,
       targetList,
     )
-    const merged = cleanAssignees([...existing.assignees, ...verified])
+    const merged =
+      action === 'setAssignees' ? verified : cleanAssignees([...existing.assignees, ...verified])
     const added = merged.filter((id) => !existing.assignees.includes(id))
     const updated = setIssueAssignees(existing, merged, now)
     store.save(updated)
@@ -312,40 +314,6 @@ export async function issue(
     const next = existing.assignees.filter((id) => id !== input.assignee)
     const updated = setIssueAssignees(existing, next, now)
     store.save(updated)
-    return { number: updated.number, assignees: updated.assignees }
-  }
-
-  if (action === 'setAssignees') {
-    const verified = await verifyAssignees(
-      hooks?.assigneeEligible,
-      kind,
-      ownerId,
-      repoName,
-      input.assignees ?? [],
-    )
-    const added = verified.filter((id) => !existing.assignees.includes(id))
-    const updated = setIssueAssignees(existing, verified, now)
-    store.save(updated)
-    if (added.length) {
-      hooks?.emitActivity?.({
-        eventId: crypto.randomUUID(),
-        type: 'issues.assigned',
-        repositoryId: repo.repositoryId,
-        ownerKind: kind,
-        ownerId,
-        ownerHandle,
-        repoName: repo.name,
-        issueNumber: updated.number,
-        title: updated.title,
-        actor,
-        assignees: added,
-        mentionedAccountIds: [],
-        threadAuthor: existing.author,
-        participantIds: [existing.author],
-        summary: '將議題 #' + updated.number + ' 指派給您',
-        occurredAt: now,
-      })
-    }
     return { number: updated.number, assignees: updated.assignees }
   }
 

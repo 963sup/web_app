@@ -160,3 +160,22 @@ export async function affiliatedTeams(repo: GroupStore, org: string) {
   const link = await repo.link(org)
   return link?.active ? repo.teams(link.enterprise) : []
 }
+
+export async function assertEnterpriseOwnerCoverage(
+  enterprises: GroupStore,
+  userId: string,
+  eligible: (id: string) => Promise<boolean>,
+) {
+  for (const entSlug of await enterprises.owned(userId)) {
+    const group = await enterprises.get(entSlug)
+    if (!group) continue
+    let otherActive = false
+    for (const owner of group.owners) {
+      if (owner !== userId && (await eligible(owner))) {
+        otherActive = true
+        break
+      }
+    }
+    if (!otherActive) throw Error('Last active owner')
+  }
+}

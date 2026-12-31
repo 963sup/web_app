@@ -227,7 +227,6 @@ export const guidance = new Set([
   ...[
     'scripts',
     'tooling',
-    'tooling/oracle-lint',
     '.github/workflows',
     'src',
     ...Object.entries(areas).flatMap(([dir, children]) => [
@@ -269,7 +268,9 @@ export const serverScopes = {
     'src/platform/session/session.server.ts',
     'src/platform/session/store.port.ts',
   ],
+  'src/interfaces/web/governance-audit.server.ts': [],
   'src/interfaces/web/governance.server.ts': [
+    'src/interfaces/web/governance-audit.server.ts',
     'src/interfaces/web/workspace-contract.ts',
     'src/infrastructure/firebase/audit.server.ts',
     'src/infrastructure/firebase/runtime.server.ts',
@@ -446,6 +447,7 @@ export const serverScopes = {
     'src/modules/social/adapters/social-follow.outbound.ts',
   ],
   'src/interfaces/web/workspace-resources.server.ts': [
+    'src/modules/collaboration/application/collaboration-repository.commands.ts',
     'src/modules/collaboration/application/collaboration-overview.queries.ts',
     'src/infrastructure/firebase/audit.server.ts',
     'src/infrastructure/firebase/sequence.server.ts',
@@ -541,7 +543,7 @@ export const serverScopes = {
 }
 
 export const trustedServerPattern =
-  '(?:web/(?:ai|provider|notifications|identity|session|governance|operations|workspace(?:-access|-context|-directory|-overview|-resources|-tracking)?|activity|actions)|messaging/bot(?:-account)?|(?:line|telegram)/webhook/[^/]+)[.]server[.]ts'
+  '(?:web/(?:ai|provider|notifications|identity|session|governance(?:-audit)?|operations|workspace(?:-access|-context|-directory|-overview|-resources|-tracking)?|activity|actions)|messaging/bot(?:-account)?|(?:line|telegram)/webhook/[^/]+)[.]server[.]ts'
 const wiringPattern =
   '(?:' +
   trustedServerPattern +

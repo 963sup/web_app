@@ -21,7 +21,13 @@ src/modules/automation/
 ├── application/
 │   ├── automation-registry.services.ts       # 靜態 TriggerSpec / ActionSpec 註冊與 Step builders
 │   ├── automation-workflow.queries.ts        # 查詢投影、display 快取、runs 分頁限制、revisions 按需載入
-│   ├── automation-workflow.services.ts       # publish / toggle / manageGrant / dispatch / rerun / reconcile / closure
+│   ├── automation-workflow.services.ts       # phase orchestration and public API
+│   ├── automation-definition.services.ts     # publish and toggle
+│   ├── automation-grant.services.ts          # approve and revoke
+│   ├── automation-execution.services.ts      # phase contracts and failure classification
+│   ├── automation-manual.services.ts         # dispatch and rerun
+│   ├── automation-reconciliation.services.ts # reconcile uncertain commits
+│   ├── automation-closure.services.ts        # event admission and delivery
 │   ├── automation-workspace.dtos.ts          # ActionsView、readRevisionHistory schema
 │   └── automation-api.dtos.ts                # Command endpoints（含 revisions / rerun / reconcile）
 ├── adapters/
