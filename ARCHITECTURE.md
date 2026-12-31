@@ -358,7 +358,7 @@ AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage�
   - 收件匣讀取、未讀數與活動扇出皆透過 `collaboration/repository-access.ports` 即時重驗儲存庫讀權，避免撤權私人庫資訊外洩；外部通道（LINE / Telegram）透過 `identity/channel-binding.ports` 查核綁定並經 `platform/execution/outbox.contract` 寫入 `outboxEvents`。
 - **驗證**：`tests/oracles/notifications.test.ts`。
 
-### Workforce 組織人力編制
+### Workforce 組織編制
 
 Workforce 管理 workforceCatalog、workforceSeats、任職及主職鎖。編制可共用完整職務代碼。
 
@@ -480,7 +480,7 @@ orders: {
 |---|---|---|
 | 用戶 | 首頁、個人頁、個人庫與專案、追蹤、通知、AI、帳號及安全設定 | 集中查看本人錢包、任職、出勤與薪酬，逐組織切換 |
 | 企業 | /enterprises/$enterprise 的庫、組織、團隊、Owners、政策、稽核 | 人員與職位、制度範本、跨組織專案與報表 |
-| 組織 | /$owner 的庫、專案、成員、團隊、人力編制、文件、出勤、薪酬、結算、設定與稽核 | 組織圖、財務及自動化總覽 |
+| 組織 | /$owner 的庫、專案、成員、團隊、編制、文件、出勤、薪酬、結算、設定與稽核 | 組織圖、財務及自動化總覽 |
 | 企業團隊 | 企業頁的團隊及席位管理 | 來源組織、職位、授權資源及跨組織工作 |
 | 組織團隊 | /orgs/$org/teams/$team 的團隊詳情及成員 | 職位、授權庫、工作及配置預算的整合視圖 |
 | 個人庫 | /$owner/$repo 的概覽、議題、標籤、里程碑、討論、專案、Actions，直接協作管理 | 個人文件，維持與企業營運隔離 |

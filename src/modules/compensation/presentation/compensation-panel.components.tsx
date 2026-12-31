@@ -109,7 +109,7 @@ export function CompensationPanel({
           ) : (
             <p>無有效任職</p>
           ))}
-        <p>時薪由核准政策和任職代碼決定。請至人力編制調職或審核政策。</p>
+        <p>時薪由核准政策和任職代碼決定。請至編制調職或審核政策。</p>
       </section>
     )
   return (

@@ -586,7 +586,7 @@ export function PositionsPanel({ org, submit, members, matrix }: Props) {
   if (!view)
     return query.isError ? (
       <p role="alert">
-        無法載入人力編制。<Button onClick={() => void query.refetch()}>重試</Button>
+        無法載入編制。<Button onClick={() => void query.refetch()}>重試</Button>
       </p>
     ) : (
       <p>載入中…</p>
@@ -594,7 +594,7 @@ export function PositionsPanel({ org, submit, members, matrix }: Props) {
   const active = !view.owner && tab === '任職紀錄' ? '編制' : tab
   return (
     <section className="grid min-w-0 gap-4">
-      <nav aria-label="人力編制" className="flex flex-wrap items-center gap-2">
+      <nav aria-label="編制" className="flex flex-wrap items-center gap-2">
         {[
           '編制',
           '職系',

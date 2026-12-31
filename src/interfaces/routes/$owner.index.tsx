@@ -46,7 +46,7 @@ const sectionTitles: Record<OwnerSection, string> = {
   projects: '專案',
   teams: '團隊',
   members: '成員',
-  positions: '人力編制',
+  positions: '編制',
   documents: '文件',
   followers: '粉絲',
   following: '追蹤中',
@@ -132,7 +132,7 @@ function OwnerPage() {
           },
           { key: 'teams', label: '團隊', icon: 'users', tone: 'blue', count: data.teams.length },
           { key: 'members', label: '成員', icon: 'user', tone: 'violet', count: data.memberCount },
-          { key: 'positions', label: '人力編制', icon: 'users', tone: 'emerald' },
+          { key: 'positions', label: '編制', icon: 'users', tone: 'emerald' },
           { key: 'documents', label: '文件', icon: 'file-text', tone: 'amber' },
           { key: 'attendance', label: '出勤', icon: 'clock', tone: 'emerald' },
           ...(data.canAdmin

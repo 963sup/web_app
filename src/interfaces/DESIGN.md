@@ -24,10 +24,10 @@ LINE 與 Telegram 各自處理 Webhook 證明及回覆格式。共用 messaging 
 
 呈現時區只影響顯示。傳輸保留原時點及版本。切換帳號時移除舊快照，重新確認提交目標，避免舊頁面的角色資訊變成伺服器輸入。
 
-## 人力編制
+## 編制
 
 組織 positions 入口由 Workforce 驗證成員資格。只有 Owner 可管理職務目錄、編制及檢視薪資政策。
 
-人力編制以 TanStack Table 排序、Form 管理新增列、Query 依組織重讀與同步。shadcn 輸入欄使用原生鍵盤行為，避免攔截中文組字。修改及稽核由 Workforce 執行，入口只組裝授權後的資料。
+編制以 TanStack Table 排序、Form 管理新增列、Query 依組織重讀與同步。shadcn 輸入欄使用原生鍵盤行為，避免攔截中文組字。修改及稽核由 Workforce 執行，入口只組裝授權後的資料。
 
 組織路由將薪資矩陣注入編制頁。另一名 Owner 核准後同步編制與薪酬。

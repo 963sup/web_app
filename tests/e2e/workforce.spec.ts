@@ -111,7 +111,7 @@ test('organization workforce uses existing transport and hides owner actions fro
   await expect(page.getByLabel('Base permissions')).toBeVisible()
   await page.getByRole('link', { name: '返回空間總覽' }).click()
   await expect(page.getByRole('link', { name: /^薪資帶/ })).toHaveCount(0)
-  await page.getByRole('link', { name: /^人力編制/ }).click()
+  await page.getByRole('link', { name: /^編制/ }).click()
   await page.getByRole('button', { name: '薪資矩陣' }).click()
   await page.getByLabel('篩選職系').selectOption('ENG')
   await expect(page.getByText('20', { exact: true })).toBeVisible()
@@ -136,7 +136,7 @@ test('organization workforce uses existing transport and hides owner actions fro
   await page.goto('/studio?section=positions')
   await page.reload()
   await expect(page.getByRole('button', { name: '薪資矩陣' })).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: '人力編制', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '編制', level: 1 })).toBeVisible()
   await expect(
     page.getByRole('button', { name: /提出薪資政策|確認並立即生效|建立職等/ }),
   ).toHaveCount(0)
@@ -480,7 +480,7 @@ test('positions create and appoint through the organization menu', async ({ page
     })
   })
   await page.goto('/studio')
-  await page.getByRole('link', { name: /^人力編制/ }).click()
+  await page.getByRole('link', { name: /^編制/ }).click()
   for (const [tab, code, name] of [
     ['職系', 'ENG', '工程'],
     ['職位', 'ENG3', '平台工程師'],

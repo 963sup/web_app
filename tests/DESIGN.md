@@ -35,7 +35,7 @@
 
 [錢包](integration/wallet.test.ts) 覆蓋撤權後重播。[Outbox](unit/platform-foundations.test.ts) 模擬外部成功後確認失敗及同識別重送，尚未驗證實際供應商。[組織主職](integration/positions.test.ts) 覆蓋任職競爭與資格失效，企業階段尚未啟用。
 
-## 人力編制
+## 編制
 
 positions.test.ts 驗證目錄、編制、多人共用代碼、版本競爭與歷史。governance.test.ts 驗證獨立核准及薪資政策版本。
 
