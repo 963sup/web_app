@@ -1,4 +1,4 @@
-import { QuickCreate } from './-quick-create'
+import { QuickCreate } from '../../modules/my-work/presentation/my-work-quick-create.components'
 import { parseWorkFilters } from '../../modules/my-work/presentation/my-work-feed.schemas'
 import { useMyWorkPage } from '../../modules/my-work/presentation/my-work-page.components'
 import { WorkNavigation } from '../../modules/my-work/presentation/my-work-navigation.components'
@@ -17,7 +17,7 @@ import type { MyWorkFiltersState } from '../../modules/my-work/presentation/my-w
 import { loginProof, sendIdentity } from '../web/identity-login'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
-import { Pin, QuickAccess } from './-shortcuts'
+import { Pin, QuickAccess } from '../../modules/identity/presentation/identity-shortcuts.components'
 import { Tools } from './-shell'
 
 type DomainKey = 'issues' | 'discussions' | 'projects' | 'repository'

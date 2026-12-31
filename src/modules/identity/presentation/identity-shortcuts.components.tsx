@@ -1,10 +1,9 @@
-import { useDesktop } from './-appearance'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useRouter } from '@tanstack/react-router'
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Button } from '../shadcn/button'
-import { Icon } from '../shadcn/icon'
+import { Button } from '@/interfaces/shadcn/button'
+import { Icon } from '@/interfaces/shadcn/icon'
 
 type Place = { href: string; label: string }
 type Change = { action: 'add' | 'remove' | 'up' | 'down'; target: string; adjacent?: string }
@@ -17,6 +16,7 @@ type Library = {
   disabled: boolean
   clear: () => void
 }
+
 const Context = createContext<Library | null>(null)
 const titles = new Map(
   Object.entries({
@@ -25,6 +25,9 @@ const titles = new Map(
     issues: '議題',
     discussions: '討論',
     projects: '專案',
+    actions: '自動化流程',
+    milestones: '里程碑',
+    labels: '標籤',
     teams: '團隊',
     members: '成員',
     settings: '設定',
@@ -54,6 +57,7 @@ const titles = new Map(
     appearance: '外觀與偏好',
   }),
 )
+
 function destination(path: string) {
   const [owner, repo, area, number] = path
     .slice(1)
@@ -73,6 +77,7 @@ function destination(path: string) {
     ? resource + ' · ' + (titles.get(area) ?? area) + (number ? ' #' + number : '')
     : resource
 }
+
 function place(path: string, search: string): Place | null {
   if (
     !/^\/[A-Za-z0-9._/-]*$/.test(path) ||
@@ -145,12 +150,16 @@ function decodePins(result: { pins: Array<string> }): Array<Place> {
     return { ...entry, href }
   })
 }
+
+/** Provides owner-synced shortcut pins and session recent-visit state owned by Identity. */
 export function Shortcuts({
   user,
+  desktop,
   children,
   request,
 }: {
   user: string
+  desktop: boolean
   children: ReactNode
   request: (
     action: Change['action'] | 'list',
@@ -158,7 +167,6 @@ export function Shortcuts({
     adjacent?: string,
   ) => Promise<{ pins: Array<string> }>
 }) {
-  const desktop = useDesktop()
   const { pathname, searchStr } = useLocation()
   const entryNow = place(pathname, searchStr)
   const current = entryNow && (desktop || mobilePin(entryNow)) ? entryNow : null
@@ -196,14 +204,17 @@ export function Shortcuts({
     (pending?.action === 'add' && pending.target === current?.href) ||
     pins.some((item) => item.href === current?.href)
   const disabled = !query.data || mutation.isPending || query.isError
+
   function change(entry: Place, action: Change['action'], adjacent?: string) {
     if (!disabled) mutation.mutate({ action, target: entry.href, adjacent })
   }
+
   useEffect(() => {
     const next = place(pathname, searchStr)
     if (next && next.href !== '/explore')
       setRecent((prev) => [next, ...prev.filter((x) => x.href !== next.href)].slice(0, 8))
   }, [pathname, searchStr])
+
   return (
     <Context.Provider
       value={{ pins, recent, current, active, change, disabled, clear: () => setRecent([]) }}
@@ -229,7 +240,10 @@ export function Shortcuts({
     </Context.Provider>
   )
 }
+
 const isShortcut = (entry: Place) => /[?&](?!section=)[a-z]+=/i.test(entry.href)
+
+/** Pin/unpin toggle button for the current route or saved filter shortcut. */
 export function Pin() {
   const library = useContext(Context)
   if (!library?.current) return null
@@ -252,6 +266,8 @@ export function Pin() {
     </Button>
   )
 }
+
+/** Renders the user's synced pins, saved filter shortcuts, or recent visit history. */
 export function QuickAccess({ list = 'pins' }: { list?: 'pins' | 'recent' | 'shortcuts' }) {
   const router = useRouter()
   const library = useContext(Context)

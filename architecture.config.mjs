@@ -116,6 +116,12 @@ export const contexts = {
       'identity/directory.ports',
     ],
   },
+  ai: {
+    purpose: 'Present single-turn AI prompt drafting and assistant conversation views',
+    owns: ['assistant-draft'],
+    decides: ['assistant-session'],
+    consumes: [],
+  },
 }
 const slug = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*'
 const name = '(?!(?:utils|helpers|common|misc)[.])' + slug
@@ -895,6 +901,27 @@ export const compositionRouteRule = {
         regex: '^op:[[:space:]]*[\'"]',
         not: { regex: '^op:[[:space:]]*[\'"](home|owner|activityFeed)[\'"]$' },
       },
+    ],
+  },
+}
+
+// Business routes may not own feature state, forms, mutations, or browser storage.
+export const routeUiRule = {
+  id: 'route-ui',
+  language: 'Tsx',
+  severity: 'error',
+  message: 'Move forms, feature state, and browser storage out of routes into owning modules.',
+  rule: {
+    any: [
+      {
+        any: [{ kind: 'jsx_opening_element' }, { kind: 'jsx_self_closing_element' }],
+        regex: '^<(form|Input|NativeSelect|Checkbox|Textarea|Dialog)([[:space:]/>])',
+      },
+      {
+        kind: 'call_expression',
+        regex: '^(React[.])?(useMutation|useReducer|useState|useInfiniteQuery|useForm)[<(]',
+      },
+      { kind: 'member_expression', regex: '^(window[.])?(localStorage|sessionStorage)[.]' },
     ],
   },
 }

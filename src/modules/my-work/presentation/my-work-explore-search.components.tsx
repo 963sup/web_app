@@ -1,10 +1,10 @@
+import { useState } from 'react'
+import type { ReactNode } from 'react'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
-import { Link, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
-import { Pin, QuickAccess } from './-shortcuts'
-import { handle } from '../../shared/primitives/handle'
 import { Input } from '@/interfaces/shadcn/input'
+import { handle } from '../../../shared/primitives/handle'
 
 function resourceTarget(term: string) {
   const path = term.startsWith(location.origin + '/') ? term.slice(location.origin.length) : term
@@ -24,17 +24,27 @@ function resourceTarget(term: string) {
   }
 }
 
-export function SearchHeader({ q }: { q: string }) {
+/** Cross-workspace search header supporting keyword queries and direct internal resource URL jumps. */
+export function ExploreSearchHeader({
+  q,
+  pinAction,
+  recentPanel,
+}: {
+  q: string
+  pinAction?: ReactNode
+  recentPanel?: ReactNode
+}) {
   const navigate = useNavigate({ from: '/explore' })
   const [invalid, setInvalid] = useState(false)
   const [empty, setEmpty] = useState(!q)
+
   return (
     <>
       <header className="sticky top-0 z-20 grid gap-3 bg-background/95 pb-3 backdrop-blur">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold tracking-tight">探索</h1>
           <div className="flex">
-            <Pin />
+            {pinAction}
             <Link
               to="/ai"
               search={{ topic: '搜尋工作資源' }}
@@ -92,7 +102,7 @@ export function SearchHeader({ q }: { q: string }) {
           </Link>
         )}
       </header>
-      {empty && <QuickAccess list="recent" />}
+      {empty && recentPanel}
     </>
   )
 }

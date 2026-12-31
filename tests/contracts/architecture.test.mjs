@@ -1,13 +1,22 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import {
   allowed,
   compositionRouteRule,
   guidance,
+  routeUiRule,
   shadcnControlRule,
   suites,
   validateCollectionAccess,
@@ -1065,6 +1074,19 @@ await test('Home, Owner and Explore compose module views without owning forms, w
   }
   const result = scan(
     ['index', '$owner.index', 'explore'].map((name) => 'src/interfaces/routes/' + name + '.tsx'),
+  )
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+})
+
+await test('all business routes delegate forms, feature state, and browser storage to modules', () => {
+  const excluded = new Set(['__root.tsx', '-shell.tsx'])
+  const routes = readdirSync('src/interfaces/routes')
+    .filter((file) => file.endsWith('.tsx') && !excluded.has(file))
+    .map((file) => 'src/interfaces/routes/' + file)
+  const result = spawnSync(
+    resolve('node_modules/.bin/ast-grep'),
+    ['scan', '--inline-rules', JSON.stringify(routeUiRule), ...routes],
+    { encoding: 'utf8' },
   )
   assert.equal(result.status, 0, result.stdout + result.stderr)
 })

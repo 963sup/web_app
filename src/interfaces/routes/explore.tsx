@@ -1,4 +1,5 @@
-import { SearchHeader } from './-search'
+import { ExploreSearchHeader } from '../../modules/my-work/presentation/my-work-explore-search.components'
+import { Pin, QuickAccess } from '../../modules/identity/presentation/identity-shortcuts.components'
 import {
   RecommendedRepos,
   RepositoryResults,
@@ -86,7 +87,12 @@ function Directory({ account }: { account: LoginAccount }) {
   const enterprises = data?.enterprises.filter(matches) ?? []
   return (
     <main className="mx-auto grid max-w-5xl min-w-0 gap-6 px-4 py-5 sm:p-6">
-      <SearchHeader key={q} q={q} />
+      <ExploreSearchHeader
+        key={q}
+        q={q}
+        pinAction={<Pin />}
+        recentPanel={<QuickAccess list="recent" />}
+      />
       {!q && (
         <>
           <ActivityFeed user={account.userId} />

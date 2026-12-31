@@ -2,9 +2,11 @@ import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { Link, useRouter } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { useRef, useState, useSyncExternalStore } from 'react'
-import { Pin } from './-shortcuts'
+import { createContext, useContext, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
+
+/** Slot context supplied by __root.tsx so PageLayout renders Pin without importing modules. */
+export const PinSlotContext = createContext<ReactNode>(null)
 
 const destinations = [
   { to: '/', label: '首頁', icon: 'home' },
@@ -221,6 +223,7 @@ export function PageLayout({
   children?: ReactNode
 }) {
   const router = useRouter()
+  const pinSlot = useContext(PinSlotContext)
 
   return (
     <section className="min-w-0 bg-background text-foreground">
@@ -266,7 +269,7 @@ export function PageLayout({
           {!router.state.location.pathname.startsWith('/profile/') && (
             <>
               {' '}
-              <Pin />
+              {pinSlot}
               <Tools
                 topic={
                   router.state.location.pathname.includes('/projects/')

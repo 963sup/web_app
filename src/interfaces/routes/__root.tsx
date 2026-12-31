@@ -1,12 +1,12 @@
-import { useAppearance } from './-appearance'
+import { useAppearance, useDesktop } from './-appearance'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { HeadContent, Link, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
-import { Shortcuts } from './-shortcuts'
 import { useEffect, useState } from 'react'
+import { Pin, Shortcuts } from '../../modules/identity/presentation/identity-shortcuts.components'
 import { identitySessionQueryOptions } from '../../modules/identity/presentation/identity-session.query-options'
 import { sendIdentity } from '../web/identity-login'
 import { callWorkspace } from '../web/workspace-api'
-import { AppShell } from './-shell'
+import { AppShell, PinSlotContext } from './-shell'
 import { createWorkspaceQueryClient } from './-workspace'
 import '../styles/globals.css'
 
@@ -41,11 +41,13 @@ function NotFound() {
 }
 
 function SessionShell() {
+  const desktop = useDesktop()
   const session = useQuery(identitySessionQueryOptions(() => sendIdentity('current')))
   return (
     <AppShell authenticated={Boolean(session.data?.userId)}>
       {session.data?.userId ? (
         <Shortcuts
+          desktop={desktop}
           request={(action, target, adjacent) =>
             callWorkspace({
               op: 'pins',
@@ -58,7 +60,9 @@ function SessionShell() {
           key={session.data.userId}
           user={session.data.userId}
         >
-          <Outlet />
+          <PinSlotContext.Provider value={<Pin />}>
+            <Outlet />
+          </PinSlotContext.Provider>
         </Shortcuts>
       ) : (
         <Outlet />

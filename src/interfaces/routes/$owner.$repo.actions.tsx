@@ -4,7 +4,7 @@ import { Workflows } from '../../modules/automation/presentation/automation-work
 import type { Selection } from '../../modules/automation/presentation/automation-workflows.components'
 import { useWorkspace } from './-workspace'
 import { callWorkspace } from '../web/workspace-api'
-import { Button } from '../shadcn/button'
+import { LoadError } from '../shadcn/load-error'
 
 export const Route = createFileRoute('/$owner/$repo/actions')({
   validateSearch: (s): Selection => ({
@@ -29,15 +29,7 @@ function Page() {
   if (loading) return <p>載入中…</p>
   if (error || !data)
     return (
-      <div
-        role="alert"
-        className="flex flex-wrap items-center gap-2 border-y border-destructive/40 py-2.5 text-sm text-destructive"
-      >
-        <span>{error || '無法讀取自動化流程。'}</span>
-        <Button variant="outline" size="sm" onClick={reload}>
-          重試
-        </Button>
-      </div>
+      <LoadError message={error || '無法讀取自動化流程。'} actionLabel="重試" onAction={reload} />
     )
   return (
     <Workflows

@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
 import { Item, ItemContent, ItemDescription, ItemTitle } from '@/interfaces/shadcn/item'
@@ -10,9 +12,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/interfaces/shadcn/sheet'
-import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
 
+/** Bottom-sheet launcher for creating personal repositories, organizations, or enterprises. */
 export function QuickCreate() {
   const [createOpen, setCreateOpen] = useState(false)
   return (
