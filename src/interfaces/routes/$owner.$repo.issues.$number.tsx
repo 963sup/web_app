@@ -2,6 +2,7 @@ import { useReadReceipt } from '../../modules/notifications/presentation/notific
 import { createFileRoute } from '@tanstack/react-router'
 import { IssuesDetail } from '../../modules/issues/presentation/issues-detail.components'
 import { ThreadSubscriptionButton } from '../../modules/notifications/presentation/notifications-inbox.components'
+import { LoadError } from '../shadcn/load-error'
 import { callWorkspace } from '../web/workspace-api'
 import { useInvalidateWorkspace, useThread, useWorkspace } from './-workspace'
 
@@ -14,6 +15,7 @@ function IssueDetailPage() {
     data,
     loading,
     error,
+    reload,
     read,
     invalidate: refreshScope,
     refresh,
@@ -52,11 +54,7 @@ function IssueDetailPage() {
 
   if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
   if (error || !data)
-    return (
-      <p role="alert" className="border-y border-destructive/40 py-2.5 text-sm text-destructive">
-        {error || '找不到此議題。'}
-      </p>
-    )
+    return <LoadError message={error || '找不到此議題。'} actionLabel="重試" onAction={reload} />
 
   return (
     <>

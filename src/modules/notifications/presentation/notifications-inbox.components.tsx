@@ -14,6 +14,7 @@ import { Icon } from '@/interfaces/shadcn/icon'
 import { Separator } from '@/interfaces/shadcn/separator'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
+import { LoadError } from '@/interfaces/shadcn/load-error'
 import { formatUserLabel, userInitials } from '@/interfaces/shadcn/format'
 
 declare module '@tanstack/react-router' {
@@ -460,7 +461,7 @@ export function ThreadSubscriptionButton({
   )
 }
 
-export function NotificationWatchersList({ items }: { items: WatchersView['items'] }) {
+function NotificationWatchersList({ items }: { items: WatchersView['items'] }) {
   if (items.length === 0) {
     return <p className="py-8 text-center text-sm text-muted-foreground">目前尚無追蹤通知者。</p>
   }
@@ -490,6 +491,62 @@ export function NotificationWatchersList({ items }: { items: WatchersView['items
         </div>
       ))}
     </section>
+  )
+}
+
+/** Full repository watchers sub-view owned by Notifications presentation. */
+export function NotificationWatchersView({
+  owner,
+  repo,
+  ownerHandle,
+  name,
+  items,
+  loading,
+  error,
+  onRetry,
+}: {
+  owner: string
+  repo: string
+  ownerHandle: string
+  name: string
+  items?: WatchersView['items']
+  loading: boolean
+  error: string
+  onRetry: () => void
+}) {
+  return (
+    <div className="grid gap-5">
+      <header className="flex min-h-11 items-center gap-2 border-b border-border pb-2.5">
+        <Button
+          variant="ghost"
+          size="icon"
+          nativeButton={false}
+          role="link"
+          aria-label="返回儲存庫"
+          className="size-11"
+          render={<Link to="/$owner/$repo" params={{ owner, repo }} />}
+        >
+          <Icon name="arrow-left" className="size-5" />
+        </Button>
+        <div className="min-w-0">
+          <p className="truncate text-xs text-muted-foreground">
+            {ownerHandle}/{name}
+          </p>
+          <h1 className="text-xl font-semibold tracking-tight">追蹤通知者</h1>
+        </div>
+      </header>
+      {loading ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">載入中…</p>
+      ) : error || !items ? (
+        <LoadError
+          message={error || '無法載入追蹤通知清單。'}
+          actionLabel="重試"
+          onAction={onRetry}
+        />
+      ) : (
+        <NotificationWatchersList items={items} />
+      )}
+    </div>
   )
 }
 

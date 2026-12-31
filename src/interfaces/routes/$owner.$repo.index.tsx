@@ -1,12 +1,11 @@
 import { useDesktop } from './-appearance'
-import { Button } from '@/interfaces/shadcn/button'
-import { Icon } from '@/interfaces/shadcn/icon'
-import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
+import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { CollaborationRepositoryOverview } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import {
-  NotificationWatchersList,
+  NotificationWatchersView,
   RepositoryWatchSettings,
 } from '../../modules/notifications/presentation/notifications-inbox.components'
+import { LoadError } from '../shadcn/load-error'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 
@@ -30,59 +29,26 @@ function RepoIndexPage() {
   )
   const watchers = useWorkspace(
     'watchers:' + owner + ':' + repo,
-    () =>
-      callWorkspace({
-        op: 'subscription',
-        owner,
-        repo,
-        action: 'watchers',
-      }),
+    () => callWorkspace({ op: 'subscription', owner, repo, action: 'watchers' }),
     desktop && section === 'watchers',
   )
 
   if (loading) return <p className="py-4 text-sm text-muted-foreground">載入中…</p>
   if (error || !data)
-    return (
-      <p role="alert" className="border-y border-destructive/40 py-2.5 text-sm text-destructive">
-        {error || '無法載入儲存庫。'}
-      </p>
-    )
+    return <LoadError message={error || '無法載入儲存庫。'} actionLabel="重試" onAction={reload} />
 
   if (desktop && section === 'watchers') {
     return (
-      <div className="grid gap-5">
-        <header className="flex min-h-11 items-center gap-2 border-b border-border pb-2.5">
-          <Button
-            variant="ghost"
-            size="icon"
-            nativeButton={false}
-            role="link"
-            aria-label="返回儲存庫"
-            className="size-11"
-            render={<Link to="/$owner/$repo" params={{ owner, repo }} />}
-          >
-            <Icon name="arrow-left" className="size-5" />
-          </Button>
-          <div className="min-w-0">
-            <p className="truncate text-xs text-muted-foreground">
-              {data.ownerHandle}/{data.name}
-            </p>
-            <h1 className="text-xl font-semibold tracking-tight">追蹤通知者</h1>
-          </div>
-        </header>
-        {watchers.loading ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">載入中…</p>
-        ) : watchers.error || !watchers.data ? (
-          <p
-            role="alert"
-            className="border-y border-destructive/40 py-2.5 text-sm text-destructive"
-          >
-            {watchers.error || '無法載入追蹤通知清單。'}
-          </p>
-        ) : (
-          <NotificationWatchersList items={watchers.data.items} />
-        )}
-      </div>
+      <NotificationWatchersView
+        owner={owner}
+        repo={repo}
+        ownerHandle={data.ownerHandle}
+        name={data.name}
+        items={watchers.data?.items}
+        loading={watchers.loading}
+        error={watchers.error}
+        onRetry={watchers.reload}
+      />
     )
   }
 

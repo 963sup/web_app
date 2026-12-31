@@ -1,6 +1,7 @@
 import { useReadReceipt } from '../../modules/notifications/presentation/notifications-read.hooks'
 import { createFileRoute } from '@tanstack/react-router'
 import { DiscussionsDetail } from '../../modules/discussions/presentation/discussions-detail.components'
+import { LoadError } from '../shadcn/load-error'
 import { callWorkspace } from '../web/workspace-api'
 import { useThread } from './-workspace'
 
@@ -14,6 +15,7 @@ function DiscussionDetailPage() {
     data,
     loading,
     error,
+    reload,
     read,
     invalidate: refreshScope,
     refresh,
@@ -35,9 +37,11 @@ function DiscussionDetailPage() {
   if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
   if (error || !data)
     return (
-      <p role="alert" className="border-y border-destructive/40 py-2.5 text-sm text-destructive">
-        {error || '找不到此討論或無權檢視。'}
-      </p>
+      <LoadError
+        message={error || '找不到此討論或無權檢視。'}
+        actionLabel="重試"
+        onAction={reload}
+      />
     )
 
   return (

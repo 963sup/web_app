@@ -7,7 +7,7 @@ function formValue(form: HTMLFormElement, name: string) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-export function IdentityHandleForm({
+function IdentityHandleForm({
   currentHandle,
   onClaim,
 }: {
@@ -76,5 +76,27 @@ export function IdentityHandleForm({
         </p>
       )}
     </>
+  )
+}
+
+/** Account handle settings card owned by Identity presentation. */
+export function IdentityAccountSettings({
+  currentHandle,
+  onClaim,
+}: {
+  currentHandle: string | null
+  onClaim: (nextHandle: string) => Promise<{ handle: string }>
+}) {
+  return (
+    <section className="mx-auto grid w-full max-w-xl gap-4 rounded-xl border bg-card p-4">
+      <h1 className="text-lg font-semibold">{currentHandle ? '變更個人代號' : '設定個人代號'}</h1>
+      {currentHandle && <p className="text-sm wrap-anywhere">目前代號 @{currentHandle}</p>}
+      <p className="text-sm text-muted-foreground">
+        {currentHandle
+          ? '變更代號會改變個人空間網址，舊代號將開放他人使用。'
+          : '個人代號會用於公開的 @提及與個人空間網址。'}
+      </p>
+      <IdentityHandleForm currentHandle={currentHandle} onClaim={onClaim} />
+    </section>
   )
 }
