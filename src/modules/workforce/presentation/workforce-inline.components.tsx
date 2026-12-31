@@ -9,10 +9,36 @@ import type { PositionInput, Roster } from '../application/workforce-api.dtos'
 
 import { availablePositions, familyPattern, positionPattern } from '../../../shared/kernel/job-code'
 
+export const titles = {
+  seat: '編制',
+  family: '職系',
+  position: '職位',
+  assignment: '任職',
+  history: '任職紀錄',
+  matrix: '薪資矩陣',
+}
+export type TableTab = Exclude<keyof typeof titles, 'matrix'>
+export const editors = {
+  seat: {
+    fields: ['code', 'jobCode', 'team'],
+    pattern: /^[A-Z0-9][A-Z0-9_-]{0,31}$/,
+    hint: '先結束任職再調動。',
+  },
+  family: {
+    fields: ['code', 'name'],
+    pattern: familyPattern,
+    hint: '請用大寫英文字母，例如 ENG。',
+  },
+  position: {
+    fields: ['code', 'name', 'maxGrade'],
+    pattern: positionPattern,
+    hint: '代碼為職系加一位數，職等由 1 開始。',
+  },
+} as const
+type Editor = keyof typeof editors
 export type Item = {
   active?: boolean
   code: string
-  id: string
   name: string
   revision: number
   maxGrade?: number
@@ -28,7 +54,7 @@ export type Item = {
 type Props = {
   org: string
   view: Roster
-  tab: string
+  tab: TableTab
   save: (input: PositionInput) => Promise<void>
 }
 type Choice = 'jobCode' | 'team'
@@ -152,11 +178,15 @@ const labels = {
   team: '所屬團隊',
 }
 type Field = keyof typeof labels
-function labelFor(tab: string, field: Field) {
-  if (field === 'code') return tab + '代碼'
-  if (field === 'name') return tab + '名稱'
-  return labels[field]
+
+function labelFor(tab: TableTab, field: Field) {
+  return (field === 'code' || field === 'name' ? titles[tab] : '') + labels[field]
 }
+const inputProps = {
+  code: { type: 'text', maxLength: 32 },
+  name: { type: 'text', maxLength: 80 },
+  maxGrade: { type: 'number', min: 1, maxLength: 80 },
+} as const
 function validGrade(maxGrade: string) {
   return Number.isSafeInteger(Number(maxGrade)) && Number(maxGrade) > 0 && Number(maxGrade) <= 9
 }
@@ -167,53 +197,45 @@ export function NewRow({
   save,
   close,
   span,
-}: Props & { close: () => void; span: number }) {
+}: Props & { tab: Editor; close: () => void; span: number }) {
   const [error, fail] = useState('')
   const [pending, setPending] = useState(false)
   const composing = useRef(false)
-  const fields: Array<Field> =
-    tab === '編制'
-      ? ['code', 'jobCode', 'team']
-      : tab === '職位'
-        ? ['code', 'name', 'maxGrade']
-        : ['code', 'name']
+
+  const { fields, pattern } = editors[tab]
   const form = useForm({
     defaultValues: { code: '', name: '', maxGrade: '', jobCode: '', team: '' },
     onSubmit: async ({ value }) => {
       const code = value.code.trim().toUpperCase(),
         name = value.name.trim()
+
       if (
-        (tab === '編制'
-          ? !value.jobCode || !/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(code)
-          : !name || !(tab === '職系' ? familyPattern : positionPattern).test(code)) ||
+        !pattern.test(code) ||
+        fields.some((field) => field !== 'team' && !value[field].trim()) ||
         name.length > 80 ||
-        (tab === '職位' && !validGrade(value.maxGrade))
+        (tab === 'position' && !validGrade(value.maxGrade))
       ) {
         fail('請檢查代碼及必要欄位。職系如 ENG，職位如 ENG3，最高職等為 1–9。')
         return
       }
-      const base = { op: 'positions' as const, code, org }
+      const base = { op: 'positions' as const, code, org, revision: 0, key: crypto.randomUUID() }
       setPending(true)
       fail('')
       try {
         await save(
-          tab === '編制'
+          tab === 'seat'
             ? {
                 ...base,
                 action: 'create',
-                revision: 0,
-                key: crypto.randomUUID(),
                 jobCode: value.jobCode,
                 team: value.team,
               }
             : {
                 ...base,
                 action: 'saveEntry',
-                revision: 0,
-                key: crypto.randomUUID(),
                 active: true,
                 name,
-                maxGrade: tab === '職系' ? 0 : Number(value.maxGrade),
+                maxGrade: tab === 'family' ? 0 : Number(value.maxGrade),
               },
         )
         close()
@@ -233,8 +255,8 @@ export function NewRow({
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget) || composing.current || error) return
         const v = form.state.values
-        if (v.code && (tab === '編制' ? v.jobCode : v.name && (tab !== '職位' || v.maxGrade)))
-          commit()
+
+        if (fields.every((field) => field === 'team' || v[field])) commit()
       }}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229 || pending)
@@ -270,9 +292,7 @@ export function NewRow({
                   autoFocus={field === 'code'}
                   aria-label={label}
                   placeholder={label}
-                  type={field === 'maxGrade' ? 'number' : 'text'}
-                  min={field === 'maxGrade' ? 1 : undefined}
-                  maxLength={field === 'code' ? 32 : 80}
+                  {...inputProps[field]}
                   value={f.state.value}
                   readOnly={pending}
                   onCompositionStart={() => {
@@ -293,7 +313,7 @@ export function NewRow({
       ))}
       <TableCell colSpan={span - fields.length}>
         <Button size="sm" disabled={pending} onClick={commit}>
-          建立{tab}
+          建立{titles[tab]}
         </Button>
         <Button size="sm" variant="ghost" disabled={pending} onClick={close}>
           取消
@@ -309,6 +329,7 @@ export function NewRow({
 }
 
 type Patch = Partial<Record<Exclude<Field, 'code'>, string>> & { active?: boolean }
+const saveLabels = { idle: '', saving: '儲存中…', saved: '已儲存' }
 export function EditRow({
   item,
   org,
@@ -319,23 +340,23 @@ export function EditRow({
   dirty,
 }: Props & { item: Item; children?: ReactNode; dirty: (value: boolean) => void }) {
   const p = item.position
-  const editable = view.owner && p?.state !== 'closed' && tab !== '任職紀錄' && tab !== '任職'
+  const editable = view.owner && p?.state !== 'closed' && tab in editors
   const [draft, setDraft] = useState<{ base: Item; patch: Patch }>()
-  const [error, fail] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [saved, mark] = useState(false)
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | { error: string }>('idle')
+  const saving = status === 'saving'
+  const error = typeof status === 'object' ? status.error : ''
   const composing = useRef(false)
   const lock = useRef(false)
   function clear() {
     setDraft(undefined)
     dirty(false)
-    fail('')
+    setStatus('idle')
   }
   function change(patch: Patch) {
     const next = { base: draft?.base ?? item, patch: { ...draft?.patch, ...patch } }
     setDraft(next)
     dirty(true)
-    mark(false)
+    if (!error) setStatus('idle')
     return next
   }
   async function commit(next = draft, confirm = false) {
@@ -345,8 +366,8 @@ export function EditRow({
     const old = base.position
     const name = (patch.name ?? base.name).trim()
     const maxGrade = patch.maxGrade ?? String(base.maxGrade)
-    if (!name || name.length > 80 || (tab === '職位' && !validGrade(maxGrade))) {
-      fail('名稱不可空白，最高職等為 1–9。')
+    if (!name || name.length > 80 || (tab === 'position' && !validGrade(maxGrade))) {
+      setStatus({ error: '名稱不可空白，最高職等為 1–9。' })
       return
     }
     const jobCode = patch.jobCode ?? old?.jobCode ?? '',
@@ -354,7 +375,7 @@ export function EditRow({
     if (
       name === base.name &&
       (patch.active ?? base.active) === base.active &&
-      (tab !== '職位' || Number(maxGrade) === base.maxGrade) &&
+      (tab !== 'position' || Number(maxGrade) === base.maxGrade) &&
       (!old || (jobCode === old.jobCode && team === old.team))
     ) {
       clear()
@@ -368,7 +389,7 @@ export function EditRow({
       revision: base.revision,
     }
     lock.current = true
-    setSaving(true)
+    setStatus('saving')
     try {
       await save(
         old
@@ -382,12 +403,11 @@ export function EditRow({
             },
       )
       clear()
-      mark(true)
+      setStatus('saved')
     } catch {
-      fail('儲存未確認，請核對最新資料。')
+      setStatus({ error: '儲存未確認，請核對最新資料。' })
     } finally {
       lock.current = false
-      setSaving(false)
     }
   }
   function textCell(field: 'name' | 'maxGrade', value: string) {
@@ -397,9 +417,7 @@ export function EditRow({
         className={field === 'maxGrade' ? 'w-20' : 'min-w-36'}
         aria-label={item.code + ' ' + labelFor(tab, field)}
         value={draft?.patch[field] ?? value}
-        type={field === 'maxGrade' ? 'number' : 'text'}
-        min={field === 'maxGrade' ? 1 : undefined}
-        maxLength={80}
+        {...inputProps[field]}
         readOnly={saving}
         onCompositionStart={() => {
           composing.current = true
@@ -414,7 +432,6 @@ export function EditRow({
           if (ev.key === 'Escape') {
             ev.preventDefault()
             clear()
-            mark(false)
           }
           if (ev.key === 'Enter') {
             ev.preventDefault()
@@ -447,7 +464,7 @@ export function EditRow({
         <TableCell className="font-mono">
           {item.code}
           <span className="block text-xs text-muted-foreground" role="status">
-            {saving ? '儲存中…' : error ? '未儲存' : saved ? '已儲存' : ''}
+            {typeof status === 'object' ? '未儲存' : saveLabels[status]}
           </span>
         </TableCell>
         <TableCell>{p ? item.name : textCell('name', item.name)}</TableCell>
@@ -461,7 +478,9 @@ export function EditRow({
           </>
         ) : (
           <>
-            {tab === '職位' && <TableCell>{textCell('maxGrade', String(item.maxGrade))}</TableCell>}
+            {tab === 'position' && (
+              <TableCell>{textCell('maxGrade', String(item.maxGrade))}</TableCell>
+            )}
             <TableCell>
               {item.count}{' '}
               {editable ? (

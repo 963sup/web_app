@@ -25,19 +25,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/interfaces/shadcn/table'
-import { EditRow, NewRow } from './workforce-inline.components'
-import type { Item } from './workforce-inline.components'
+import { EditRow, NewRow, editors, titles } from './workforce-inline.components'
+import type { Item, TableTab } from './workforce-inline.components'
 
-type HistoryRow = {
-  familyName: string
-  jobCode: string
-  title: string
-  team: string
-  label: string
-  start: number
-  end: number
-  reason: string
-}
 type Props = {
   matrix?: ReactNode
   org: string
@@ -63,35 +53,55 @@ const labels = {
 type Action = keyof typeof labels
 type Seat = Roster['rows'][number]
 
-function Actions({
-  row,
-  org,
-  view,
-  save,
-  submit,
-  historyOnly,
-}: {
+type ActionProps = {
   row: Seat
   org: string
   view: Roster
   save: (input: PositionInput) => Promise<void>
   submit: Props['submit']
   historyOnly: boolean
-}) {
+}
+function Actions({ row, org, view, save, submit, historyOnly }: ActionProps) {
   const [intent, choose] = useState<Action>()
-  const [error, fail] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [selected, pick] = useState('')
-  const [target, move] = useState(row.jobCode)
-  const changing = intent === 'assign' || intent === 'transfer'
-  const code = intent === 'transfer' ? target : row.jobCode
-  const rate = view.quotes?.find((q) => q.jobCode === code)?.rate ?? 0
-  const previousRate =
-    view.people.find((v) => v.id === (intent === 'transfer' ? row.holder : selected))
-      ?.previousRate ?? 0
-  const history = useQuery<Array<HistoryRow>>({
+
+  const close = () => choose(undefined)
+  const canStaff = row.state === 'active' && row.teamValid
+  if (intent === 'history') return <History row={row} org={org} submit={submit} close={close} />
+  if (intent)
+    return <ActionForm row={row} org={org} view={view} save={save} intent={intent} close={close} />
+  function button(action: Action) {
+    return (
+      <Button
+        size="sm"
+        variant={action === 'assign' ? 'default' : 'outline'}
+        onClick={() => choose(action)}
+      >
+        {labels[action]}
+      </Button>
+    )
+  }
+  return (
+    <div className="flex gap-1">
+      {!historyOnly && row.state !== 'closed' && (
+        <>
+          {row.occupied ? button('end') : canStaff && button('assign')}
+          {row.holder && canStaff && button('transfer')}
+          {button(row.state === 'active' ? 'freeze' : 'resume')}
+          {!row.occupied && button('close')}
+        </>
+      )}
+      {button('history')}
+    </div>
+  )
+}
+function History({
+  row,
+  org,
+  submit,
+  close,
+}: Pick<ActionProps, 'row' | 'org' | 'submit'> & { close: () => void }) {
+  const history = useQuery({
     queryKey: ['workspace', 'positions-history', org, row.code, row.revision],
-    enabled: intent === 'history',
     gcTime: 0,
     retry: false,
     queryFn: async () => {
@@ -100,117 +110,96 @@ function Actions({
       return data
     },
   })
-  function button(action: Action) {
-    return (
-      <Button
-        size="sm"
-        variant={action === 'assign' ? 'default' : 'outline'}
-        onClick={() => {
-          fail(false)
-          choose(action)
-        }}
-      >
-        {labels[action]}
+  return (
+    <div className="grid gap-2 whitespace-normal min-w-60">
+      {history.isError ? (
+        <p role="alert">無法讀取紀錄</p>
+      ) : !history.data ? (
+        '載入中…'
+      ) : history.data.length ? (
+        history.data.map((h) => (
+          <p key={h.start}>
+            {h.label} · {h.title} · {h.team} · {h.familyName} · {h.jobCode} ·{' '}
+            {new Date(h.start).toLocaleString()} —{' '}
+            {h.end ? new Date(h.end).toLocaleString() : '未結案'} {h.reason}
+          </p>
+        ))
+      ) : (
+        '尚無紀錄'
+      )}
+      <Button size="sm" variant="ghost" onClick={close}>
+        取消
       </Button>
-    )
-  }
-  if (!intent)
-    return (
-      <div className="flex gap-1">
-        {!historyOnly && row.state !== 'closed' && (
-          <>
-            {row.occupied
-              ? button('end')
-              : row.state === 'active' && row.teamValid && button('assign')}
-            {row.holder && row.state === 'active' && row.teamValid && button('transfer')}
-            {button(row.state === 'active' ? 'freeze' : 'resume')}
-            {!row.occupied && button('close')}
-          </>
-        )}
-        {button('history')}
-      </div>
-    )
-  const cancel = (
-    <Button
-      type="button"
-      size="sm"
-      variant="ghost"
-      disabled={busy}
-      onClick={() => choose(undefined)}
-    >
-      取消
-    </Button>
+    </div>
   )
-  if (intent === 'history')
-    return (
-      <div className="grid gap-2 whitespace-normal min-w-60">
-        {history.isError ? (
-          <p role="alert">無法讀取紀錄</p>
-        ) : !history.data ? (
-          '載入中…'
-        ) : history.data.length ? (
-          history.data.map((h) => (
-            <p key={h.start}>
-              {h.label} · {h.title} · {h.team} · {h.familyName} · {h.jobCode} ·{' '}
-              {new Date(h.start).toLocaleString()} —{' '}
-              {h.end ? new Date(h.end).toLocaleString() : '未結案'} {h.reason}
-            </p>
-          ))
-        ) : (
-          '尚無紀錄'
-        )}
-        {cancel}
-      </div>
-    )
+}
+function ActionForm({
+  row,
+  org,
+  view,
+  save,
+  intent,
+  close,
+}: Pick<ActionProps, 'row' | 'org' | 'view' | 'save'> & {
+  intent: Exclude<Action, 'history'>
+  close: () => void
+}) {
+  const [status, setStatus] = useState<'idle' | 'busy' | 'error'>('idle')
+  const busy = status === 'busy'
+  const [selected, pick] = useState('')
+  const [target, move] = useState(row.jobCode)
+  const changing = intent === 'assign' || intent === 'transfer'
+  const code = intent === 'transfer' ? target : row.jobCode
+  const rate = view.quotes?.find((q) => q.jobCode === code)?.rate ?? 0
+  const previousRate =
+    view.people.find((v) => v.id === (intent === 'transfer' ? row.holder : selected))
+      ?.previousRate ?? 0
+
+  function command(fd: FormData): PositionInput {
+    const base = {
+      op: 'positions' as const,
+      org,
+      code: row.code,
+      revision: row.revision,
+      key: crypto.randomUUID(),
+    }
+    function text(name: string) {
+      const value = fd.get(name)
+      return typeof value === 'string' ? value : ''
+    }
+    const reason = text('reason')
+    const pay = view.policyId
+      ? {
+          quote: {
+            policyId: view.policyId,
+            rate,
+            previousRate,
+            consent: text('consent'),
+          },
+        }
+      : {}
+    switch (intent) {
+      case 'assign':
+        return { ...base, ...pay, action: intent, user: selected }
+      case 'transfer':
+        return { ...base, ...pay, action: intent, jobCode: target, reason }
+      case 'end':
+        return { ...base, action: intent, reason }
+      default:
+        return { ...base, action: intent }
+    }
+  }
+  const occupied = new Set(view.rows.map((r) => r.holder))
   return (
     <form
       className="flex flex-wrap items-center gap-2"
       onSubmit={(event) => {
         event.preventDefault()
-        const fd = new FormData(event.currentTarget)
-        const consent = fd.get('consent'),
-          user = fd.get('user'),
-          reason = fd.get('reason')
-        const command = {
-          op: 'positions' as const,
-          org,
-          code: row.code,
-          revision: row.revision,
-          key: crypto.randomUUID(),
-        }
-        const quote = view.policyId
-          ? {
-              policyId: view.policyId,
-              rate,
-              previousRate,
-              consent: typeof consent === 'string' ? consent : '',
-            }
-          : undefined
-        setBusy(true)
-        fail(false)
-        void save(
-          intent === 'assign'
-            ? {
-                ...command,
-                ...(quote ? { quote } : {}),
-                action: intent,
-                user: typeof user === 'string' ? user : '',
-              }
-            : intent === 'transfer'
-              ? {
-                  ...command,
-                  action: intent,
-                  jobCode: target,
-                  reason: typeof reason === 'string' ? reason : '',
-                  ...(quote ? { quote } : {}),
-                }
-              : intent === 'end'
-                ? { ...command, action: intent, reason: typeof reason === 'string' ? reason : '' }
-                : { ...command, action: intent },
-        )
-          .then(() => choose(undefined))
-          .catch(() => fail(true))
-          .finally(() => setBusy(false))
+
+        setStatus('busy')
+        void save(command(new FormData(event.currentTarget)))
+          .then(close)
+          .catch(() => setStatus('error'))
       }}
     >
       <strong>{labels[intent]}</strong>
@@ -224,7 +213,7 @@ function Actions({
         >
           <NativeSelectOption value="">選擇未任職成員</NativeSelectOption>
           {view.people
-            .filter((person) => !view.rows.some((r) => r.holder === person.id))
+            .filter((person) => !occupied.has(person.id))
             .map((person) => (
               <NativeSelectOption key={person.id} value={person.id}>
                 {person.label}
@@ -306,12 +295,83 @@ function Actions({
       >
         確認
       </Button>
-      {cancel}
-      {error && <span role="alert">操作未確認，請核對版本與資格。</span>}
+      <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={close}>
+        取消
+      </Button>
+      {status === 'error' && <span role="alert">操作未確認，請核對版本與資格。</span>}
     </form>
   )
 }
 
+function catalogRows(view: Roster, tab: 'position' | 'family'): Array<Item> {
+  const counts = new Map<string, number>()
+  for (const row of view.rows) {
+    if (row.state === 'closed') continue
+    const key = parseJob(row.jobCode)[tab]
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  return view.catalog
+    .filter((e) => Boolean(e.maxGrade) === (tab === 'position'))
+    .map((entry) => ({
+      ...entry,
+      count: counts.get(entry.code) ?? 0,
+      family: '',
+      grade: '',
+      team: '',
+      person: '',
+      status: '',
+      hourly: '',
+    }))
+}
+function seatStatus(row: Seat) {
+  if (row.state === 'closed') return '已關閉'
+  if (row.state === 'frozen') return '已凍結'
+  if (row.holder) return '已補實'
+  return row.occupied ? '待結案' : '空缺'
+}
+function seatRows(view: Roster, occupiedOnly: boolean): Array<Item> {
+  const rates = new Map(view.quotes?.map((q) => [q.jobCode, q.rate]))
+  return view.rows
+    .filter((r) => !occupiedOnly || r.occupied)
+    .map((r) => ({
+      code: r.code,
+      name: r.title,
+      revision: r.revision,
+      position: r,
+      count: 0,
+      family: r.familyName,
+      grade: r.jobCode,
+      team: r.teamValid ? r.team || '未配置團隊' : '原團隊已失效',
+
+      person: r.label || (r.occupied ? '資格失效' : '無現任'),
+      status: seatStatus(r),
+      hourly: String(rates.get(r.jobCode) || '尚未核定'),
+    }))
+}
+const codeColumn = helper.accessor('code', { header: '代碼' })
+const nameColumn = helper.accessor('name', { header: '名稱' })
+const countColumn = helper.accessor('count', { header: '編制數', sortFn: 'basic' })
+const familyColumns = helper.columns([codeColumn, nameColumn, countColumn])
+const positionColumns = helper.columns([
+  codeColumn,
+  nameColumn,
+  helper.accessor('maxGrade', { header: '最高職等', sortFn: 'basic' }),
+  countColumn,
+])
+const seatColumns = helper.columns([
+  codeColumn,
+  helper.accessor('name', { header: '職稱' }),
+  helper.accessor('family', { header: '職系' }),
+  helper.accessor('grade', { header: '職務代碼' }),
+  helper.accessor('team', { header: '團隊' }),
+  helper.accessor('person', { header: '任職人員' }),
+  helper.accessor('status', { header: '狀態' }),
+])
+const ownerColumns = helper.columns([
+  ...seatColumns,
+  helper.accessor('hourly', { header: '標準時薪', enableSorting: false }),
+])
+const catalogColumns = { family: familyColumns, position: positionColumns }
 function Grid({
   adding,
   add,
@@ -330,109 +390,45 @@ function Grid({
   org: string
   submit: Props['submit']
   view: Roster
-  tab: string
+  tab: TableTab
   save: (input: PositionInput) => Promise<void>
 }) {
   const [filter, search] = useState('')
 
-  const catalog = tab === '職系' || tab === '職位'
-  const showRate = view.owner && !catalog
-  const columns = useMemo(
-    () =>
-      helper.columns([
-        helper.accessor('code', { header: '代碼' }),
-        helper.accessor('name', { header: catalog ? '名稱' : '職稱' }),
-        ...(catalog
-          ? [
-              ...(tab === '職位'
-                ? [helper.accessor('maxGrade', { header: '最高職等', sortFn: 'basic' as const })]
-                : []),
-              helper.accessor('count', { header: '編制數', sortFn: 'basic' as const }),
-            ]
-          : [
-              helper.accessor('family', { header: '職系' }),
-              helper.accessor('grade', { header: '職務代碼' }),
-              helper.accessor('team', { header: '團隊' }),
-              helper.accessor('person', { header: '任職人員' }),
-              helper.accessor('status', { header: '狀態' }),
-            ]),
-        ...(showRate
-          ? [helper.accessor('hourly', { header: '標準時薪', enableSorting: false })]
-          : []),
-      ]),
-    [catalog, showRate, tab],
-  )
-  const data = useMemo(() => {
-    function range(id: string) {
-      return String(view.quotes?.find((q) => q.jobCode === id)?.rate || '尚未核定')
+  const editor = view.owner && tab !== 'history' && tab !== 'assignment' ? tab : undefined
+  const actions = view.owner && !(tab in catalogColumns)
+  const { columns, entries } = useMemo(() => {
+    if (tab === 'family' || tab === 'position')
+      return { columns: catalogColumns[tab], entries: catalogRows(view, tab) }
+    return {
+      columns: actions ? ownerColumns : seatColumns,
+      entries: seatRows(view, tab === 'assignment'),
     }
-    const entries: Array<Item> = catalog
-      ? view.catalog
-          .filter((e) => (tab === '職位') === !!e.maxGrade)
-          .map((entry) => ({
-            ...entry,
-            id: entry.code,
-            family: '',
-            grade: '',
-            team: '',
-            person: '',
-            status: '',
-            count: view.rows.filter(
-              (r) =>
-                r.state !== 'closed' &&
-                (tab === '職位' ? parseJob(r.jobCode).position : parseJob(r.jobCode).family) ===
-                  entry.code,
-            ).length,
-            hourly: '',
-          }))
-      : view.rows
-          .filter((r) => tab !== '任職' || r.occupied)
-          .map((r) => {
-            return {
-              id: r.code,
-              code: r.code,
-              name: r.title,
-              revision: r.revision,
-              position: r,
-              count: 0,
-              family: r.familyName,
-              grade: r.jobCode,
-              team: r.teamValid ? r.team || '未配置團隊' : '原團隊已失效',
-              person: r.label || (r.occupied ? '資格失效' : '無現任'),
-              status:
-                r.state === 'closed'
-                  ? '已關閉'
-                  : r.state === 'frozen'
-                    ? '已凍結'
-                    : r.holder
-                      ? '已補實'
-                      : r.occupied
-                        ? '待結案'
-                        : '空缺',
-              hourly: range(r.jobCode),
-            }
-          })
+  }, [tab, actions, view])
+  const data = useMemo(() => {
+    const query = filter.trim().toLowerCase()
+    if (!query) return entries
     return entries.filter(
       (i) =>
-        dirty.has(i.id) ||
+        dirty.has(i.code) ||
         [i.name, i.code, i.family, i.grade, i.team, i.person, i.status, i.maxGrade]
           .join(' ')
           .toLowerCase()
-          .includes(filter.trim().toLowerCase()),
+          .includes(query),
     )
-  }, [catalog, view, tab, filter, dirty])
+  }, [entries, filter, dirty])
   const table = useTable({ features, columns, data })
-  const span = columns.length + Number(view.owner && !catalog)
+  const span = columns.length + Number(actions)
   return (
     <div className="grid min-w-0 gap-3">
       <div className="flex gap-2">
         <Input
-          aria-label={'搜尋' + tab}
-          placeholder={'搜尋' + tab}
+          aria-label={'搜尋' + titles[tab]}
+          placeholder={'搜尋' + titles[tab]}
           value={filter}
           onChange={(ev) => search(ev.target.value)}
         />
-        {view.owner && (catalog || tab === '編制') && (
+        {editor && (
           <Button
             disabled={adding}
             onClick={() => {
@@ -440,25 +436,21 @@ function Grid({
               add(true)
             }}
           >
-            新增{tab}
+            新增{titles[tab]}
           </Button>
         )}
       </div>
-      {tab === '編制' && (
+      {tab === 'seat' && (
         <p className="text-sm text-muted-foreground">
           共 {view.rows.length} 個編制 · 已任職 {view.rows.filter((r) => r.holder).length} ·
           開放空缺{' '}
           {view.rows.filter((r) => !r.occupied && r.state === 'active' && r.teamValid).length}
         </p>
       )}
-      {view.owner && (catalog || tab === '編制') && (
+
+      {editor && (
         <p className="text-xs text-muted-foreground">
-          直接編輯，按 Enter 或離開欄位儲存，Esc 取消。
-          {tab === '編制'
-            ? '先結束任職再調動。'
-            : tab === '職位'
-              ? '代碼為職系加一位數，職等由 1 開始。'
-              : '請用大寫英文字母，例如 ENG。'}
+          直接編輯，按 Enter 或離開欄位儲存，Esc 取消。{editors[editor].hint}
         </p>
       )}
       <div className="min-w-0 rounded-xl border">
@@ -493,15 +485,15 @@ function Grid({
                     </TableHead>
                   )
                 })}
-                {view.owner && !catalog && <TableHead>操作</TableHead>}
+                {actions && <TableHead>操作</TableHead>}
               </TableRow>
             ))}
           </TableHeader>
           <TableBody>
-            {adding && view.owner && (
+            {adding && editor && (
               <NewRow
                 org={org}
-                tab={tab}
+                tab={editor}
                 view={view}
                 span={span}
                 save={save}
@@ -510,7 +502,7 @@ function Grid({
             )}
             {table.getRowModel().rows.map(({ original: item }) => (
               <EditRow
-                key={item.id}
+                key={item.code}
                 item={item}
                 tab={tab}
                 view={view}
@@ -519,8 +511,8 @@ function Grid({
                 dirty={(value) =>
                   mark((prev) => {
                     const next = new Set(prev)
-                    if (value) next.add(item.id)
-                    else next.delete(item.id)
+                    if (value) next.add(item.code)
+                    else next.delete(item.code)
                     return next
                   })
                 }
@@ -529,7 +521,7 @@ function Grid({
                   <Actions
                     key={item.revision}
                     row={item.position}
-                    historyOnly={tab === '任職紀錄'}
+                    historyOnly={tab === 'history'}
                     org={org}
                     view={view}
                     save={save}
@@ -556,7 +548,7 @@ export function PositionsPanel({ org, submit, members, matrix }: Props) {
   const client = useQueryClient()
   const [adding, add] = useState(false)
   const [dirty, mark] = useState<Set<string>>(new Set())
-  const [tab, setTab] = useState('編制')
+  const [tab, setTab] = useState<keyof typeof titles>('seat')
   const key = ['workspace', 'positions', org]
   const query = useQuery({
     queryKey: key,
@@ -591,17 +583,17 @@ export function PositionsPanel({ org, submit, members, matrix }: Props) {
     ) : (
       <p>載入中…</p>
     )
-  const active = !view.owner && tab === '任職紀錄' ? '編制' : tab
+
+  const tabs: Array<keyof typeof titles> = ['seat', 'family', 'position', 'assignment']
+  if (view.owner) {
+    tabs.push('history')
+    if (matrix) tabs.push('matrix')
+  }
+  const active = tabs.includes(tab) ? tab : 'seat'
   return (
     <section className="grid min-w-0 gap-4">
       <nav aria-label="編制" className="flex flex-wrap items-center gap-2">
-        {[
-          '編制',
-          '職系',
-          '職位',
-          '任職',
-          ...(view.owner ? ['任職紀錄', ...(matrix ? ['薪資矩陣'] : [])] : []),
-        ].map((item) => (
+        {tabs.map((item) => (
           <Button
             key={item}
             aria-pressed={active === item}
@@ -609,7 +601,7 @@ export function PositionsPanel({ org, submit, members, matrix }: Props) {
             disabled={view.owner && (adding || dirty.size > 0 || mutation.isPending)}
             onClick={() => setTab(item)}
           >
-            {item}
+            {titles[item]}
           </Button>
         ))}
       </nav>
@@ -619,7 +611,7 @@ export function PositionsPanel({ org, submit, members, matrix }: Props) {
           <Button onClick={() => void query.refetch()}>重新載入</Button>
         </p>
       )}
-      {active === '薪資矩陣' && view.owner ? (
+      {active === 'matrix' ? (
         matrix
       ) : (
         <Grid

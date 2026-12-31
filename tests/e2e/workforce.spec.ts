@@ -361,6 +361,19 @@ test('positions create and appoint through the organization menu', async ({ page
     if (action === 'current') return reply({ userId: 'demo', providers: ['line'] })
     if (operation?.op === 'pins') return reply({ pins: [] })
     if (operation?.op === 'positions') {
+      if (operation.action === 'history')
+        return reply([
+          {
+            label: '小明',
+            title,
+            team,
+            familyName,
+            jobCode: 'ENG32',
+            start: 1000,
+            end: 0,
+            reason: '首次指派',
+          },
+        ])
       if (operation.action === 'saveEntry' && operation.revision && operation.code === 'ENG') {
         expect(operation.revision).toBe(familyRevision)
         if (conflict) {
@@ -552,6 +565,25 @@ test('positions create and appoint through the organization menu', async ({ page
   await expect(page.getByText('已補實', { exact: true })).toBeVisible()
   await expect(page.getByText('小明', { exact: true })).toBeVisible()
   await expect(page.getByLabel('ENG 職務代碼')).toHaveCount(0)
+  const tabButton = (name: string) => page.getByRole('button', { name, exact: true })
+  await tabButton('任職紀錄').click()
+  await expect(tabButton('調職調等')).toHaveCount(0)
+  await tabButton('歷任紀錄').click()
+  await expect(page.getByText(/未結案 首次指派/)).toBeVisible()
+  await tabButton('取消').click()
+  await expect(page.getByText(/未結案 首次指派/)).toHaveCount(0)
+  await tabButton('任職').click()
+  const search = page.getByLabel('搜尋任職', { exact: true })
+  await search.fill('missing')
+  await expect(tabButton('調職調等')).toHaveCount(0)
+  await search.fill('eng32')
+  await tabButton('調職調等').click()
+  await page.getByLabel('目標職等').selectOption('ENG31')
+  await tabButton('取消').click()
+  await tabButton('調職調等').click()
+  await expect(page.getByLabel('目標職等')).toHaveValue('ENG32')
+  await tabButton('取消').click()
+  await tabButton('編制').click()
   await page.getByRole('button', { name: '調職調等' }).click()
   await page.getByLabel('目標職等').selectOption('ENG31')
   await expect(page.getByText(/差額 -3125/)).toBeVisible()
