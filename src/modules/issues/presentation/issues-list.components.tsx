@@ -5,7 +5,7 @@ import { Icon } from '@/interfaces/shadcn/icon'
 import { Input } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
-import { useForm } from '@tanstack/react-form'
+import { useForm, useStore } from '@tanstack/react-form'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { useDebouncedValue } from '@tanstack/react-pacer'
 import { Link } from '@tanstack/react-router'
@@ -38,21 +38,23 @@ export function IssuesList({
   }) => Promise<{ number: number }>
 }) {
   const [creating, setCreating] = useState(false)
-  const [searching, setSearching] = useState(false)
-  const [filter, setFilter] = useState<'all' | 'open' | 'closed'>('open')
-  const [labelFilter, setLabelFilter] = useState('')
-  const [authorFilter, setAuthorFilter] = useState('')
-  const [assigneeFilter, setAssigneeFilter] = useState('')
-  const [searchInput, setSearchInput] = useState('')
-  const [debouncedSearch] = useDebouncedValue(searchInput, { wait: 200 })
-  const [busy, setBusy] = useState(false)
+  const [searchInput, setSearchInput] = useState<string | null>(null)
+  const searching = searchInput !== null
+  const [debouncedSearch] = useDebouncedValue(searchInput ?? '', { wait: 200 })
+  const [filters, setFilters] = useState({
+    filter: 'open',
+    authorFilter: '',
+    labelFilter: '',
+    assigneeFilter: '',
+  })
+  const { filter, authorFilter, labelFilter, assigneeFilter } = filters
   const [note, setNote] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
 
   useHotkey('/', (event) => {
     event.preventDefault()
-    setSearching(true)
-    setTimeout(() => searchRef.current?.focus(), 0)
+    if (searchRef.current) searchRef.current.focus()
+    else setSearchInput('')
   })
 
   const issueForm = useForm({
@@ -65,7 +67,6 @@ export function IssuesList({
     onSubmit: async ({ value, formApi }) => {
       const title = value.title.trim()
       if (!title) return
-      setBusy(true)
       setNote('')
       try {
         const res = await onCreateIssue({
@@ -79,31 +80,26 @@ export function IssuesList({
         setNote(`已建立 #${res.number}`)
       } catch {
         setNote('建立議題失敗，請檢查標題與權限。')
-      } finally {
-        setBusy(false)
       }
     },
   })
 
+  const busy = useStore(issueForm.store, (state) => state.isSubmitting)
   const labelOptions = Object.keys(data.labelCatalog)
   const authorOptions = [...new Set(data.items.map((item) => item.authorLabel))].sort()
   const assigneeOptions = [
     ...new Set(data.items.flatMap((item) => item.assigneeEntries.map((e) => e.label))),
   ].sort()
 
-  const normalizedQuery = debouncedSearch.trim().toLowerCase()
+  const normalizedQuery = searching ? debouncedSearch.trim().toLowerCase() : ''
   const visible = data.items.filter((item) => {
     if (filter !== 'all' && item.state !== filter) return false
     if (labelFilter && !item.labels.includes(labelFilter)) return false
     if (authorFilter && item.authorLabel !== authorFilter) return false
     if (assigneeFilter && !item.assigneeEntries.some((e) => e.label === assigneeFilter))
       return false
-    if (!normalizedQuery) return true
-    return (
-      item.title.toLowerCase().includes(normalizedQuery) ||
-      `#${item.number}`.includes(normalizedQuery) ||
-      item.labels.some((label) => label.toLowerCase().includes(normalizedQuery)) ||
-      item.authorLabel.toLowerCase().includes(normalizedQuery)
+    return [item.title, '#' + item.number, item.authorLabel, ...item.labels].some((text) =>
+      text.toLowerCase().includes(normalizedQuery),
     )
   })
   const openMilestones = milestones?.assignable ?? []
@@ -126,14 +122,7 @@ export function IssuesList({
             variant={searching ? 'secondary' : 'ghost'}
             aria-label="搜尋議題"
             className="size-10"
-            onClick={() => {
-              setSearching((v) => {
-                const next = !v
-                if (next) setTimeout(() => searchRef.current?.focus(), 0)
-                else setSearchInput('')
-                return next
-              })
-            }}
+            onClick={() => setSearchInput(searching ? null : '')}
           >
             <Icon name="search" className="size-5" />
           </Button>
@@ -178,6 +167,7 @@ export function IssuesList({
       {searching && (
         <Input
           ref={searchRef}
+          autoFocus
           type="search"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
@@ -191,7 +181,7 @@ export function IssuesList({
         <NativeSelect
           aria-label="狀態篩選"
           value={filter}
-          onChange={(e) => setFilter(e.target.value as 'all' | 'open' | 'closed')}
+          onChange={(e) => setFilters({ ...filters, filter: e.target.value })}
           className="h-8 shrink-0 text-xs"
         >
           <NativeSelectOption value="open">開啟中</NativeSelectOption>
@@ -202,7 +192,7 @@ export function IssuesList({
           <NativeSelect
             aria-label="標籤篩選"
             value={labelFilter}
-            onChange={(e) => setLabelFilter(e.target.value)}
+            onChange={(e) => setFilters({ ...filters, labelFilter: e.target.value })}
             className="h-8 shrink-0 text-xs"
           >
             <NativeSelectOption value="">標籤</NativeSelectOption>
@@ -217,7 +207,7 @@ export function IssuesList({
           <NativeSelect
             aria-label="建立者篩選"
             value={authorFilter}
-            onChange={(e) => setAuthorFilter(e.target.value)}
+            onChange={(e) => setFilters({ ...filters, authorFilter: e.target.value })}
             className="h-8 shrink-0 text-xs"
           >
             <NativeSelectOption value="">建立者</NativeSelectOption>
@@ -232,7 +222,7 @@ export function IssuesList({
           <NativeSelect
             aria-label="指派篩選"
             value={assigneeFilter}
-            onChange={(e) => setAssigneeFilter(e.target.value)}
+            onChange={(e) => setFilters({ ...filters, assigneeFilter: e.target.value })}
             className="h-8 shrink-0 text-xs"
           >
             <NativeSelectOption value="">指派</NativeSelectOption>

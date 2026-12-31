@@ -65,7 +65,4 @@ export const readDocumentUpdateResult = either(
 )
 
 export type DocumentSummaryDto = Value<typeof readDocumentSummary>
-export type DocumentListViewDto = Value<typeof readDocumentListView>
 export type DocumentDetailViewDto = Value<typeof readDocumentDetailView>
-export type DocumentRevisionsViewDto = Value<typeof readDocumentRevisionsView>
-export type DocumentUpdateResultDto = Value<typeof readDocumentUpdateResult>

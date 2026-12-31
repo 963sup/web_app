@@ -92,3 +92,7 @@
 Grant 從 active 轉 revoked，重新授予另建紀錄。Run 使用 queued、in_progress、needs_reconciliation、completed，步驟的 uncertain 不等於失敗。
 
 [設計取捨](DESIGN.md)
+
+## 操作介面
+
+版本歷史按需展開，讀取失敗可重試。執行紀錄保留流程、狀態、觸發來源與文字篩選。

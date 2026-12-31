@@ -31,3 +31,7 @@ stateDiagram-v2
 ```
 
 付款不新增 paid 核准狀態。payment 已存在時不能再次付款。[核准型別](domain/payroll-approval.value-objects.ts) 與[結算聚合](domain/payroll-settlement.aggregates.ts) 分別維護兩項限制。
+
+## 操作介面
+
+依出勤及結算投影的 canDecide 和 canPay 顯示操作。確認面板綁定該列的 attendanceId，完成後重新讀取投影。

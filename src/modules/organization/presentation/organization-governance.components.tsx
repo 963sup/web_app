@@ -6,7 +6,25 @@ import { Input } from '@/interfaces/shadcn/input'
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/interfaces/shadcn/item'
 import { Separator } from '@/interfaces/shadcn/separator'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/interfaces/shadcn/sheet'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/interfaces/shadcn/table'
+import { useInfiniteQuery, useMutation } from '@tanstack/react-query'
+import {
+  createColumnHelper,
+  createSortedRowModel,
+  rowSortingFeature,
+  sortFn_alphanumeric,
+  tableFeatures,
+  useTable,
+} from '@tanstack/react-table'
 
 export type GovernancePost = (operation: Record<string, string | number>) => Promise<unknown>
 
@@ -229,6 +247,17 @@ export function OrganizationDirectory({
   )
 }
 
+const features = tableFeatures({
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns: { alphanumeric: sortFn_alphanumeric },
+})
+const helper = createColumnHelper<typeof features, MemberRow>()
+const columns = helper.columns([
+  helper.accessor('label', { header: '成員', sortFn: 'alphanumeric' }),
+  helper.accessor('role', { header: '角色', sortFn: 'alphanumeric' }),
+])
+type MemberChange = { op: 'remove' | 'member' | 'owner'; target: string }
 /** Single-organization member & sent-invitation management embedded inside `/$org`. */
 export function OrganizationMembersPanel({
   titles,
@@ -243,256 +272,212 @@ export function OrganizationMembersPanel({
   onMutated?: () => void
   post: GovernancePost
 }) {
-  const [view, setView] = useState<'members' | 'sent'>('members')
-  const [members, setMembers] = useState<Array<MemberRow>>([])
-  const [sent, setSent] = useState<Array<InviteRow>>([])
-  const [pendingAction, setPendingAction] = useState<{
-    key: string
-    op: 'owner' | 'member' | 'remove' | 'revoke'
-    target: string
-    id: string
-  } | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState('')
-  const [hasMore, setHasMore] = useState(false)
-
-  async function run(targetView: 'members' | 'sent', change?: Record<string, string>, cursor = '') {
-    setBusy(true)
-    setNote('')
-    setPendingAction(null)
-    try {
-      if (change) {
-        await post(change)
-        if (change.op === 'remove') onMutated?.()
-        setNote('已完成')
-      }
-      const page = await post({ op: targetView, org, cursor })
-      if (targetView === 'members') {
-        if (!readMembers(page)) throw Error('Invalid members')
-        const next = page
-        setMembers((prev) => (cursor ? [...prev, ...next] : next))
-      } else {
-        if (!readInvites(page)) throw Error('Invalid invites')
-        const next = page
-        setSent((prev) => (cursor ? [...prev, ...next] : next))
-      }
-      setHasMore(page.length === 25)
-      setView(targetView)
-    } catch {
-      setNote('操作未完成。請確認權限、對象代號與登入時效。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  useEffect(() => {
-    void run('members')
-  }, [org])
-
-  function confirmAction(op: 'owner' | 'member' | 'remove' | 'revoke', target: string, id = '') {
-    void run(op === 'revoke' ? 'sent' : 'members', { op, org, id, target })
-  }
-
-  const lastMember = members.at(-1)
-  const lastInvite = sent.at(-1)
-
+  const [pending, confirm] = useState<MemberChange | null>(null)
+  const members = useInfiniteQuery({
+    queryKey: ['workspace', 'members', org, canAdmin],
+    gcTime: 0,
+    retry: false,
+    initialPageParam: '',
+    queryFn: async ({ pageParam }) => {
+      const page = await post({ op: 'members', org, cursor: pageParam })
+      if (!readMembers(page)) throw Error('Invalid members')
+      return page
+    },
+    getNextPageParam: (page) => (page.length === 25 ? org + '_' + page[24].userId : undefined),
+  })
+  const change = useMutation({
+    retry: false,
+    mutationFn: async (action: MemberChange) => {
+      await post({ ...action, org, id: '' })
+      if (action.op === 'remove') onMutated?.()
+      confirm(null)
+      await members.refetch()
+    },
+  })
+  const data = useMemo(() => members.data?.pages.flat() ?? [], [members.data])
+  const list = useTable({ features, columns, data, getRowId: (m) => m.userId })
+  const busy = change.isPending || members.isFetching
   return (
     <fieldset disabled={busy} className="grid min-w-0 gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">
-          {view === 'members' ? '已加入成員' : '已送出邀請'}
-        </h2>
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">已加入成員</h2>
         {canAdmin && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => void run(view === 'sent' ? 'members' : 'sent')}
-          >
-            {view === 'sent' ? '查看已加入成員' : '查看已送出邀請'}
-          </Button>
+          <Sheet>
+            <SheetTrigger render={<Button variant="outline" />}>邀請成員</SheetTrigger>
+            <SheetContent className="overflow-y-auto p-5">
+              <SheetTitle>已送出邀請</SheetTitle>
+              <Invitations org={org} post={post} />
+            </SheetContent>
+          </Sheet>
         )}
-      </div>
-
-      {canAdmin && (
-        <form
-          className="grid gap-2 sm:grid-cols-[1fr_auto]"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
-            const target = field(new FormData(form), 'target')
-            if (!target) return
-            void run('sent', { op: 'invite', org, target }).then(() => form.reset())
-          }}
-        >
-          <Input name="target" required placeholder="邀請對象的 @代號 或帳號 ID" />
-          <Button type="submit">邀請成員</Button>
-        </form>
-      )}
-
-      {view === 'members' ? (
-        members.length > 0 ? (
-          <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-            {members.map((m) => (
-              <div
-                key={m.userId}
-                className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
-              >
-                <span className="min-w-0 break-all">
-                  {m.label ?? m.userId}
-                  {titles?.has(m.userId) ? ' · ' + titles.get(m.userId) : ''} ·{' '}
-                  <span className="text-muted-foreground">{roleLabels[m.role] ?? m.role}</span>
-                </span>
-                {m.canRemove && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {pendingAction &&
-                    (pendingAction.key === `role:${m.userId}` ||
-                      pendingAction.key === `remove:${m.userId}`) ? (
-                      <>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="destructive"
-                          onClick={() =>
-                            confirmAction(pendingAction.op, pendingAction.target, pendingAction.id)
-                          }
-                        >
-                          確認
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setPendingAction(null)}
-                        >
-                          取消
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        {m.roleAction && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() =>
-                              m.roleAction &&
-                              setPendingAction({
-                                key: `role:${m.userId}`,
-                                op: m.roleAction,
-                                target: m.userId,
-                                id: '',
-                              })
-                            }
-                          >
-                            {m.role === 'owner' ? '降為成員' : '升為擁有者'}
-                          </Button>
-                        )}
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="destructive"
-                          onClick={() =>
-                            setPendingAction({
-                              key: `remove:${m.userId}`,
-                              op: 'remove',
-                              target: m.userId,
-                              id: '',
-                            })
-                          }
-                        >
-                          移除
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          !busy && <p className="text-sm text-muted-foreground">目前沒有成員資料。</p>
-        )
-      ) : sent.length > 0 ? (
-        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-          {sent.map((invite) => (
-            <div
-              key={invite.id}
-              className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
-            >
-              <span className="min-w-0 break-all">
-                {invite.label ?? invite.target ?? invite.id} · {formatInviteStatus(invite)}
-              </span>
-              {invite.canRevoke &&
-                (pendingAction?.key === `revoke:${invite.id}` ? (
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="destructive"
-                      onClick={() => confirmAction('revoke', invite.target ?? '', invite.id)}
-                    >
-                      確認撤銷
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setPendingAction(null)}
-                    >
-                      取消
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="destructive"
-                    onClick={() =>
-                      setPendingAction({
-                        key: `revoke:${invite.id}`,
-                        op: 'revoke',
-                        target: invite.target ?? '',
-                        id: invite.id,
-                      })
-                    }
-                  >
-                    撤銷
-                  </Button>
-                ))}
-            </div>
-          ))}
-        </div>
+      </header>
+      {members.isError ? (
+        <p role="alert">
+          無法讀取成員。<Button onClick={() => void members.refetch()}>重試</Button>
+        </p>
+      ) : members.isPending ? (
+        <p role="status">載入成員中…</p>
       ) : (
-        !busy && <p className="text-sm text-muted-foreground">目前沒有已送出的邀請。</p>
+        <Table>
+          <TableHeader>
+            {list.getHeaderGroups().map((g) => (
+              <TableRow key={g.id}>
+                {g.headers.map((h) => (
+                  <TableHead key={h.id}>
+                    <Button variant="ghost" onClick={h.column.getToggleSortingHandler()}>
+                      <list.FlexRender header={h} /> ↕
+                    </Button>
+                  </TableHead>
+                ))}
+                <TableHead>操作</TableHead>
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {list.getRowModel().rows.map(({ original: m }) => (
+              <TableRow key={m.userId}>
+                <TableCell className="whitespace-normal break-all">
+                  {m.label ?? m.userId}
+                  {titles?.has(m.userId) ? ' · ' + titles.get(m.userId) : ''}
+                </TableCell>
+                <TableCell>{roleLabels[m.role] ?? m.role}</TableCell>
+                <TableCell>
+                  {m.canRemove && (
+                    <div className="flex flex-wrap gap-2">
+                      {pending?.target === m.userId ? (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => change.mutate(pending)}
+                          >
+                            確認
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => confirm(null)}>
+                            取消
+                          </Button>
+                        </>
+                      ) : (
+                        <>
+                          {m.roleAction && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                m.roleAction && confirm({ op: m.roleAction, target: m.userId })
+                              }
+                            >
+                              {m.role === 'owner' ? '降為成員' : '升為擁有者'}
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => confirm({ op: 'remove', target: m.userId })}
+                          >
+                            移除
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
-
-      {hasMore && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            const cursor =
-              view === 'members'
-                ? lastMember
-                  ? org + '_' + lastMember.userId
-                  : ''
-                : lastInvite
-                  ? org + '_' + (lastInvite.target ?? lastInvite.id)
-                  : ''
-            if (cursor) void run(view, undefined, cursor)
-          }}
-        >
+      {members.isSuccess && !data.length && <p>目前沒有成員資料。</p>}
+      {members.hasNextPage && (
+        <Button variant="outline" onClick={() => void members.fetchNextPage()}>
           載入更多
         </Button>
       )}
-
-      {(busy || note) && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {busy ? '處理中…' : note}
+      {change.isError && <p role="alert">操作未完成。請確認權限、對象代號與登入時效。</p>}
+      {change.isSuccess && <p role="status">已完成</p>}
+    </fieldset>
+  )
+}
+function Invitations({ org, post }: { org: string; post: GovernancePost }) {
+  const [pending, confirm] = useState<string>()
+  const sent = useInfiniteQuery({
+    queryKey: ['workspace', 'sent', org],
+    initialPageParam: '',
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ pageParam }) => {
+      const page = await post({ op: 'sent', org, cursor: pageParam })
+      if (!readInvites(page)) throw Error('Invalid invites')
+      return page
+    },
+    getNextPageParam: (page) => {
+      const last = page.at(-1)
+      if (page.length === 25 && last) return org + '_' + (last.target ?? last.id)
+      return undefined
+    },
+  })
+  const change = useMutation({
+    mutationFn: post,
+    retry: false,
+    onSuccess: async () => {
+      confirm(undefined)
+      await sent.refetch()
+    },
+  })
+  const invites = sent.data?.pages.flat()
+  return (
+    <fieldset className="grid gap-4" disabled={change.isPending || sent.isFetching}>
+      <form
+        className="grid gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const form = e.currentTarget
+          const target = field(new FormData(form), 'target')
+          if (target)
+            change.mutate({ op: 'invite', org, target }, { onSuccess: () => form.reset() })
+        }}
+      >
+        <Input name="target" required placeholder="邀請對象的 @代號 或帳號 ID" />
+        <Button type="submit">邀請成員</Button>
+      </form>
+      {sent.isPending && <p role="status">載入邀請中…</p>}
+      {sent.isError && (
+        <p role="alert">
+          無法取得邀請。<Button onClick={() => void sent.refetch()}>重試</Button>
         </p>
       )}
+      {invites?.length === 0 && <p>目前沒有已送出的邀請。</p>}
+      {invites?.map((i) => (
+        <div key={i.id} className="flex flex-wrap justify-between gap-2 border-b py-2">
+          <span>
+            {i.label ?? i.target ?? i.id} · {formatInviteStatus(i)}
+          </span>
+          {i.canRevoke &&
+            (pending === i.id ? (
+              <>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() =>
+                    change.mutate({ op: 'revoke', org, id: i.id, target: i.target ?? '' })
+                  }
+                >
+                  確認撤銷
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => confirm(undefined)}>
+                  取消
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" variant="destructive" onClick={() => confirm(i.id)}>
+                撤銷
+              </Button>
+            ))}
+        </div>
+      ))}
+      {sent.hasNextPage && <Button onClick={() => void sent.fetchNextPage()}>載入更多</Button>}
+      {change.isError && <p role="alert">操作未完成。請確認權限、對象代號與登入時效。</p>}
+      {change.isSuccess && <p role="status">已完成</p>}
     </fieldset>
   )
 }

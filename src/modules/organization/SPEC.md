@@ -81,3 +81,7 @@ Enterprise 的 maxBasePermission 只限制基本授權來源。設定頁並列�
 邀請 pending 可轉 accepted、declined 或 revoked。只有接受可進入入組流程。成員離開後舊團隊資格不可沿用。
 
 [設計取捨](DESIGN.md)
+
+## 操作介面
+
+成員表可排序並分批載入。管理者開啟邀請面板才讀取已送出邀請，撤銷須確認。角色說明同頁對照，分配及成員權限變更皆先預覽。

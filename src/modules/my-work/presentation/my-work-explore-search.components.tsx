@@ -1,3 +1,6 @@
+import { useQuery } from '@tanstack/react-query'
+import { Group, row } from '@/interfaces/shadcn/result-group'
+import { formatUserLabel } from '@/interfaces/shadcn/format'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -105,4 +108,70 @@ export function ExploreSearchHeader({
       {empty && recentPanel}
     </>
   )
+}
+
+export function ActivityFeed<T>({
+  user,
+  load,
+  render,
+}: {
+  user: string
+  load: () => Promise<{ items: Array<T> }>
+  render: (item: T) => ReactNode
+}) {
+  const feed = useQuery({
+    queryKey: ['workspace', 'activityFeed', user],
+    queryFn: load,
+    staleTime: 0,
+    gcTime: 0,
+    enabled: typeof window !== 'undefined',
+  })
+  return (
+    <Group title="追蹤動態">
+      {feed.isPending ? (
+        <p className={row} role="status">
+          載入動態中…
+        </p>
+      ) : feed.isError ? (
+        <p className={row} role="alert">
+          無法載入動態<Button onClick={() => void feed.refetch()}>重試</Button>
+        </p>
+      ) : feed.data.items.length === 0 ? (
+        <p className={row}>尚無可見的追蹤動態</p>
+      ) : (
+        feed.data.items.map(render)
+      )}
+    </Group>
+  )
+}
+export function exploreMatches<
+  TRepo extends { owner: string; name: string },
+  TProject extends { title: string },
+  TOrg extends { org: string },
+>(
+  data: {
+    personalRepos: Array<TRepo>
+    sharedRepos: Array<TRepo>
+    personalProjects: Array<TProject>
+    organizations: Array<TOrg>
+    enterprises: Array<string>
+  } | null,
+  q: string,
+) {
+  const term = q.toLowerCase()
+  const matches = (name: string) => name.toLowerCase().includes(term)
+  const repos = [...(data?.personalRepos ?? []), ...(data?.sharedRepos ?? [])].filter((x) =>
+    matches(formatUserLabel(x.owner) + '/' + x.name),
+  )
+  const projects = data?.personalProjects.filter((x) => matches(x.title)) ?? []
+  const orgs = data?.organizations.filter((x) => matches(x.org)) ?? []
+  const enterprises = data?.enterprises.filter(matches) ?? []
+
+  return {
+    repos,
+    projects,
+    orgs,
+    enterprises,
+    empty: repos.length + projects.length + orgs.length + enterprises.length === 0,
+  }
 }

@@ -1,3 +1,4 @@
+import { useMutation } from '@tanstack/react-query'
 import type { DiscussionListView } from '../application/discussions-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
@@ -49,35 +50,30 @@ export function DiscussionsList({
   }) => Promise<{ number: number }>
 }) {
   const [creating, setCreating] = useState(compose && data.canCreate)
-  const [searching, setSearching] = useState(false)
-  const [filter, setFilter] = useState<'all' | 'general' | 'qna' | 'ideas' | 'announcements'>('all')
-  const [authorFilter, setAuthorFilter] = useState('')
-  const [unansweredOnly, setUnansweredOnly] = useState(false)
-  const [searchInput, setSearchInput] = useState('')
-  const [debouncedSearch] = useDebouncedValue(searchInput, { wait: 200 })
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState('')
+  const [searchInput, setSearchInput] = useState<string | null>(null)
+  const searching = searchInput !== null
+  const [debouncedSearch] = useDebouncedValue(searchInput ?? '', { wait: 200 })
+  const [filters, setFilters] = useState({ filter: 'all', authorFilter: '', unansweredOnly: false })
+  const { filter, authorFilter, unansweredOnly } = filters
+  const create = useMutation({ mutationFn: onCreate, onSuccess: () => setCreating(false) })
+  const busy = create.isPending
   const searchRef = useRef<HTMLInputElement>(null)
 
   useHotkey('/', (event) => {
     event.preventDefault()
-    setSearching(true)
-    setTimeout(() => searchRef.current?.focus(), 0)
+    if (searchRef.current) searchRef.current.focus()
+    else setSearchInput('')
   })
 
   const authorOptions = [...new Set(data.items.map((item) => item.authorLabel))].sort()
 
-  const normalizedQuery = debouncedSearch.trim().toLowerCase()
+  const normalizedQuery = searching ? debouncedSearch.trim().toLowerCase() : ''
   const visible = data.items.filter((item) => {
     if (filter !== 'all' && item.category !== filter) return false
     if (authorFilter && item.authorLabel !== authorFilter) return false
     if (unansweredOnly && item.answered) return false
-    if (!normalizedQuery) return true
-    return (
-      item.title.toLowerCase().includes(normalizedQuery) ||
-      `#${item.number}`.includes(normalizedQuery) ||
-      categoryLabel[item.category].toLowerCase().includes(normalizedQuery) ||
-      item.authorLabel.toLowerCase().includes(normalizedQuery)
+    return [item.title, '#' + item.number, item.authorLabel, categoryLabel[item.category]].some(
+      (text) => text.toLowerCase().includes(normalizedQuery),
     )
   })
 
@@ -92,14 +88,7 @@ export function DiscussionsList({
             variant={searching ? 'secondary' : 'ghost'}
             aria-label="搜尋討論"
             className="size-10"
-            onClick={() => {
-              setSearching((v) => {
-                const next = !v
-                if (next) setTimeout(() => searchRef.current?.focus(), 0)
-                else setSearchInput('')
-                return next
-              })
-            }}
+            onClick={() => setSearchInput(searching ? null : '')}
           >
             <Icon name="search" className="size-5" />
           </Button>
@@ -120,6 +109,7 @@ export function DiscussionsList({
       {searching && (
         <Input
           ref={searchRef}
+          autoFocus
           type="search"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
@@ -133,9 +123,7 @@ export function DiscussionsList({
         <NativeSelect
           aria-label="分類篩選"
           value={filter}
-          onChange={(e) =>
-            setFilter(e.target.value as 'all' | 'general' | 'qna' | 'ideas' | 'announcements')
-          }
+          onChange={(e) => setFilters({ ...filters, filter: e.target.value })}
           className="h-8 shrink-0 text-xs"
         >
           {(['all', 'general', 'qna', 'ideas', 'announcements'] as const).map((tab) => (
@@ -148,7 +136,7 @@ export function DiscussionsList({
           <NativeSelect
             aria-label="建立者篩選"
             value={authorFilter}
-            onChange={(e) => setAuthorFilter(e.target.value)}
+            onChange={(e) => setFilters({ ...filters, authorFilter: e.target.value })}
             className="h-8 shrink-0 text-xs"
           >
             <NativeSelectOption value="">建立者</NativeSelectOption>
@@ -164,7 +152,7 @@ export function DiscussionsList({
           size="sm"
           variant={unansweredOnly ? 'secondary' : 'outline'}
           className="h-8 shrink-0 whitespace-nowrap text-xs"
-          onClick={() => setUnansweredOnly((v) => !v)}
+          onClick={() => setFilters({ ...filters, unansweredOnly: !unansweredOnly })}
         >
           未回答
         </Button>
@@ -173,25 +161,14 @@ export function DiscussionsList({
       {creating && data.canCreate && (
         <form
           className="grid gap-2 rounded-xl border border-border bg-card p-4"
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault()
             const form = e.currentTarget
-            setBusy(true)
-            setNote('')
-            try {
-              const res = await onCreate({
-                category: formValue(form, 'category'),
-                title: formValue(form, 'title'),
-                body: formValue(form, 'body'),
-              })
-              form.reset()
-              setCreating(false)
-              setNote(`已發起討論 #${res.number}`)
-            } catch {
-              setNote('發起討論失敗，請確認分類權限與標題。')
-            } finally {
-              setBusy(false)
-            }
+            create.mutate({
+              category: formValue(form, 'category'),
+              title: formValue(form, 'title'),
+              body: formValue(form, 'body'),
+            })
           }}
         >
           {compose && (
@@ -225,12 +202,8 @@ export function DiscussionsList({
         </form>
       )}
 
-      {note && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {note}
-        </p>
-      )}
-
+      {create.isSuccess && <p role="status">已發起討論 #{create.data.number}</p>}
+      {create.isError && <p role="alert">發起討論失敗，請確認分類權限與標題。</p>}
       {visible.length > 0 ? (
         <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
           {visible.map((item) => (

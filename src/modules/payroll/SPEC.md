@@ -58,3 +58,7 @@ Payroll MUST NOT 直接存取 `attendance`、`compensation` 或 `finance` 的 Re
 PAY-01 同出勤已有結算即拒絕新提案，包括已駁回者。PAY-02 付款須已核准、金額正且尚無 payment。PAY-03 兩端錢包和付款結果共同提交。
 
 [設計取捨](DESIGN.md)
+
+## 操作介面
+
+從可操作的出勤或結算列確認提案、審核或付款。審核必須明選結果並填寫理由。

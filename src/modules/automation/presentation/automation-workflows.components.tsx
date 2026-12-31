@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import type { WorkflowCommand } from '../application/automation-api.dtos'
 import type {
   ActionsView,
@@ -90,15 +91,16 @@ const errorKindLabels: Record<NonNullable<Run['errorKind']>, string> = {
   uncertain: '結果未確認，須人工對帳',
 }
 
-type RunFilter =
-  | 'all'
-  | 'active'
-  | 'success'
-  | 'failure'
-  | 'needs_reconciliation'
-  | 'manual'
-  | 'event'
-
+const runFilters = {
+  all: () => true,
+  active: (run: Run) => run.status === 'queued' || run.status === 'in_progress',
+  success: (run: Run) => run.conclusion === 'success',
+  failure: (run: Run) => run.conclusion === 'failure',
+  needs_reconciliation: (run: Run) => run.status === 'needs_reconciliation',
+  manual: (run: Run) => !run.event,
+  event: (run: Run) => !!run.event,
+}
+type RunFilter = keyof typeof runFilters
 const filterOptions: ReadonlyArray<{ id: RunFilter; label: string }> = [
   { id: 'all', label: '全部' },
   { id: 'active', label: '進行中' },
@@ -656,33 +658,22 @@ function WorkflowDetail({
   submit: (command: WorkflowCommand) => Promise<void>
   dispatch: (target: Pick<Flow, 'id' | 'revision'>, read: boolean, key: string) => void
 }) {
-  const [history, setHistory] = useState<Array<RevisionItem> | null>(null)
-  const [historyLoading, setHistoryLoading] = useState(false)
-  const [historyError, setHistoryError] = useState('')
-
+  const [showHistory, toggle] = useState(false)
+  const revisions = useQuery({
+    queryKey: ['workspace', 'workflow-revisions', owner, repo, flow.id, flow.revision],
+    enabled: showHistory,
+    gcTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const answer = await send({ action: 'revisions', id: flow.id })
+      if (answer.error || !answer.revisions) throw Error(answer.error ?? '無法讀取版本歷史')
+      return answer.revisions
+    },
+  })
   const approvalText =
     flow.approvalStatus === 'active' || flow.approvalStatus === 'blocked'
       ? approvalLabels[flow.approvalStatus] + (flow.approver ? ' · ' + flow.approver : '')
       : approvalLabels[flow.approvalStatus]
-
-  async function toggleHistory() {
-    if (history !== null) {
-      setHistory(null)
-      setHistoryError('')
-      return
-    }
-    setHistoryLoading(true)
-    setHistoryError('')
-    try {
-      const answer = await send({ action: 'revisions', id: flow.id })
-      if (answer.error || !answer.revisions) setHistoryError(answer.error ?? '無法讀取版本歷史')
-      else setHistory(answer.revisions)
-    } catch {
-      setHistoryError('無法讀取版本歷史')
-    } finally {
-      setHistoryLoading(false)
-    }
-  }
 
   return (
     <section className={cardClass}>
@@ -794,37 +785,27 @@ function WorkflowDetail({
             >
               {flow.enabled ? '停用流程' : '啟用流程'}
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={historyLoading}
-              onClick={() => void toggleHistory()}
-            >
-              {historyLoading ? '讀取中…' : history !== null ? '收合版本歷史' : '版本歷史'}
-            </Button>
           </div>
         ))}
-      {!canWrite && (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={historyLoading}
-          onClick={() => void toggleHistory()}
-        >
-          {historyLoading ? '讀取中…' : history !== null ? '收合版本歷史' : '版本歷史'}
+      {(!canWrite || mode !== 'dispatch' || !flow.canRun) && (
+        <Button variant="outline" aria-expanded={showHistory} onClick={() => toggle(!showHistory)}>
+          {showHistory ? '收合版本歷史' : '版本歷史'}
         </Button>
       )}
-      {historyError && (
-        <p role="alert" className="text-sm text-destructive">
-          {historyError}
+      {showHistory && revisions.isFetching && <p role="status">讀取中…</p>}
+      {showHistory && revisions.isError && (
+        <p role="alert">
+          {revisions.error.message}
+          <Button onClick={() => void revisions.refetch()}>重試</Button>
         </p>
       )}
-      {history !== null &&
-        (history.length === 0 ? (
+      {showHistory &&
+        revisions.data &&
+        (revisions.data.length === 0 ? (
           <p className="text-sm text-muted-foreground">尚無歷史版本紀錄。</p>
         ) : (
           <ol className="divide-y rounded-lg border text-sm">
-            {history.map((item) => (
+            {revisions.data.map((item) => (
               <li key={item.revision} className="space-y-1 p-3">
                 <p className="font-medium">
                   v{item.revision} · {item.name}
@@ -872,13 +853,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
   const normalizedQuery = runQuery.trim().toLowerCase()
   const visibleRuns = runs.filter((item) => {
     if (flow && item.workflowId !== flow.id) return false
-    if (runFilter === 'active' && item.status !== 'queued' && item.status !== 'in_progress')
-      return false
-    if (runFilter === 'success' && item.conclusion !== 'success') return false
-    if (runFilter === 'failure' && item.conclusion !== 'failure') return false
-    if (runFilter === 'needs_reconciliation' && item.status !== 'needs_reconciliation') return false
-    if (runFilter === 'manual' && item.event) return false
-    if (runFilter === 'event' && !item.event) return false
+    if (!runFilters[runFilter](item)) return false
     if (normalizedQuery) {
       const haystack = ['#' + item.number, item.flow.name, item.actor, item.reason ?? '']
         .join(' ')

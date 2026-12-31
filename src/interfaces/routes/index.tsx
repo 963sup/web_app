@@ -1,15 +1,15 @@
-import { QuickCreate } from '../../modules/my-work/presentation/my-work-quick-create.components'
 import { parseWorkFilters } from '../../modules/my-work/presentation/my-work-feed.schemas'
 import { useMyWorkPage } from '../../modules/my-work/presentation/my-work-page.components'
-import { WorkNavigation } from '../../modules/my-work/presentation/my-work-navigation.components'
+import {
+  WorkHeader,
+  WorkNavigation,
+} from '../../modules/my-work/presentation/my-work-navigation.components'
 import { OrganizationLinks } from '../../modules/organization/presentation/organization-links.components'
 import { PersonalProjects } from '../../modules/project/presentation/project-home.components'
 import { PersonalRepositories } from '../../modules/collaboration/presentation/collaboration-home.components'
-import { Button } from '@/interfaces/shadcn/button'
-import { Icon } from '@/interfaces/shadcn/icon'
 import { ItemGroup } from '@/interfaces/shadcn/item'
 import { Separator } from '@/interfaces/shadcn/separator'
-import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { CollaborationRepoLinks } from '../../modules/collaboration/presentation/collaboration-repository-list.components'
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
@@ -21,13 +21,6 @@ import { Pin, QuickAccess } from '../../modules/identity/presentation/identity-s
 import { Tools } from './-shell'
 
 type DomainKey = 'issues' | 'discussions' | 'projects' | 'repository'
-
-const domainLabels: Record<DomainKey, string> = {
-  issues: '議題',
-  discussions: '討論',
-  projects: '專案',
-  repository: '儲存庫',
-}
 
 const validDomains = new Set<DomainKey>(['issues', 'discussions', 'projects', 'repository'])
 
@@ -69,11 +62,11 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
   const { data, loading, reload } = useWorkspace('home:' + userId, () =>
     callWorkspace({ op: 'home' }),
   )
-  const organizations = Array.isArray(data?.organizations) ? data.organizations : []
-  const personalRepos = Array.isArray(data?.personalRepos) ? data.personalRepos : []
-  const sharedRepos = Array.isArray(data?.sharedRepos) ? data.sharedRepos : []
-  const personalProjects = Array.isArray(data?.personalProjects) ? data.personalProjects : []
-  const enterprises = Array.isArray(data?.enterprises) ? data.enterprises : []
+  const organizations = data?.organizations ?? []
+  const personalRepos = data?.personalRepos ?? []
+  const sharedRepos = data?.sharedRepos ?? []
+  const personalProjects = data?.personalProjects ?? []
+  const enterprises = data?.enterprises ?? []
   const allRepos = [...personalRepos, ...sharedRepos]
   const handle = data?.handle ?? account.handle ?? null
   const selfSlug = handle ?? userId
@@ -82,48 +75,13 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
 
   return (
     <div className="grid min-w-0 gap-5">
-      <header className="sticky top-0 z-30 flex bg-background/95 backdrop-blur min-h-11 items-center justify-between gap-2">
-        {section ? (
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="ghost"
-              size="icon"
-              nativeButton={false}
-              role="link"
-              aria-label="返回工作區"
-              className="size-11"
-              render={<Link to="/" />}
-            >
-              <Icon name="arrow-left" className="size-5" />
-            </Button>
-            <h1 className="text-xl font-semibold tracking-tight">{domainLabels[section]}</h1>
-          </div>
-        ) : (
-          <h1 className="text-2xl font-bold tracking-tight">首頁</h1>
-        )}
-
-        <div className="flex items-center gap-0.5">
-          {section ? <Pin /> : <Tools topic="我的工作" />}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="重新整理"
-            disabled={isWorkFeed ? feed.loading : loading}
-            className="size-11 text-muted-foreground hover:text-foreground"
-            onClick={isWorkFeed ? feed.refresh : reload}
-          >
-            <Icon
-              name="refresh-cw"
-              className={
-                (isWorkFeed ? feed.loading : loading) ? 'size-4.5 animate-spin' : 'size-4.5'
-              }
-            />
-          </Button>
-
-          <QuickCreate />
-        </div>
-      </header>
+      <WorkHeader
+        section={section}
+        loading={isWorkFeed ? feed.loading : loading}
+        reload={isWorkFeed ? feed.refresh : reload}
+      >
+        {section ? <Pin /> : <Tools topic="我的工作" />}
+      </WorkHeader>
 
       {section === null && (
         <div
@@ -145,35 +103,8 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
                   }
                 : {}
             }
-          >
-            {data && data.unreadNotifications > 0 && (
-              <Link
-                to="/notifications"
-                className="mt-2 flex min-h-11 items-center gap-2 rounded-lg bg-primary/10 px-3 text-sm font-medium"
-              >
-                <Icon name="bell" className="size-4" />
-                {data.unreadNotifications} 則未讀通知
-              </Link>
-            )}
-            <div className="mt-3 grid grid-cols-2 gap-2 text-sm font-medium">
-              <Link
-                className="flex min-h-12 items-center gap-2 rounded-xl border px-3 hover:bg-muted"
-                to="/"
-                search={{ section: 'issues', scope: 'assigned', state: 'open' }}
-              >
-                <Icon name="circle-dot" className="size-4 text-emerald-600" />
-                指派給我
-              </Link>
-              <Link
-                className="flex min-h-12 items-center gap-2 rounded-xl border px-3 hover:bg-muted"
-                to="/notifications"
-                search={{ filter: 'saved' }}
-              >
-                <Icon name="clock" className="size-4 text-amber-600" />
-                稍後處理
-              </Link>
-            </div>
-          </WorkNavigation>
+            unread={data?.unreadNotifications ?? 0}
+          />
           <QuickAccess />
           <QuickAccess list="shortcuts" />
           {hasQuickLinks && (

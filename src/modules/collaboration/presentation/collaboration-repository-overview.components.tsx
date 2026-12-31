@@ -1,3 +1,4 @@
+import { useMutation } from '@tanstack/react-query'
 import { permissionLabels } from './collaboration-repository-list.components'
 import type { RepoDetailView } from '../application/collaboration-workspace.dtos'
 import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
@@ -27,64 +28,32 @@ export function CollaborationRepositoryOverview({
   subscriptionSlot?: ReactNode
   onMutate: (payload: Record<string, string | number | undefined>) => Promise<void>
 }) {
-  const [change, setChange] = useState<{
-    action: string
-    target: string
-    level?: string
-    label?: string
-  } | null>(null)
   const organization = data.ownerKind === 'organization'
-  const [grantType, setGrantType] = useState<'grant' | 'team' | 'enterpriseTeam' | null>(null)
   const [pendingArchive, setPendingArchive] = useState(false)
   const [pendingTransfer, setPendingTransfer] = useState<{
     targetKind: 'personal' | 'organization'
     targetOwnerId: string
   } | null>(null)
   const [transferKind, setTransferKind] = useState<'personal' | 'organization'>('organization')
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState('')
+  const {
+    mutate: act,
+    isPending: busy,
+    isError,
+    reset,
+  } = useMutation({
+    mutationFn: onMutate,
+    retry: false,
+    onMutate: () => {
+      setPendingArchive(false)
+      setPendingTransfer(null)
+    },
+  })
+  const note = isError ? '操作失敗，請重新載入並確認狀態、政策限制、授權對象或權限設定。' : ''
   const isArchived = Boolean(data.archived)
   const { canManage, canManageAccess: canAccess, nextVisibility, archiveAction } = data
 
-  async function act(payload: Record<string, string | number | undefined>) {
-    setBusy(true)
-    setNote('')
-    setPendingArchive(false)
-    setPendingTransfer(null)
-    try {
-      await onMutate(payload)
-    } catch {
-      setNote('操作失敗，請重新載入並確認狀態、政策限制、授權對象 或權限設定。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  function grantButton(type: NonNullable<typeof grantType>, label: string) {
-    return (
-      <Button
-        size="sm"
-        variant={grantType === type ? 'default' : 'outline'}
-        aria-pressed={grantType === type}
-        disabled={busy}
-        onClick={() => {
-          setChange(null)
-          setGrantType(grantType === type ? null : type)
-        }}
-      >
-        {label}
-      </Button>
-    )
-  }
-
   const accessLabel = organization ? '成員' : '協作者'
   if (section === 'settings' || (section === 'access' && canAccess)) {
-    const roleOptions = data.grantLevels.map((role) => (
-      <NativeSelectOption key={role} value={role}>
-        {permissionLabels[role]}
-      </NativeSelectOption>
-    ))
-
     return (
       <div className="grid gap-5">
         <header className="flex min-h-11 items-center gap-2 border-b border-border pb-2.5">
@@ -98,7 +67,7 @@ export function CollaborationRepositoryOverview({
             render={
               <Link to="/$owner/$repo" params={{ owner: data.ownerHandle, repo: data.name }} />
             }
-            onClick={() => setNote('')}
+            onClick={() => reset()}
           >
             <Icon name="arrow-left" className="size-5" />
           </Button>
@@ -138,7 +107,7 @@ export function CollaborationRepositoryOverview({
                   variant="outline"
                   disabled={busy}
                   onClick={() =>
-                    void act({
+                    act({
                       action: 'visibility',
                       target: nextVisibility,
                     })
@@ -158,7 +127,7 @@ export function CollaborationRepositoryOverview({
                 className="flex gap-2"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  void act({
+                  act({
                     action: 'edit',
                     description: formValue(e.currentTarget, 'description'),
                   })
@@ -178,171 +147,7 @@ export function CollaborationRepositoryOverview({
           </section>
         )}
 
-        {section === 'access' && (
-          <section className="grid gap-3 border-b border-border pb-5">
-            {data.ownerKind === 'organization' && (
-              <details className="text-sm">
-                <summary className="cursor-pointer py-2">繼承來源 · 基本權限 {data.base}</summary>
-                {data.sources.map((s) => (
-                  <p key={s.kind + s.target + s.level}>
-                    {s.kind === 'team' ? 'Team' : '個人'} · {s.target} · All-repository {s.level}
-                  </p>
-                ))}
-                <Link
-                  to="/$owner"
-                  params={{ owner: data.ownerHandle }}
-                  search={{ section: 'settings' }}
-                  className="underline"
-                >
-                  組織設定
-                </Link>
-              </details>
-            )}
-            {change && (
-              <section className="rounded-lg border p-3 text-sm">
-                <p>
-                  {data.name} · {change.label ?? change.target} → {change.level ?? '移除直接授權'}
-                  。其他繼承來源維持不變。
-                </p>
-                {change.level === 'admin' && <p>Admin 可管理本庫存取及政策允許的敏感操作。</p>}
-                <Button
-                  disabled={busy}
-                  onClick={() => {
-                    void act({
-                      action: change.action,
-                      target: change.target,
-                      level: change.level,
-                      revision: data.revision,
-                      repositoryId: data.repositoryId,
-                    })
-                    setChange(null)
-                  }}
-                >
-                  確認變更
-                </Button>{' '}
-                <Button variant="outline" onClick={() => setChange(null)}>
-                  取消
-                </Button>
-              </section>
-            )}
-            {data.ownerKind === 'organization' && data.allowOutsideCollaborators === false && (
-              <p className="text-xs text-muted-foreground">企業政策目前禁止授權外部協作者。</p>
-            )}
-            {data.grants.length > 0 ? (
-              <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 text-sm sm:mx-0 sm:rounded-xl sm:border">
-                {data.grants.map((g) => (
-                  <div
-                    key={g.type + ':' + g.target}
-                    className="flex min-h-12 items-center justify-between gap-2 px-4 py-2"
-                  >
-                    <span className="min-w-0 truncate">
-                      {g.type} · {g.label} · {permissionLabels[g.level] ?? g.level}
-                    </span>
-                    <NativeSelect
-                      aria-label={'變更 ' + g.label + ' 的角色'}
-                      disabled={busy}
-                      value={g.level}
-                      onChange={(e) =>
-                        setChange({
-                          action: g.changeAction,
-                          target: g.target,
-                          label: g.label,
-                          level: e.target.value,
-                        })
-                      }
-                    >
-                      {roleOptions}
-                    </NativeSelect>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy}
-                      className="shrink-0 text-destructive hover:text-destructive"
-                      onClick={() =>
-                        setChange({
-                          label: g.label,
-                          action: g.removeAction,
-                          target: g.target,
-                        })
-                      }
-                    >
-                      移除
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">尚無額外授權。</p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {grantButton('grant', organization ? '添加成員' : '添加協作者')}
-              {data.canGrantTeam && grantButton('team', '添加團隊')}
-              {data.canGrantEnterpriseTeam && grantButton('enterpriseTeam', '添加企業團隊')}
-            </div>
-            {grantType && (
-              <form
-                key={grantType}
-                className="flex flex-wrap gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const form = e.currentTarget
-                  setChange({
-                    action: grantType,
-                    target: formValue(form, 'target'),
-                    label: organization
-                      ? form.querySelector<HTMLSelectElement>('select[name=target]')
-                          ?.selectedOptions[0]?.text
-                      : undefined,
-                    level: formValue(form, 'level'),
-                  })
-                  setGrantType(null)
-                }}
-              >
-                {!organization ? (
-                  <Input
-                    name="target"
-                    required
-                    placeholder="協作者 @handle"
-                    className="min-w-0 flex-1"
-                  />
-                ) : (
-                  <NativeSelect
-                    name="target"
-                    required
-                    defaultValue=""
-                    aria-label={grantType === 'grant' ? '選擇授權成員' : '選擇授權團隊'}
-                    className="w-full"
-                  >
-                    <NativeSelectOption value="">
-                      {grantType === 'grant' ? '選擇成員' : '選擇團隊'}
-                    </NativeSelectOption>
-                    {grantType === 'grant'
-                      ? data.grantChoices.members.map(({ userId, label }) => (
-                          <NativeSelectOption key={userId} value={userId}>
-                            {label}
-                          </NativeSelectOption>
-                        ))
-                      : (grantType === 'team'
-                          ? data.grantChoices.teams
-                          : data.grantChoices.enterpriseTeams
-                        ).map((team) => (
-                          <NativeSelectOption key={team} value={team}>
-                            {team}
-                          </NativeSelectOption>
-                        ))}
-                  </NativeSelect>
-                )}
-                <NativeSelect aria-label="儲存庫角色" name="level">
-                  {roleOptions}
-                </NativeSelect>
-                <Button type="submit" size="sm" disabled={busy}>
-                  授權
-                </Button>
-              </form>
-            )}
-          </section>
-        )}
+        {section === 'access' && <RepositoryAccess data={data} busy={busy} act={act} />}
 
         {section === 'settings' && archiveAction && (
           <section className="grid gap-4">
@@ -394,7 +199,7 @@ export function CollaborationRepositoryOverview({
                       variant="destructive"
                       disabled={busy}
                       onClick={() =>
-                        void act({
+                        act({
                           action: 'transfer',
                           targetKind: pendingTransfer.targetKind,
                           targetOwnerId: pendingTransfer.targetOwnerId,
@@ -435,7 +240,7 @@ export function CollaborationRepositoryOverview({
                     size="sm"
                     variant={isArchived ? 'default' : 'destructive'}
                     disabled={busy}
-                    onClick={() => void act({ action: archiveAction })}
+                    onClick={() => act({ action: archiveAction })}
                   >
                     {isArchived ? '確認解除封存' : '確認封存'}
                   </Button>
@@ -634,5 +439,207 @@ export function CollaborationRepositoryOverview({
         ))}
       </section>
     </div>
+  )
+}
+
+function RepositoryAccess({
+  data,
+  busy,
+  act,
+}: {
+  data: RepoDetailView
+  busy: boolean
+  act: (payload: Record<string, string | number | undefined>) => void
+}) {
+  const [change, setChange] = useState<{
+    action: string
+    target: string
+    level?: string
+    label?: string
+  } | null>(null)
+  const organization = data.ownerKind === 'organization'
+  const [grantType, setGrantType] = useState<'grant' | 'team' | 'enterpriseTeam' | null>(null)
+  function grantButton(type: NonNullable<typeof grantType>, label: string) {
+    return (
+      <Button
+        size="sm"
+        variant={grantType === type ? 'default' : 'outline'}
+        aria-pressed={grantType === type}
+        disabled={busy}
+        onClick={() => {
+          setChange(null)
+          setGrantType(grantType === type ? null : type)
+        }}
+      >
+        {label}
+      </Button>
+    )
+  }
+
+  const roleOptions = data.grantLevels.map((role) => (
+    <NativeSelectOption key={role} value={role}>
+      {permissionLabels[role]}
+    </NativeSelectOption>
+  ))
+
+  return (
+    <section className="grid gap-3 border-b border-border pb-5">
+      {organization && (
+        <details className="text-sm">
+          <summary className="cursor-pointer py-2">繼承來源 · 基本權限 {data.base}</summary>
+          {data.sources.map((s) => (
+            <p key={s.kind + s.target + s.level}>
+              {s.kind === 'team' ? 'Team' : '個人'} · {s.target} · All-repository {s.level}
+            </p>
+          ))}
+          <Link
+            to="/$owner"
+            params={{ owner: data.ownerHandle }}
+            search={{ section: 'settings' }}
+            className="underline"
+          >
+            組織設定
+          </Link>
+        </details>
+      )}
+      {change && (
+        <section className="rounded-lg border p-3 text-sm">
+          <p>
+            {data.name} · {change.label ?? change.target} → {change.level ?? '移除直接授權'}
+            。其他繼承來源維持不變。
+          </p>
+          {change.level === 'admin' && <p>Admin 可管理本庫存取及政策允許的敏感操作。</p>}
+          <Button
+            disabled={busy}
+            onClick={() => {
+              act({
+                action: change.action,
+                target: change.target,
+                level: change.level,
+                revision: data.revision,
+                repositoryId: data.repositoryId,
+              })
+              setChange(null)
+            }}
+          >
+            確認變更
+          </Button>{' '}
+          <Button variant="outline" onClick={() => setChange(null)}>
+            取消
+          </Button>
+        </section>
+      )}
+      {organization && data.allowOutsideCollaborators === false && (
+        <p className="text-xs text-muted-foreground">企業政策目前禁止授權外部協作者。</p>
+      )}
+      {data.grants.length > 0 ? (
+        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 text-sm sm:mx-0 sm:rounded-xl sm:border">
+          {data.grants.map((g) => (
+            <div
+              key={g.type + ':' + g.target}
+              className="flex min-h-12 items-center justify-between gap-2 px-4 py-2"
+            >
+              <span className="min-w-0 truncate">
+                {g.type} · {g.label} · {permissionLabels[g.level] ?? g.level}
+              </span>
+              <NativeSelect
+                aria-label={'變更 ' + g.label + ' 的角色'}
+                disabled={busy}
+                value={g.level}
+                onChange={(e) =>
+                  setChange({
+                    action: g.changeAction,
+                    target: g.target,
+                    label: g.label,
+                    level: e.target.value,
+                  })
+                }
+              >
+                {roleOptions}
+              </NativeSelect>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                className="shrink-0 text-destructive hover:text-destructive"
+                onClick={() =>
+                  setChange({
+                    label: g.label,
+                    action: g.removeAction,
+                    target: g.target,
+                  })
+                }
+              >
+                移除
+              </Button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">尚無額外授權。</p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {grantButton('grant', organization ? '添加成員' : '添加協作者')}
+        {data.canGrantTeam && grantButton('team', '添加團隊')}
+        {data.canGrantEnterpriseTeam && grantButton('enterpriseTeam', '添加企業團隊')}
+      </div>
+      {grantType && (
+        <form
+          key={grantType}
+          className="flex flex-wrap gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const form = e.currentTarget
+            setChange({
+              action: grantType,
+              target: formValue(form, 'target'),
+              label: organization
+                ? form.querySelector<HTMLSelectElement>('select[name=target]')?.selectedOptions[0]
+                    ?.text
+                : undefined,
+              level: formValue(form, 'level'),
+            })
+            setGrantType(null)
+          }}
+        >
+          {!organization ? (
+            <Input name="target" required placeholder="協作者 @handle" className="min-w-0 flex-1" />
+          ) : (
+            <NativeSelect
+              name="target"
+              required
+              defaultValue=""
+              aria-label={grantType === 'grant' ? '選擇授權成員' : '選擇授權團隊'}
+              className="w-full"
+            >
+              <NativeSelectOption value="">
+                {grantType === 'grant' ? '選擇成員' : '選擇團隊'}
+              </NativeSelectOption>
+              {grantType === 'grant'
+                ? data.grantChoices.members.map(({ userId, label }) => (
+                    <NativeSelectOption key={userId} value={userId}>
+                      {label}
+                    </NativeSelectOption>
+                  ))
+                : (grantType === 'team'
+                    ? data.grantChoices.teams
+                    : data.grantChoices.enterpriseTeams
+                  ).map((team) => (
+                    <NativeSelectOption key={team} value={team}>
+                      {team}
+                    </NativeSelectOption>
+                  ))}
+            </NativeSelect>
+          )}
+          <NativeSelect aria-label="儲存庫角色" name="level">
+            {roleOptions}
+          </NativeSelect>
+          <Button type="submit" size="sm" disabled={busy}>
+            授權
+          </Button>
+        </form>
+      )}
+    </section>
   )
 }

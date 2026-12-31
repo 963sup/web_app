@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InboxCommand } from '../application/notifications-api.dtos'
 import type {
   InboxView,
@@ -37,7 +37,6 @@ export function NotificationsInbox({
   onFilterChange: (filter: InboxFilter, term?: string) => void
   onMutate: (payload: InboxCommand) => Promise<void>
 }) {
-  const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
 
   const [selected, select] = useState<Array<string>>([])
@@ -79,6 +78,7 @@ export function NotificationsInbox({
       .map((x) => x.id)
     if (ids.length) void act({ action, ids })
   }
+  const busy = pending !== null
   async function act(payload: InboxCommand, revert = false) {
     if (busy) return
     if (!navigator.onLine) {
@@ -89,7 +89,7 @@ export function NotificationsInbox({
       payload.action === 'markAllRead' ? [] : (payload.ids ?? (payload.id ? [payload.id] : []))
     setPending({ action: payload.action, ids })
     setUndo(null)
-    setBusy(true)
+
     setNote('')
     try {
       await onMutate(payload)
@@ -106,7 +106,6 @@ export function NotificationsInbox({
       setNote('更新通知狀態失敗。')
     } finally {
       setPending(null)
-      setBusy(false)
     }
   }
 
@@ -390,34 +389,25 @@ export function RepositoryWatchSettings({
   state: SubscriptionState
   onChange: (state: NonNullable<SubscriptionState>) => Promise<void>
 }) {
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const change = useMutation({ mutationFn: onChange, retry: false })
   return (
     <div className="grid gap-1">
       <NativeSelect
         className="w-full sm:w-48 [&_select]:h-11"
         aria-label="儲存庫通知"
-        disabled={busy}
+        disabled={change.isPending}
         value={state ?? 'participating'}
-        onChange={async (event) => {
+        onChange={(event) => {
           const next = event.currentTarget.value
           if (next !== 'watching' && next !== 'participating' && next !== 'ignored') return
-          setBusy(true)
-          setFailed(false)
-          try {
-            await onChange(next)
-          } catch {
-            setFailed(true)
-          } finally {
-            setBusy(false)
-          }
+          change.mutate(next)
         }}
       >
         <NativeSelectOption value="participating">參與及提及</NativeSelectOption>
         <NativeSelectOption value="watching">追蹤活動</NativeSelectOption>
         <NativeSelectOption value="ignored">忽略通知</NativeSelectOption>
       </NativeSelect>
-      {failed && (
+      {change.isError && (
         <p role="alert" className="text-sm text-destructive">
           無法更新儲存庫通知，請重試。
         </p>
@@ -435,29 +425,25 @@ export function ThreadSubscriptionButton({
   nextThread: 'watching' | 'ignored' | null
   onToggle: (nextState: 'watching' | 'ignored') => Promise<void>
 }) {
-  const [busy, setBusy] = useState(false)
-
+  const toggle = useMutation({ mutationFn: onToggle, retry: false })
   return (
-    <Button
-      type="button"
-      size="sm"
-      variant={state === 'watching' ? 'secondary' : 'outline'}
-      disabled={busy || !nextThread}
-      onClick={async () => {
-        if (!nextThread) return
-        setBusy(true)
-        try {
-          await onToggle(nextThread)
-        } finally {
-          setBusy(false)
-        }
-      }}
-    >
-      <Icon name="bell" className="size-4" />
-      <span>
-        {state === 'watching' ? '訂閱通知中' : state === 'ignored' ? '已靜音' : '訂閱通知'}
-      </span>
-    </Button>
+    <>
+      <Button
+        type="button"
+        size="sm"
+        variant={state === 'watching' ? 'secondary' : 'outline'}
+        disabled={toggle.isPending || !nextThread}
+        onClick={() => {
+          if (nextThread) toggle.mutate(nextThread)
+        }}
+      >
+        <Icon name="bell" className="size-4" />
+        <span>
+          {state === 'watching' ? '訂閱通知中' : state === 'ignored' ? '已靜音' : '訂閱通知'}
+        </span>
+      </Button>
+      {toggle.isError && <span role="alert">更新訂閱失敗，請重試。</span>}
+    </>
   )
 }
 

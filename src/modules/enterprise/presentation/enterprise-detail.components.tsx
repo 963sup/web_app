@@ -15,7 +15,8 @@ import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/inte
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Separator } from '@/interfaces/shadcn/separator'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 
 export type EnterpriseSection = 'repos' | 'orgs' | 'teams' | 'owners' | 'policies' | 'audit'
 
@@ -59,103 +60,27 @@ export function EnterpriseDetail({
   onLoadCandidates: (team: string, org: string) => Promise<unknown>
   onLoadAudit: () => Promise<Array<EnterpriseAuditEntry>>
 }) {
-  const [team, setTeam] = useState('')
-  const [roster, setRoster] = useState<Array<EnterpriseRosterMember>>([])
-  const [memberOrg, setMemberOrg] = useState('')
-  const [candidates, setCandidates] = useState<Array<EnterpriseTeamCandidate>>([])
-  const [auditEntries, setAuditEntries] = useState<Array<EnterpriseAuditEntry> | null>(null)
-  const [auditLoading, setAuditLoading] = useState(false)
   const [pendingDetach, setPendingDetach] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  const internalRepos = Array.isArray(data.internalRepos) ? data.internalRepos : []
-  const owners = Array.isArray(data.owners) ? data.owners : []
+  const internalRepos = data.internalRepos ?? []
+  const owners = data.owners ?? []
   const activeOrgs = data.links.filter((l) => l.active)
   const pendingCount = data.links.length - activeOrgs.length
-
-  async function refreshAudit() {
-    if (!data.admin) return
-    setAuditLoading(true)
-    setError('')
-    try {
-      setAuditEntries(await onLoadAudit())
-    } catch {
-      setError('無法載入稽核紀錄。')
-    } finally {
-      setAuditLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    if (section !== 'audit' || !data.admin) return
-    let active = true
-    setAuditLoading(true)
-    setError('')
-    void onLoadAudit()
-      .then((entries) => {
-        if (active) setAuditEntries(entries)
-      })
-      .catch(() => {
-        if (active) setError('無法載入稽核紀錄。')
-      })
-      .finally(() => {
-        if (active) setAuditLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [section, data.admin, slug])
-
-  async function selectTeam(nextTeam: string) {
-    setBusy(true)
-    setError('')
-    setMemberOrg('')
-    setCandidates([])
-    try {
-      setRoster(await onLoadRoster(nextTeam))
-      setTeam(nextTeam)
-    } catch {
-      setError('無法載入企業團隊成員。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function selectMemberOrg(org: string) {
-    setMemberOrg(org)
-    setCandidates([])
-    if (!org || !team) return
-    setBusy(true)
-    try {
-      const rows = await onLoadCandidates(team, org)
-      if (!readCandidates(rows)) throw Error('Invalid candidates')
-      setCandidates(rows)
-    } catch {
-      setError('無法載入可加入的成員。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function act(payload: Record<string, string | boolean>, reloadTeam?: string) {
-    setBusy(true)
-    setError('')
-    setPendingDetach(null)
-    try {
-      await onMutate(payload)
-      if (reloadTeam) {
-        setRoster(await onLoadRoster(reloadTeam))
-        setMemberOrg('')
-        setCandidates([])
-      }
-    } catch {
-      setError('無法完成操作，請確認代號、申請狀態與管理權限。')
-    } finally {
-      setBusy(false)
-    }
-  }
-
+  const audit = useQuery({
+    queryKey: ['workspace', 'enterprise-audit', slug, data.admin],
+    queryFn: onLoadAudit,
+    enabled: section === 'audit' && data.admin,
+    gcTime: 0,
+    staleTime: 0,
+  })
+  const change = useMutation({
+    mutationFn: onMutate,
+    retry: false,
+    onMutate: () => setPendingDetach(null),
+  })
+  const act = change.mutate
+  const busy = change.isPending
+  const auditEntries = audit.data
+  const auditLoading = audit.isFetching
   const menuRows: ReadonlyArray<{
     key: EnterpriseSection
     label: string
@@ -223,7 +148,7 @@ export function EnterpriseDetail({
             aria-label="返回企業總覽"
             className="size-11"
             render={<Link to="/enterprises/$enterprise" params={{ enterprise: slug }} />}
-            onClick={() => setError('')}
+            onClick={() => change.reset()}
           >
             <Icon name="arrow-left" className="size-5" />
           </Button>
@@ -245,9 +170,9 @@ export function EnterpriseDetail({
         </header>
       )}
 
-      {error && (
+      {change.isError && (
         <p role="alert" className="text-sm text-destructive">
-          {error}
+          無法完成操作，請確認代號、申請狀態與管理權限。
         </p>
       )}
 
@@ -350,7 +275,7 @@ export function EnterpriseDetail({
                       <Button
                         type="button"
                         size="sm"
-                        onClick={() => void act({ action: 'approve', org: l.org, id: l.id ?? '' })}
+                        onClick={() => act({ action: 'approve', org: l.org, id: l.id ?? '' })}
                       >
                         核准歸屬
                       </Button>
@@ -362,9 +287,7 @@ export function EnterpriseDetail({
                             type="button"
                             size="sm"
                             variant="destructive"
-                            onClick={() =>
-                              void act({ action: 'detach', org: l.org, id: l.id ?? '' })
-                            }
+                            onClick={() => act({ action: 'detach', org: l.org, id: l.id ?? '' })}
                           >
                             {l.active ? '確認解除' : '確認取消'}
                           </Button>
@@ -400,130 +323,14 @@ export function EnterpriseDetail({
       )}
 
       {section === 'teams' && (
-        <section className="grid gap-4">
-          {data.admin && (
-            <form
-              className="grid gap-2 sm:grid-cols-[1fr_auto]"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const form = e.currentTarget
-                const name = formValue(form, 'team').toLowerCase()
-                if (!name) return
-                void act({ action: 'createTeam', team: name }).then(() => form.reset())
-              }}
-            >
-              <Input name="team" required placeholder="新企業團隊代號（英數與連字號）" />
-              <Button type="submit" size="sm">
-                建立企業團隊
-              </Button>
-            </form>
-          )}
-
-          <div className="flex flex-wrap gap-2">
-            {data.teams.map((t) => (
-              <Button
-                key={t}
-                type="button"
-                size="sm"
-                variant={t === team ? 'default' : 'outline'}
-                onClick={() => void selectTeam(t)}
-              >
-                {t}
-              </Button>
-            ))}
-            {!data.teams.length && <p className="text-sm text-muted-foreground">尚無企業團隊。</p>}
-          </div>
-
-          {team && (
-            <div className="grid gap-3 border-t border-border pt-4 text-sm">
-              <strong className="font-semibold tabular-nums">
-                {team} · 團隊成員（{roster.length}）
-              </strong>
-
-              {data.admin && (
-                <form
-                  className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    const form = e.currentTarget
-                    void act(
-                      {
-                        action: 'add',
-                        team,
-                        org: formValue(form, 'org'),
-                        target: formValue(form, 'target'),
-                      },
-                      team,
-                    )
-                  }}
-                >
-                  <NativeSelect
-                    name="org"
-                    aria-label="成員所屬組織"
-                    required
-                    value={memberOrg}
-                    onChange={(event) => void selectMemberOrg(event.target.value)}
-                  >
-                    <NativeSelectOption value="">選擇組織</NativeSelectOption>
-                    {activeOrgs.map((l) => (
-                      <NativeSelectOption key={l.org} value={l.org}>
-                        {l.org}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                  <NativeSelect
-                    name="target"
-                    aria-label="選擇企業成員"
-                    required
-                    defaultValue=""
-                    disabled={!memberOrg || !candidates.length}
-                  >
-                    <NativeSelectOption value="">選擇成員</NativeSelectOption>
-                    {candidates.map((c) => (
-                      <NativeSelectOption key={c.user} value={c.user}>
-                        {c.label}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                  <Button type="submit" size="sm" disabled={!memberOrg || !candidates.length}>
-                    加入企業團隊
-                  </Button>
-                </form>
-              )}
-
-              {roster.length > 0 ? (
-                <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-                  {roster.map((m) => (
-                    <div
-                      key={m.org + ':' + m.user}
-                      className="flex min-h-12 items-center justify-between gap-2 px-4 py-2"
-                    >
-                      <span className="text-sm">
-                        {m.org} · {m.label ?? m.user}
-                      </span>
-                      {data.admin && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            void act({ action: 'drop', team, org: m.org, target: m.user }, team)
-                          }
-                        >
-                          移出
-                        </Button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">尚無成員。</p>
-              )}
-            </div>
-          )}
-        </section>
+        <EnterpriseTeams
+          data={data}
+          slug={slug}
+          act={act}
+          onLoadRoster={onLoadRoster}
+          onLoadCandidates={onLoadCandidates}
+        />
       )}
-
       {section === 'owners' && (
         <section className="grid gap-4">
           {data.admin ? (
@@ -535,7 +342,7 @@ export function EnterpriseDetail({
                   const form = e.currentTarget
                   const target = formValue(form, 'target')
                   if (!target) return
-                  void act({ action: 'addOwner', target }).then(() => form.reset())
+                  act({ action: 'addOwner', target }, { onSuccess: () => form.reset() })
                 }}
               >
                 <Input name="target" required placeholder="輸入帳號 @handle 或帳號 ID 新增擁有者" />
@@ -557,7 +364,7 @@ export function EnterpriseDetail({
                         size="sm"
                         variant="outline"
                         disabled={owners.length <= 1}
-                        onClick={() => void act({ action: 'removeOwner', target: owner.user })}
+                        onClick={() => act({ action: 'removeOwner', target: owner.user })}
                       >
                         移除
                       </Button>
@@ -596,7 +403,7 @@ export function EnterpriseDetail({
                   variant={data.policy?.allowInternalRepositories !== false ? 'outline' : 'default'}
                   disabled={busy}
                   onClick={() =>
-                    void act({
+                    act({
                       action: 'policy',
                       allowInternalRepositories: data.policy?.allowInternalRepositories === false,
                     })
@@ -620,7 +427,7 @@ export function EnterpriseDetail({
                   variant={data.policy?.allowOutsideCollaborators !== false ? 'outline' : 'default'}
                   disabled={busy}
                   onClick={() =>
-                    void act({
+                    act({
                       action: 'policy',
                       allowOutsideCollaborators: data.policy?.allowOutsideCollaborators === false,
                     })
@@ -642,7 +449,7 @@ export function EnterpriseDetail({
                   value={data.policy?.maxBasePermission ?? 'write'}
                   disabled={busy}
                   onChange={(event) =>
-                    void act({
+                    act({
                       action: 'policy',
                       maxBasePermission: event.target.value,
                     })
@@ -670,13 +477,15 @@ export function EnterpriseDetail({
                   size="sm"
                   variant="outline"
                   disabled={auditLoading}
-                  onClick={() => void refreshAudit()}
+                  onClick={() => void audit.refetch()}
                 >
                   <Icon name="refresh-cw" className="size-3.5" />
                   重新整理
                 </Button>
               </div>
-              {auditEntries && auditEntries.length > 0 ? (
+              {audit.isError ? (
+                <p role="alert">無法載入稽核紀錄。</p>
+              ) : auditEntries && auditEntries.length > 0 ? (
                 <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
                   {auditEntries.map((entry) => (
                     <div
@@ -708,6 +517,188 @@ export function EnterpriseDetail({
             <p className="text-sm text-muted-foreground">只有企業擁有者可檢視稽核紀錄。</p>
           )}
         </section>
+      )}
+    </fieldset>
+  )
+}
+
+function EnterpriseTeams({
+  slug,
+  data,
+  act,
+  onLoadRoster,
+  onLoadCandidates,
+}: {
+  slug: string
+  data: EnterpriseDetailView
+  act: (payload: Record<string, string | boolean>, options: { onSuccess: () => void }) => void
+  onLoadRoster: (team: string) => Promise<Array<EnterpriseRosterMember>>
+  onLoadCandidates: (team: string, org: string) => Promise<unknown>
+}) {
+  const [team, setTeam] = useState('')
+  const [memberOrg, setMemberOrg] = useState('')
+  const activeOrgs = data.links.filter((l) => l.active)
+  const members = useQuery({
+    queryKey: ['workspace', 'enterprise-roster', slug, team, data.admin],
+    queryFn: () => onLoadRoster(team),
+    enabled: !!team,
+    gcTime: 0,
+    staleTime: 0,
+  })
+  const people = useQuery<Array<EnterpriseTeamCandidate>>({
+    queryKey: ['workspace', 'enterprise-candidates', slug, team, memberOrg, data.admin],
+    enabled: data.admin && !!team && !!memberOrg,
+    gcTime: 0,
+    staleTime: 0,
+    queryFn: async () => {
+      const rows = await onLoadCandidates(team, memberOrg)
+      if (!readCandidates(rows)) throw Error('Invalid candidates')
+      return rows
+    },
+  })
+  function updateTeam(payload: Record<string, string | boolean>) {
+    act(payload, {
+      onSuccess: () => {
+        setMemberOrg('')
+        void members.refetch()
+      },
+    })
+  }
+  const busy = members.isFetching || people.isFetching
+  const roster = members.data ?? []
+  const candidates = people.data ?? []
+  return (
+    <fieldset disabled={busy} className="grid min-w-0 gap-4">
+      {data.admin && (
+        <form
+          className="grid gap-2 sm:grid-cols-[1fr_auto]"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const form = e.currentTarget
+            const name = formValue(form, 'team').toLowerCase()
+            if (!name) return
+            act({ action: 'createTeam', team: name }, { onSuccess: () => form.reset() })
+          }}
+        >
+          <Input name="team" required placeholder="新企業團隊代號（英數與連字號）" />
+          <Button type="submit" size="sm">
+            建立企業團隊
+          </Button>
+        </form>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {data.teams.map((t) => (
+          <Button
+            key={t}
+            type="button"
+            size="sm"
+            variant={t === team ? 'default' : 'outline'}
+            onClick={() => {
+              setTeam(t)
+              setMemberOrg('')
+              if (team === t) void members.refetch()
+            }}
+          >
+            {t}
+          </Button>
+        ))}
+        {!data.teams.length && <p className="text-sm text-muted-foreground">尚無企業團隊。</p>}
+      </div>
+
+      {members.isError && (
+        <p role="alert">
+          無法載入企業團隊成員。<Button onClick={() => void members.refetch()}>重試</Button>
+        </p>
+      )}
+      {people.isError && (
+        <p role="alert">
+          無法載入可加入的成員。<Button onClick={() => void people.refetch()}>重試</Button>
+        </p>
+      )}
+      {team && members.isSuccess && (
+        <div className="grid gap-3 border-t border-border pt-4 text-sm">
+          <strong className="font-semibold tabular-nums">
+            {team} · 團隊成員（{roster.length}）
+          </strong>
+
+          {data.admin && (
+            <form
+              className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const form = e.currentTarget
+                updateTeam({
+                  action: 'add',
+                  team,
+                  org: formValue(form, 'org'),
+                  target: formValue(form, 'target'),
+                })
+              }}
+            >
+              <NativeSelect
+                name="org"
+                aria-label="成員所屬組織"
+                required
+                value={memberOrg}
+                onChange={(event) => setMemberOrg(event.target.value)}
+              >
+                <NativeSelectOption value="">選擇組織</NativeSelectOption>
+                {activeOrgs.map((l) => (
+                  <NativeSelectOption key={l.org} value={l.org}>
+                    {l.org}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <NativeSelect
+                name="target"
+                aria-label="選擇企業成員"
+                required
+                defaultValue=""
+                disabled={!memberOrg || !candidates.length}
+              >
+                <NativeSelectOption value="">選擇成員</NativeSelectOption>
+                {candidates.map((c) => (
+                  <NativeSelectOption key={c.user} value={c.user}>
+                    {c.label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+              <Button type="submit" size="sm" disabled={!memberOrg || !candidates.length}>
+                加入企業團隊
+              </Button>
+            </form>
+          )}
+
+          {roster.length > 0 ? (
+            <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+              {roster.map((m) => (
+                <div
+                  key={m.org + ':' + m.user}
+                  className="flex min-h-12 items-center justify-between gap-2 px-4 py-2"
+                >
+                  <span className="text-sm">
+                    {m.org} · {m.label ?? m.user}
+                  </span>
+                  {data.admin && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        updateTeam({ action: 'drop', team, org: m.org, target: m.user })
+                      }
+                    >
+                      移出
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">尚無成員。</p>
+          )}
+        </div>
       )}
     </fieldset>
   )

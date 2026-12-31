@@ -1,3 +1,4 @@
+import { QuickCreate } from './my-work-quick-create.components'
 import { Checkbox } from '@/interfaces/shadcn/checkbox'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
@@ -11,11 +12,11 @@ type DomainKey = 'issues' | 'discussions' | 'projects' | 'repository'
 export function WorkNavigation({
   userId,
   counts,
-  children,
+  unread,
 }: {
   userId: string
   counts: Partial<Record<'projects' | 'repository' | 'organization' | 'enterprise', number>>
-  children: ReactNode
+  unread: number
 }) {
   const [note, setNote] = useState('')
   const [editingWork, editWork] = useState(false)
@@ -183,7 +184,184 @@ export function WorkNavigation({
             ))
         )}
       </div>
-      {children}
+      {unread > 0 && (
+        <Link
+          to="/notifications"
+          className="mt-2 flex min-h-11 items-center gap-2 rounded-lg bg-primary/10 px-3 text-sm font-medium"
+        >
+          <Icon name="bell" className="size-4" />
+          {unread} 則未讀通知
+        </Link>
+      )}
+      <div className="mt-3 grid grid-cols-2 gap-2 text-sm font-medium">
+        <Link
+          className="flex min-h-12 items-center gap-2 rounded-xl border px-3 hover:bg-muted"
+          to="/"
+          search={{ section: 'issues', scope: 'assigned', state: 'open' }}
+        >
+          <Icon name="circle-dot" className="size-4 text-emerald-600" />
+          指派給我
+        </Link>
+        <Link
+          className="flex min-h-12 items-center gap-2 rounded-xl border px-3 hover:bg-muted"
+          to="/notifications"
+          search={{ filter: 'saved' }}
+        >
+          <Icon name="clock" className="size-4 text-amber-600" />
+          稍後處理
+        </Link>
+      </div>
+    </section>
+  )
+}
+
+const domainLabels: Record<DomainKey, string> = {
+  issues: '議題',
+  discussions: '討論',
+  projects: '專案',
+  repository: '儲存庫',
+}
+
+export function WorkHeader({
+  section,
+  loading,
+  reload,
+  children,
+}: {
+  section: DomainKey | null
+  loading: boolean
+  reload: () => void
+  children: ReactNode
+}) {
+  return (
+    <header className="sticky top-0 z-30 flex bg-background/95 backdrop-blur min-h-11 items-center justify-between gap-2">
+      {section ? (
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="ghost"
+            size="icon"
+            nativeButton={false}
+            role="link"
+            aria-label="返回工作區"
+            className="size-11"
+            render={<Link to="/" />}
+          >
+            <Icon name="arrow-left" className="size-5" />
+          </Button>
+          <h1 className="text-xl font-semibold tracking-tight">{domainLabels[section]}</h1>
+        </div>
+      ) : (
+        <h1 className="text-2xl font-bold tracking-tight">首頁</h1>
+      )}
+
+      <div className="flex items-center gap-0.5">
+        {children}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="重新整理"
+          disabled={loading}
+          className="size-11 text-muted-foreground hover:text-foreground"
+          onClick={reload}
+        >
+          <Icon name="refresh-cw" className={loading ? 'size-4.5 animate-spin' : 'size-4.5'} />
+        </Button>
+
+        <QuickCreate />
+      </div>
+    </header>
+  )
+}
+export const sectionTitles = {
+  repos: '儲存庫',
+  projects: '專案',
+  teams: '團隊',
+  members: '成員',
+  positions: '編制',
+  documents: '文件',
+  followers: '粉絲',
+  following: '追蹤中',
+  attendance: '出勤',
+  compensation: '薪酬',
+  settlement: '結算',
+  settings: '組織設定',
+  audit: '稽核紀錄',
+}
+
+type OwnerSection = keyof typeof sectionTitles
+export function OwnerNavigation({
+  data,
+  owner,
+}: {
+  owner: string
+  data: { repos: ReadonlyArray<unknown>; projects: ReadonlyArray<unknown> } & (
+    | { kind: 'user' }
+    | {
+        kind: 'organization'
+        teams: ReadonlyArray<unknown>
+        memberCount?: number
+        canAdmin: boolean
+      }
+  )
+}) {
+  const menuRows: Array<{
+    key: OwnerSection
+    icon: IconName
+    tone: IconTone
+    count?: number
+  }> = []
+  menuRows.push(
+    { key: 'repos', icon: 'book', tone: 'zinc', count: data.repos.length },
+    {
+      key: 'projects',
+      icon: 'folder',
+      tone: 'slate',
+      count: data.projects.length,
+    },
+  )
+  if (data.kind === 'organization') {
+    menuRows.push(
+      { key: 'teams', icon: 'users', tone: 'blue', count: data.teams.length },
+      { key: 'members', icon: 'user', tone: 'violet', count: data.memberCount },
+      { key: 'positions', icon: 'users', tone: 'emerald' },
+      { key: 'documents', icon: 'file-text', tone: 'amber' },
+      { key: 'attendance', icon: 'clock', tone: 'emerald' },
+    )
+    if (data.canAdmin)
+      menuRows.push(
+        { key: 'compensation', icon: 'wallet', tone: 'blue' },
+        { key: 'settlement', icon: 'receipt', tone: 'slate' },
+        { key: 'settings', icon: 'settings', tone: 'slate' },
+        { key: 'audit', icon: 'receipt', tone: 'slate' },
+      )
+  }
+  return (
+    <section
+      aria-label="空間功能"
+      className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border"
+    >
+      {menuRows.map((item, idx) => (
+        <div key={item.key}>
+          {idx > 0 && <Separator inset />}
+          <Button
+            variant="ghost"
+            nativeButton={false}
+            role="link"
+            render={<Link to="/$owner" params={{ owner }} search={{ section: item.key }} />}
+            className="h-14 w-full justify-between rounded-none px-4 font-normal hover:bg-muted/50"
+          >
+            <span className="flex items-center gap-3.5 text-sm font-medium">
+              <IconTile name={item.icon} tone={item.tone} />
+              <span>{sectionTitles[item.key]}</span>
+            </span>
+            <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+              {item.count !== undefined && <span>{item.count}</span>}
+              <Icon name="chevron-right" className="size-4 text-muted-foreground/70" />
+            </span>
+          </Button>
+        </div>
+      ))}
     </section>
   )
 }

@@ -145,7 +145,9 @@ test('profile separates account management from workspace', async ({ page }) => 
   await settings.click()
   await page.getByRole('link', { name: /帳號安全/ }).click()
   await expect(page.getByRole('button', { name: '綁定 Google' })).toBeVisible()
-  await expect(page.getByRole('button', { name: '登入紀錄' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '管理登入方式' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '登入紀錄' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '登出所有裝置' })).toBeVisible()
 })
 
 test('profile feedback opens the designated discussion composer and follows the created thread', async ({

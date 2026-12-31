@@ -5,9 +5,11 @@ import { OwnerBadges } from '../../modules/achievements/presentation/achievement
 import { FeaturedRepositories } from '../../modules/collaboration/presentation/collaboration-featured.components'
 import { OrganizationSettings } from '../../modules/organization/presentation/organization-settings.components'
 import { Button } from '@/interfaces/shadcn/button'
-import { Icon, IconTile } from '@/interfaces/shadcn/icon'
-import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
-import { Separator } from '@/interfaces/shadcn/separator'
+import { Icon } from '@/interfaces/shadcn/icon'
+import {
+  OwnerNavigation,
+  sectionTitles,
+} from '../../modules/my-work/presentation/my-work-navigation.components'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { callWorkspace, postIdentity, sendWorkforce } from '../web/workspace-api'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'
@@ -30,37 +32,7 @@ import { PublicDetails } from '../../modules/identity/presentation/identity-publ
 import { isUuid } from '../../shared/primitives/values'
 import { PageLayout } from './-shell'
 
-type OwnerSection =
-  | 'repos'
-  | 'projects'
-  | 'teams'
-  | 'members'
-  | 'positions'
-  | 'documents'
-  | 'followers'
-  | 'following'
-  | 'attendance'
-  | 'compensation'
-  | 'settlement'
-  | 'settings'
-  | 'audit'
-
-const sectionTitles: Record<OwnerSection, string> = {
-  repos: '儲存庫',
-  projects: '專案',
-  teams: '團隊',
-  members: '成員',
-  positions: '編制',
-  documents: '文件',
-  followers: '粉絲',
-  following: '追蹤中',
-  attendance: '出勤',
-  compensation: '薪酬',
-  settlement: '結算',
-  settings: '組織設定',
-  audit: '稽核紀錄',
-}
-
+type OwnerSection = keyof typeof sectionTitles
 const validSections = new Set(Object.keys(sectionTitles))
 
 const manageIdentity = (operation: Record<string, string | number>) =>
@@ -116,40 +88,6 @@ function OwnerPage() {
     : slug
   const canCreate = !!data?.canCreateRepository
   const canCreateProject = !!data?.canCreateProject
-  const menuRows: Array<{
-    key: OwnerSection
-    label: string
-    icon: IconName
-    tone: IconTone
-    count?: number
-  }> = []
-  if (data)
-    menuRows.push(
-      { key: 'repos', label: '儲存庫', icon: 'book', tone: 'zinc', count: data.repos.length },
-      {
-        key: 'projects',
-        label: '專案',
-        icon: 'folder',
-        tone: 'slate',
-        count: data.projects.length,
-      },
-    )
-  if (data?.kind === 'organization') {
-    menuRows.push(
-      { key: 'teams', label: '團隊', icon: 'users', tone: 'blue', count: data.teams.length },
-      { key: 'members', label: '成員', icon: 'user', tone: 'violet', count: data.memberCount },
-      { key: 'positions', label: '編制', icon: 'users', tone: 'emerald' },
-      { key: 'documents', label: '文件', icon: 'file-text', tone: 'amber' },
-      { key: 'attendance', label: '出勤', icon: 'clock', tone: 'emerald' },
-    )
-    if (data.canAdmin)
-      menuRows.push(
-        { key: 'compensation', label: '薪酬', icon: 'wallet', tone: 'blue' },
-        { key: 'settlement', label: '結算', icon: 'receipt', tone: 'slate' },
-        { key: 'settings', label: '組織設定', icon: 'settings', tone: 'slate' },
-        { key: 'audit', label: '稽核紀錄', icon: 'receipt', tone: 'slate' },
-      )
-  }
   const loadWorkforce = () => sendWorkforce({ action: 'view', organizationId: orgSlug })
   const crumbs = [
     ...(data?.kind === 'organization' ? [{ label: '組織', to: '/organizations' }] : []),
@@ -215,34 +153,7 @@ function OwnerPage() {
                 </Link>
               )}
               <FeaturedRepositories slug={slug} repos={data.repos} />
-              <section
-                aria-label="空間功能"
-                className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border"
-              >
-                {menuRows.map((item, idx) => (
-                  <div key={item.key}>
-                    {idx > 0 && <Separator inset />}
-                    <Button
-                      variant="ghost"
-                      nativeButton={false}
-                      role="link"
-                      render={
-                        <Link to="/$owner" params={{ owner }} search={{ section: item.key }} />
-                      }
-                      className="h-14 w-full justify-between rounded-none px-4 font-normal hover:bg-muted/50"
-                    >
-                      <span className="flex items-center gap-3.5 text-sm font-medium">
-                        <IconTile name={item.icon} tone={item.tone} />
-                        <span>{item.label}</span>
-                      </span>
-                      <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                        {item.count !== undefined && <span>{item.count}</span>}
-                        <Icon name="chevron-right" className="size-4 text-muted-foreground/70" />
-                      </span>
-                    </Button>
-                  </div>
-                ))}
-              </section>
+              <OwnerNavigation owner={owner} data={data} />
             </div>
           )}
 
@@ -324,7 +235,15 @@ function OwnerPage() {
               {section === 'documents' && (
                 <DocumentsPanel
                   org={data.org}
-                  submit={(input) => callWorkspace(input as Parameters<typeof callWorkspace>[0])}
+                  key={data.org}
+                  submit={{
+                    list: callWorkspace,
+                    view: callWorkspace,
+                    revision: callWorkspace,
+                    revisions: callWorkspace,
+                    create: callWorkspace,
+                    update: callWorkspace,
+                  }}
                 />
               )}
 
@@ -368,9 +287,8 @@ function OwnerPage() {
                   organizationId={data.org}
                   canAdmin={data.canAdmin}
                   loadView={loadWorkforce}
-                  submitAction={(payload) =>
-                    sendWorkforce(payload as Parameters<typeof sendWorkforce>[0])
-                  }
+                  key={data.org}
+                  submitAction={sendWorkforce}
                 />
               )}
               {section === 'audit' && (

@@ -35,6 +35,7 @@ function EnterprisePage() {
     <PageLayout crumbs={[{ label: '企業', to: '/enterprises' }]} loading={loading} error={error}>
       {data && (
         <EnterpriseDetail
+          key={enterprise}
           slug={enterprise}
           section={section}
           data={data}

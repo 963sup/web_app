@@ -56,3 +56,7 @@ Documents 唯一擁有 `Document`、`DocumentRevision`、`CurrentRevision`（`cu
 DOC-01 新建從 v1 開始。兩個寫入者以同版為基礎時只能新增一份下一版。歷史版不提供原地編輯。
 
 [設計取捨](DESIGN.md)
+
+## 操作介面
+
+歷史版本唯讀。版本衝突保留草稿，使用者明確選取載入最新版本後才替換草稿及基準版號。

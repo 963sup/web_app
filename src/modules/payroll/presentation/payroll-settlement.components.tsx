@@ -1,34 +1,28 @@
-import { useQuery } from '@tanstack/react-query'
-import type { PayrollViewProjection } from '../application/payroll-api.dtos'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import type { PayrollViewProjection, payrollEndpoints } from '../application/payroll-api.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { Label } from '@/interfaces/shadcn/label'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { useState } from 'react'
-import type { FormEvent } from 'react'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/interfaces/shadcn/table'
+import { Sheet, SheetContent, SheetTitle } from '@/interfaces/shadcn/sheet'
+import type { Commands } from '../../../shared/primitives/schema'
 
-type ActionKey = 'proposeSettlement' | 'decideSettlement' | 'paySettlement'
-
-const actions: Record<
-  ActionKey,
-  { label: string; fields: ReadonlyArray<readonly [name: string, label: string]> }
-> = {
-  proposeSettlement: {
-    label: '提出結算',
-    fields: [['attendanceId', '已完成出勤']],
-  },
-  decideSettlement: {
-    label: '審核結算',
-    fields: [
-      ['attendanceId', '待審批結算'],
-      ['reason', '理由'],
-    ],
-  },
-  paySettlement: {
-    label: '付款結算',
-    fields: [['attendanceId', '可付款結算']],
-  },
+type Command = Commands<typeof payrollEndpoints, never>
+const labels = {
+  proposeSettlement: '提出結算',
+  decideSettlement: '審核結算',
+  paySettlement: '付款結算',
 }
+type Entry = { attendanceId: string; label: string; action: Command['action'] }
 
 export function PayrollSettlementPanel({
   organizationId,
@@ -39,209 +33,152 @@ export function PayrollSettlementPanel({
   organizationId: string
   canAdmin: boolean
   loadView: () => Promise<PayrollViewProjection>
-  submitAction: (payload: Record<string, string>) => Promise<unknown>
+  submitAction: (command: Command) => Promise<unknown>
 }) {
-  const {
-    data: view = null,
-    isError: viewError,
-    refetch,
-  } = useQuery<PayrollViewProjection>({
+  const view = useQuery({
     queryKey: ['workspace', 'workforce', organizationId],
     queryFn: loadView,
     enabled: typeof window !== 'undefined',
   })
-  const onReload = () => void refetch()
-  const [action, setAction] = useState<ActionKey | ''>('')
-  const [outcome, setOutcome] = useState<
-    { kind: 'idle' | 'busy' } | { kind: 'success' | 'error'; message: string }
-  >({ kind: 'idle' })
-
-  const busy = outcome.kind === 'busy'
-  const result = outcome.kind === 'success' ? outcome.message : ''
-  const error = outcome.kind === 'error' ? outcome.message : ''
-
-  const available = canAdmin ? (Object.keys(actions) as Array<ActionKey>) : []
-  const selected = action && available.includes(action) ? action : ''
-  const settlements = view?.settlementRows ?? []
-  const completedAttendances = view?.completedAttendances ?? []
-  const eligible =
-    selected === 'proposeSettlement'
-      ? completedAttendances.map((a) => ({
-          id: a.id,
-          label:
-            a.label +
-            ' · ' +
-            new Date(a.clockInAt).toLocaleString('zh-TW') +
-            ' – ' +
-            new Date(a.clockOutAt).toLocaleTimeString('zh-TW'),
-        }))
-      : settlements
-          .filter((s) => (selected === 'decideSettlement' ? s.canDecide : s.canPay))
-          .map((s) => ({ id: s.attendanceId, label: s.label + ' · ' + s.amount }))
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!selected || busy) return
-    const config = actions[selected]
-    const form = new FormData(event.currentTarget)
-    const values: Record<string, string> = {}
-    for (const [name] of config.fields) {
-      const raw = form.get(name)
-      values[name] = typeof raw === 'string' ? raw.trim() : ''
-    }
-    if (selected === 'decideSettlement') {
-      const status = form.get('status')
-      if (typeof status === 'string') values.status = status
-    }
-    setOutcome({ kind: 'busy' })
-    try {
-      await submitAction({ action: selected, organizationId, ...values })
-      setOutcome({ kind: 'success', message: config.label + '完成' })
-      setAction('')
-      onReload()
-    } catch {
-      setOutcome({ kind: 'error', message: '操作失敗，請確認資料、權限及目前狀態。' })
-    }
+  const [entry, select] = useState<Entry | null>(null)
+  const change = useMutation({
+    mutationFn: submitAction,
+    onSuccess: async () => {
+      select(null)
+      await view.refetch()
+    },
+  })
+  const rows: Array<Entry> = []
+  for (const a of view.data?.completedAttendances ?? []) {
+    rows.push({
+      action: 'proposeSettlement',
+      attendanceId: a.id,
+      label:
+        a.label +
+        ' · ' +
+        new Date(a.clockInAt).toLocaleString('zh-TW') +
+        ' – ' +
+        new Date(a.clockOutAt).toLocaleTimeString('zh-TW'),
+    })
   }
-
-  return (
-    <section className="grid gap-5">
-      <p role="status" className="text-xs text-muted-foreground tabular-nums">
-        {viewError
-          ? '無法載入資料'
-          : !view
-            ? '載入中…'
-            : `可結算 ${completedAttendances.length} · 待審 ${settlements.filter((s) => s.canDecide).length} · 待付 ${settlements.filter((s) => s.canPay).length}`}
+  for (const s of view.data?.settlementRows ?? []) {
+    const item = { attendanceId: s.attendanceId, label: s.label + ' · ' + s.amount }
+    if (s.canDecide) rows.push({ ...item, action: 'decideSettlement' })
+    if (s.canPay) rows.push({ ...item, action: 'paySettlement' })
+  }
+  if (view.isError)
+    return (
+      <p role="alert">
+        無法載入資料<Button onClick={() => void view.refetch()}>重新載入</Button>
       </p>
-
-      {error && (
-        <p
-          role="alert"
-          className="rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
+    )
+  if (!view.data) return <p role="status">載入中…</p>
+  return (
+    <section className="grid gap-4">
+      <p role="status">
+        可結算 {view.data.completedAttendances.length} · 待審{' '}
+        {view.data.settlementRows.filter((s) => s.canDecide).length} · 待付{' '}
+        {view.data.settlementRows.filter((s) => s.canPay).length}
+      </p>
+      {change.isSuccess && <p role="status">{labels[change.variables.action]}完成</p>}
+      {canAdmin && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>出勤與結算</TableHead>
+              <TableHead>操作</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.action + row.attendanceId}>
+                <TableCell className="whitespace-normal">{row.label}</TableCell>
+                <TableCell>
+                  <Button
+                    variant="outline"
+                    disabled={change.isPending}
+                    onClick={() => {
+                      change.reset()
+                      select(row)
+                    }}
+                  >
+                    {labels[row.action]}
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+            {!rows.length && (
+              <TableRow>
+                <TableCell colSpan={2}>目前沒有可選擇的資料或待審批項目。</TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      )}
+      {canAdmin && entry && (
+        <Sheet
+          open
+          onOpenChange={(open) => {
+            if (!open && !change.isPending) select(null)
+          }}
         >
-          {error}
-        </p>
-      )}
-      {result && (
-        <p
-          role="status"
-          className="rounded-lg border border-border bg-muted/60 px-3.5 py-2.5 text-sm"
-        >
-          {result}
-        </p>
-      )}
-
-      {viewError && (
-        <div>
-          <Button type="button" variant="outline" size="sm" onClick={onReload}>
-            重新載入
-          </Button>
-        </div>
-      )}
-
-      {available.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {available.map((key) => (
-            <Button
-              key={key}
-              type="button"
-              variant={selected === key ? 'default' : 'outline'}
-              aria-pressed={selected === key}
-              disabled={busy}
-              className="h-10 shrink-0 px-4 whitespace-nowrap"
-              onClick={() => {
-                setAction((prev) => (prev === key ? '' : key))
-                setOutcome({ kind: 'idle' })
+          <SheetContent className="p-5">
+            <SheetTitle>{labels[entry.action]}</SheetTitle>
+            <p>{entry.label}</p>
+            <form
+              className="grid gap-4"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (change.isPending) return
+                const base = { organizationId, attendanceId: entry.attendanceId }
+                if (entry.action !== 'decideSettlement') {
+                  change.mutate({ ...base, action: entry.action })
+                  return
+                }
+                const form = new FormData(event.currentTarget)
+                const status = form.get('status')
+                const reason = form.get('reason')
+                if (typeof reason !== 'string' || !reason.trim()) return
+                if (status === 'approved' || status === 'rejected')
+                  change.mutate({
+                    ...base,
+                    action: entry.action,
+                    status,
+                    reason: reason.trim(),
+                  })
               }}
             >
-              {actions[key].label}
-            </Button>
-          ))}
-        </div>
-      )}
-
-      {selected && (
-        <form
-          key={selected}
-          className="grid gap-3 rounded-lg border border-border bg-muted/30 p-4"
-          onSubmit={(event) => void submit(event)}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h4 className="text-sm font-semibold">{actions[selected].label}</h4>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              className="shrink-0 whitespace-nowrap"
-              onClick={() => setAction('')}
-            >
-              取消
-            </Button>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            {actions[selected].fields.map(([name, label]) => (
-              <Label key={name} className="grid gap-1.5">
-                <span>{label}</span>
-                {name === 'attendanceId' ? (
-                  <NativeSelect
-                    name={name}
-                    required
-                    disabled={busy || !eligible.length}
-                    defaultValue=""
-                    className="w-full"
-                  >
-                    <NativeSelectOption value="">選擇{label}</NativeSelectOption>
-                    {eligible.map((item) => (
-                      <NativeSelectOption key={item.id} value={item.id}>
-                        {item.label}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                ) : (
-                  <Input
-                    name={name}
-                    type="text"
-                    required
-                    disabled={busy}
-                    className="h-10 tabular-nums"
-                  />
-                )}
-              </Label>
-            ))}
-            {selected === 'decideSettlement' && (
-              <Label className="grid gap-1.5">
-                <span>決定</span>
-                <NativeSelect
-                  name="status"
-                  required
-                  defaultValue=""
-                  disabled={busy}
-                  className="w-full"
-                >
-                  <NativeSelectOption value="">選擇審批決定</NativeSelectOption>
-                  <NativeSelectOption value="approved">核准</NativeSelectOption>
-                  <NativeSelectOption value="rejected">駁回</NativeSelectOption>
-                </NativeSelect>
-              </Label>
-            )}
-          </div>
-
-          {!eligible.length && (
-            <p className="text-xs text-muted-foreground">目前沒有可選擇的資料或待審批項目。</p>
-          )}
-
-          <div>
-            <Button
-              className="h-10 shrink-0 px-4 whitespace-nowrap"
-              disabled={busy || !eligible.length}
-              type="submit"
-            >
-              {busy ? '處理中' : '確認' + actions[selected].label}
-            </Button>
-          </div>
-        </form>
+              {entry.action === 'decideSettlement' && (
+                <>
+                  <Label>
+                    理由
+                    <Input name="reason" required pattern=".*\S.*" />
+                  </Label>
+                  <Label>
+                    決定
+                    <NativeSelect name="status" required defaultValue="">
+                      <NativeSelectOption value="">選擇審批決定</NativeSelectOption>
+                      <NativeSelectOption value="approved">核准</NativeSelectOption>
+                      <NativeSelectOption value="rejected">駁回</NativeSelectOption>
+                    </NativeSelect>
+                  </Label>
+                </>
+              )}
+              {change.isError && <p role="alert">操作失敗，請確認資料、權限及目前狀態。</p>}
+              <Button disabled={change.isPending} type="submit">
+                確認{labels[entry.action]}
+              </Button>
+              <Button
+                disabled={change.isPending}
+                type="button"
+                variant="outline"
+                onClick={() => select(null)}
+              >
+                取消
+              </Button>
+            </form>
+          </SheetContent>
+        </Sheet>
       )}
     </section>
   )
