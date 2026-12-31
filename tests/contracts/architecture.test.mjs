@@ -1063,6 +1063,8 @@ await test('finance, attendance, compensation, and payroll are separate activate
 })
 
 await test('workforce has only registered organization and identity dependencies', () => {
+  assert.ok(contexts.compensation.owns.includes('salary-policy'))
+  assert.ok(!contexts.workforce.owns.includes('salary-policy'))
   assert.ok(contexts.workforce.owns.includes('job-grade'))
   assert.ok(!contexts.compensation.owns.includes('job-grade'))
   assert.ok(contexts.compensation.consumes.includes('workforce/grade.ports'))
@@ -1291,6 +1293,10 @@ await test('each preserved operations* collection belongs solely to its owning o
     [
       'operationsCompensations',
       'src/modules/compensation/adapters/compensation-record.outbound.ts',
+    ],
+    [
+      'operationsSalaryPolicies',
+      'src/modules/compensation/adapters/compensation-salary-band.outbound.ts',
     ],
     [
       'operationsSalaryBands',

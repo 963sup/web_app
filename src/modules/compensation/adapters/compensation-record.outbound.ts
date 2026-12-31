@@ -66,6 +66,7 @@ export async function pendingCompensations(
           {
             id: value.id,
             accountId: value.accountId,
+            ...(value.basis ? { title: value.basis.title, familyId: value.basis.familyId } : {}),
             jobGradeId: value.jobGradeId,
             rate: value.rate,
             effectiveFrom: value.effectiveFrom,

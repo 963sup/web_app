@@ -1,4 +1,13 @@
-import { endpoint, numeric, one, optional, shape, text } from '../../../shared/primitives/schema'
+import type { Commands } from '../../../shared/primitives/schema'
+import {
+  endpoint,
+  flag,
+  numeric,
+  one,
+  optional,
+  shape,
+  text,
+} from '../../../shared/primitives/schema'
 
 const org = { organizationId: text }
 const decision = {
@@ -10,7 +19,15 @@ const change = shape({ id: text })
 
 export const compensationEndpoints = {
   proposeSalaryBand: endpoint(
-    { ...org, jobGradeId: text, minimum: numeric, midpoint: numeric, maximum: numeric },
+    {
+      ...org,
+      jobGradeId: text,
+      familyId: optional(text),
+      activate: optional(flag),
+      minimum: numeric,
+      midpoint: numeric,
+      maximum: numeric,
+    },
     change,
   ),
   decideSalaryBand: endpoint({ ...decision, id: text }, change),
@@ -18,26 +35,41 @@ export const compensationEndpoints = {
     {
       ...org,
       accountId: text,
-      jobGradeId: text,
       rate: numeric,
       effectiveFrom: numeric,
-      code: optional(text),
     },
     change,
   ),
   decideCompensation: endpoint({ ...decision, id: text }, change),
 }
 
+export type PayCommand = Commands<typeof compensationEndpoints, never>
 export type CompensationViewProjection = Readonly<{
-  members: ReadonlyArray<Readonly<{ id: string; label: string }>>
+  familyMode?: boolean
+  families?: ReadonlyArray<{ id: string; code: string; name: string }>
+  members: ReadonlyArray<
+    Readonly<{
+      id: string
+      label: string
+      job?: { jobGradeId: string; familyId: string; title: string }
+    }>
+  >
   grades: ReadonlyArray<Readonly<{ id: string; code: string; name: string }>>
   bands?: ReadonlyArray<
-    Readonly<{ jobGradeId: string; minimum: number; midpoint: number; maximum: number }>
+    Readonly<{
+      familyId?: string
+      jobGradeId: string
+      minimum: number
+      midpoint: number
+      maximum: number
+    }>
   >
   salaryRequests: ReadonlyArray<
     Readonly<{
       id: string
       jobGradeId: string
+      familyId?: string
+      activate?: boolean
       minimum: number
       midpoint: number
       maximum: number
@@ -46,6 +78,8 @@ export type CompensationViewProjection = Readonly<{
   compensationRequests: ReadonlyArray<
     Readonly<{
       id: string
+      familyId?: string
+      title?: string
       accountId: string
       label: string
       jobGradeId: string

@@ -48,6 +48,8 @@ export async function pendingSalaryBands(
           {
             id: value.id,
             jobGradeId: value.band.jobGradeId,
+            ...(value.band.familyId ? { familyId: value.band.familyId } : {}),
+            ...(value.activateFrom !== undefined ? { activate: true } : {}),
             minimum: value.band.minimum,
             midpoint: value.band.midpoint,
             maximum: value.band.maximum,

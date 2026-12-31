@@ -16,12 +16,17 @@ const roleSettings = {
 test('organization workforce uses existing transport and hides owner actions from members', async ({
   page,
 }) => {
-  let owner = true
+  let owner = true,
+    submitted = false
   await page.route('**/api/identity', async (route) => {
     const { action, operation } = route.request().postDataJSON()
     if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
     if (action === 'current')
       return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
+    if (operation?.op === 'positions')
+      return route.fulfill({
+        json: { owner, families: [], grades: [], teams: [], people: [], rows: [] },
+      })
     if (action === 'workspace')
       return route.fulfill({
         json: {
@@ -45,15 +50,36 @@ test('organization workforce uses existing transport and hides owner actions fro
           attendance: null,
           settlementRows: [],
           completedAttendances: [],
-          members: [],
+          members: [
+            {
+              id: 'member',
+              label: '小明',
+              job: { title: '技師', familyId: 'engineering', jobGradeId: 'grade-1' },
+            },
+          ],
+          families: [{ id: 'engineering', code: 'ENG', name: '工程' }],
+          familyMode: false,
           salaryRequests: [],
           compensationRequests: [],
           bands: owner ? [{ jobGradeId: 'grade-1', minimum: 10, midpoint: 20, maximum: 30 }] : [],
           grades: owner ? [{ id: 'grade-1', code: 'L1', name: '初級' }] : [],
         },
       })
+    if (operation.action === 'proposeCompensation') {
+      expect(operation).toEqual({
+        action: 'proposeCompensation',
+        organizationId: 'studio',
+        accountId: 'member',
+        rate: 21,
+        effectiveFrom: expect.any(Number),
+      })
+      submitted = true
+      return route.fulfill({ json: { id: 'pay' } })
+    }
     expect(operation).toEqual({
       action: 'proposeSalaryBand',
+      familyId: 'engineering',
+      activate: true,
       organizationId: 'studio',
       jobGradeId: 'grade-1',
       minimum: 10,
@@ -67,19 +93,33 @@ test('organization workforce uses existing transport and hides owner actions fro
   await page.getByRole('button', { name: 'Member privileges' }).click()
   await expect(page.getByLabel('Base permissions')).toBeVisible()
   await page.getByRole('link', { name: '返回空間總覽' }).click()
-  await page.getByRole('link', { name: /^薪資帶/ }).click()
-  await expect(page.getByText('薪資帶', { exact: true })).toHaveCount(1)
+  await expect(page.getByRole('link', { name: /^薪資帶/ })).toHaveCount(0)
+  await page.getByRole('link', { name: /^人力編制/ }).click()
+  await page.getByRole('button', { name: '薪資矩陣' }).click()
   await expect(page.getByText('200.0%', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '申請薪資帶', exact: true }).click()
-  await page.getByLabel('職等').selectOption('grade-1')
+  await page.getByRole('button', { name: '職系 × 職等', exact: true }).click()
+  await page.getByRole('button', { name: '編輯 L1 工程 薪資帶' }).click()
+  await page.getByRole('checkbox').check()
   await page.getByLabel('下限').fill('10')
   await page.getByLabel('中點').fill('20')
   await page.getByLabel('上限').fill('30')
   await page.getByRole('button', { name: '確認申請薪資帶', exact: true }).click()
   await expect(page.getByText('申請薪資帶完成')).toBeVisible()
+  await page.getByRole('link', { name: '返回空間總覽' }).click()
+  await page.getByRole('link', { name: /^薪酬/ }).click()
+  await page.getByLabel('成員', { exact: true }).selectOption('member')
+  await expect(page.getByText('技師 · 工程 · L1')).toBeVisible()
+  await expect(page.getByLabel('職等', { exact: true })).toHaveCount(0)
+  await page.getByLabel(/每小時費率/).fill('21')
+  await page.getByLabel('生效時間').fill('2035-05-10T08:00')
+  await page.getByRole('button', { name: '確認申請個人薪酬' }).click()
+  await expect(page.getByText(/個人薪酬已送審/)).toBeVisible()
+  expect(submitted).toBe(true)
   owner = false
+  await page.goto('/studio?section=positions')
   await page.reload()
-  await expect(page.getByRole('heading', { name: '薪資帶', level: 1 })).toBeVisible()
+  await expect(page.getByRole('button', { name: '薪資矩陣' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '人力編制', level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: /申請薪資帶|審核薪資帶|建立職等/ })).toHaveCount(0)
   await page.getByRole('link', { name: '返回空間總覽' }).click()
   await expect(page.getByRole('heading', { name: 'Studio', level: 1 })).toBeVisible()

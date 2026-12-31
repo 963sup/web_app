@@ -10,7 +10,15 @@
 
 resolveForWindow 為 Payroll 選擇起點已生效且整段適用的核准費率。區間內變價時回傳 null。職等由 Workforce 的 GradeReader 提供。提案及薪資帶核准在同一交易按組織與職等 ID 查詢，找不到或已停用時拒絕。薪酬模組沒有建等命令及職等集合存取權。行內修改職等後重新讀取目錄，以新排序比較相鄰職等，沿用原 jobGradeId 與薪資帶版本。
 
-組織工作區在驗證 Owner 後才讀取生效帶，按 jobGradeId 組裝最低值、中點及最高值。不同職系的 G4 共用相同的生效帶。任職快照保留職等識別，過去的核薪結果使用核准時保存的薪資帶版本。
+## 選帶與模式切換
+
+操作入口提供 Owner 專屬的薪資矩陣。TanStack Table 從職等、職系組合欄列，依穩定 ID 索引核准格。TanStack Form 管理格內提案，Query 在審核後同步重讀薪酬及編制。數值須明確送審，切換檢視不寫入。
+
+職等制沿用 operationsSalaryBands 的 org:encodedGrade 鍵。職系制在末尾加入冒號及編碼後的 familyId。兩者不碰撞。operationsSalaryBandVersions 保存提案、核准與原格版本。切換提案以 activateFrom 保存當時模式版本，空字串代表尚未有政策文件。operationsSalaryPolicies 每個已切換組織只存生效模式及啟用它的核准版本 ID。格、版本、政策與稽核在同一交易寫入，不另建矩陣集合。
+
+## 任職推導與快照
+
+Compensation 透過 workforce/grade.ports 的 JobReader 查主職，GradeReader 驗職等、職系及切換所需的職位範圍。工作區只組合授權後的資料。核薪時依生效模式精確選帶，提案及核准共用同一解析流程。個人薪酬保存 basis 和 band 快照。舊核准資料缺 basis 仍可供既有 Payroll 解析，未決舊案不允許補猜歷史任職。
 
 ## 驗證重點
 

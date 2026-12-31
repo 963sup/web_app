@@ -184,20 +184,46 @@ const readWorkforceView = shape({
   completedAttendances: list(
     shape({ id: text, label: text, clockInAt: numeric, clockOutAt: numeric }),
   ),
-  members: list(shape({ id: text, label: text })),
+  familyMode: optional(flag),
+  families: optional(list(shape({ id: text, name: text, code: text }))),
+  members: list(
+    shape({
+      id: text,
+      label: text,
+      job: optional(shape({ jobGradeId: text, familyId: text, title: text })),
+    }),
+  ),
   attendance: either(nil, shape({ organizationId: text, clockInAt: numeric })),
   grades: list(shape({ id: text, code: text, name: text })),
   bands: optional(
-    list(shape({ jobGradeId: text, minimum: numeric, midpoint: numeric, maximum: numeric })),
+    list(
+      shape({
+        familyId: optional(text),
+        jobGradeId: text,
+        minimum: numeric,
+        midpoint: numeric,
+        maximum: numeric,
+      }),
+    ),
   ),
   salaryRequests: list(
-    shape({ id: text, jobGradeId: text, minimum: numeric, midpoint: numeric, maximum: numeric }),
+    shape({
+      id: text,
+      familyId: optional(text),
+      activate: optional(flag),
+      jobGradeId: text,
+      minimum: numeric,
+      midpoint: numeric,
+      maximum: numeric,
+    }),
   ),
   compensationRequests: list(
     shape({
       id: text,
       accountId: text,
       label: text,
+      familyId: optional(text),
+      title: optional(text),
       jobGradeId: text,
       rate: numeric,
       effectiveFrom: numeric,

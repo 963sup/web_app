@@ -1,5 +1,5 @@
 import { jobGrade } from '../domain/workforce-job-grade.aggregates'
-import type { GradeReader } from '../ports/workforce-grade.ports'
+import type { GradeReader, JobReader } from '../ports/workforce-grade.ports'
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
 import { assignment, family, position } from '../ports/workforce-position.ports'
 import type { PositionStore } from '../ports/workforce-position.ports'
@@ -159,9 +159,48 @@ export async function listJobGrades(db: Database, tx: Transaction, org: string) 
     .map(({ id, code, name, rank, revision }) => ({ id, code, name, rank, revision }))
 }
 
-export function gradeReader(db: Database, tx: Transaction): GradeReader {
+export function gradeReader(db: Database, tx: Transaction): GradeReader & JobReader {
   const grades = db.collection('operationsJobGrades')
   return {
+    async familyExists(org, id) {
+      return (await positionStore(db, tx, org).families()).some((entry) => entry.id === id)
+    },
+    async requirements(org) {
+      return (await positionStore(db, tx, org).all())
+        .filter((p) => p.state !== 'closed')
+        .map((p) => ({ jobGradeId: p.jobGradeId ?? '', familyId: p.familyId ?? '' }))
+    },
+    async basis(org, user, membership, at) {
+      const store = positionStore(db, tx, org)
+      const id = await store.primary(user)
+      if (!id) return null
+      const job = await store.current(id)
+      if (
+        job.user !== user ||
+        job.membership !== membership ||
+        job.end ||
+        job.start > at ||
+        !job.jobGradeId
+      )
+        return null
+      const p = await store.get(job.code)
+      if (
+        !p ||
+        p.state === 'closed' ||
+        p.assignment !== id ||
+        p.jobGradeId !== job.jobGradeId ||
+        (p.familyId ?? '') !== (job.familyId ?? '')
+      )
+        return null
+      return {
+        assignmentId: id,
+        position: p.code,
+        title: p.title,
+        revision: p.revision,
+        jobGradeId: job.jobGradeId,
+        familyId: job.familyId ?? '',
+      }
+    },
     async grade(org, id) {
       const rows = await tx.get(grades.where('organizationId', '==', org).where('id', '==', id))
       if (rows.empty) return null

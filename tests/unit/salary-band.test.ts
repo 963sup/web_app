@@ -7,6 +7,8 @@ import type { OrganizationAccess } from '../../src/modules/organization/ports/or
 test('salary bands are unique per organization and level, owner-only and validated', async () => {
   const rows = new Map<string, SalaryBand>()
   const store: SalaryBandStore = {
+    policy: () => Promise.resolve({ family: false, version: '' }),
+    activate: () => {},
     load: (org, level) => Promise.resolve(rows.get(org + ':' + level) ?? null),
     list: (org) => Promise.resolve([...rows.values()].filter((b) => b.organizationId === org)),
     save: (band) => {

@@ -10,6 +10,15 @@ export type Compensation = Readonly<{
   organizationId: string
   accountId: string
   membershipRevision: string
+  basis?: {
+    assignmentId: string
+    position: string
+    title: string
+    revision: number
+    familyId: string
+    jobGradeId: string
+    policyVersion: string
+  }
   jobGradeId: string
   rate: number
   effectiveFrom: number

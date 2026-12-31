@@ -14,7 +14,7 @@
 
 `positions.createFamily` 與 `positions.createGrade` 共用組織 Owner 驗證，交易內以組織和代碼建立唯一文件並寫稽核。沿用 `operationsJobGrades` 的文件鍵及 ID，舊薪資帶、未決提案和核准紀錄無須重寫。職系另存 `workforceFamilies`，可跨團隊共用。兩個目錄各自獨立，避免預建職系與職等的所有組合。
 
-職位和任職快照存 familyId、jobGradeId。建立、修改和指派在同一交易驗證分類歸屬。工作區組裝層另讀 Owner 可見的生效帶，職位與職等頁以 ID 顯示金額，不在 Workforce 落地薪資資料。相同職等可有不同職稱，換職系不觸發核薪。
+職位和任職快照存 familyId、jobGradeId。建立、修改和指派在同一交易驗證分類歸屬。工作區組裝層另讀 Owner 可見的生效帶，職位與職等頁以 ID 顯示金額，不在 Workforce 落地薪資資料。相同職等可有不同職稱，換職系不觸發核薪。職系模式下職位列精確比對職系及職等，職等列提示查看矩陣。矩陣元件由組織路由注入，Workforce 不匯入 Compensation。JobReader 只回傳有效任職事實，未任職或來源版本不符回傳空值。
 
 ## 行內修改的交易與畫面
 

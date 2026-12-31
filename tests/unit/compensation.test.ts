@@ -1,3 +1,7 @@
+import type {
+  GradeReader,
+  JobReader,
+} from '../../src/modules/workforce/ports/workforce-grade.ports'
 import { describe, expect, it } from 'vitest'
 import { clockIn, clockOut } from '../../src/modules/attendance/domain/attendance-record.aggregates'
 import {
@@ -45,9 +49,20 @@ const input = {
 
 function makeCompensationStore(
   initial: ReadonlyArray<Compensation> = [],
-): CompensationStore & { grade: () => Promise<typeof grade> } {
+): CompensationStore & GradeReader & JobReader {
   const records = new Map(initial.map((entry) => [entry.id, entry]))
   return {
+    basis: () =>
+      Promise.resolve({
+        assignmentId: 'job',
+        position: 'QA',
+        title: 'QA',
+        revision: 1,
+        familyId: '',
+        jobGradeId: grade.id,
+      }),
+    familyExists: () => Promise.resolve(true),
+    requirements: () => Promise.resolve([]),
     grade: () => Promise.resolve(grade),
 
     load: (id) => Promise.resolve(records.get(id) ?? null),
@@ -100,6 +115,8 @@ describe('compensation domain', () => {
     const records = makeCompensationStore()
     let activeBand: SalaryBand = band
     const bandStore = {
+      policy: () => Promise.resolve({ family: false, version: '' }),
+      activate: () => {},
       load: () => Promise.resolve(activeBand),
       list: () => Promise.resolve([activeBand]),
       save: (next: SalaryBand) => {

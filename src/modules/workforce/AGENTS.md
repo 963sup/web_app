@@ -4,7 +4,7 @@
 Document positions and time-bounded assignments. See [SPEC.md](./SPEC.md) and the active registry in `architecture.config.mjs`. No enterprise assignments.
 
 ## Owns
-workforceFamilies, operationsJobGrades, workforcePositions, workforceAssignments, workforcePrimary and workforceReceipts. Expose workforce/grade.ports for scoped grade reads. Keep the original grade keys and IDs. Only owners create and revise families and grades. Preserve IDs, immutable codes and existing salary links. Atomically commit each revision, replay receipt and audit event.
+workforceFamilies, operationsJobGrades, workforcePositions, workforceAssignments, workforcePrimary and workforceReceipts. Expose workforce/grade.ports for scoped grade, family, staffing and primary assignment reads. Keep the original grade keys and IDs. Only owners create and revise families and grades. Preserve IDs, immutable codes and existing salary links. Atomically commit each revision, replay receipt and audit event.
 
 ## Decides
 Position lifecycle, assignment conflicts, reporting cycles and effective occupancy. No permission or salary decisions.
@@ -24,4 +24,4 @@ Fail closed on unavailable authority. Distinguish unknown eligibility from vacan
 ## Verification
 Run `pnpm check:architecture` and the positions integration suite. Implement the scenario matrix in SPEC.md before activating each feature.
 
-See the [salary matrix proposal](../compensation/SPEC.md#salary-matrix). Workforce owns job families and grades. Compensation reads workforce/grade.ports and owns band and pay decisions.
+See the [salary matrix](../compensation/SPEC.md#salary-matrix). Workforce owns job families and grades. Compensation reads workforce/grade.ports and owns band and pay decisions.

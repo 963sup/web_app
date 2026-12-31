@@ -36,7 +36,6 @@ type OwnerSection =
   | 'followers'
   | 'following'
   | 'attendance'
-  | 'salaryBand'
   | 'compensation'
   | 'settlement'
   | 'settings'
@@ -52,7 +51,6 @@ const sectionTitles: Record<OwnerSection, string> = {
   followers: '粉絲',
   following: '追蹤中',
   attendance: '出勤',
-  salaryBand: '薪資帶',
   compensation: '薪酬',
   settlement: '結算',
   settings: '組織設定',
@@ -139,7 +137,6 @@ function OwnerPage() {
           { key: 'attendance', label: '出勤', icon: 'clock', tone: 'emerald' },
           ...(data.canAdmin
             ? ([
-                { key: 'salaryBand', label: '薪資帶', icon: 'layers', tone: 'amber' },
                 { key: 'compensation', label: '薪酬', icon: 'wallet', tone: 'blue' },
                 { key: 'settlement', label: '結算', icon: 'receipt', tone: 'slate' },
                 { key: 'settings', label: '組織設定', icon: 'settings', tone: 'slate' },
@@ -320,15 +317,15 @@ function OwnerPage() {
               key={data.org}
               org={data.org}
               submit={callWorkspace}
-              salaryLink={
-                <Link
-                  className="text-sm underline"
-                  to="/$owner"
-                  params={{ owner }}
-                  search={{ section: 'salaryBand' }}
-                >
-                  管理薪資帶
-                </Link>
+              matrix={
+                data.canAdmin ? (
+                  <CompensationPanel
+                    organizationId={data.org}
+                    matrix
+                    loadView={() => sendWorkforce({ action: 'view', organizationId: data.org })}
+                    submitAction={sendWorkforce}
+                  />
+                ) : null
               }
             />
           )}
@@ -379,29 +376,17 @@ function OwnerPage() {
             />
           )}
           {data.kind === 'organization' &&
-            (section === 'salaryBand' || section === 'compensation') && (
-              <>
-                {section === 'salaryBand' && data.canAdmin && (
-                  <Link
-                    className="text-sm underline"
-                    to="/$owner"
-                    params={{ owner }}
-                    search={{ section: 'positions' }}
-                  >
-                    前往人力編制建立職等
-                  </Link>
-                )}
-                <CompensationPanel
-                  organizationId={data.org}
-                  section={section}
-                  canAdmin={data.canAdmin}
-                  loadView={() => sendWorkforce({ action: 'view', organizationId: data.org })}
-                  submitAction={(payload) =>
-                    sendWorkforce(payload as Parameters<typeof sendWorkforce>[0])
-                  }
-                />
-              </>
-            )}
+            section === 'compensation' &&
+            (data.canAdmin ? (
+              <CompensationPanel
+                key={data.org}
+                organizationId={data.org}
+                loadView={() => sendWorkforce({ action: 'view', organizationId: data.org })}
+                submitAction={sendWorkforce}
+              />
+            ) : (
+              <p role="alert">僅組織管理員可查看薪酬。</p>
+            ))}
           {data.kind === 'organization' && section === 'settlement' && (
             <PayrollSettlementPanel
               organizationId={data.org}

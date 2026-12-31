@@ -1,4 +1,4 @@
-import type { GradeReader } from '../../workforce/ports/workforce-grade.ports'
+import type { GradeReader, JobReader } from '../../workforce/ports/workforce-grade.ports'
 import { compensationOperations } from './compensation-record.services'
 import { salaryBandVersionOperations } from './compensation-salary-band-version.services'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
@@ -14,6 +14,8 @@ export type CompensationCommand =
       action: 'proposeSalaryBand'
       organizationId: string
       jobGradeId: string
+      familyId?: string
+      activate?: boolean
       minimum: number
       midpoint: number
       maximum: number
@@ -29,10 +31,8 @@ export type CompensationCommand =
       action: 'proposeCompensation'
       organizationId: string
       accountId: string
-      jobGradeId: string
       rate: number
       effectiveFrom: number
-      code?: string
     }
   | {
       action: 'decideCompensation'
@@ -66,7 +66,7 @@ export async function executeCompensation(
     actor: string
     access: OrganizationAccess
     now: number
-    store: CompensationStore & GradeReader
+    store: CompensationStore & GradeReader & JobReader
     bands: SalaryBandStore
     versions: SalaryBandVersionStore
     permitted: CompensationAuthorization
@@ -93,7 +93,9 @@ export async function executeCompensation(
       if (row.action === 'decideSalaryBand') {
         const id = str(row.id)
         const result = await operations.decide(id, row.status, now, str(row.reason))
-        writeAudit('decideSalaryBand', 'salary-band', id, undefined, { decision: row.status })
+        writeAudit('decideSalaryBand', 'salary-band', id, result.band.organizationId, {
+          decision: row.status,
+        })
         return result
       }
       const org = access.scope(str(row.organizationId))
@@ -103,11 +105,13 @@ export async function executeCompensation(
         {
           organizationId: org,
           jobGradeId: str(row.jobGradeId),
+          ...(row.familyId === undefined ? {} : { familyId: str(row.familyId) }),
           minimum: num(row.minimum),
           midpoint: num(row.midpoint),
           maximum: num(row.maximum),
         },
         now,
+        row.activate,
       )
       writeAudit('proposeSalaryBand', 'salary-band', id, org)
       return result
@@ -115,6 +119,8 @@ export async function executeCompensation(
     case 'proposeCompensation': {
       const org = access.scope(str(row.organizationId))
       const targetAccountId = str(row.accountId)
+      if (!(await permitted({ actorAccountId: actor, organizationId: org, action: 'propose' })))
+        throw Error('Denied')
       const membershipRevision = await access.membership(org, targetAccountId)
       if (!membershipRevision) throw Error('Denied')
       const id = crypto.randomUUID()
@@ -125,7 +131,6 @@ export async function executeCompensation(
           organizationId: org,
           accountId: targetAccountId,
           membershipRevision,
-          jobGradeId: str(row.jobGradeId),
           rate,
           effectiveFrom: num(row.effectiveFrom),
         },
@@ -137,7 +142,9 @@ export async function executeCompensation(
     case 'decideCompensation': {
       const id = str(row.id)
       const result = await compensation.decide(id, row.status, now, str(row.reason))
-      writeAudit('decideCompensation', 'compensation', id, undefined, { decision: row.status })
+      writeAudit('decideCompensation', 'compensation', id, result.organizationId, {
+        decision: row.status,
+      })
       return result
     }
   }

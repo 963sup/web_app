@@ -13,34 +13,34 @@ Migrated from the retired `operations` module. Normative keywords follow BCP 14 
 1. **Job Grades**: Read the active Workforce grade in the same organization. Reject the former createGrade command.
 2. **Salary Bands**: Hourly Contribution ranges MUST satisfy `0 <= minimum <= midpoint <= maximum`. Direct read/list compatibility via `salaryBandOperation` (`manageSalaryBand`) remains owner-only; direct mutation is rejected (`Use salary band approval`).
 3. **Version Approval**: Salary band updates go through `SalaryBandVersion` proposals checking `baseVersionId` against current version on approval. Only an independent organization owner MAY approve or reject with a non-empty reason.
-4. **Personal Compensation**: Proposals bind `(organizationId, accountId, membershipRevision, jobGradeId)`, require `rate` inside the active salary band, require `effectiveFrom >= at`, require approval by another owner before `effectiveFrom` elapses, and verify `band.versionId` has not changed since proposal.
+4. **Personal Compensation**: Proposals bind `(organizationId, accountId, membershipRevision, assignmentId, position revision, jobGradeId, familyId, policy version, band version)`, require `rate` inside the active salary band, require `effectiveFrom >= at`, require approval by another owner before `effectiveFrom` elapses, and verify `band.versionId` has not changed since proposal.
 5. **Rate Resolution**: `resolveForWindow` returns the single approved version matching `membershipRevision` with `effectiveFrom <= startAt`, or `null` if none applies or another approved version starts within `(startAt, endAt)`.
 6. **Compatibility**: Preserve `operationsSalaryBands`, `operationsSalaryBandVersions`, `operationsCompensations`, `salaryBandOperation`, and audit actions (`workforce.create-grade`, `workforce.propose-salary-band`, `workforce.decide-salary-band`, `workforce.propose-compensation`, `workforce.decide-compensation`).
 
 ## Workforce · 組織主職邊界
 
-組織 Owner 在「人力編制 → 職等」建立職等，再於「薪資帶」依職等提案。薪資帶以組織與 jobGradeId 為鍵。同職等跨職系共用核准帶。職等更名與排序更新沿用原識別，既有核准帶和未決提案不重建。姓名、職稱、職系與團隊均不參與選帶。未定職等不推算金額，尚無生效帶不顯示零。任職異動不自動建立、撤銷或修改個人薪酬。 [Workforce SPEC](../workforce/SPEC.md)
+組織 Owner 在「人力編制 → 薪資矩陣」選格提案，另一位 Owner 在同頁核准或駁回。獨立薪資帶頁與個人薪酬的職等選單已移除。個人提案僅接受組織、帳號、時薪及生效時間，伺服器拒絕外加職等、職系與帶識別。任職異動不直接改薪。見 [Workforce SPEC](../workforce/SPEC.md)。
 
 <a id="salary-matrix"></a>
 
-## 薪資帶矩陣設計（提案，未啟用）
+## 薪資矩陣（已啟用）
 
-現行職等表另顯示展幅、下一職等中點增幅及重疊額，費率提案顯示中點比率與帶內位置試算。試算不改變核准。下列設計只在組織明確採用後生效。[Workforce 規格](../workforce/SPEC.md) 定義職務事實。矩陣是依組織與查詢時點組合的唯讀視圖，無獨立寫入 API、集合或模組。
+現行職等表另顯示展幅、下一職等中點增幅及重疊額，費率提案顯示中點比率與帶內位置試算。試算不改變核准。目前採職等制或職系 × 職等制。職涯軌道、時點瀏覽及明確排除格仍屬規劃。[Workforce 規格](../workforce/SPEC.md) 定義職務事實。矩陣是依組織與查詢時點組合的唯讀視圖，無獨立寫入 API、集合或模組。
 
 ### 所有權與依賴
 
 | 權威來源                     | 唯一決策                                       | 下游使用                                      |
 | ---------------------------- | ---------------------------------------------- | --------------------------------------------- |
 | Organization                 | 成員資格、版本與 Owner 身分                    | Workforce 驗任職，Compensation 驗提案及核准權 |
-| Workforce                    | 職系、職等與排序、職位分類與任職期間           | 現行唯讀職等契約，任職資格查詢待規劃          |
+| Workforce                    | 職系、職等與排序、職位分類與任職期間           | 提供唯讀分類、職位及主職事實                  |
 | Compensation                 | 適用職等政策、薪資帶與版本、個人費率及核准快照 | Payroll 只取已核准的個人費率                  |
 | Attendance、Payroll、Finance | 分別擁有工時、結算、資產移轉                   | 保留現有結算及付款流程，不查現行矩陣回算      |
 
-已登錄 Compensation → Workforce 唯讀職等依賴。Workforce 不讀薪資。職等資格與取帶條件均為 Compensation 的政策，初期由可用格及明確排除條件表達。無需另建 GradeEligibility、BandApplicability 或分析服務。
+已登錄 Compensation → Workforce 唯讀職等依賴。Workforce 不讀薪資。職等資格與取帶條件均為 Compensation 的政策，目前由模式和可用格決定。無需另建 GradeEligibility、BandApplicability 或分析服務。
 
 ### 矩陣讀法與雙軌
 
-以下為虛構的每小時 Contribution，每格依序列出最低值、中點、最高值。依職等 rank 排序，查詢可指定時點與軌道。編制、Team、職稱與人員都不進入格鍵。
+以下為虛構的每小時 Contribution，每格依序列出最低值、中點、最高值。依職等 rank 排序，目前查核准版本，下方雙軌表為未來示例。編制、Team、職稱與人員都不進入格鍵。
 
 | 職等 | 工程            | 產品            | 財務            |
 | ---- | --------------- | --------------- | --------------- |
@@ -58,17 +58,16 @@ Migrated from the retired `operations` module. Normative keywords follow BCP 14 
 
 ### 唯一性與生效版本
 
-1. 每個組織在任一時點只有一種選帶模式。現有模式以組織及職等為鍵。矩陣首版加入職系。只有確有差異化定價需求才把軌道加入完整鍵，切換前補齊所有適用組合。禁止同時套用通用帶與特定帶，查無資料不得降級。
-2. 穩定的 SalaryBand 識別對應一個格鍵。SalaryBandVersion 保存識別、適用條件快照、數值、基準版本、核准資訊及生效時間。適用條件變更建立新格。保留原集合，先驗證舊鍵與新鍵不碰撞。讀取舊版無新增欄位的紀錄時按原職等語意處理。
-3. 沿用非負安全整數與 minimum ≤ midpoint ≤ maximum。中點由政策指定。首版核准即生效，以同格下一次核准的生效時刻作為上一版排他終點，無後版則持續有效。未來預排才擴充顯式區間。禁止回填重寫歷史、相同起點或有效版本重疊。
-4. 另一位有效 Owner 才能附理由核准或駁回。在同一交易重新檢查權限、格鍵、baseVersionId 與當前版本，併發首次建格也只能一筆成功。保留決策、操作者、時間、前後版本及既有 audit action。舊直接修改入口持續拒絕。
+1. 每個組織只有一個生效模式。預設職等制，依組織與職等精確匹配。職系制另需同組織職系識別，禁止以共用帶或其他職系補缺。職等排序只決定展示順序。
+2. 兩種目錄可分別準備，檢視切換不改政策。矩陣動態投影職等列及共用欄或職系列，空格不寫資料。格內可申請下限、中點、上限；核准前保留原版本。薪資帶及模式須另一位有效 Owner 附理由核准。
+3. 切換時在目標模式的一格提案勾選一併切換。核准交易比對原模式版本、該格 baseVersionId、職等和職系。用該格與其他已核准格檢查所有未關閉職位，含凍結及空缺。未分類或缺帶拒絕整筆切換。補齊後可再審。切回職等制適用相同規則。切換不刪除原模式的核准紀錄。
+4. 各格獨立版本化。核准即更新該格，只有組織生效模式中的格可供核薪。直接寫入、自己審核與同基準版本的重複核准均拒絕。
 
 ### 個人薪酬決策
 
-1. 提案保留原有資格版本與時間限制。按生效日解析組織模式及有效主職，驗證職等適用性，精確選出唯一已核准版本，檢查費率含上下界。缺格、多重命中、期間失效或軌道不符均拒絕並指出原因。
-2. 在原個人薪酬版本保存模式、任職與分類的識別和修訂、職系、適用軌道、職等、帶版本、範圍、時薪與生效時刻。核准交易重讀資格、任職、政策與帶版本。任一決策依據變動即拒絕舊提案，要求重提。
-3. 一個成員資格在同一時點只有一個基準費率。已核准後的調職、晉升、帶改版或離任只提示複核，不自動調薪。歷史結算沿用 resolveForWindow，跨費率生效點仍拒絕。薪資異動須另提新案。
-4. 矩陣頁可切換時點、查看該格核准歷史與版本差異。管理與個人落點沿用既有授權，先驗權再投影。組織名冊、企業範本及一般成員不得藉由矩陣取得他人薪資。
+1. 在組織「薪酬」選擇成員。以有效主職顯示職稱、職系、職等、帶及費率試算。缺少主職、職等、模式要求的職系或核准格時禁止提案。只有組織 Owner 可讀金額。
+2. 提案與核准在交易內重讀帳號資格、成員版本、主職鎖、任職及職位、模式與核准帶。任職須覆蓋生效時間。現階段只支援即時主職，無預排調任。保存任職 ID、職位代碼及修訂、職稱、分類識別、政策版本及薪資帶快照。任職、職位版本、資格、模式版本或帶版本變更須重提。舊未決個人提案若缺任職依據只能駁回重提。
+3. 同成員資格同一生效時點只允許一筆已核准費率。調職、更名、模式切換或帶改版均不改寫已核准薪酬。歷史結算沿用 resolveForWindow，跨費率生效點仍拒絕。
 
 ### 讀取時計算
 
@@ -85,14 +84,13 @@ Migrated from the retired `operations` module. Normative keywords follow BCP 14 
 
 ### 導入與驗收
 
-- 已支援主職、職系與職等，職種目錄及軌道可延後。先以唯讀預覽列出缺格、重複、未分類、帶外個案及未決提案。覆核所有適用格及受影響成員後，才由組織核准切換時點。未決舊案須結清或重提。
-- 再啟用個人薪酬綁定，最後增加分析。回退須留下模式版本與理由，先確認舊模式可用，禁止刪除新版本或改動既有費率。未採用組織不需遷移。
+- 既有組織無需搬移職等帶。先備妥職系與職位分類，再核准目標模式需要的格。重新任職即使職等相同，也不能沿用先前的未決核薪提案。
 - 集團未來只提供職系範本、職等對照與來源版本。各組織顯式匯入、檢視差異、獨立核准。範本變更不得覆寫當地金額或跨組織公開個人資料。
 - 驗收同級跨職系隔離、雙軌共用與排除、模式切換邊界、同格並行核准、過期任職及帶版本、零寬與零中點、跨組織拒絕。整合測試須證明舊資料可讀、改帶後歷史結算不變、重試付款只扣一次。
 
 ## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
 
-現行管理入口在組織的薪資帶與薪酬區塊。企業範本、本人跨組織檢視及職系矩陣屬規劃。團隊和庫都不是選帶鍵，報表不得推導個人時薪。
+薪資矩陣位於人力編制，個人薪酬位於薪酬。企業範本與本人跨組織檢視屬規劃。團隊和庫都不是選帶鍵，報表不得推導個人時薪。
 
 ## 版本與生效 · 驗收界線
 

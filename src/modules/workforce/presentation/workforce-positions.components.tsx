@@ -38,7 +38,7 @@ type HistoryRow = {
   reason: string
 }
 type Props = {
-  salaryLink?: ReactNode
+  matrix?: ReactNode
   org: string
   submit: (input: PositionInput) => Promise<unknown>
   members?: (titles: Map<string, string>) => ReactNode
@@ -264,8 +264,11 @@ function Grid({
     [catalog, showBand, tab],
   )
   const data = useMemo(() => {
-    function range(id?: string) {
-      const band = view.bands?.find((b) => b.jobGradeId === id)
+    function range(id?: string, familyId?: string) {
+      if (view.familyMode && !familyId) return catalog ? '依職系查閱矩陣' : '缺少職系'
+      const band = view.bands?.find(
+        (b) => b.jobGradeId === id && b.familyId === (view.familyMode ? familyId : undefined),
+      )
       return !id
         ? '—'
         : band
@@ -313,7 +316,7 @@ function Grid({
                       : r.occupied
                         ? '待結案'
                         : '空缺',
-              band: range(r.jobGradeId),
+              band: range(r.jobGradeId, r.familyId),
             }
           })
     return entries.filter(
@@ -456,7 +459,7 @@ function Grid({
   )
 }
 
-export function PositionsPanel({ org, submit, members, salaryLink }: Props) {
+export function PositionsPanel({ org, submit, members, matrix }: Props) {
   const client = useQueryClient()
   const [adding, add] = useState(false)
   const [dirty, mark] = useState<Set<string>>(new Set())
@@ -479,10 +482,9 @@ export function PositionsPanel({ org, submit, members, salaryLink }: Props) {
       if (!positionsApi.positions[input.action].response(result)) throw Error('Invalid response')
     },
     retry: false,
-    onSettled: async (_, error, input) => {
+    onSettled: async (_, error) => {
       await client.invalidateQueries({ queryKey: key })
-      if (!error && (input.action === 'updateGrade' || input.action === 'createGrade'))
-        await client.invalidateQueries({ queryKey: ['workspace', 'workforce', org] })
+      if (!error) await client.invalidateQueries({ queryKey: ['workspace', 'workforce', org] })
     },
   })
   const view = query.data
@@ -500,7 +502,13 @@ export function PositionsPanel({ org, submit, members, salaryLink }: Props) {
   return (
     <section className="grid min-w-0 gap-4">
       <nav aria-label="人力編制" className="flex flex-wrap items-center gap-2">
-        {['職位', '職系', '職等', '任職', ...(view.owner ? ['任職紀錄'] : [])].map((item) => (
+        {[
+          '職位',
+          '職系',
+          '職等',
+          '任職',
+          ...(view.owner ? ['任職紀錄', ...(matrix ? ['薪資矩陣'] : [])] : []),
+        ].map((item) => (
           <Button
             key={item}
             aria-pressed={active === item}
@@ -511,7 +519,6 @@ export function PositionsPanel({ org, submit, members, salaryLink }: Props) {
             {item}
           </Button>
         ))}
-        {view.owner && !adding && !dirty.size && salaryLink}
       </nav>
       {query.isError && (
         <p role="alert">
@@ -519,18 +526,22 @@ export function PositionsPanel({ org, submit, members, salaryLink }: Props) {
           <Button onClick={() => void query.refetch()}>重新載入</Button>
         </p>
       )}
-      <Grid
-        adding={adding}
-        add={add}
-        dirty={dirty}
-        mark={mark}
-        key={active}
-        org={org}
-        view={view}
-        tab={active}
-        save={mutation.mutateAsync}
-        submit={submit}
-      />
+      {active === '薪資矩陣' && view.owner ? (
+        matrix
+      ) : (
+        <Grid
+          adding={adding}
+          add={add}
+          dirty={dirty}
+          mark={mark}
+          key={active}
+          org={org}
+          view={view}
+          tab={active}
+          save={mutation.mutateAsync}
+          submit={submit}
+        />
+      )}
     </section>
   )
 }

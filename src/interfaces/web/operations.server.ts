@@ -1,6 +1,7 @@
 import {
   gradeReader,
   listJobGrades,
+  positionStore,
 } from '../../modules/workforce/adapters/workforce-position.outbound'
 import {
   attendanceLocations,
@@ -235,6 +236,9 @@ export async function workforceOperation(token: string, input: unknown) {
                     return {
                       id,
                       accountId,
+                      ...(request.title
+                        ? { title: request.title, familyId: request.familyId }
+                        : {}),
                       label: memberLabel(accountId),
                       jobGradeId,
                       rate,
@@ -260,7 +264,29 @@ export async function workforceOperation(token: string, input: unknown) {
                 clockInAt: entry.clockInAt,
                 clockOutAt: entry.clockOutAt,
               })),
-            members,
+            members: await Promise.all(
+              members.map(async (member) => {
+                const membership = await access.membership(org, member.id)
+                const job =
+                  membership && (await isEligibleAccount(accounts, member.id))
+                    ? await compensationStore.basis(org, member.id, membership, now)
+                    : null
+                return job
+                  ? {
+                      ...member,
+                      job: { jobGradeId: job.jobGradeId, familyId: job.familyId, title: job.title },
+                    }
+                  : member
+              }),
+            ),
+            ...(owner
+              ? {
+                  familyMode: (await salaryBands(db, tx).policy(org)).family,
+                  families: (await positionStore(db, tx, org).families()).map(
+                    ({ id, code, name }) => ({ id, code, name }),
+                  ),
+                }
+              : {}),
             activeLocationPolicy: active
               ? await attendanceLocations(db, tx).policy(active.segments.at(-1)!.repositoryId)
               : null,

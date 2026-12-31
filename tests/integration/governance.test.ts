@@ -148,12 +148,37 @@ test('transactional membership and account lifecycle', async () => {
         reason: 'again',
       }),
     ).rejects.toThrow()
+    const pay = {
+      action: 'proposeCompensation',
+      organizationId: org,
+      accountId: b.userId,
+      rate: 20,
+      effectiveFrom: Date.now() + 120000,
+    }
+    await expect(workforceOperation(a.token, pay)).rejects.toThrow()
+    const personnel = { op: 'positions', org }
+    const { id: familyId } = (await workspace(a.token, {
+      ...personnel,
+      action: 'createFamily',
+      code: 'ENG',
+      name: '工程',
+    })) as { id: string }
+    const position = (action: string, revision: number, extra: Record<string, string> = {}) =>
+      workspace(a.token, {
+        ...personnel,
+        action,
+        revision,
+        key: crypto.randomUUID(),
+        code: 'P1',
+        ...extra,
+      })
+    await position('create', 0, { title: '工程師', team: '', familyId, jobGradeId: grade.id })
+    await position('assign', 1, { user: b.userId })
+    await expect(workforceOperation(a.token, { ...pay, jobGradeId: grade.id })).rejects.toThrow()
     const compensation = (await workforceOperation(a.token, {
       action: 'proposeCompensation',
       organizationId: org,
       accountId: b.userId,
-      jobGradeId: grade.id,
-      code: 'L1',
       rate: 20,
       effectiveFrom: Date.now() + 60000,
     })) as { id: string }
@@ -171,6 +196,93 @@ test('transactional membership and account lifecycle', async () => {
       reason: 'ok',
     })
 
+    const propose = async (family: string, activate: boolean) =>
+      (
+        (await workforceOperation(a.token, {
+          ...band,
+          action: 'proposeSalaryBand',
+          familyId: family,
+          activate,
+          minimum: 25,
+          midpoint: 35,
+          maximum: 45,
+        })) as { id: string }
+      ).id
+    const approve = (proposalId: string) =>
+      workforceOperation(b.token, {
+        action: 'decideSalaryBand',
+        id: proposalId,
+        status: 'approved',
+        reason: 'checked',
+      })
+    await expect(propose('outside', true)).rejects.toThrow()
+    const otherFamily = (await workspace(a.token, {
+      ...personnel,
+      action: 'createFamily',
+      code: 'OPS',
+      name: '營運',
+    })) as { id: string }
+    await expect(approve(await propose(otherFamily.id, true))).rejects.toThrow()
+    const previous = (await workforceOperation(a.token, pay)) as { id: string }
+    await approve(await propose(familyId, true))
+    await expect(
+      workforceOperation(b.token, {
+        action: 'decideCompensation',
+        id: previous.id,
+        status: 'approved',
+        reason: 'stale',
+      }),
+    ).rejects.toThrow()
+    await expect(workforceOperation(a.token, pay)).rejects.toThrow()
+    await expect(
+      workforceOperation(a.token, { action: 'view', organizationId: org }),
+    ).resolves.toMatchObject({ familyMode: true })
+    const pending = (await workforceOperation(a.token, { ...pay, rate: 35 })) as { id: string }
+    await position('end', 2, { reason: '異動' })
+    await position('assign', 3, { user: b.userId })
+    await expect(
+      workforceOperation(b.token, {
+        action: 'decideCompensation',
+        id: pending.id,
+        status: 'approved',
+        reason: 'stale',
+      }),
+    ).rejects.toThrow()
+    const currentPay = (await workforceOperation(a.token, { ...pay, rate: 35 })) as { id: string }
+    await workforceOperation(b.token, {
+      action: 'decideCompensation',
+      id: currentPay.id,
+      status: 'approved',
+      reason: 'ok',
+    })
+    await expect(workspace(a.token, { ...personnel, action: 'list' })).resolves.toMatchObject({
+      bands: [{ familyId, minimum: 25 }],
+    })
+    const history = db.collection('operationsCompensations').doc(compensation.id)
+    const snapshot = (await history.get()).data()
+    expect(snapshot).toMatchObject({
+      jobGradeId: grade.id,
+      rate: 20,
+      band: { versionId: proposal.id },
+      basis: { familyId, position: 'P1' },
+    })
+    await expect(
+      salaryBandOperation(a.token, { ...band, action: 'get', familyId: otherFamily.id }),
+    ).resolves.toEqual({ band: null })
+    await approve(await propose(otherFamily.id, false))
+    await expect(
+      salaryBandOperation(a.token, { ...band, action: 'get', familyId }),
+    ).resolves.toMatchObject({ band: { familyId, minimum: 25 } })
+    const back = (await workforceOperation(a.token, {
+      ...band,
+      action: 'proposeSalaryBand',
+      activate: true,
+    })) as { id: string }
+    await approve(back.id)
+    await expect(
+      workforceOperation(a.token, { action: 'view', organizationId: org }),
+    ).resolves.toMatchObject({ familyMode: false })
+    expect((await history.get()).data()).toEqual(snapshot)
     const race = await Promise.allSettled([
       run(a.token, 'member', a.userId),
       run(b.token, 'member', b.userId),

@@ -18,7 +18,7 @@ export const contexts = {
   },
   compensation: {
     purpose: 'Own salary bands, version proposals, and approved member compensation rates',
-    owns: ['salary-band', 'salary-band-version', 'compensation'],
+    owns: ['salary-policy', 'salary-band', 'salary-band-version', 'compensation'],
     decides: ['salary-band', 'compensation'],
     consumes: ['organization/access.ports', 'workforce/grade.ports'],
   },
@@ -983,6 +983,10 @@ const protectedCollections = new Map([
   ['operationsJobGrades', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
   ['workforceFamilies', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
   ['operationsCompensations', 'src/modules/compensation/adapters/compensation-record.outbound.ts'],
+  [
+    'operationsSalaryPolicies',
+    'src/modules/compensation/adapters/compensation-salary-band.outbound.ts',
+  ],
   [
     'operationsSalaryBands',
     'src/modules/compensation/adapters/compensation-salary-band.outbound.ts',

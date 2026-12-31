@@ -25,8 +25,17 @@ const row = shape({
   teamValid: flag,
 })
 const view = shape({
+  familyMode: optional(flag),
   bands: optional(
-    list(shape({ jobGradeId: text, minimum: numeric, midpoint: numeric, maximum: numeric })),
+    list(
+      shape({
+        familyId: optional(text),
+        jobGradeId: text,
+        minimum: numeric,
+        midpoint: numeric,
+        maximum: numeric,
+      }),
+    ),
   ),
   owner: flag,
   families: list(shape(entry)),

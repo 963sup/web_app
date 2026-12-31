@@ -3,6 +3,7 @@ import { nonNegativeRate } from './compensation-rate.value-objects'
 export type SalaryBand = Readonly<{
   organizationId: string
   jobGradeId: string
+  familyId?: string
   versionId: string
   minimum: number
   midpoint: number
@@ -11,6 +12,11 @@ export type SalaryBand = Readonly<{
 export function salaryBand(input: SalaryBand): SalaryBand {
   const { organizationId, jobGradeId, versionId, minimum, midpoint, maximum } = input
   if (
+    (input.familyId !== undefined &&
+      (typeof input.familyId !== 'string' ||
+        !input.familyId.trim() ||
+        input.familyId !== input.familyId.trim() ||
+        input.familyId.length > 100)) ||
     !organizationId.trim() ||
     !jobGradeId.trim() ||
     !versionId.trim() ||

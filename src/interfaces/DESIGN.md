@@ -29,3 +29,5 @@ LINE 與 Telegram 各自處理 Webhook 證明及回覆格式。共用 messaging 
 沿用 section=positions。工作區入口先由 Workforce 驗證成員資格，僅在清單結果確認為 Owner 時組合 Compensation 生效帶。薪酬提案與核准留在原交易入口，職等建立僅經 positions.createGrade。
 
 人力編制以 TanStack Table 排序、Form 管理新增列、Query 依組織重讀與同步。shadcn 輸入欄使用原生鍵盤行為，避免攔截中文組字。修改及稽核由 Workforce 執行，入口只組裝授權後的資料。
+
+組織路由將薪資矩陣元件注入編制頁。薪資格明確送審，模式切換需獨立核准。核准後 Query 同步編制及薪酬。

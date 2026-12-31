@@ -1,4 +1,4 @@
-import type { GradeReader } from '../../workforce/ports/workforce-grade.ports'
+import type { GradeReader, JobReader } from '../../workforce/ports/workforce-grade.ports'
 import { decideCompensation, proposeCompensation } from '../domain/compensation-record.aggregates'
 import type { Compensation } from '../domain/compensation-record.aggregates'
 import type {
@@ -9,7 +9,7 @@ import type { SalaryBandStore } from '../ports/compensation-salary-band.ports'
 import type { CompensationRatePort } from '../ports/compensation-rate.ports'
 
 export function compensationOperations(
-  store: CompensationStore & GradeReader,
+  store: CompensationStore & GradeReader & JobReader,
   bands: SalaryBandStore,
   authorize: CompensationAuthorization,
   actorAccountId: string,
@@ -31,14 +31,41 @@ export function compensationOperations(
     )
       throw Error('Denied')
   }
+  async function resolve(
+    input: Pick<
+      Compensation,
+      'organizationId' | 'accountId' | 'membershipRevision' | 'effectiveFrom'
+    >,
+  ) {
+    const { organizationId: org, accountId, membershipRevision, effectiveFrom } = input
+    const job = await store.basis(org, accountId, membershipRevision, effectiveFrom)
+    if (!job) throw Error('No active classified assignment')
+    const policy = await bands.policy(org)
+    if (policy.family && !job.familyId) throw Error('Missing family')
+    if (job.familyId && !(await store.familyExists(org, job.familyId)))
+      throw Error('Invalid family')
+    const grade = await store.grade(org, job.jobGradeId)
+    const familyId = policy.family ? job.familyId : undefined
+    const band = await bands.load(org, job.jobGradeId, familyId)
+    if (!grade || grade.archived || !band || band.familyId !== familyId)
+      throw Error('Invalid compensation reference')
+    return { grade, band, basis: { ...job, policyVersion: policy.version } }
+  }
   return {
-    async propose(input: Omit<Compensation, 'approval' | 'band'>, at: number) {
+    async propose(
+      input: Omit<Compensation, 'approval' | 'band' | 'jobGradeId' | 'basis'>,
+      at: number,
+    ) {
       await permit(input.organizationId, 'propose', input.accountId, input.membershipRevision)
-      const grade = await store.grade(input.organizationId, input.jobGradeId)
-      const band = await bands.load(input.organizationId, input.jobGradeId)
-      if (!grade || !band || (await store.load(input.id)))
-        throw Error('Invalid compensation reference')
-      const value = proposeCompensation(input, grade, band, actorAccountId, at)
+      const { grade, band, basis } = await resolve(input)
+      if (await store.load(input.id)) throw Error('Duplicate compensation')
+      const value = proposeCompensation(
+        { ...input, jobGradeId: basis.jobGradeId, basis },
+        grade,
+        band,
+        actorAccountId,
+        at,
+      )
       store.create(value)
       return value
     },
@@ -59,8 +86,17 @@ export function compensationOperations(
       )
         throw Error('Effective version conflict')
       if (status === 'approved') {
-        const band = await bands.load(value.organizationId, value.jobGradeId)
-        if (band?.versionId !== value.band.versionId) throw Error('Stale compensation proposal')
+        const { basis, band } = await resolve(value)
+        if (
+          !value.basis ||
+          basis.assignmentId !== value.basis.assignmentId ||
+          basis.revision !== value.basis.revision ||
+          basis.jobGradeId !== value.jobGradeId ||
+          basis.familyId !== value.basis.familyId ||
+          basis.policyVersion !== value.basis.policyVersion
+        )
+          throw Error('Stale assignment')
+        if (band.versionId !== value.band.versionId) throw Error('Stale compensation proposal')
       }
       const next = decideCompensation(value, status, actorAccountId, at, reason)
       store.save(next)

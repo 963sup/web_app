@@ -18,6 +18,8 @@ test('a competing salary policy cannot overwrite a newer approved version', asyn
     },
   }
   const bands = {
+    policy: () => Promise.resolve({ family: false, version: '' }),
+    activate: () => {},
     load: () => Promise.resolve(current),
     list: () => Promise.resolve(current ? [current] : []),
     save: (v: SalaryBand) => {
@@ -33,6 +35,8 @@ test('a competing salary policy cannot overwrite a newer approved version', asyn
     description: '',
   })
   const grades = {
+    familyExists: () => Promise.resolve(true),
+    requirements: () => Promise.resolve([]),
     grade: () => Promise.resolve(grade),
   }
   const a = salaryBandVersionOperations(store, bands, grades, () => Promise.resolve(true), 'a')

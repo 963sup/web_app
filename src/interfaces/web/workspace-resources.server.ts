@@ -170,10 +170,14 @@ export async function dispatchResources(
       now,
     )
     if ('owner' in result && result.owner) {
-      const bands = await salaryBands(...transaction).list(org)
+      const store = salaryBands(...transaction)
+      const policy = await store.policy(org)
+      const bands = (await store.list(org)).filter((band) => !!band.familyId === policy.family)
       return {
         ...result,
-        bands: bands.map(({ jobGradeId, minimum, midpoint, maximum }) => ({
+        familyMode: policy.family,
+        bands: bands.map(({ jobGradeId, familyId, minimum, midpoint, maximum }) => ({
+          ...(familyId ? { familyId } : {}),
           jobGradeId,
           minimum,
           midpoint,
