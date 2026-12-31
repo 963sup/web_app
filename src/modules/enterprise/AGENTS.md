@@ -43,3 +43,7 @@ Own enterprise ownership, organization affiliations, and cross-organization ente
 - `pnpm test` and `pnpm firebase:exec 'pnpm test:integration'`
 
 集團薪酬範本僅供匯入，須由各組織獨立核准。參見[矩陣草案](../compensation/SPEC.md#salary-matrix)。
+
+## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
+
+企業頁的庫清單是可見投影。跨組織團隊持有席位，Collaboration 驗證目的庫的授權。未來企業報表須另驗資料來源，企業 Owner 不因此獲得個人費率。

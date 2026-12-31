@@ -43,3 +43,7 @@ Own canonical account eligibility, external identity bindings, and `@handle` own
 - `tests/integration/identity.test.ts`, `tests/integration/login.test.ts`
 - `tests/e2e/identity.spec.ts`
 - `pnpm test` and `pnpm firebase:exec 'pnpm test:integration'`
+
+## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
+
+帳號是登入及操作主體。組織會籍、企業席位、職位和庫權分別由來源模組判斷。個人頁可連結多個範圍，不複製其授權。

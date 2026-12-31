@@ -48,3 +48,7 @@ Payroll MUST NOT 直接存取 `attendance`、`compensation` 或 `finance` 的 Re
 離任不阻擋歷史工時結算。任職異動不改寫薪酬快照。 [Workforce SPEC](../workforce/SPEC.md)
 
 [矩陣草案](../compensation/SPEC.md#salary-matrix) 不改變歷史費率解析。結算不可直接讀取當前薪資帶或任職資料。
+
+## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
+
+組織結算，帳號收款。未來庫成本按工作區段分攤，合計須與結算相符。分攤不建立第二筆 Settlement 或觸發第二次轉帳。

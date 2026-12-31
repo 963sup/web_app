@@ -16,3 +16,7 @@ Migrated from the retired `operations` module. Normative keywords follow BCP 14 
 4. **Budgets**: `enterprise` wallets MAY allocate budgets to `enterprise-team`; `organization` wallets MAY allocate budgets to `team` or `repository`. Total unspent active budgets MUST NOT exceed wallet balance. Closing a budget releases its unspent remainder while preserving spend history.
 5. **Transfers & Idempotency**: General transfers MUST NOT consume reserved budget funds. Replaying a transaction ID with identical parameters returns the existing record; any parameter mismatch MUST throw `Transaction id conflict`.
 6. **Compatibility**: Preserve `operationsWallets`, `operationsTransactions`, `issueContribution`, and `wallet.issue` audit action names without schema migration or dual-write.
+
+## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
+
+企業與組織各自持有錢包。企業團隊只承接企業預算，組織團隊與工作庫只承接組織預算。配置不授予發行權。規劃中的預算畫面必須顯示出資錢包與配置對象。

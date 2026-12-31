@@ -33,3 +33,7 @@ Project event-driven achievement badges, progress, and idempotency receipts from
 ## Verification
 - `tests/oracles/achievements.test.ts`
 - `pnpm test`
+
+## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
+
+成就進度與徽章歸帳號。事件來源庫保有內容權限，展示成就不授予庫存取權。

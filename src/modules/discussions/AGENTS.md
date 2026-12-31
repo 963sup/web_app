@@ -35,3 +35,7 @@ Own repository-scoped numbered discussions, categories, lock state, Q&A accepted
 ## Verification
 - `tests/oracles/discussions.test.ts`
 - `pnpm test`
+
+## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
+
+討論、回覆及答案留在來源庫。團隊席位不取代有效庫權。未來知識引用不得擴大原討論的讀取範圍。

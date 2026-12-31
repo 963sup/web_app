@@ -42,3 +42,7 @@ Own user notification inbox, thread/repository subscriptions, and channel delive
 ## Verification
 - `tests/oracles/notifications.test.ts`
 - `pnpm check:architecture` and `pnpm test`
+
+## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
+
+收件匣及偏好屬帳號，事件來自庫。訂閱不能取代來源授權，撤權後不得透過投遞洩漏受限內容。

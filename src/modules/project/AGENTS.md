@@ -38,3 +38,7 @@ Own owner-scoped cross-repository numbered planning projects, custom fields, ite
 ## Verification
 - `tests/oracles/projects.test.ts`
 - `pnpm test`
+
+## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
+
+庫內 Projects 是入口。個人與組織各自擁有專案和編號。連結議題另驗庫權。未來企業組合視圖只彙總已授權專案。

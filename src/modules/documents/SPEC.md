@@ -46,3 +46,7 @@ Documents 唯一擁有 `Document`、`DocumentRevision`、`CurrentRevision`（`cu
 - **讀取與歷史檢視（`list` / `view` / `revisions` / `revision`）**：有效組織成員（包含 Owner）皆可讀取；所有查詢（含歷史版本）MUST 於交易內重新驗證目前組織存取權與 `document.organizationId`、`revision.organizationId` 一致性，防止跨組織存取或透過歷史版本繞過授權。
 - **安全呈現**：Markdown 內容 MUST 使用既有安全渲染元件（停用原始 HTML）呈現，不加入富文字編輯器或原始 HTML 注入。
 - **損壞失敗封閉（Fail Closed）**：任何快照欄位異常、鍵不符、`organizationId` 不一致或 `currentVersion` 指向不存在修訂時，系統 MUST 直接拋錯，不得視為不存在。
+
+## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
+
+組織文件由 Owner 建立與改版。團隊或庫引用仍屬規劃，引用者必須另驗原文件及版本讀權。庫協作者不得經連結取得組織文件。

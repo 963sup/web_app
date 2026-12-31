@@ -42,3 +42,7 @@ Own repository-scoped numbered issues, milestones, assignees, sub-issues, depend
 ## Verification
 - `tests/oracles/issues.test.ts`
 - `pnpm test`
+
+## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
+
+兩種庫各自承載議題、關係及里程碑。團隊透過有效庫權參與。專案追蹤及個人工作清單不接管議題狀態。

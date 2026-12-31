@@ -82,3 +82,7 @@
 | L10  | Oracle + Automation | `retryable` 維持進行中可重試；`uncertain` 進入 `needs_reconciliation` 並阻擋盲目重跑；寫入結果與 `steps[]` 原子提交。                                                                          |
 | L11  | Oracle              | `needs_reconciliation` 僅能透過受權 `reconcile` 收斂為 `confirm_success` 或 `confirm_failure`；對非待對帳 Run 或無寫入權者拒絕；完成後不可再對帳。                                             |
 | L12  | Oracle              | 僅 `completed/failure` 可透過 `rerun` 產生新 Run（新 `number`、`attempt + 1`、`rerunOf` 指向原 Run、釘住原 `revision`、不沿用舊 Grant）；`versions` 歷史按降冪回傳且不外洩 `grantId`/`scope`。 |
+
+## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
+
+庫內 Actions 使用當前庫權與獨立工作流程授權。庫移轉後舊授權須重新核准。未來企業政策或組織總覽不構成執行授權。

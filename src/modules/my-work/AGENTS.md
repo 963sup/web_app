@@ -32,3 +32,7 @@ Aggregate user-centric cross-repository issues and discussions for My Work views
 ## Verification
 - `tests/oracles/my-work.test.ts`
 - `pnpm test`
+
+## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
+
+本人跨庫工作清單只組合獲准讀取的議題與討論。回到來源操作時重新授權。團隊或企業彙總需要獨立的可見範圍。

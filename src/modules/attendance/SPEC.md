@@ -19,3 +19,7 @@ Migrated from the retired `operations` module. Normative keywords follow BCP 14 
 ## Workforce · 設計草案
 
 An assignment does not replace membershipRevision or change clock-out eligibility. [Workforce SPEC](../workforce/SPEC.md)
+
+## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
+
+現行從組織出勤入口選擇同組織的工作庫。轉場保留連續區段。個人庫不適用。規劃中的團隊與庫彙總不得直接返回原始定位證據。

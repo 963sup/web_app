@@ -30,3 +30,7 @@ Own personal follows and counters, plus separate organization follows.
 ## Verification
 - `tests/oracles/social.test.ts`
 - `pnpm test`
+
+## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
+
+追蹤是帳號間的關係，不授予任何會籍或私有庫存取權。庫收藏沿用 Collaboration 的操作邊界。
