@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
-import { salaryBandVersionOperations } from '../../src/modules/operations/application/operations-salary-band-version.services'
-import type { SalaryBandVersion } from '../../src/modules/operations/domain/operations-salary-band-version.aggregates'
-import type { SalaryBand } from '../../src/modules/operations/domain/operations-salary-band.aggregates'
-import type { CompensationStore } from '../../src/modules/operations/ports/operations-compensation.ports'
-import { jobGrade } from '../../src/modules/operations/domain/operations-job-grade.aggregates'
+import { salaryBandVersionOperations } from '../../src/modules/compensation/application/compensation-salary-band-version.services'
+import type { SalaryBandVersion } from '../../src/modules/compensation/domain/compensation-salary-band-version.aggregates'
+import type { SalaryBand } from '../../src/modules/compensation/domain/compensation-salary-band.aggregates'
+import type { CompensationStore } from '../../src/modules/compensation/ports/compensation-record.ports'
+import { jobGrade } from '../../src/modules/compensation/domain/compensation-job-grade.aggregates'
 
 test('a competing salary policy cannot overwrite a newer approved version', async () => {
   const versions = new Map<string, SalaryBandVersion>()
@@ -40,7 +40,6 @@ test('a competing salary policy cannot overwrite a newer approved version', asyn
     create: () => {},
     save: () => {},
     versions: () => Promise.resolve([]),
-    attendance: () => Promise.resolve(null),
   }
   const a = salaryBandVersionOperations(store, bands, grades, () => Promise.resolve(true), 'a')
   const b = salaryBandVersionOperations(store, bands, grades, () => Promise.resolve(true), 'b')

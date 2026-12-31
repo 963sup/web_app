@@ -3,13 +3,11 @@ import { repositoryGovernance } from '../../modules/collaboration/application/co
 import { organizationGovernance } from '../../modules/organization/application/organization-governance.dtos'
 import { accountGovernance } from '../../modules/identity/application/identity-governance.dtos'
 import {
-  parseWorkforce,
-  validateWorkforceResult,
-} from '../../modules/operations/application/operations-api.dtos'
-import type {
-  WorkforceCommand,
-  WorkforceResult,
-} from '../../modules/operations/application/operations-api.dtos'
+  attendanceEndpoints,
+  readLocationPolicy,
+} from '../../modules/attendance/application/attendance-api.dtos'
+import { compensationEndpoints } from '../../modules/compensation/application/compensation-api.dtos'
+import { payrollEndpoints } from '../../modules/payroll/application/payroll-api.dtos'
 import { automationApi } from '../../modules/automation/application/automation-api.dtos'
 import { collaborationApi } from '../../modules/collaboration/application/collaboration-api.dtos'
 import { discussionsApi } from '../../modules/discussions/application/discussions-api.dtos'
@@ -39,7 +37,7 @@ import {
   shape,
   text,
 } from '../../shared/primitives/schema'
-import type { Check, Requests } from '../../shared/primitives/schema'
+import type { Check, Commands, Requests } from '../../shared/primitives/schema'
 
 const readEnterpriseAuditEntry: Check<EnterpriseAuditEntry> = shape({
   id: text,
@@ -172,6 +170,60 @@ export function parseGovernance(input: unknown) {
   )
     return input
   throw Error('Invalid governance operation')
+}
+
+const readWorkforceView = shape({
+  activeLocationPolicy: either(nil, readLocationPolicy),
+  settlementRows: list(
+    shape({ attendanceId: text, label: text, amount: numeric, canDecide: flag, canPay: flag }),
+  ),
+  completedAttendances: list(
+    shape({ id: text, label: text, clockInAt: numeric, clockOutAt: numeric }),
+  ),
+  members: list(shape({ id: text, label: text })),
+  attendance: either(nil, shape({ organizationId: text, clockInAt: numeric })),
+  grades: list(shape({ id: text, code: text, name: text })),
+  bands: optional(
+    list(shape({ jobGradeId: text, minimum: numeric, midpoint: numeric, maximum: numeric })),
+  ),
+  salaryRequests: list(
+    shape({ id: text, jobGradeId: text, minimum: numeric, midpoint: numeric, maximum: numeric }),
+  ),
+  compensationRequests: list(
+    shape({
+      id: text,
+      accountId: text,
+      label: text,
+      jobGradeId: text,
+      rate: numeric,
+      effectiveFrom: numeric,
+    }),
+  ),
+})
+
+const workforce = {
+  view: endpoint({ organizationId: text }, readWorkforceView),
+  ...attendanceEndpoints,
+  ...compensationEndpoints,
+  ...payrollEndpoints,
+}
+
+type WorkforceCommand = Commands<typeof workforce, never>
+type WorkforceResult<TCommand extends WorkforceCommand> =
+  (typeof workforce)[TCommand['action']]['response'] extends Check<infer TResult> ? TResult : never
+
+export function parseWorkforce(input: unknown): WorkforceCommand {
+  if (!object(input) || !text(input.action) || !Object.hasOwn(workforce, input.action))
+    throw Error('Invalid operation')
+  const { action, ...body } = input
+  if (!workforce[action as keyof typeof workforce].request(body))
+    throw Error('Invalid workforce request')
+  return input as WorkforceCommand
+}
+
+export function validateWorkforceResult(input: WorkforceCommand, value: unknown) {
+  if (!workforce[input.action].response(value)) throw Error('Invalid workforce response')
+  return value
 }
 
 export type WorkforceTransport = <T extends WorkforceCommand>(

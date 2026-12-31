@@ -982,12 +982,18 @@ await test('Collaboration consumes public Organization and Enterprise queries', 
   }
 })
 
-await test('Operations is one activated context', () => {
-  assert.equal(allowed('src/modules/operations/domain/operations-wallet.aggregates.ts'), true)
-  assert.equal(allowed('src/modules/operations/AGENTS.md'), true)
-  for (const id of ['workforce', 'finance', 'information']) {
-    assert.equal(allowed('src/modules/' + id + '/AGENTS.md'), false)
-    assert.equal(allowed('src/modules/' + id + '/SPEC.md'), false)
+await test('finance, attendance, compensation, and payroll are separate activated contexts', () => {
+  for (const id of ['finance', 'attendance', 'compensation', 'payroll']) {
+    assert.equal(allowed('src/modules/' + id + '/AGENTS.md'), true, id)
+    assert.equal(allowed('src/modules/' + id + '/SPEC.md'), true, id)
+  }
+  assert.equal(allowed('src/modules/finance/domain/finance-wallet.aggregates.ts'), true)
+  assert.equal(allowed('src/modules/attendance/domain/attendance-record.aggregates.ts'), true)
+  assert.equal(allowed('src/modules/compensation/domain/compensation-record.aggregates.ts'), true)
+  assert.equal(allowed('src/modules/payroll/domain/payroll-settlement.aggregates.ts'), true)
+  for (const id of ['operations', 'workforce', 'information', 'knowledge', 'documents', 'ledger']) {
+    assert.equal(allowed('src/modules/' + id + '/AGENTS.md'), false, id)
+    assert.equal(allowed('src/modules/' + id + '/SPEC.md'), false, id)
   }
 })
 
@@ -1007,15 +1013,15 @@ await test('registered context files stay flat', () => {
   }
 })
 
-await test('Operations allows specification and flat implementation', () => {
-  for (const id of ['operations']) {
+await test('split modules allow specification and flat implementation', () => {
+  for (const id of ['finance', 'attendance', 'compensation', 'payroll']) {
     const root = 'src/modules/' + id + '/'
     for (const file of ['AGENTS.md', 'SPEC.md']) {
-      assert.equal(allowed(root + file), true)
-      assert.ok(readFileSync(root + file, 'utf8').trim())
+      assert.equal(allowed(root + file), true, root + file)
+      assert.ok(readFileSync(root + file, 'utf8').trim(), root + file)
     }
-    assert.equal(allowed(root + 'domain/' + id + '-model.aggregates.ts'), true)
-    assert.equal(allowed(root + 'README.md'), false)
+    assert.equal(allowed(root + 'domain/' + id + '-model.aggregates.ts'), true, id)
+    assert.equal(allowed(root + 'README.md'), false, id)
   }
 })
 
@@ -1180,18 +1186,42 @@ await test('technical ledger and canonical handle index each have one owner', ()
   assert.doesNotThrow(() => validateCollectionAccess(org, "db.collection('organizations')"))
 })
 
-await test('only attendance restores the workforce attendance ledger', () => {
-  const code = "db.collection('operationsAttendances')"
-  assert.doesNotThrow(() =>
-    validateCollectionAccess(
-      'src/modules/operations/adapters/operations-attendance.outbound.ts',
-      code,
-    ),
-  )
-  assert.throws(() =>
-    validateCollectionAccess(
-      'src/modules/operations/adapters/operations-compensation.outbound.ts',
-      code,
-    ),
-  )
+await test('each preserved operations* collection belongs solely to its owning outbound adapter', () => {
+  const owners = [
+    ['operationsWallets', 'src/modules/finance/adapters/finance-wallet.outbound.ts'],
+    ['operationsTransactions', 'src/modules/finance/adapters/finance-wallet.outbound.ts'],
+    ['operationsAttendances', 'src/modules/attendance/adapters/attendance-record.outbound.ts'],
+    [
+      'operationsActiveAttendances',
+      'src/modules/attendance/adapters/attendance-record.outbound.ts',
+    ],
+    [
+      'operationsAttendanceLocationPolicies',
+      'src/modules/attendance/adapters/attendance-record.outbound.ts',
+    ],
+    [
+      'operationsAttendanceLocationEvidence',
+      'src/modules/attendance/adapters/attendance-record.outbound.ts',
+    ],
+    ['operationsJobGrades', 'src/modules/compensation/adapters/compensation-record.outbound.ts'],
+    [
+      'operationsCompensations',
+      'src/modules/compensation/adapters/compensation-record.outbound.ts',
+    ],
+    [
+      'operationsSalaryBands',
+      'src/modules/compensation/adapters/compensation-salary-band.outbound.ts',
+    ],
+    [
+      'operationsSalaryBandVersions',
+      'src/modules/compensation/adapters/compensation-salary-band-version.outbound.ts',
+    ],
+    ['operationsSettlements', 'src/modules/payroll/adapters/payroll-settlement.outbound.ts'],
+  ]
+  const outsider = 'src/modules/payroll/adapters/payroll-other.outbound.ts'
+  for (const [collection, owner] of owners) {
+    const code = "db.collection('" + collection + "')"
+    assert.doesNotThrow(() => validateCollectionAccess(owner, code), collection)
+    assert.throws(() => validateCollectionAccess(outsider, code), collection)
+  }
 })

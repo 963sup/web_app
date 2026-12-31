@@ -12,14 +12,12 @@ import { expect, expectTypeOf, test } from 'vitest'
 import {
   checkedWorkforce,
   parseGovernance,
+  parseWorkforce,
   parseWorkspace,
+  validateWorkforceResult,
   validateWorkspaceResult,
 } from '../../src/interfaces/web/workspace-contract'
 import type { WorkspaceResult } from '../../src/interfaces/web/workspace-contract'
-import {
-  parseWorkforce,
-  validateWorkforceResult,
-} from '../../src/modules/operations/application/operations-api.dtos'
 
 const repo = { owner: 'o', repo: 'r' }
 const issue = { op: 'issue', action: 'create', ...repo, title: 'Example' } as const

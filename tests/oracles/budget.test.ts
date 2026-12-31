@@ -6,8 +6,8 @@ import {
   closeBudget,
   createWallet,
   restoreWallet,
-} from '../../src/modules/operations/domain/operations-wallet.aggregates'
-import { transfer } from '../../src/modules/operations/domain/operations-transaction.aggregates'
+} from '../../src/modules/finance/domain/finance-wallet.aggregates'
+import { transfer } from '../../src/modules/finance/domain/finance-transaction.aggregates'
 
 test('reservations conserve assets and cannot be spent twice', () => {
   fc.assert(

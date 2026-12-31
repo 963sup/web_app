@@ -1,71 +1,37 @@
 import { expect, it } from 'vitest'
-import { settlementOperations } from '../../src/modules/operations/application/operations-settlement.services'
-import { jobGrade } from '../../src/modules/operations/domain/operations-job-grade.aggregates'
-import {
-  decideCompensation,
-  proposeCompensation,
-} from '../../src/modules/operations/domain/operations-compensation.aggregates'
-import {
-  clockIn,
-  clockOut,
-} from '../../src/modules/operations/domain/operations-attendance.aggregates'
-import {
-  createWallet,
-  walletId,
-} from '../../src/modules/operations/domain/operations-wallet.aggregates'
-import type { Wallet } from '../../src/modules/operations/domain/operations-wallet.aggregates'
-import type { Settlement } from '../../src/modules/operations/domain/operations-settlement.aggregates'
-import type { WalletStore } from '../../src/modules/operations/ports/operations-wallet.ports'
-import type { CompensationStore } from '../../src/modules/operations/ports/operations-compensation.ports'
+import type { AttendanceSettlementSource } from '../../src/modules/attendance/ports/attendance-settlement-source.ports'
+import type { CompensationRatePort } from '../../src/modules/compensation/ports/compensation-rate.ports'
+import { financeTransferPort } from '../../src/modules/finance/application/finance-wallet.services'
+import { createWallet, walletId } from '../../src/modules/finance/domain/finance-wallet.aggregates'
+import type { Wallet } from '../../src/modules/finance/domain/finance-wallet.aggregates'
+import type { WalletStore } from '../../src/modules/finance/ports/finance-wallet.ports'
+import { settlementOperations } from '../../src/modules/payroll/application/payroll-settlement.services'
+import type { Settlement } from '../../src/modules/payroll/domain/payroll-settlement.aggregates'
 
-it('settles completed attendance, rejects premature payment, and pays only once', async () => {
-  const grade = jobGrade({
-    id: 'g',
-    organizationId: 'o',
-    code: 'G1',
-    name: 'G1',
-    rank: 1,
-    description: '',
-  })
-  const band = {
-    organizationId: 'o',
-    jobGradeId: 'g',
-    versionId: 'v1',
-    minimum: 100,
-    midpoint: 150,
-    maximum: 200,
+function createFixture(initialOrgBalance: number) {
+  const attendanceSource: AttendanceSettlementSource = {
+    completed: (id) =>
+      id === 'at'
+        ? Promise.resolve({
+            id: 'at',
+            organizationId: 'o',
+            accountId: 'a',
+            membershipRevision: 'm1',
+            clockInAt: 10,
+            clockOutAt: 28800010,
+          })
+        : Promise.resolve(null),
   }
-  const compensation = decideCompensation(
-    proposeCompensation(
-      {
-        id: 'c',
-        organizationId: 'o',
-        accountId: 'a',
-        membershipRevision: 'm1',
-        jobGradeId: 'g',
-        rate: 150,
-        effectiveFrom: 10,
-      },
-      grade,
-      band,
-      'manager',
-      0,
-    ),
-    'approved',
-    'owner',
-    1,
-    'ok',
-  )
-  const attendance = clockOut(clockIn('at', 'o', 'a', 's', 'r', 10, 'm1'), 28800010)
-  const source: CompensationStore = {
-    grade: () => Promise.resolve(grade),
-    gradeByCode: () => Promise.resolve(grade),
-    createGrade: () => {},
-    load: () => Promise.resolve(compensation),
-    create: () => {},
-    save: () => {},
-    versions: () => Promise.resolve([compensation]),
-    attendance: () => Promise.resolve(attendance),
+  let rateResult: Awaited<ReturnType<CompensationRatePort['resolveForWindow']>> = {
+    id: 'c',
+    organizationId: 'o',
+    accountId: 'a',
+    membershipRevision: 'm1',
+    rate: 150,
+    effectiveFrom: 10,
+  }
+  const compensationRates: CompensationRatePort = {
+    resolveForWindow: () => Promise.resolve(rateResult),
   }
   let settlement: Settlement | null = null
   const store = {
@@ -80,7 +46,7 @@ it('settles completed attendance, rejects premature payment, and pays only once'
   const org = { kind: 'organization', organizationId: 'o' } as const
   const account = { kind: 'account', accountId: 'a' } as const
   const balances = new Map<string, Wallet>([
-    [walletId(org), { ...createWallet(walletId(org), org), balance: 2000 }],
+    [walletId(org), { ...createWallet(walletId(org), org), balance: initialOrgBalance }],
     [walletId(account), createWallet(walletId(account), account)],
   ])
   const transactions = new Map<string, Parameters<WalletStore['record']>[0]>()
@@ -97,29 +63,72 @@ it('settles completed attendance, rejects premature payment, and pays only once'
       transactions.set(v.id, v)
     },
   }
+  const finance = financeTransferPort(walletStore, () => Promise.resolve(true))
   const manager = settlementOperations(
     store,
-    walletStore,
-    () => Promise.resolve(true),
+    finance,
     () => Promise.resolve(true),
     'manager',
-    source,
+    attendanceSource,
+    compensationRates,
   )
   const owner = settlementOperations(
     store,
-    walletStore,
-    () => Promise.resolve(true),
+    finance,
     () => Promise.resolve(true),
     'owner',
-    source,
+    attendanceSource,
+    compensationRates,
   )
-  expect((await manager.propose('at', 28800010)).amount).toBe(1200)
-  await expect(manager.pay('at', 28800011)).rejects.toThrow()
-  await expect(manager.propose('at', 28800011)).rejects.toThrow()
-  await owner.decide('at', 'approved', 28800011, 'ok')
-  await owner.pay('at', 28800012)
-  await owner.pay('at', 28800013)
-  expect(balances.get(walletId(org))?.balance).toBe(800)
-  expect(balances.get(walletId(account))?.balance).toBe(1200)
-  expect(transactions.size).toBe(1)
+  return {
+    org,
+    account,
+    balances,
+    transactions,
+    manager,
+    owner,
+    getSettlement: () => settlement,
+    setRateResult: (next: typeof rateResult) => {
+      rateResult = next
+    },
+  }
+}
+
+it('settles completed attendance, rejects premature/self approval and duplicates, and pays once', async () => {
+  const f = createFixture(2000)
+  await expect(f.manager.propose('missing', 28800010)).rejects.toThrow('Denied')
+  expect((await f.manager.propose('at', 28800010)).amount).toBe(1200)
+  await expect(f.manager.pay('at', 28800011)).rejects.toThrow()
+  await expect(f.manager.propose('at', 28800011)).rejects.toThrow('Settlement exists')
+  await expect(f.manager.decide('at', 'approved', 28800011, 'self')).rejects.toThrow()
+  await f.owner.decide('at', 'approved', 28800011, 'ok')
+  await f.owner.pay('at', 28800012)
+  await f.owner.pay('at', 28800013)
+  expect(f.balances.get(walletId(f.org))?.balance).toBe(800)
+  expect(f.balances.get(walletId(f.account))?.balance).toBe(1200)
+  expect(f.transactions.size).toBe(1)
+  expect(f.getSettlement()?.payment?.transactionId).toBe('settlement-at')
+})
+
+it('rejects changing compensation mid-window and leaves settlement unpaid when balance is insufficient', async () => {
+  const f = createFixture(500)
+  f.setRateResult(null)
+  await expect(f.manager.propose('at', 28800010)).rejects.toThrow(
+    'Missing or changing compensation',
+  )
+  f.setRateResult({
+    id: 'c',
+    organizationId: 'o',
+    accountId: 'a',
+    membershipRevision: 'm1',
+    rate: 150,
+    effectiveFrom: 10,
+  })
+  await f.manager.propose('at', 28800010)
+  await f.owner.decide('at', 'approved', 28800011, 'ok')
+  await expect(f.owner.pay('at', 28800012)).rejects.toThrow()
+  expect(f.getSettlement()?.payment).toBeUndefined()
+  expect(f.balances.get(walletId(f.org))?.balance).toBe(500)
+  expect(f.balances.get(walletId(f.account))?.balance).toBe(0)
+  expect(f.transactions.size).toBe(0)
 })

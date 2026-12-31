@@ -1,18 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { contribution } from '../../src/modules/operations/domain/operations-contribution.value-objects'
-import { createWallet } from '../../src/modules/operations/domain/operations-wallet.aggregates'
-import {
-  issue,
-  transfer,
-} from '../../src/modules/operations/domain/operations-transaction.aggregates'
-import { salaryBand } from '../../src/modules/operations/domain/operations-salary-band.aggregates'
 import {
   clockIn,
   clockOut,
   transferAttendance,
-} from '../../src/modules/operations/domain/operations-attendance.aggregates'
+} from '../../src/modules/attendance/domain/attendance-record.aggregates'
+import { salaryBand } from '../../src/modules/compensation/domain/compensation-salary-band.aggregates'
+import { contribution } from '../../src/modules/finance/domain/finance-contribution.value-objects'
+import { issue, transfer } from '../../src/modules/finance/domain/finance-transaction.aggregates'
+import { createWallet } from '../../src/modules/finance/domain/finance-wallet.aggregates'
 
-describe('operations domain baseline', () => {
+describe('split domain baseline', () => {
   it('validates contribution and salary ranges', () => {
     expect(contribution(0)).toBe(0)
     for (const n of [-1, 0.5, Infinity, Number.MAX_SAFE_INTEGER + 1]) {

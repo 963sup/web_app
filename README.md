@@ -110,15 +110,15 @@ Bot 權限一律依發言者已綁定的個人帳號即時驗證。於 LINE 或 
   - 槽位綁定：`綁定 owner/repo | owner#P | orgs/組織 | orgs/組織/teams/團隊 | enterprises/企業 | enterprises/企業/teams/團隊`、`綁定`（查看）、`解除綁定 [repo|project|team|org|enterprise|全部]`
   - 綁定儲存庫／專案後，可省略前綴直接操作議題、討論與專案；註冊、個人狀態與非公開詳情一律限制於 1:1 私訊。
 
-### 營運、薪資帶、出勤與結算（Operations）
+### 財務、出勤、薪酬與結算（Finance / Attendance / Compensation / Payroll）
 
-詳見 [`src/modules/operations/SPEC.md`](src/modules/operations/SPEC.md)：
+原 `operations` 已依單一決策所有權拆分為四個獨立 Bounded Contexts，保留既有 `operations*` Firestore Collection 與 `settlement-${attendanceId}` 交易識別相容性：
 
-- **職等與薪資帶（Job Grades & Salary Bands）**：組織 Owner 於組織頁管理職等（`code`、`name`、`rank`）與薪資帶（`minimum <= midpoint <= maximum`）；薪資帶版本提案須由另一名獨立組織 Owner 核准或駁回並填寫理由，核准後即時生效。
-- **薪酬（Compensation）**：組織 Owner 為有效組織成員提案對應職等與時薪（必須落於現行薪資帶區間內）及生效時間，並由另一名獨立組織 Owner 核准生效。
-- **出勤與定位政策（Attendance）**：有效成員於具寫入或管理權的組織儲存庫打卡（`clockIn`）、跨儲存庫切換工時段（`transferAttendance`）與簽退（`clockOut`）。組織 Owner 可依儲存庫設定定位政策（`unrestricted`、`location_required`、`geofence_required`），每次出勤紀錄對應定位驗證證據。
-- **結算與貢獻值錢包（Settlement & Wallets）**：對已完成出勤依生效薪酬提案結算，經另一名獨立組織 Owner 核准後由組織錢包給付至成員個人錢包。支援平台／企業／組織／帳號錢包、預算配置與關閉（企業對企業團隊、組織對團隊或儲存庫）；貢獻值發行限受信任伺服器入口並依 `WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID` 驗證。
-- **文件（Documents）**：支援組織與儲存庫範圍的版本化文件，修訂採樂觀版號比對並保留不可變歷史修訂，封存後禁止修改。
+- **Finance**（[`src/modules/finance/SPEC.md`](src/modules/finance/SPEC.md)）：唯一擁有平台／企業／組織／帳號錢包（`operationsWallets`）、不可變交易紀錄（`operationsTransactions`）與保留型預算配置；貢獻值發行限受信任伺服器入口並依 `WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID` 驗證。
+- **Attendance**（[`src/modules/attendance/SPEC.md`](src/modules/attendance/SPEC.md)）：有效成員於具寫入或管理權的組織儲存庫打卡（`clockIn`）、跨儲存庫切換工時段（`transferAttendance`）與簽退（`clockOut`）。組織 Owner 可依儲存庫設定定位政策（`unrestricted`、`location_required`、`geofence_required`），每次出勤紀錄對應定位驗證證據。
+- **Compensation**（[`src/modules/compensation/SPEC.md`](src/modules/compensation/SPEC.md)）：組織 Owner 管理職等（`code`、`name`、`rank`）與薪資帶（`minimum <= midpoint <= maximum`），版本提案與個人薪酬提案須由另一名獨立組織 Owner 核准或駁回並填寫理由。
+- **Payroll**（[`src/modules/payroll/SPEC.md`](src/modules/payroll/SPEC.md)）：透過公開 Ports 讀取已完成出勤與區間薪酬提案結算，經另一名獨立組織 Owner 核准後於同一交易內經由 Finance 轉帳給付至成員個人錢包。
+- **文件候選規格（尚未實作）**：舊版文件管理草案尚未建立 `documents` 模組或對應 Collection。
 
 ### AI 助手（/ai）
 

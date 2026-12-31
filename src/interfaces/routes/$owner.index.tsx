@@ -14,7 +14,9 @@ import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 import { OrganizationAuditPanel } from '../../modules/organization/presentation/organization-audit.components'
 import { useDesktop } from './-appearance'
 import { CollaborationOwnerReposSection } from '../../modules/collaboration/presentation/collaboration-repository-list.components'
-import { OperationsWorkforce } from '../../modules/operations/presentation/operations-workforce.components'
+import { AttendancePanel } from '../../modules/attendance/presentation/attendance-panel.components'
+import { CompensationPanel } from '../../modules/compensation/presentation/compensation-panel.components'
+import { PayrollSettlementPanel } from '../../modules/payroll/presentation/payroll-settlement.components'
 import { OrganizationMembersPanel } from '../../modules/organization/presentation/organization-governance.components'
 import { OrganizationOwnerTeamsSection } from '../../modules/organization/presentation/organization-team-detail.components'
 import { ProjectOwnerSection } from '../../modules/project/presentation/project-list.components'
@@ -55,14 +57,6 @@ const validSections = new Set(Object.keys(sectionTitles))
 
 const manageIdentity = (operation: Record<string, string | number>) =>
   postIdentity({ action: 'manage', operation })
-
-const isWorkforceSection = (
-  section: OwnerSection | null,
-): section is 'attendance' | 'salaryBand' | 'compensation' | 'settlement' =>
-  section === 'attendance' ||
-  section === 'salaryBand' ||
-  section === 'compensation' ||
-  section === 'settlement'
 
 export const Route = createFileRoute('/$owner/')({
   validateSearch: (
@@ -306,13 +300,65 @@ function OwnerPage() {
             </div>
           )}
 
-          {data.kind === 'organization' && isWorkforceSection(section) && (
-            <OperationsWorkforce
+          {data.kind === 'organization' && section === 'attendance' && (
+            <AttendancePanel
               organizationId={data.org}
-              section={section}
               canAdmin={data.canAdmin}
               repositories={data.repos}
-              send={sendWorkforce}
+              loadView={() => sendWorkforce({ action: 'view', organizationId: data.org })}
+              loadPolicy={(repositoryName) =>
+                sendWorkforce({
+                  action: 'locationPolicy',
+                  organizationId: data.org,
+                  repositoryName,
+                })
+              }
+              configurePolicy={(repositoryName, policy) =>
+                sendWorkforce({
+                  action: 'configureLocationPolicy',
+                  organizationId: data.org,
+                  repositoryName,
+                  policy,
+                })
+              }
+              submitAction={(request) =>
+                sendWorkforce(
+                  request.action === 'clockOut'
+                    ? {
+                        action: 'clockOut',
+                        organizationId: data.org,
+                        ...(request.location ? { location: request.location } : {}),
+                      }
+                    : {
+                        action: request.action,
+                        organizationId: data.org,
+                        repositoryName: request.repositoryName,
+                        ...(request.location ? { location: request.location } : {}),
+                      },
+                )
+              }
+            />
+          )}
+          {data.kind === 'organization' &&
+            (section === 'salaryBand' || section === 'compensation') && (
+              <CompensationPanel
+                organizationId={data.org}
+                section={section}
+                canAdmin={data.canAdmin}
+                loadView={() => sendWorkforce({ action: 'view', organizationId: data.org })}
+                submitAction={(payload) =>
+                  sendWorkforce(payload as Parameters<typeof sendWorkforce>[0])
+                }
+              />
+            )}
+          {data.kind === 'organization' && section === 'settlement' && (
+            <PayrollSettlementPanel
+              organizationId={data.org}
+              canAdmin={data.canAdmin}
+              loadView={() => sendWorkforce({ action: 'view', organizationId: data.org })}
+              submitAction={(payload) =>
+                sendWorkforce(payload as Parameters<typeof sendWorkforce>[0])
+              }
             />
           )}
           {data.kind === 'organization' && section === 'audit' && (

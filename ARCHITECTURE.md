@@ -240,7 +240,7 @@ tooling/oracle-lint/
 ## 領域識別與持久化重建
 
 - `Identity` 擁有帳號識別（UUID v4）；`Organization` 與 `Enterprise` 各自擁有不可改名的正規化自然鍵（小寫代號）。`Identity` 的 `@handle` 與 `Organization` 的登入代號共用 `handles` 唯一命名空間，防止路由與提及衝突（保留字定義於 `src/shared/primitives/handle.ts`）。相同字串不代表相同領域型別。
-- `Collaboration` 簽發 `RepositoryId`（定義於 `src/shared/kernel/repository-id.ts`），`Operations`、`Issues`、`Discussions` 以此識別目標儲存庫，授權仍統一由 `Collaboration` 判定。舊紀錄缺少識別時以 `legacy:` 加既有唯一鍵補值；未來若開放改名，須先固定原識別。
+- `Collaboration` 簽發 `RepositoryId`（定義於 `src/shared/kernel/repository-id.ts`），`Attendance`、`Issues`、`Discussions` 以此識別目標儲存庫，授權仍統一由 `Collaboration` 判定。舊紀錄缺少識別時以 `legacy:` 加既有唯一鍵補值；未來若開放改名，須先固定原識別。
 - 讀取端由 `adapters/outbound` 透過 `shared/primitives/snapshot.ts` 驗證文件鍵、欄位與值物件，再交由聚合及政策判斷；**損壞的紀錄不得視為不存在**。
 - 授權對象與可見性在領域中使用可區辨聯集（discriminated union），僅由 adapter 轉換儲存格式；讀取投影不充當寫入授權。
 
@@ -249,7 +249,7 @@ AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage�
 ## 查詢與交易邊界
 
 - Web、LINE 與 Telegram 共用授權查詢和每次交易獨立的活動暫存。通道只處理身分來源、群組綁定和回覆；提交前將活動寫入同一交易的 Outbox。
-- Governance 依模組契約檢查輸入。Operations 負責薪酬、結算與工作台投影。出勤資料只由 Attendance Adapter 還原。
+- Governance 依模組契約檢查輸入。`interfaces/web/operations.server.ts` 於單一 Firestore 交易內組裝 `finance`、`attendance`、`compensation` 與 `payroll`，跨模組工作台 View Model 與傳輸契約集中於 `interfaces/web/workspace-contract.ts`。出勤資料只由 Attendance Adapter 還原。
 - Query 不匯入 Command。Repository 摘要在授權後從同一交易取得計數，無專案存取權時省略該欄。My Work 保留授權篩選後的完整搜尋與 facets。
 - Profile Stars、通知偏好、收件匣與已讀回執歸各自的 Presentation。Routes 注入傳輸函式並協調跨模組快取。
 
@@ -299,21 +299,27 @@ AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage�
   - 移除組織成員或刪除團隊前先讀取該組織相關授權，治理命令成功後於同筆交易撤銷；重新加入或重建同名團隊不恢復舊授權。跨組織與個人儲存庫授權保留。
 - **驗證**：`tests/oracles/repository.test.ts`、`tests/integration/repository.test.ts`、`tests/e2e/repository.spec.ts`。
 
-### 5. Operations (`src/modules/operations`)
+### 5. Finance、Attendance、Compensation 與 Payroll（自原 `operations` 拆分）
 
-- **擁有事實與集合**：`operationsWallets`、`operationsTransactions`、`operationsJobGrades`、`operationsSalaryBands`、`operationsSalaryBandVersions`、`operationsCompensations`、`operationsAttendances`、`operationsActiveAttendances`、`operationsAttendanceLocationPolicies`、`operationsAttendanceLocationEvidence`、`operationsSettlements`、`operationsDocuments`、`operationsDocumentRevisions`。消費：`organization/access.ports`。詳見 `src/modules/operations/SPEC.md`。
-- **貢獻值資產與錢包／預算（Finance）**：
-  - `Contribution` 為單一非負整數最小單位資產。錢包依所有權區分 `platform`、`enterprise`、`organization`、`account`。
-  - 發行（`issue`）僅限伺服器受信任入口 `issueContribution`，以 `canIssueContribution` 比對 `WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID` 與帳號資格。
-  - 企業錢包可配置預算至 `enterprise-team`，組織錢包可配置預算至 `team` 或 `repository`；轉帳與預算扣款皆重驗可用餘額或未關閉預算剩餘額度，所有交易紀錄不可變且以 `transactionId` 防重送。
-- **職等、薪資帶、薪酬與結算（Workforce）**：
-  - **職等與薪資帶**：組織 Owner 建立 `JobGrade`（同組織 `code` 唯一）與 `SalaryBand`（`0 <= minimum <= midpoint <= maximum`）。透過 `SalaryBandVersion` 提案並由另一名獨立組織 Owner 核准或駁回（`approver !== proposer`，須填寫理由），核准時同筆交易更新現行 `operationsSalaryBands`；亦提供 `salaryBandOperation`（`manageSalaryBand`）供組織 Owner 直接讀寫。
-  - **薪酬（Compensation）**：以 `(organizationId, accountId, membershipRevision, jobGradeId)` 提案成員時薪，強制落於現行薪資帶 `[minimum, maximum]` 區間內，並由另一名獨立組織 Owner 核准後生效（交易內重驗目標成員資格版本與帳號狀態）。
-  - **出勤與定位政策（Attendance）**：每個帳號同時至多一筆作用中出勤（`operationsActiveAttendances`），紀錄連續儲存庫工時段（`clockIn` → `transferAttendance` 至不同儲存庫 → `clockOut`，綁定 `membershipRevision`）。儲存庫支援三種定位政策：`unrestricted`、`location_required`、`geofence_required`（驗證 `accuracy <= maxAccuracy`、取樣時間誤差 `[-60s, +10s]`，地理圍欄額外驗證 `distance + accuracy <= radius`），每次操作寫入 `operationsAttendanceLocationEvidence`。
-  - **結算與給付（Settlement）**：對已完成出勤依對應時點生效的核准薪酬計算應付金額，經提案 → 獨立組織 Owner 核准 → 給付（`pay`），於同一交易由組織錢包轉帳至成員個人錢包。
-- **文件（Information）**：
-  - 支援 `organization` 與 `repository` 兩種範圍，以不可變 `operationsDocumentRevisions` 追蹤單調遞增版本；修訂須比對 `expected` 版號且封存後禁止修訂。
-- **驗證**：`tests/unit/{wallet,salary-band,compensation,settlement-flow,attendance-location,operations}.test.ts`、`tests/oracles/{budget,workforce}.test.ts`、`tests/integration/{wallet,attendance,document}.test.ts`、`tests/e2e/workforce.spec.ts`。
+原 `src/modules/operations` 已移除，並依單一決策所有權拆分為四個獨立 Bounded Contexts（保留既有 `operations*` Firestore Collection 名稱、文件 ID、`settlement-${attendanceId}` 交易識別與索引，不進行資料搬移）：
+
+- **Finance (`src/modules/finance`)**：
+  - **擁有事實與集合**：`operationsWallets`、`operationsTransactions`（唯一寫入者：`adapters/finance-wallet.outbound.ts`）。消費：無。對外契約：`finance/transfer.ports`。詳見 `src/modules/finance/SPEC.md`。
+  - **核心規則**：`Contribution` 為單一非負整數最小單位資產；發行（`issue`）僅限可信伺服器入口 `issueContribution` 比對 `WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID`。企業／組織預算採資金保留型配置，所有交易不可變且具 `transactionId` 冪等防重放。
+  - **驗證**：`tests/unit/wallet.test.ts`、`tests/oracles/budget.test.ts`、`tests/integration/wallet.test.ts`。
+- **Attendance (`src/modules/attendance`)**：
+  - **擁有事實與集合**：`operationsAttendances`、`operationsActiveAttendances`、`operationsAttendanceLocationPolicies`、`operationsAttendanceLocationEvidence`（唯一寫入者：`adapters/attendance-record.outbound.ts`）。消費：無。對外契約：`attendance/settlement-source.ports`。詳見 `src/modules/attendance/SPEC.md`。
+  - **核心規則**：每個帳號同時至多一筆進行中出勤，保存連續儲存庫工時段並綁定 `membershipRevision`；支援 `unrestricted`、`location_required`、`geofence_required` 定位驗證與證據紀錄。
+  - **驗證**：`tests/unit/attendance-location.test.ts`、`tests/integration/attendance.test.ts`。
+- **Compensation (`src/modules/compensation`)**：
+  - **擁有事實與集合**：`operationsJobGrades`、`operationsCompensations`（唯一寫入者：`adapters/compensation-record.outbound.ts`）、`operationsSalaryBands`（`adapters/compensation-salary-band.outbound.ts`）、`operationsSalaryBandVersions`（`adapters/compensation-salary-band-version.outbound.ts`）。消費：`organization/access.ports`。對外契約：`compensation/rate.ports`。詳見 `src/modules/compensation/SPEC.md`。
+  - **核心規則**：職級代碼組織內唯一，薪資帶滿足 `0 <= minimum <= midpoint <= maximum`，版本提案須獨立核准並檢查 `baseVersionId`；個人薪酬須落於現行薪資帶並綁定 `membershipRevision` 與獨立核准。保留既有 `salaryBandOperation` 唯讀／管理相容入口。
+  - **驗證**：`tests/unit/salary-band.test.ts`、`tests/unit/compensation.test.ts`、`tests/oracles/workforce.test.ts`。
+- **Payroll (`src/modules/payroll`)**：
+  - **擁有事實與集合**：`operationsSettlements`（唯一寫入者：`adapters/payroll-settlement.outbound.ts`）。消費：`attendance/settlement-source.ports`、`compensation/rate.ports`、`finance/transfer.ports`。詳見 `src/modules/payroll/SPEC.md`。
+  - **核心規則**：僅接受已完成出勤且區間內具單一核准薪酬，以 `BigInt` 向下取整計算應付金額；經獨立核准後於同一 Firestore 交易透過 `FinanceTransferPort` 以 `settlement-${attendanceId}` 執行轉帳與結算付款更新。
+  - **驗證**：`tests/unit/settlement-flow.test.ts`、`tests/unit/compensation.test.ts`、`tests/e2e/workforce.spec.ts`。
+- **文件管理候選規格（尚未實作）**：舊版規格提及之 `operationsDocuments`、`operationsDocumentRevisions` 經查證並不存在於程式碼與持久化 Adapter 中，目前僅保留為未實作候選規格，不建立 `documents` 模組。
 
 ### 6. Issues (`src/modules/issues`)
 

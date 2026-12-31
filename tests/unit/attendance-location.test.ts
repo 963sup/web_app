@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest'
+import { attendanceOperations } from '../../src/modules/attendance/application/attendance-record.services'
 import {
   validateLocationPolicy,
   verifyAttendanceLocation,
-} from '../../src/modules/operations/domain/operations-attendance.aggregates'
+} from '../../src/modules/attendance/domain/attendance-record.aggregates'
+import type { Attendance } from '../../src/modules/attendance/domain/attendance-record.aggregates'
 
 test('attendance location policies validate freshness, accuracy and geofence', () => {
   const now = 100000
@@ -32,4 +34,30 @@ test('attendance location policies validate freshness, accuracy and geofence', (
       now,
     ),
   ).toBeNull()
+})
+
+test('attendance rejects duplicate clock-in and preserves membership revision across transfers', async () => {
+  let active: Attendance | null = null
+  const store = {
+    active: () => Promise.resolve(active),
+    create: (value: Attendance) => {
+      active = value
+    },
+    save: (value: Attendance) => {
+      active = value.clockOutAt === undefined ? value : null
+    },
+  }
+  const ops = attendanceOperations(store, 'acct-1', () => Promise.resolve(true))
+  const started = await ops.clockIn('att-1', 'org-1', 'seg-1', 'repo-1', 100, 'rev-1')
+  expect(started.membershipRevision).toBe('rev-1')
+  await expect(ops.clockIn('att-2', 'org-1', 'seg-2', 'repo-2', 110, 'rev-1')).rejects.toThrow(
+    'Already clocked in',
+  )
+  const transferred = await ops.transfer('seg-3', 'repo-2', 200)
+  expect(transferred.membershipRevision).toBe('rev-1')
+  expect(transferred.segments[0].endedAt).toBe(200)
+  expect(transferred.segments[1].startedAt).toBe(200)
+  const finished = await ops.clockOut(300)
+  expect(finished.membershipRevision).toBe('rev-1')
+  expect(finished.clockOutAt).toBe(300)
 })

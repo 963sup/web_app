@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
-import { manageSalaryBand } from '../../src/modules/operations/application/operations-salary-band.commands'
-import type { SalaryBand } from '../../src/modules/operations/domain/operations-salary-band.aggregates'
-import type { SalaryBandStore } from '../../src/modules/operations/ports/operations-salary-band.ports'
+import { manageSalaryBand } from '../../src/modules/compensation/application/compensation-salary-band.commands'
+import type { SalaryBand } from '../../src/modules/compensation/domain/compensation-salary-band.aggregates'
+import type { SalaryBandStore } from '../../src/modules/compensation/ports/compensation-salary-band.ports'
 import type { OrganizationAccess } from '../../src/modules/organization/ports/organization-access.ports'
 
 test('salary bands are unique per organization and level, owner-only and validated', async () => {

@@ -1,8 +1,8 @@
-import { canIssueContribution } from '../../src/modules/operations/domain/operations-issuance.policies'
 import { expect, test } from 'vitest'
-import { walletOperations } from '../../src/modules/operations/application/operations-wallet.services'
-import { walletId } from '../../src/modules/operations/domain/operations-wallet.aggregates'
-import type { WalletStore } from '../../src/modules/operations/ports/operations-wallet.ports'
+import { walletOperations } from '../../src/modules/finance/application/finance-wallet.services'
+import { canIssueContribution } from '../../src/modules/finance/domain/finance-issuance.policies'
+import { walletId } from '../../src/modules/finance/domain/finance-wallet.aggregates'
+import type { WalletStore } from '../../src/modules/finance/ports/finance-wallet.ports'
 
 test('four owner kinds have distinct deterministic keys and retired kinds fail closed', () => {
   expect(
@@ -16,7 +16,8 @@ test('four owner kinds have distinct deterministic keys and retired kinds fail c
   for (const kind of ['team', 'enterprise-team', 'repository'])
     expect(() => walletId(JSON.parse(JSON.stringify({ kind })))).toThrow()
 })
-test('wallet service checks authorization and rejects replay conflicts', async () => {
+
+test('wallet service checks authorization, budget capacity, and rejects replay conflicts', async () => {
   const wallets = new Map<string, NonNullable<Awaited<ReturnType<WalletStore['load']>>>>()
   const records = new Map<
     string,
@@ -38,9 +39,11 @@ test('wallet service checks authorization and rejects replay conflicts', async (
   const ops = walletOperations(store, () => Promise.resolve(true))
   const denied = walletOperations(store, () => Promise.resolve(false))
   const platform = { kind: 'platform' } as const
+  const org = { kind: 'organization', organizationId: 'o' } as const
   const account = { kind: 'account', accountId: 'a' } as const
   await expect(denied.create(platform)).rejects.toThrow('Denied')
   await ops.create(account)
+  await ops.create(org)
   await expect(denied.issue('i', 100, 'issuer')).rejects.toThrow('Denied')
   expect(await ops.get(platform)).toBeNull()
   expect((await ops.issue('i', 100, 'issuer')).actorAccountId).toBe('issuer')
@@ -52,9 +55,16 @@ test('wallet service checks authorization and rejects replay conflicts', async (
   await expect(ops.transfer('t', platform, account, 41, 'actor')).rejects.toThrow('conflict')
   await expect(ops.transfer('x', account, platform, 41, 'actor')).rejects.toThrow()
   await expect(denied.transfer('x', account, platform, 1, 'actor')).rejects.toThrow('Denied')
+  await ops.transfer('org-fund', platform, org, 50, 'actor')
+  await ops.allocate(org, 'b1', { kind: 'team', id: 'team-1' }, 30, 'actor')
+  await expect(
+    ops.allocate(org, 'b2', { kind: 'repository', id: 'repo-1' }, 21, 'actor'),
+  ).rejects.toThrow()
+  await expect(ops.transfer('org-over', org, account, 21, 'actor')).rejects.toThrow()
   expect((await ops.create(account)).balance).toBe(40)
-  expect((await ops.get(platform))?.balance).toBe(60)
-  expect(records.size).toBe(2)
+  expect((await ops.get(platform))?.balance).toBe(10)
+  expect((await ops.get(org))?.balance).toBe(50)
+  expect(records.size).toBe(3)
 })
 
 test('issuance policy fails closed and requires the active configured account', () => {

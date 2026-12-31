@@ -1,10 +1,10 @@
 import { issueContribution } from '../../src/interfaces/web/operations.server'
 import { expect, test } from 'vitest'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
-import { withWalletOperations } from '../../src/modules/operations/infrastructure/operations-wallet.di'
-import type { walletOperations } from '../../src/modules/operations/application/operations-wallet.services'
-import type { WalletAuthorization } from '../../src/modules/operations/ports/operations-wallet.ports'
-import { walletId } from '../../src/modules/operations/domain/operations-wallet.aggregates'
+import { withWalletOperations } from '../../src/modules/finance/infrastructure/finance-wallet.di'
+import type { walletOperations } from '../../src/modules/finance/application/finance-wallet.services'
+import type { WalletAuthorization } from '../../src/modules/finance/ports/finance-wallet.ports'
+import { walletId } from '../../src/modules/finance/domain/finance-wallet.aggregates'
 
 test('wallet uniqueness, issuance, atomic transfer, replay and denial', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')

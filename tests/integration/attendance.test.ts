@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
-import { withAttendanceOperations } from '../../src/modules/operations/infrastructure/operations-attendance.di'
-import type { attendanceOperations } from '../../src/modules/operations/application/operations-attendance.services'
+import { withAttendanceOperations } from '../../src/modules/attendance/infrastructure/attendance-record.di'
+import type { attendanceOperations } from '../../src/modules/attendance/application/attendance-record.services'
 
 test('one active attendance per account across organizations, atomic segments and denial', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')

@@ -1,0 +1,17 @@
+# Attendance Module Specification
+
+Migrated from the retired `operations` module. Normative keywords follow BCP 14 (RFC 2119 / RFC 8174).
+
+## Scope
+
+- Owns `Attendance`, `AttendanceSegment`, `ActiveAttendance`, `LocationPolicy`, and `LocationEvidence`.
+- Exposes read-only `attendance/settlement-source.ports` (`AttendanceSettlementSource`) for `payroll`.
+- MUST NOT depend on `compensation`, `payroll`, or `finance`.
+
+## Requirements
+
+1. **Uniqueness**: An account MUST have at most one active attendance record across all organizations, enforced transactionally via `operationsActiveAttendances`.
+2. **Segment Continuity**: `clockIn` creates the first segment at `clockInAt`; `transferAttendance` closes the active segment and opens a new segment for a different repository at the exact same timestamp; `clockOut` closes the final segment and records `clockOutAt`.
+3. **Qualification Revision**: `membershipRevision` is captured at clock-in and preserved unchanged through transfer and clock-out; historical attendance records are never invalidated by later membership changes.
+4. **Location Verification**: Repositories support `unrestricted`, `location_required`, and `geofence_required` policies. When required, accuracy MUST satisfy `accuracy <= maxAccuracy`, timestamp MUST fall within `[now - 60000, now + 10000]`, and geofenced samples MUST satisfy `distance + accuracy <= radius`.
+5. **Compatibility**: Preserve `operationsAttendances`, `operationsActiveAttendances`, `operationsAttendanceLocationPolicies`, `operationsAttendanceLocationEvidence`, and audit action names (`workforce.clock-in`, `workforce.transfer-attendance`, `workforce.clock-out`, `workforce.configure-location-policy`).
