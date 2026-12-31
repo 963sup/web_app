@@ -277,9 +277,11 @@ export function PageLayout({
                         ? '議題分析'
                         : router.state.location.pathname.includes('/discussions')
                           ? '討論摘要'
-                          : router.state.location.pathname === '/notifications'
-                            ? '整理通知'
-                            : '工作規劃'
+                          : router.state.location.pathname.includes('/actions')
+                            ? '自動化流程'
+                            : router.state.location.pathname === '/notifications'
+                              ? '整理通知'
+                              : '工作規劃'
                 }
               />
             </>

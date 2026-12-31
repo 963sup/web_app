@@ -29,10 +29,15 @@ function Page() {
   if (loading) return <p>載入中…</p>
   if (error || !data)
     return (
-      <p role="alert">
-        {error || '無法讀取 Actions'}
-        <Button onClick={reload}>重試</Button>
-      </p>
+      <div
+        role="alert"
+        className="flex flex-wrap items-center gap-2 border-y border-destructive/40 py-2.5 text-sm text-destructive"
+      >
+        <span>{error || '無法讀取自動化流程。'}</span>
+        <Button variant="outline" size="sm" onClick={reload}>
+          重試
+        </Button>
+      </div>
     )
   return (
     <Workflows

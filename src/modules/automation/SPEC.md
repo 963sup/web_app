@@ -59,11 +59,12 @@
 
 ## 4. 查詢與 UI 投影
 
-- `listWorkflowsView` 使用記憶體快取去除重複 `display(id)` 呼叫，並限制單次讀取 `runs` 上限（預設 50）。
+- `listWorkflowsView` 使用記憶體快取去除重複 `display(id)` 呼叫，並限制單次讀取 `runs` 上限（預設 50）；前端達上限時須明確提示搜尋與篩選僅作用於最近 50 筆。
 - `listWorkflowRevisions` 採按需載入，唯讀投影不可變 `versions/{rev}` 歷史。
-- 對前端**永不輸出 `grantId`、`scope` 或內部 `generation` 授權判斷細節**；僅投影 `approvalStatus`（`none` / `active` / `needs_reapproval` / `blocked`）、`approvalAction`（`approve` / `revoke` / `null`）、`canResume`、`canRerun` 與 `canReconcile`。
+- 對前端**永不輸出 `grantId`、`scope` 或內部 `generation` 授權判斷細節**；畫面不展示原始 `event.id` UUID，僅呈現人話狀態、授權批准者、可點擊的 `rerunOf`／里程碑／對帳查核連結，以及 `canResume`、`canRerun` 與 `canReconcile`。
+- 進行中（`queued` / `in_progress`）的執行詳情頁每 4 秒自動輪詢直到收斂；事件觸發的失敗紀錄重跑前須明確提示改由操作者本人手動執行且不沿用原 Grant。
 - Summary 直接呈現 `run.steps[]` 持久化摘要、總耗時與各步驟耗時，不於 UI 重複維護狀態文案對照表。
-- Runs 列表顯示 `#number`、耗時與 `Attempt`，支援依狀態/觸發類型篩選及關鍵字搜尋。
+- Runs 列表顯示 `#number`、耗時與 `第 N 次嘗試`，支援依狀態/觸發類型篩選及關鍵字搜尋；所有無效或失敗頁面皆須提供「返回」或「重試」出口。
 
 ## 5. 驗收條件（L01～L12）
 

@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { DiscussionsList } from '../../modules/discussions/presentation/discussions-list.components'
 import { callWorkspace } from '../web/workspace-api'
+import { Button } from '../shadcn/button'
 import { useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/$owner/$repo/discussions/')({
@@ -20,9 +21,15 @@ function DiscussionsListPage() {
   if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
   if (error || !data)
     return (
-      <p role="alert" className="border-y border-destructive/40 py-2.5 text-sm text-destructive">
-        {error || '無法載入討論清單。'}
-      </p>
+      <div
+        role="alert"
+        className="flex flex-wrap items-center gap-2 border-y border-destructive/40 py-2.5 text-sm text-destructive"
+      >
+        <span>{error || '無法載入討論清單。'}</span>
+        <Button variant="outline" size="sm" onClick={reload}>
+          重試
+        </Button>
+      </div>
     )
 
   return (
