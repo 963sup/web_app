@@ -356,31 +356,13 @@ export function EditRow({
     const next = { base: draft?.base ?? item, patch: { ...draft?.patch, ...patch } }
     setDraft(next)
     dirty(true)
-    if (!error) setStatus('idle')
+    if (status === 'saved') setStatus('idle')
     return next
   }
   async function commit(next = draft, confirm = false) {
     if (!next || lock.current || composing.current || (!confirm && error)) return
     const base = confirm ? item : next.base
     const patch = next.patch
-    const old = base.position
-    const name = (patch.name ?? base.name).trim()
-    const maxGrade = patch.maxGrade ?? String(base.maxGrade)
-    if (!name || name.length > 80 || (tab === 'position' && !validGrade(maxGrade))) {
-      setStatus({ error: '名稱不可空白，最高職等為 1–9。' })
-      return
-    }
-    const jobCode = patch.jobCode ?? old?.jobCode ?? '',
-      team = patch.team ?? old?.team ?? ''
-    if (
-      name === base.name &&
-      (patch.active ?? base.active) === base.active &&
-      (tab !== 'position' || Number(maxGrade) === base.maxGrade) &&
-      (!old || (jobCode === old.jobCode && team === old.team))
-    ) {
-      clear()
-      return
-    }
     const common = {
       op: 'positions' as const,
       org,
@@ -388,20 +370,27 @@ export function EditRow({
       code: base.code,
       revision: base.revision,
     }
+    let command: PositionInput
+    const name = (patch.name ?? base.name).trim()
+    const grade = patch.maxGrade ?? String(base.maxGrade)
+    if (!name || name.length > 80 || (tab === 'position' && !validGrade(grade))) {
+      setStatus({ error: '名稱不可空白，最高職等為 1–9。' })
+      return
+    }
+    if (base.position) {
+      const { jobCode = base.position.jobCode, team = base.position.team } = patch
+      if (jobCode === base.position.jobCode && team === base.position.team) return clear()
+      command = { ...common, action: 'update', jobCode, team }
+    } else {
+      const maxGrade = Number(grade)
+      const active = patch.active ?? base.active ?? true
+      if (name === base.name && active === base.active && maxGrade === base.maxGrade) return clear()
+      command = { ...common, action: 'saveEntry', name, maxGrade, active }
+    }
     lock.current = true
     setStatus('saving')
     try {
-      await save(
-        old
-          ? { ...common, action: 'update', jobCode, team }
-          : {
-              ...common,
-              action: 'saveEntry',
-              name,
-              maxGrade: Number(maxGrade),
-              active: patch.active ?? base.active ?? true,
-            },
-      )
+      await save(command)
       clear()
       setStatus('saved')
     } catch {

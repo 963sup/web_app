@@ -18,18 +18,13 @@ import type {
   CompensationViewProjection as View,
 } from '../application/compensation-api.dtos'
 
-export function CompensationPanel({
-  organizationId,
-  loadView,
-  submitAction,
-  matrix = false,
-}: {
-  organizationId: string
-  matrix?: boolean
-  loadView: () => Promise<View>
-  submitAction: (payload: PayCommand) => Promise<unknown>
-}) {
-  const client = useQueryClient()
+type PayProps = { canAdmin: boolean; organizationId: string; loadView: () => Promise<View> } & (
+  | { mode: 'personal' }
+  | { mode: 'matrix'; submitAction: (payload: PayCommand) => Promise<unknown> }
+)
+export function CompensationPanel(props: PayProps) {
+  const { organizationId, loadView } = props
+  const allowed = props.canAdmin
   const key = ['workspace', 'workforce', organizationId]
   const {
     data: view,
@@ -37,12 +32,65 @@ export function CompensationPanel({
     refetch,
   } = useQuery({
     queryKey: key,
+    enabled: allowed,
     queryFn: loadView,
     refetchOnMount: 'always',
     gcTime: 0,
     retry: false,
   })
+  if (!allowed) return <p role="alert">僅組織管理員可查看薪酬。</p>
+  if (isError)
+    return (
+      <div role="alert">
+        無法讀取薪酬。<Button onClick={() => void refetch()}>重試</Button>
+      </div>
+    )
+  if (!view) return <p>載入中…</p>
+
+  return props.mode === 'matrix' ? (
+    <SalaryMatrix view={view} organizationId={organizationId} submitAction={props.submitAction} />
+  ) : (
+    <PersonalPay view={view} />
+  )
+}
+function PersonalPay({ view }: { view: View }) {
   const [user, select] = useState('')
+  const current = view.pay?.find((v) => v.accountId === user)
+  return (
+    <section className="grid gap-3">
+      <h2>個人薪酬 · 每小時 Contribution</h2>
+      <NativeSelect aria-label="成員" value={user} onChange={(e) => select(e.target.value)}>
+        <NativeSelectOption value="">選擇成員</NativeSelectOption>
+        {view.members.map((m) => (
+          <NativeSelectOption key={m.id} value={m.id}>
+            {m.label}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      {user &&
+        (current ? (
+          <p>
+            {view.members.find((m) => m.id === user)?.job?.title} · {current.jobCode} ·{' '}
+            {current.rate || '尚未核定'}
+          </p>
+        ) : (
+          <p>無有效任職</p>
+        ))}
+      <p>時薪由核准政策和任職代碼決定。請至編制調職或審核政策。</p>
+    </section>
+  )
+}
+function SalaryMatrix({
+  view,
+  organizationId,
+  submitAction,
+}: {
+  view: View
+  organizationId: string
+  submitAction: (payload: PayCommand) => Promise<unknown>
+}) {
+  const client = useQueryClient()
+  const key = ['workspace', 'workforce', organizationId]
   const [family, filter] = useState('')
   const [message, notify] = useState('')
   const mutation = useMutation({
@@ -69,14 +117,6 @@ export function CompensationPanel({
       return false
     }
   }
-  if (isError)
-    return (
-      <div role="alert">
-        無法讀取薪酬。<Button onClick={() => void refetch()}>重試</Button>
-      </div>
-    )
-  if (!view) return <p>載入中…</p>
-
   const catalog = view.catalog ?? [],
     policy = view.policy,
     review = view.pay ?? []
@@ -86,32 +126,7 @@ export function CompensationPanel({
     (_, i) => i + 1,
   )
   const bases = catalog.filter((v) => v.active && !v.maxGrade)
-  const current = review.find((v) => v.accountId === user)
   const labels = new Map(view.members.map((m) => [m.id, m.label]))
-  if (!matrix)
-    return (
-      <section className="grid gap-3">
-        <h2>個人薪酬 · 每小時 Contribution</h2>
-        <NativeSelect aria-label="成員" value={user} onChange={(e) => select(e.target.value)}>
-          <NativeSelectOption value="">選擇成員</NativeSelectOption>
-          {view.members.map((m) => (
-            <NativeSelectOption key={m.id} value={m.id}>
-              {m.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        {user &&
-          (current ? (
-            <p>
-              {view.members.find((m) => m.id === user)?.job?.title} · {current.jobCode} ·{' '}
-              {current.rate || '尚未核定'}
-            </p>
-          ) : (
-            <p>無有效任職</p>
-          ))}
-        <p>時薪由核准政策和任職代碼決定。請至編制調職或審核政策。</p>
-      </section>
-    )
   return (
     <section className="grid min-w-0 gap-4">
       <h2>薪資政策 · 每小時 Contribution</h2>

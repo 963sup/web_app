@@ -16,7 +16,7 @@ export function OrganizationSettings({
     discussionSource?: string
     repos: ReadonlyArray<{ name: string }>
     canAdmin: boolean
-  }
+  } | null
   desktop: boolean
   postIdentity: Post
   onSaved: () => void
@@ -30,7 +30,7 @@ export function OrganizationSettings({
       postIdentity({ action: 'manage', operation }),
     onSuccess: onSaved,
   })
-  if (!data.canAdmin) return <p role="alert">僅組織管理員可存取組織設定。</p>
+  if (!data?.canAdmin) return <p role="alert">僅組織管理員可存取組織設定。</p>
   return (
     <>
       {isError && <p role="alert">操作失敗，請確認名稱格式及存取權限。</p>}

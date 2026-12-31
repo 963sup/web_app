@@ -14,9 +14,13 @@ import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 import { OrganizationAuditPanel } from '../../modules/organization/presentation/organization-audit.components'
 import { useDesktop } from './-appearance'
 import { CollaborationOwnerReposSection } from '../../modules/collaboration/presentation/collaboration-repository-list.components'
-import { PositionsPanel } from '../../modules/workforce/presentation/workforce-positions.components'
+import {
+  MemberTitles,
+  PositionsPanel,
+} from '../../modules/workforce/presentation/workforce-positions.components'
 import { DocumentsPanel } from '../../modules/documents/presentation/documents-panel.components'
 import { AttendancePanel } from '../../modules/attendance/presentation/attendance-panel.components'
+import { reviewAssignmentPay } from '../../modules/compensation/presentation/compensation-assignment.components'
 import { CompensationPanel } from '../../modules/compensation/presentation/compensation-panel.components'
 import { PayrollSettlementPanel } from '../../modules/payroll/presentation/payroll-settlement.components'
 import { OrganizationMembersPanel } from '../../modules/organization/presentation/organization-governance.components'
@@ -118,43 +122,35 @@ function OwnerPage() {
     icon: IconName
     tone: IconTone
     count?: number
-  }> = !data
-    ? []
-    : data.kind === 'organization'
-      ? [
-          { key: 'repos', label: '儲存庫', icon: 'book', tone: 'zinc', count: data.repos.length },
-          {
-            key: 'projects',
-            label: '專案',
-            icon: 'folder',
-            tone: 'slate',
-            count: data.projects.length,
-          },
-          { key: 'teams', label: '團隊', icon: 'users', tone: 'blue', count: data.teams.length },
-          { key: 'members', label: '成員', icon: 'user', tone: 'violet', count: data.memberCount },
-          { key: 'positions', label: '編制', icon: 'users', tone: 'emerald' },
-          { key: 'documents', label: '文件', icon: 'file-text', tone: 'amber' },
-          { key: 'attendance', label: '出勤', icon: 'clock', tone: 'emerald' },
-          ...(data.canAdmin
-            ? ([
-                { key: 'compensation', label: '薪酬', icon: 'wallet', tone: 'blue' },
-                { key: 'settlement', label: '結算', icon: 'receipt', tone: 'slate' },
-                { key: 'settings', label: '組織設定', icon: 'settings', tone: 'slate' },
-                { key: 'audit', label: '稽核紀錄', icon: 'receipt', tone: 'slate' },
-              ] as const)
-            : []),
-        ]
-      : [
-          { key: 'repos', label: '儲存庫', icon: 'book', tone: 'zinc', count: data.repos.length },
-          {
-            key: 'projects',
-            label: '專案',
-            icon: 'folder',
-            tone: 'slate',
-            count: data.projects.length,
-          },
-        ]
-
+  }> = []
+  if (data)
+    menuRows.push(
+      { key: 'repos', label: '儲存庫', icon: 'book', tone: 'zinc', count: data.repos.length },
+      {
+        key: 'projects',
+        label: '專案',
+        icon: 'folder',
+        tone: 'slate',
+        count: data.projects.length,
+      },
+    )
+  if (data?.kind === 'organization') {
+    menuRows.push(
+      { key: 'teams', label: '團隊', icon: 'users', tone: 'blue', count: data.teams.length },
+      { key: 'members', label: '成員', icon: 'user', tone: 'violet', count: data.memberCount },
+      { key: 'positions', label: '編制', icon: 'users', tone: 'emerald' },
+      { key: 'documents', label: '文件', icon: 'file-text', tone: 'amber' },
+      { key: 'attendance', label: '出勤', icon: 'clock', tone: 'emerald' },
+    )
+    if (data.canAdmin)
+      menuRows.push(
+        { key: 'compensation', label: '薪酬', icon: 'wallet', tone: 'blue' },
+        { key: 'settlement', label: '結算', icon: 'receipt', tone: 'slate' },
+        { key: 'settings', label: '組織設定', icon: 'settings', tone: 'slate' },
+        { key: 'audit', label: '稽核紀錄', icon: 'receipt', tone: 'slate' },
+      )
+  }
+  const loadWorkforce = () => sendWorkforce({ action: 'view', organizationId: orgSlug })
   const crumbs = [
     ...(data?.kind === 'organization' ? [{ label: '組織', to: '/organizations' }] : []),
     ...(section ? [{ label: displaySlug, to: '/' + slug }] : []),
@@ -273,136 +269,118 @@ function OwnerPage() {
             />
           )}
 
-          {data.kind === 'organization' && section === 'teams' && (
-            <OrganizationOwnerTeamsSection
-              org={data.org}
-              teams={data.teams}
-              canAdmin={data.canAdmin}
-              submit={manageIdentity}
+          {section === 'settings' && (
+            <OrganizationSettings
+              key={orgSlug}
+              desktop={desktop}
+              data={data.kind === 'organization' ? data : null}
+              postIdentity={postIdentity}
               onSaved={onSaved}
             />
           )}
-          {section === 'settings' &&
-            (data.kind === 'organization' ? (
-              <OrganizationSettings
-                key={data.org}
-                desktop={desktop}
-                data={data}
-                postIdentity={postIdentity}
-                onSaved={onSaved}
-              />
-            ) : (
-              <p role="alert">僅組織管理員可存取組織設定。</p>
-            ))}
-          {data.kind === 'organization' && section === 'members' && (
-            <div className="grid min-w-0 gap-5">
-              <PositionsPanel
-                key={data.org}
-                org={data.org}
-                submit={callWorkspace}
-                members={(titles) => (
-                  <OrganizationMembersPanel
-                    titles={titles}
-                    org={data.org}
-                    canAdmin={data.canAdmin}
-                    onMutated={onSaved}
-                    post={manageIdentity}
-                  />
-                )}
-              />
-            </div>
-          )}
-          {data.kind === 'organization' && section === 'positions' && (
-            <PositionsPanel
-              key={data.org}
-              org={data.org}
-              submit={callWorkspace}
-              matrix={
-                data.canAdmin ? (
-                  <CompensationPanel
-                    organizationId={data.org}
-                    matrix
-                    loadView={() => sendWorkforce({ action: 'view', organizationId: data.org })}
-                    submitAction={sendWorkforce}
-                  />
-                ) : null
-              }
-            />
-          )}
-          {data.kind === 'organization' && section === 'documents' && (
-            <DocumentsPanel
-              org={data.org}
-              submit={(input) => callWorkspace(input as Parameters<typeof callWorkspace>[0])}
-            />
-          )}
+          {data.kind === 'organization' && (
+            <>
+              {section === 'teams' && (
+                <OrganizationOwnerTeamsSection
+                  org={data.org}
+                  teams={data.teams}
+                  canAdmin={data.canAdmin}
+                  submit={manageIdentity}
+                  onSaved={onSaved}
+                />
+              )}
+              {section === 'members' && (
+                <MemberTitles key={data.org} org={data.org} submit={callWorkspace}>
+                  {(titles) => (
+                    <OrganizationMembersPanel
+                      titles={titles}
+                      org={data.org}
+                      canAdmin={data.canAdmin}
+                      onMutated={onSaved}
+                      post={manageIdentity}
+                    />
+                  )}
+                </MemberTitles>
+              )}
+              {section === 'positions' && (
+                <PositionsPanel
+                  reviewPay={reviewAssignmentPay}
+                  key={data.org}
+                  org={data.org}
+                  submit={callWorkspace}
+                  matrix={
+                    data.canAdmin ? (
+                      <CompensationPanel
+                        mode="matrix"
+                        canAdmin={data.canAdmin}
+                        organizationId={data.org}
+                        loadView={loadWorkforce}
+                        submitAction={sendWorkforce}
+                      />
+                    ) : null
+                  }
+                />
+              )}
+              {section === 'documents' && (
+                <DocumentsPanel
+                  org={data.org}
+                  submit={(input) => callWorkspace(input as Parameters<typeof callWorkspace>[0])}
+                />
+              )}
 
-          {data.kind === 'organization' && section === 'attendance' && (
-            <AttendancePanel
-              organizationId={data.org}
-              canAdmin={data.canAdmin}
-              repositories={data.repos}
-              loadView={() => sendWorkforce({ action: 'view', organizationId: data.org })}
-              loadPolicy={(repositoryName) =>
-                sendWorkforce({
-                  action: 'locationPolicy',
-                  organizationId: data.org,
-                  repositoryName,
-                })
-              }
-              configurePolicy={(repositoryName, policy) =>
-                sendWorkforce({
-                  action: 'configureLocationPolicy',
-                  organizationId: data.org,
-                  repositoryName,
-                  policy,
-                })
-              }
-              submitAction={(request) =>
-                sendWorkforce(
-                  request.action === 'clockOut'
-                    ? {
-                        action: 'clockOut',
-                        organizationId: data.org,
-                        ...(request.location ? { location: request.location } : {}),
-                      }
-                    : {
-                        action: request.action,
-                        organizationId: data.org,
-                        repositoryName: request.repositoryName,
-                        ...(request.location ? { location: request.location } : {}),
-                      },
-                )
-              }
-            />
-          )}
-          {data.kind === 'organization' &&
-            section === 'compensation' &&
-            (data.canAdmin ? (
-              <CompensationPanel
-                key={data.org}
-                organizationId={data.org}
-                loadView={() => sendWorkforce({ action: 'view', organizationId: data.org })}
-                submitAction={sendWorkforce}
-              />
-            ) : (
-              <p role="alert">僅組織管理員可查看薪酬。</p>
-            ))}
-          {data.kind === 'organization' && section === 'settlement' && (
-            <PayrollSettlementPanel
-              organizationId={data.org}
-              canAdmin={data.canAdmin}
-              loadView={() => sendWorkforce({ action: 'view', organizationId: data.org })}
-              submitAction={(payload) =>
-                sendWorkforce(payload as Parameters<typeof sendWorkforce>[0])
-              }
-            />
-          )}
-          {data.kind === 'organization' && section === 'audit' && (
-            <OrganizationAuditPanel
-              org={data.org}
-              canAdmin={data.canAdmin}
-              onLoad={callWorkspace}
-            />
+              {section === 'attendance' && (
+                <AttendancePanel
+                  organizationId={data.org}
+                  canAdmin={data.canAdmin}
+                  repositories={data.repos}
+                  loadView={loadWorkforce}
+                  loadPolicy={(repositoryName) =>
+                    sendWorkforce({
+                      action: 'locationPolicy',
+                      organizationId: data.org,
+                      repositoryName,
+                    })
+                  }
+                  configurePolicy={(repositoryName, policy) =>
+                    sendWorkforce({
+                      action: 'configureLocationPolicy',
+                      organizationId: data.org,
+                      repositoryName,
+                      policy,
+                    })
+                  }
+                  submitAction={(request) =>
+                    sendWorkforce({ ...request, organizationId: data.org })
+                  }
+                />
+              )}
+              {section === 'compensation' && (
+                <CompensationPanel
+                  mode="personal"
+                  key={data.org}
+                  organizationId={data.org}
+                  canAdmin={data.canAdmin}
+                  loadView={loadWorkforce}
+                />
+              )}
+              {section === 'settlement' && (
+                <PayrollSettlementPanel
+                  organizationId={data.org}
+                  canAdmin={data.canAdmin}
+                  loadView={loadWorkforce}
+                  submitAction={(payload) =>
+                    sendWorkforce(payload as Parameters<typeof sendWorkforce>[0])
+                  }
+                />
+              )}
+              {section === 'audit' && (
+                <OrganizationAuditPanel
+                  org={data.org}
+                  canAdmin={data.canAdmin}
+                  onLoad={callWorkspace}
+                />
+              )}
+            </>
           )}
         </div>
       )}

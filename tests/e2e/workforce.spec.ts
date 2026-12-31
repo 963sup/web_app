@@ -133,6 +133,9 @@ test('organization workforce uses existing transport and hides owner actions fro
   await expect(page.getByLabel(/每小時費率/)).toHaveCount(0)
   expect(submitted).toBe(true)
   owner = false
+  await page.goto('/studio?section=compensation')
+  await expect(page.getByRole('alert')).toContainText('僅組織管理員可查看薪酬')
+  await expect(page.getByLabel('成員', { exact: true })).toHaveCount(0)
   await page.goto('/studio?section=positions')
   await page.reload()
   await expect(page.getByRole('button', { name: '薪資矩陣' })).toHaveCount(0)
@@ -360,6 +363,17 @@ test('positions create and appoint through the organization menu', async ({ page
     const reply = (json: object) => route.fulfill({ json })
     if (action === 'current') return reply({ userId: 'demo', providers: ['line'] })
     if (operation?.op === 'pins') return reply({ pins: [] })
+    if (operation?.op === 'members')
+      return reply([
+        {
+          org: 'studio',
+          userId: 'person',
+          role: 'member',
+          label: '小明',
+          roleAction: null,
+          canRemove: false,
+        },
+      ])
     if (operation?.op === 'positions') {
       if (operation.action === 'history')
         return reply([
@@ -494,6 +508,7 @@ test('positions create and appoint through the organization menu', async ({ page
   })
   await page.goto('/studio')
   await page.getByRole('link', { name: /^編制/ }).click()
+  await expect(page.getByText('尚無編制', { exact: true })).toBeVisible()
   for (const [tab, code, name] of [
     ['職系', 'ENG', '工程'],
     ['職位', 'ENG3', '平台工程師'],
@@ -565,6 +580,10 @@ test('positions create and appoint through the organization menu', async ({ page
   await expect(page.getByText('已補實', { exact: true })).toBeVisible()
   await expect(page.getByText('小明', { exact: true })).toBeVisible()
   await expect(page.getByLabel('ENG 職務代碼')).toHaveCount(0)
+  await page.goto('/studio?section=members')
+  await expect(page.getByText(/小明 · 軟體工程師/)).toBeVisible()
+  await expect(page.getByRole('navigation', { name: '編制' })).toHaveCount(0)
+  await page.goto('/studio?section=positions')
   const tabButton = (name: string) => page.getByRole('button', { name, exact: true })
   await tabButton('任職紀錄').click()
   await expect(tabButton('調職調等')).toHaveCount(0)
@@ -579,6 +598,11 @@ test('positions create and appoint through the organization menu', async ({ page
   await search.fill('eng32')
   await tabButton('調職調等').click()
   await page.getByLabel('目標職等').selectOption('ENG31')
+  await page.getByLabel('降薪同意紀錄編號').fill('discarded')
+  await page.getByLabel('目標職等').selectOption('ENG32')
+  await expect(page.getByLabel('降薪同意紀錄編號')).toHaveCount(0)
+  await page.getByLabel('目標職等').selectOption('ENG31')
+  await expect(page.getByLabel('降薪同意紀錄編號')).toHaveValue('')
   await tabButton('取消').click()
   await tabButton('調職調等').click()
   await expect(page.getByLabel('目標職等')).toHaveValue('ENG32')
