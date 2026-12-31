@@ -127,7 +127,7 @@ export function CollaborationRepositoryOverview({
     )
   }
   const canAccess = data.canAdmin && !isArchived
-  const accessLabel = organization ? '團隊與成員' : '協作者'
+  const accessLabel = organization ? '成員' : '協作者'
   if (section === 'settings' || (section === 'access' && canAccess)) {
     const roleOptions = (
       organization

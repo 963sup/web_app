@@ -122,7 +122,7 @@ test('outside collaborator opens a direct share with read-only controls', async 
   await expect(page.getByRole('alert')).toContainText('無法更新儲存庫通知')
   await expect(select).toHaveValue('participating')
   await expect(page.getByRole('button', { name: '儲存' })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: /團隊與成員/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /^成員/ })).toHaveCount(0)
   await page.goto('/studio/roadmap?section=access')
   await expect(page.getByRole('heading', { name: 'roadmap' })).toBeVisible()
   await expect(page.getByRole('button', { name: /添加成員|添加團隊/ })).toHaveCount(0)
@@ -288,7 +288,7 @@ for (const ownerKind of ['personal', 'organization']) {
     })
     if (org) await page.setViewportSize({ width: 360, height: 800 })
     await page.goto('/studio/roadmap')
-    const accessLabel = org ? '團隊與成員' : '協作者'
+    const accessLabel = org ? '成員' : '協作者'
     const access = page.getByRole('link', { name: new RegExp('^' + accessLabel) })
     await expect(access).toContainText('0')
     await access.click()
