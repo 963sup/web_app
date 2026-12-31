@@ -23,3 +23,7 @@ LINE 與 Telegram 各自處理 Webhook 證明及回覆格式。共用 messaging 
 ## 邊界檢查
 
 呈現時區只影響顯示。傳輸保留原時點及版本。切換帳號時移除舊快照，重新確認提交目標，避免舊頁面的角色資訊變成伺服器輸入。
+
+## 人力編制
+
+沿用 section=positions。工作區入口先由 Workforce 驗證成員資格，僅在清單結果確認為 Owner 時組合 Compensation 生效帶。薪酬提案與核准留在原交易入口，職等建立僅經 positions.createGrade。

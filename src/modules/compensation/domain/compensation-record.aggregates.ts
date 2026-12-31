@@ -1,7 +1,7 @@
 import { nonNegativeRate } from './compensation-rate.value-objects'
 import { decideApproval, requestApproval } from './compensation-approval.value-objects'
 import type { Approval } from './compensation-approval.value-objects'
-import type { JobGrade } from './compensation-job-grade.aggregates'
+
 import { salaryBand } from './compensation-salary-band.aggregates'
 import type { SalaryBand } from './compensation-salary-band.aggregates'
 
@@ -19,7 +19,7 @@ export type Compensation = Readonly<{
 
 export function proposeCompensation(
   input: Omit<Compensation, 'approval' | 'band'>,
-  grade: JobGrade,
+  grade: { id: string; organizationId: string; archived: boolean },
   band: SalaryBand,
   actor: string,
   at: number,

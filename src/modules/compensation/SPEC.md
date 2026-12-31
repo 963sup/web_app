@@ -4,22 +4,22 @@ Migrated from the retired `operations` module. Normative keywords follow BCP 14 
 
 ## Scope
 
-- Owns `JobGrade`, `SalaryBand`, `SalaryBandVersion`, and `Compensation`.
+- Owns `SalaryBand`, `SalaryBandVersion`, and `Compensation`.
 - Exposes read-only `compensation/rate.ports` (`CompensationRatePort`) for `payroll`.
-- Consumes `organization/access.ports` only. MUST NOT depend on `attendance`, `payroll`, or `finance`.
+- Consumes `organization/access.ports` and `workforce/grade.ports`. MUST NOT depend on `attendance`, `payroll`, or `finance`.
 
 ## Requirements
 
-1. **Job Grades**: Each organization owns unique `code` values with safe integer `rank >= 1`.
+1. **Job Grades**: Read the active Workforce grade in the same organization. Reject the former createGrade command.
 2. **Salary Bands**: Hourly Contribution ranges MUST satisfy `0 <= minimum <= midpoint <= maximum`. Direct read/list compatibility via `salaryBandOperation` (`manageSalaryBand`) remains owner-only; direct mutation is rejected (`Use salary band approval`).
 3. **Version Approval**: Salary band updates go through `SalaryBandVersion` proposals checking `baseVersionId` against current version on approval. Only an independent organization owner MAY approve or reject with a non-empty reason.
 4. **Personal Compensation**: Proposals bind `(organizationId, accountId, membershipRevision, jobGradeId)`, require `rate` inside the active salary band, require `effectiveFrom >= at`, require approval by another owner before `effectiveFrom` elapses, and verify `band.versionId` has not changed since proposal.
 5. **Rate Resolution**: `resolveForWindow` returns the single approved version matching `membershipRevision` with `effectiveFrom <= startAt`, or `null` if none applies or another approved version starts within `(startAt, endAt)`.
-6. **Compatibility**: Preserve `operationsJobGrades`, `operationsSalaryBands`, `operationsSalaryBandVersions`, `operationsCompensations`, `salaryBandOperation`, and audit actions (`workforce.create-grade`, `workforce.propose-salary-band`, `workforce.decide-salary-band`, `workforce.propose-compensation`, `workforce.decide-compensation`).
+6. **Compatibility**: Preserve `operationsSalaryBands`, `operationsSalaryBandVersions`, `operationsCompensations`, `salaryBandOperation`, and audit actions (`workforce.create-grade`, `workforce.propose-salary-band`, `workforce.decide-salary-band`, `workforce.propose-compensation`, `workforce.decide-compensation`).
 
 ## Workforce · 組織主職邊界
 
-JobGrade and pay policies stay here. Position assignments do not adjust pay. [Workforce SPEC](../workforce/SPEC.md)
+組織 Owner 在「人力編制 → 職等」建立職等，再於「薪資帶」依職等提案。薪資帶以組織與 jobGradeId 為鍵。同職等跨職系共用核准帶。姓名、職稱、職系與團隊均不參與選帶。未定職等不推算金額，尚無生效帶不顯示零。任職異動不自動建立、撤銷或修改個人薪酬。 [Workforce SPEC](../workforce/SPEC.md)
 
 <a id="salary-matrix"></a>
 
@@ -29,14 +29,14 @@ JobGrade and pay policies stay here. Position assignments do not adjust pay. [Wo
 
 ### 所有權與依賴
 
-| 權威來源                     | 唯一決策                                             | 下游使用                                      |
-| ---------------------------- | ---------------------------------------------------- | --------------------------------------------- |
-| Organization                 | 成員資格、版本與 Owner 身分                          | Workforce 驗任職，Compensation 驗提案及核准權 |
-| Workforce                    | 職系、職種、軌道、職位分類與任職期間                 | 未來由 Compensation 透過唯讀契約取得事實      |
-| Compensation                 | 職等排序、適用職等、薪資帶與版本、個人費率及核准快照 | Payroll 只取已核准的個人費率                  |
-| Attendance、Payroll、Finance | 分別擁有工時、結算、資產移轉                         | 保留現有結算及付款流程，不查現行矩陣回算      |
+| 權威來源                     | 唯一決策                                       | 下游使用                                      |
+| ---------------------------- | ---------------------------------------------- | --------------------------------------------- |
+| Organization                 | 成員資格、版本與 Owner 身分                    | Workforce 驗任職，Compensation 驗提案及核准權 |
+| Workforce                    | 職系、職等與排序、職位分類與任職期間           | 現行唯讀職等契約，任職資格查詢待規劃          |
+| Compensation                 | 適用職等政策、薪資帶與版本、個人費率及核准快照 | Payroll 只取已核准的個人費率                  |
+| Attendance、Payroll、Finance | 分別擁有工時、結算、資產移轉                   | 保留現有結算及付款流程，不查現行矩陣回算      |
 
-啟用整合時才登錄 Compensation → Workforce。Workforce 不讀薪資。職等資格與取帶條件均為 Compensation 的政策，初期由可用格及明確排除條件表達。無需另建 GradeEligibility、BandApplicability 或分析服務。
+已登錄 Compensation → Workforce 唯讀職等依賴。Workforce 不讀薪資。職等資格與取帶條件均為 Compensation 的政策，初期由可用格及明確排除條件表達。無需另建 GradeEligibility、BandApplicability 或分析服務。
 
 ### 矩陣讀法與雙軌
 
@@ -85,7 +85,7 @@ JobGrade and pay policies stay here. Position assignments do not adjust pay. [Wo
 
 ### 導入與驗收
 
-- 先完成主職，再按需求引入職系，職種目錄及軌道可延後。先以唯讀預覽列出缺格、重複、未分類、帶外個案及未決提案。覆核所有適用格及受影響成員後，才由組織核准切換時點。未決舊案須結清或重提。
+- 已支援主職、職系與職等，職種目錄及軌道可延後。先以唯讀預覽列出缺格、重複、未分類、帶外個案及未決提案。覆核所有適用格及受影響成員後，才由組織核准切換時點。未決舊案須結清或重提。
 - 再啟用個人薪酬綁定，最後增加分析。回退須留下模式版本與理由，先確認舊模式可用，禁止刪除新版本或改動既有費率。未採用組織不需遷移。
 - 集團未來只提供職系範本、職等對照與來源版本。各組織顯式匯入、檢視差異、獨立核准。範本變更不得覆寫當地金額或跨組織公開個人資料。
 - 驗收同級跨職系隔離、雙軌共用與排除、模式切換邊界、同格並行核准、過期任職及帶版本、零寬與零中點、跨組織拒絕。整合測試須證明舊資料可讀、改帶後歷史結算不變、重試付款只扣一次。

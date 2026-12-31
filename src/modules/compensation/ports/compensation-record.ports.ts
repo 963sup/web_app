@@ -1,10 +1,6 @@
-import type { JobGrade } from '../domain/compensation-job-grade.aggregates'
 import type { Compensation } from '../domain/compensation-record.aggregates'
 
 export type CompensationStore = {
-  gradeByCode: (organizationId: string, code: string) => Promise<JobGrade | null>
-  grade: (organizationId: string, id: string) => Promise<JobGrade | null>
-  createGrade: (grade: JobGrade) => void
   load: (id: string) => Promise<Compensation | null>
   create: (value: Compensation) => void
   save: (value: Compensation) => void
@@ -16,5 +12,5 @@ export type CompensationAuthorization = (request: {
   organizationId: string
   accountId?: string
   membershipRevision?: string
-  action: 'grade' | 'propose' | 'decide'
+  action: 'band' | 'propose' | 'decide'
 }) => Promise<boolean>

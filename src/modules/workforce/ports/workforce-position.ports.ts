@@ -1,7 +1,17 @@
-import { numeric, one, shape, text } from '../../../shared/primitives/schema'
+import type { JobGrade } from '../domain/workforce-job-grade.aggregates'
+import { numeric, one, optional, shape, text } from '../../../shared/primitives/schema'
 import type { Value } from '../../../shared/primitives/schema'
 
-const core = { org: text, code: text, title: text, team: text, generation: text, revision: numeric }
+const core = {
+  familyId: optional(text),
+  jobGradeId: optional(text),
+  org: text,
+  code: text,
+  title: text,
+  team: text,
+  generation: text,
+  revision: numeric,
+}
 export const position = shape({
   ...core,
   state: one('active', 'frozen', 'closed'),
@@ -23,7 +33,13 @@ export const assignment = shape({
 })
 export type Position = Value<typeof position>
 export type Assignment = Value<typeof assignment>
+export const family = shape({ id: text, code: text, name: text, organizationId: text })
 export type PositionStore = {
+  grades: () => Promise<Array<{ id: string; code: string; name: string; rank: number }>>
+  families: () => Promise<Array<Value<typeof family>>>
+  addFamily: (item: Value<typeof family>) => void
+  addGrade: (item: JobGrade) => void
+
   all: () => Promise<Array<Position>>
   get: (code: string) => Promise<Position | null>
   history: (code: string) => Promise<Array<Assignment>>

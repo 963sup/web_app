@@ -1,5 +1,7 @@
+import { jobGrade } from '../domain/workforce-job-grade.aggregates'
+import type { GradeReader } from '../ports/workforce-grade.ports'
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
-import { assignment, position } from '../ports/workforce-position.ports'
+import { assignment, family, position } from '../ports/workforce-position.ports'
 import type { PositionStore } from '../ports/workforce-position.ports'
 import { numeric, shape, text } from '../../../shared/primitives/schema'
 
@@ -32,6 +34,26 @@ export function positionStore(db: Database, tx: Transaction, org: string): Posit
     return data
   }
   return {
+    grades: () => listJobGrades(db, tx, org),
+    async families() {
+      const docs = await tx.get(
+        db.collection('workforceFamilies').where('organizationId', '==', org),
+      )
+      return docs.docs
+        .map((doc) => {
+          const v: unknown = doc.data()
+          if (!family(v) || v.organizationId !== org || doc.id !== ref(v.code) || !v.id || !v.name)
+            throw Error('Invalid family')
+          return v
+        })
+        .sort((l, r) => l.code.localeCompare(r.code))
+    },
+    addFamily(item) {
+      tx.create(db.collection('workforceFamilies').doc(ref(item.code)), item)
+    },
+    addGrade(item) {
+      tx.create(db.collection('operationsJobGrades').doc(ref(encodeURIComponent(item.code))), item)
+    },
     async all() {
       return (await tx.get(positions.where('org', '==', org))).docs.map((d) =>
         decode(d.data(), d.id),
@@ -78,6 +100,33 @@ export function positionStore(db: Database, tx: Transaction, org: string): Posit
           tx.create(lock, { id: a.id })
         }
       }
+    },
+  }
+}
+export async function listJobGrades(db: Database, tx: Transaction, org: string) {
+  const rows = await tx.get(db.collection('operationsJobGrades').where('organizationId', '==', org))
+  return rows.docs
+    .map((doc) => {
+      const row = doc.data()
+      if (row.organizationId !== org || typeof row.archived !== 'boolean')
+        throw Error('Invalid grade snapshot')
+      return { ...jobGrade(row as Parameters<typeof jobGrade>[0]), archived: row.archived }
+    })
+    .filter((grade) => !grade.archived)
+    .sort((a, b) => a.rank - b.rank || a.code.localeCompare(b.code))
+    .map(({ id, code, name, rank }) => ({ id, code, name, rank }))
+}
+
+export function gradeReader(db: Database, tx: Transaction): GradeReader {
+  const grades = db.collection('operationsJobGrades')
+  return {
+    async grade(org, id) {
+      const rows = await tx.get(grades.where('organizationId', '==', org).where('id', '==', id))
+      if (rows.empty) return null
+      if (rows.size !== 1) throw Error('Duplicate grade id')
+      const row = rows.docs[0].data()
+      if (typeof row.archived !== 'boolean') throw Error('Invalid grade snapshot')
+      return { ...jobGrade(row as Parameters<typeof jobGrade>[0]), archived: row.archived }
     },
   }
 }

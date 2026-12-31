@@ -1,3 +1,4 @@
+import { jobGrade } from '../domain/workforce-job-grade.aggregates'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { Assignment, Position, PositionStore } from '../ports/workforce-position.ports'
@@ -21,6 +22,26 @@ export async function positions(
     owner = role === 'owner'
   if (!role || !(await eligible(actor)) || (!owner && input.action !== 'list'))
     throw Error('Denied')
+  if (input.action === 'createGrade' || input.action === 'createFamily') {
+    const name = input.name.trim(),
+      code = input.code.trim().toUpperCase(),
+      id = crypto.randomUUID()
+    if (!name || name.length > 80 || !/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(code))
+      throw Error('Invalid classification')
+    const entry = { organizationId: org, code, name, id }
+    if (input.action === 'createGrade') {
+      const grade = jobGrade({ ...entry, rank: input.rank, description: '' })
+      if ((await store.grades()).some((g) => g.code.toUpperCase() === code))
+        throw Error('Grade exists')
+      store.addGrade(grade)
+    } else store.addFamily(entry)
+    audit(
+      input.action === 'createGrade' ? 'workforce.create-grade' : 'workforce.create-family',
+      id,
+      1,
+    )
+    return { id }
+  }
   if (input.action === 'list') {
     const rows = await Promise.all(
       (await store.all())
@@ -34,6 +55,8 @@ export async function positions(
             (await access.membership(org, a.user)) === a.membership &&
             (await eligible(a.user))
           return {
+            familyId: p.familyId ?? '',
+            jobGradeId: p.jobGradeId ?? '',
             code: p.code,
             title: p.title,
             team: p.team,
@@ -52,13 +75,22 @@ export async function positions(
         (await eligible(id)) ? { id, label: await directory.displayUser(id) } : null,
       ),
     )
-    return { owner, rows, teams: options?.teams ?? [], people: people.filter((x) => x !== null) }
+    return {
+      owner,
+      families: (await store.families()).map(({ id, code, name }) => ({ id, code, name })),
+      grades: await store.grades(),
+      rows,
+      teams: options?.teams ?? [],
+      people: people.filter((x) => x !== null),
+    }
   }
   const code = input.code.trim().toUpperCase()
   if (!/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(code)) throw Error('Invalid code')
   if (input.action === 'history')
     return Promise.all(
       (await store.history(code)).map(async (a) => ({
+        familyId: a.familyId ?? '',
+        jobGradeId: a.jobGradeId ?? '',
         title: a.title,
         team: a.team,
         label: await directory.displayUser(a.user),
@@ -102,6 +134,16 @@ export async function positions(
   switch (input.action) {
     case 'create':
     case 'update': {
+      const familyId = input.familyId ?? '',
+        jobGradeId = input.jobGradeId ?? ''
+      if (p.assignment && (familyId !== (p.familyId ?? '') || jobGradeId !== (p.jobGradeId ?? '')))
+        throw Error('End assignment first')
+      if (familyId && !(await store.families()).some((f) => f.id === familyId))
+        throw Error('Invalid family')
+      if (jobGradeId && !(await store.grades()).some((g) => g.id === jobGradeId))
+        throw Error('Invalid grade')
+      p.familyId = familyId
+      p.jobGradeId = jobGradeId
       p.title = input.title.trim()
       if (!p.title || p.title.length > 80) throw Error('Invalid title')
       p.team = input.team
@@ -122,6 +164,10 @@ export async function positions(
       p.state = 'closed'
       break
     case 'assign': {
+      if (p.jobGradeId && !(await store.grades()).some((g) => g.id === p.jobGradeId))
+        throw Error('Invalid grade')
+      if (p.familyId && !(await store.families()).some((f) => f.id === p.familyId))
+        throw Error('Invalid family')
       const user = input.user
       if (
         p.assignment ||
@@ -141,6 +187,8 @@ export async function positions(
         id: p.assignment,
         start: now,
         end: 0,
+        familyId: p.familyId ?? '',
+        jobGradeId: p.jobGradeId ?? '',
         title: p.title,
         team: p.team,
         generation: p.generation,

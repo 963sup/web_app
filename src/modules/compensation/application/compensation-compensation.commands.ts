@@ -1,3 +1,4 @@
+import type { GradeReader } from '../../workforce/ports/workforce-grade.ports'
 import { compensationOperations } from './compensation-record.services'
 import { salaryBandVersionOperations } from './compensation-salary-band-version.services'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
@@ -9,14 +10,6 @@ import type { SalaryBandStore } from '../ports/compensation-salary-band.ports'
 import type { SalaryBandVersionStore } from '../ports/compensation-salary-band-version.ports'
 
 export type CompensationCommand =
-  | {
-      action: 'createGrade'
-      organizationId: string
-      code: string
-      name: string
-      rank: number
-      description?: string
-    }
   | {
       action: 'proposeSalaryBand'
       organizationId: string
@@ -73,7 +66,7 @@ export async function executeCompensation(
     actor: string
     access: OrganizationAccess
     now: number
-    store: CompensationStore
+    store: CompensationStore & GradeReader
     bands: SalaryBandStore
     versions: SalaryBandVersionStore
     permitted: CompensationAuthorization
@@ -94,7 +87,7 @@ export async function executeCompensation(
         versions,
         bands,
         store,
-        (org) => permitted({ actorAccountId: actor, organizationId: org, action: 'grade' }),
+        (org) => permitted({ actorAccountId: actor, organizationId: org, action: 'band' }),
         actor,
       )
       if (row.action === 'decideSalaryBand') {
@@ -117,20 +110,6 @@ export async function executeCompensation(
         now,
       )
       writeAudit('proposeSalaryBand', 'salary-band', id, org)
-      return result
-    }
-    case 'createGrade': {
-      const org = access.scope(str(row.organizationId))
-      const id = crypto.randomUUID()
-      const result = await compensation.createGrade({
-        id,
-        organizationId: org,
-        code: str(row.code),
-        name: str(row.name),
-        rank: num(row.rank),
-        description: typeof row.description === 'string' ? row.description : '',
-      })
-      writeAudit('createGrade', 'job-grade', id, org)
       return result
     }
     case 'proposeCompensation': {

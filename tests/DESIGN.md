@@ -34,3 +34,7 @@
 | SYS-11         | [通知](../src/modules/notifications/application/notifications-activity.event-handlers.ts) | [收件人資格及訂閱優先序](oracles/notifications.test.ts)    |
 
 [錢包](integration/wallet.test.ts) 覆蓋撤權後重播。[Outbox](unit/platform-foundations.test.ts) 模擬外部成功後確認失敗及同識別重送，尚未驗證實際供應商。[組織主職](integration/positions.test.ts) 覆蓋任職競爭與資格失效，企業階段尚未啟用。
+
+## 人力編制
+
+positions.test.ts 以兩個組織與舊格式職等文件驗證識別及權限。governance.test.ts 以獨立核准驗證薪資帶回讀。workforce.spec.ts 模擬 API，操作職系、職等、新增職位與指派主職。

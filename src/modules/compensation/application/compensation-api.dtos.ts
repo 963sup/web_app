@@ -9,10 +9,6 @@ const decision = {
 const change = shape({ id: text })
 
 export const compensationEndpoints = {
-  createGrade: endpoint(
-    { ...org, code: text, name: text, rank: numeric, description: optional(text) },
-    change,
-  ),
   proposeSalaryBand: endpoint(
     { ...org, jobGradeId: text, minimum: numeric, midpoint: numeric, maximum: numeric },
     change,

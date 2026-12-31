@@ -1,3 +1,4 @@
+import { salaryBands } from '../../modules/compensation/adapters/compensation-salary-band.outbound'
 import { setRepositoryStar } from '../../modules/collaboration/application/collaboration-repository.commands'
 import {
   issueLookup,
@@ -132,7 +133,7 @@ export async function dispatchResources(
 
   if (op === 'positions') {
     const org = access.scope(input.org)
-    return handlePositions(
+    const result = await handlePositions(
       {
         store: positionStore(...transaction, org),
         access,
@@ -148,7 +149,16 @@ export async function dispatchResources(
               scope: { kind: 'organization', id: org },
               action,
               outcome: 'allowed',
-              target: { kind: 'position', id, revision },
+              target: {
+                kind:
+                  action === 'workforce.create-grade'
+                    ? 'job-grade'
+                    : action === 'workforce.create-family'
+                      ? 'job-family'
+                      : 'position',
+                id,
+                revision,
+              },
               summary: { revision },
             },
             now,
@@ -159,6 +169,19 @@ export async function dispatchResources(
       input,
       now,
     )
+    if ('owner' in result && result.owner) {
+      const bands = await salaryBands(...transaction).list(org)
+      return {
+        ...result,
+        bands: bands.map(({ jobGradeId, minimum, midpoint, maximum }) => ({
+          jobGradeId,
+          minimum,
+          midpoint,
+          maximum,
+        })),
+      }
+    }
+    return result
   }
   if (op === 'documents') {
     const audit = auditSink(...transaction)

@@ -1,4 +1,8 @@
 import {
+  gradeReader,
+  listJobGrades,
+} from '../../modules/workforce/adapters/workforce-position.outbound'
+import {
   attendanceLocations,
   attendanceSettlementSource,
   attendances,
@@ -8,7 +12,6 @@ import { recordAttendance } from '../../modules/attendance/application/attendanc
 import { anyRepositoryAccess } from '../../modules/collaboration/application/collaboration-repository.queries'
 import {
   compensations,
-  listJobGrades,
   pendingCompensations,
 } from '../../modules/compensation/adapters/compensation-record.outbound'
 import {
@@ -168,7 +171,7 @@ export async function workforceOperation(token: string, input: unknown) {
     }
     const organizations = registry(db, tx)
     const access = accessQuery(organizations)
-    const compensationStore = compensations(db, tx)
+    const compensationStore = { ...compensations(db, tx), ...gradeReader(db, tx) }
     const checkMemberCompensation = async (request: {
       actorAccountId: string
       organizationId: string
@@ -264,7 +267,9 @@ export async function workforceOperation(token: string, input: unknown) {
             attendance: active
               ? { organizationId: active.organizationId, clockInAt: active.clockInAt }
               : null,
-            grades: owner ? await listJobGrades(db, tx, org) : [],
+            grades: owner
+              ? (await listJobGrades(db, tx, org)).map(({ id, code, name }) => ({ id, code, name }))
+              : [],
             bands: owner ? await salaryBands(db, tx).list(org) : [],
             salaryRequests: owner ? await pendingSalaryBands(db, tx, org, actor) : [],
             compensationRequests,
@@ -322,7 +327,6 @@ export async function workforceOperation(token: string, input: unknown) {
           })
           return result
         }
-        case 'createGrade':
         case 'proposeSalaryBand':
         case 'decideSalaryBand':
         case 'proposeCompensation':

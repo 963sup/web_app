@@ -1,7 +1,6 @@
-import { jobGrade } from '../domain/compensation-job-grade.aggregates'
+import type { GradeReader } from '../../workforce/ports/workforce-grade.ports'
 import { decideCompensation, proposeCompensation } from '../domain/compensation-record.aggregates'
 import type { Compensation } from '../domain/compensation-record.aggregates'
-import type { JobGrade } from '../domain/compensation-job-grade.aggregates'
 import type {
   CompensationAuthorization,
   CompensationStore,
@@ -10,14 +9,14 @@ import type { SalaryBandStore } from '../ports/compensation-salary-band.ports'
 import type { CompensationRatePort } from '../ports/compensation-rate.ports'
 
 export function compensationOperations(
-  store: CompensationStore,
+  store: CompensationStore & GradeReader,
   bands: SalaryBandStore,
   authorize: CompensationAuthorization,
   actorAccountId: string,
 ) {
   async function permit(
     organizationId: string,
-    action: 'grade' | 'propose' | 'decide',
+    action: 'propose' | 'decide',
     accountId?: string,
     membershipRevision?: string,
   ) {
@@ -33,13 +32,6 @@ export function compensationOperations(
       throw Error('Denied')
   }
   return {
-    async createGrade(input: Omit<JobGrade, 'archived'>) {
-      const grade = jobGrade(input)
-      await permit(grade.organizationId, 'grade')
-      if (await store.gradeByCode(grade.organizationId, grade.code)) throw Error('Grade exists')
-      store.createGrade(grade)
-      return grade
-    },
     async propose(input: Omit<Compensation, 'approval' | 'band'>, at: number) {
       await permit(input.organizationId, 'propose', input.accountId, input.membershipRevision)
       const grade = await store.grade(input.organizationId, input.jobGradeId)

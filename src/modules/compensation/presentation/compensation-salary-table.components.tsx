@@ -60,7 +60,7 @@ const salaryBandColumns = salaryBandColumnHelper.columns([
     cell: (info) => <span className="font-mono text-xs">{info.getValue()}</span>,
   }),
   salaryBandColumnHelper.accessor('name', {
-    header: '職級',
+    header: '職等',
     cell: (info) => <span className="font-medium">{info.getValue()}</span>,
   }),
   salaryBandColumnHelper.accessor('minimum', {

@@ -1,7 +1,19 @@
-import { endpoint, flag, list, numeric, one, shape, text } from '../../../shared/primitives/schema'
+import {
+  endpoint,
+  flag,
+  list,
+  numeric,
+  one,
+  optional,
+  shape,
+  text,
+} from '../../../shared/primitives/schema'
 import type { Requests, Value } from '../../../shared/primitives/schema'
 
+const classification = { familyId: optional(text), jobGradeId: optional(text) }
+const entry = { id: text, code: text, name: text }
 const row = shape({
+  ...classification,
   code: text,
   title: text,
   team: text,
@@ -13,7 +25,12 @@ const row = shape({
   teamValid: flag,
 })
 const view = shape({
+  bands: optional(
+    list(shape({ jobGradeId: text, minimum: numeric, midpoint: numeric, maximum: numeric })),
+  ),
   owner: flag,
+  families: list(shape(entry)),
+  grades: list(shape({ ...entry, rank: numeric })),
   rows: list(row),
   people: list(shape({ id: text, label: text })),
   teams: list(text),
@@ -22,15 +39,28 @@ const result = shape({ revision: numeric })
 const write = { org: text, code: text, revision: numeric, key: text }
 export const positionsApi = {
   positions: {
+    createGrade: endpoint(
+      { org: text, code: text, name: text, rank: numeric },
+      shape({ id: text }),
+    ),
+    createFamily: endpoint({ org: text, code: text, name: text }, shape({ id: text })),
     list: endpoint({ org: text }, view),
     history: endpoint(
       { org: text, code: text },
       list(
-        shape({ label: text, title: text, team: text, start: numeric, end: numeric, reason: text }),
+        shape({
+          ...classification,
+          label: text,
+          title: text,
+          team: text,
+          start: numeric,
+          end: numeric,
+          reason: text,
+        }),
       ),
     ),
-    create: endpoint({ ...write, title: text, team: text }, result),
-    update: endpoint({ ...write, title: text, team: text }, result),
+    create: endpoint({ ...classification, ...write, title: text, team: text }, result),
+    update: endpoint({ ...classification, ...write, title: text, team: text }, result),
     assign: endpoint({ ...write, user: text }, result),
     end: endpoint({ ...write, reason: text }, result),
     freeze: endpoint(write, result),

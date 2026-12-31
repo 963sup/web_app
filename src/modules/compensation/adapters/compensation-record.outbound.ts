@@ -1,7 +1,7 @@
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
 import type { CompensationStore } from '../ports/compensation-record.ports'
 import type { Compensation } from '../domain/compensation-record.aggregates'
-import { jobGrade } from '../domain/compensation-job-grade.aggregates'
+
 import { salaryBand } from '../domain/compensation-salary-band.aggregates'
 import { nonNegativeRate } from '../domain/compensation-rate.value-objects'
 
@@ -25,34 +25,12 @@ function restore(id: string, row: Compensation): Compensation {
 }
 
 export function compensations(db: Database, tx: Transaction): CompensationStore {
-  const grades = db.collection('operationsJobGrades')
   const records = db.collection('operationsCompensations')
   function key(id: string) {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw Error('Invalid key')
     return id
   }
-  function gradeKey(org: string, code: string) {
-    return key(org) + ':' + encodeURIComponent(code)
-  }
   return {
-    async gradeByCode(org, code) {
-      const row = (await tx.get(grades.doc(gradeKey(org, code)))).data()
-      if (!row) return null
-      if (row.organizationId !== org || row.code !== code || typeof row.archived !== 'boolean')
-        throw Error('Invalid grade snapshot')
-      return { ...jobGrade(row as Parameters<typeof jobGrade>[0]), archived: row.archived }
-    },
-    async grade(org, id) {
-      const rows = await tx.get(grades.where('organizationId', '==', org).where('id', '==', id))
-      if (rows.empty) return null
-      if (rows.size !== 1) throw Error('Duplicate grade id')
-      const row = rows.docs[0].data()
-      if (typeof row.archived !== 'boolean') throw Error('Invalid grade snapshot')
-      return { ...jobGrade(row as Parameters<typeof jobGrade>[0]), archived: row.archived }
-    },
-    createGrade(value) {
-      tx.create(grades.doc(gradeKey(value.organizationId, value.code)), value)
-    },
     async load(id) {
       const row = (await tx.get(records.doc(key(id)))).data()
       return row ? restore(id, row as Compensation) : null
@@ -70,20 +48,6 @@ export function compensations(db: Database, tx: Transaction): CompensationStore 
         .map((doc) => restore(doc.id, doc.data() as Compensation))
     },
   }
-}
-
-export async function listJobGrades(db: Database, tx: Transaction, org: string) {
-  const rows = await tx.get(db.collection('operationsJobGrades').where('organizationId', '==', org))
-  return rows.docs
-    .map((doc) => {
-      const row = doc.data()
-      if (row.organizationId !== org || typeof row.archived !== 'boolean')
-        throw Error('Invalid grade snapshot')
-      return { ...jobGrade(row as Parameters<typeof jobGrade>[0]), archived: row.archived }
-    })
-    .filter((grade) => !grade.archived)
-    .sort((a, b) => a.rank - b.rank || a.code.localeCompare(b.code))
-    .map(({ id, code, name }) => ({ id, code, name }))
 }
 
 export async function pendingCompensations(

@@ -312,8 +312,8 @@ AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage�
   - **核心規則**：每個帳號同時至多一筆進行中出勤，保存連續儲存庫工時段並綁定 `membershipRevision`；支援 `unrestricted`、`location_required`、`geofence_required` 定位驗證與證據紀錄。
   - **驗證**：`tests/unit/attendance-location.test.ts`、`tests/integration/attendance.test.ts`。
 - **Compensation (`src/modules/compensation`)**：
-  - **擁有事實與集合**：`operationsJobGrades`、`operationsCompensations`（唯一寫入者：`adapters/compensation-record.outbound.ts`）、`operationsSalaryBands`（`adapters/compensation-salary-band.outbound.ts`）、`operationsSalaryBandVersions`（`adapters/compensation-salary-band-version.outbound.ts`）。消費：`organization/access.ports`。對外契約：`compensation/rate.ports`。詳見 `src/modules/compensation/SPEC.md`。
-  - **核心規則**：職級代碼組織內唯一，薪資帶滿足 `0 <= minimum <= midpoint <= maximum`，版本提案須獨立核准並檢查 `baseVersionId`；個人薪酬須落於現行薪資帶並綁定 `membershipRevision` 與獨立核准。保留既有 `salaryBandOperation` 唯讀／管理相容入口。
+  - **擁有事實與集合**：`operationsCompensations`（唯一寫入者：`adapters/compensation-record.outbound.ts`）、`operationsSalaryBands`（`adapters/compensation-salary-band.outbound.ts`）、`operationsSalaryBandVersions`（`adapters/compensation-salary-band-version.outbound.ts`）。消費：`organization/access.ports`、`workforce/grade.ports`。對外契約：`compensation/rate.ports`。詳見 `src/modules/compensation/SPEC.md`。
+  - **核心規則**：薪資帶滿足 `0 <= minimum <= midpoint <= maximum`，版本提案須獨立核准並檢查 `baseVersionId`；個人薪酬須落於現行薪資帶並綁定 `membershipRevision` 與獨立核准。保留既有 `salaryBandOperation` 唯讀／管理相容入口。
   - **驗證**：`tests/unit/salary-band.test.ts`、`tests/unit/compensation.test.ts`、`tests/oracles/workforce.test.ts`。
 - **Payroll (`src/modules/payroll`)**：
   - **擁有事實與集合**：`operationsSettlements`（唯一寫入者：`adapters/payroll-settlement.outbound.ts`）。消費：`attendance/settlement-source.ports`、`compensation/rate.ports`、`finance/transfer.ports`。詳見 `src/modules/payroll/SPEC.md`。
@@ -358,7 +358,9 @@ AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage�
   - 收件匣讀取、未讀數與活動扇出皆透過 `collaboration/repository-access.ports` 即時重驗儲存庫讀權，避免撤權私人庫資訊外洩；外部通道（LINE / Telegram）透過 `identity/channel-binding.ports` 查核綁定並經 `platform/execution/outbox.contract` 寫入 `outboxEvents`。
 - **驗證**：`tests/oracles/notifications.test.ts`。
 
-### Workforce 組織職位與主職
+### Workforce 組織人力編制
+
+Workforce 獨占職系 `workforceFamilies`、職等 `operationsJobGrades`、職位及任職的寫入權。沿用職等鍵與識別，移除 Compensation 的建等命令。職位可各自引用一個同組織職系及職等。指派時保存兩個識別。組織頁按職等識別組合當期核准帶，限 Owner 取得金額。一般成員可看組織分類及公開任職現況。
 
 [完整規格](src/modules/workforce/SPEC.md) 記錄組織職位、任職有效期間、企業資格、匯報與分階段驗收。已啟用組織職位與即時主職。企業任職與匯報仍為草案。組織與企業保有治理權；職位不授予任何系統角色。既有 Workforce Workspace 持續組合出勤、薪酬及結算。
 
@@ -407,7 +409,7 @@ orders: {
 
 ### 薪資帶矩陣（設計草案）
 
-[職務分類與任職事實](src/modules/workforce/SPEC.md) 由 Workforce 提供。[矩陣、版本與個人費率](src/modules/compensation/SPEC.md#salary-matrix) 由 Compensation 決定。未來僅由 Compensation 查詢 Workforce。既有 payroll 依賴及正式 contexts 不變。
+[職務分類與任職事實](src/modules/workforce/SPEC.md) 由 Workforce 提供。[矩陣、版本與個人費率](src/modules/compensation/SPEC.md#salary-matrix) 由 Compensation 決定。Compensation 經 workforce/grade.ports 驗證職等。Workforce 不依賴 Compensation。Payroll 僅依已核准個人費率結算。
 
 <a id="seven-scopes"></a>
 
@@ -432,9 +434,9 @@ orders: {
 
 | 能力（權威模組） | 用戶 | 企業 | 組織 | 企業團隊 | 組織團隊 | 個人庫 | 組織庫 |
 |---|---|---|---|---|---|---|---|
-| 職系與職涯軌道（workforce） | 擬 查看適用分類 | 擬 標準範本 | 擬 管理實際分類 | — | — | — | — |
+| 職系與職等（workforce） | 擬 查看適用分類 | 擬 標準範本 | 現 組織分類、擬 職涯軌道 | — | — | — | — |
 | 職位、職稱與任職（workforce） | 擬 任職與歷史 | 擬 集團編制 | 現 即時主職、擬 兼任 | 擬 配置 | 現 配置 | 擬 授權展示 | 擬 授權展示 |
-| 職等與薪資帶（compensation） | — | 擬 對照範本 | 現 職等帶、擬 職系矩陣 | — | — | — | — |
+| 薪資帶（compensation） | — | 擬 對照範本 | 現 職等帶、擬 職系矩陣 | — | — | — | — |
 | 個人費率（compensation） | 現 計酬對象 | — | 現 提案及獨立核准 | — | — | — | — |
 | 出勤與定位（attendance） | 現 打卡及轉場 | 擬 彙總 | 現 管理出勤 | 擬 授權彙總 | 擬 授權彙總 | — | 現 工作區段及定位政策的對象 |
 | 薪資結算（payroll） | 現 收款對象 | 擬 彙總 | 現 結算與付款 | — | — | — | 擬 成本歸屬 |
@@ -478,7 +480,7 @@ orders: {
 |---|---|---|
 | 用戶 | 首頁、個人頁、個人庫與專案、追蹤、通知、AI、帳號及安全設定 | 集中查看本人錢包、任職、出勤與薪酬，逐組織切換 |
 | 企業 | /enterprises/$enterprise 的庫、組織、團隊、Owners、政策、稽核 | 人員與職位、制度範本、跨組織專案與報表 |
-| 組織 | /$owner 的庫、專案、成員、團隊、職位、文件、出勤、薪資帶、薪酬、結算、設定與稽核 | 組織圖、薪酬矩陣、財務及自動化總覽 |
+| 組織 | /$owner 的庫、專案、成員、團隊、人力編制、文件、出勤、薪資帶、薪酬、結算、設定與稽核 | 組織圖、薪酬矩陣、財務及自動化總覽 |
 | 企業團隊 | 企業頁的團隊及席位管理 | 來源組織、職位、授權資源及跨組織工作 |
 | 組織團隊 | /orgs/$org/teams/$team 的團隊詳情及成員 | 職位、授權庫、工作及配置預算的整合視圖 |
 | 個人庫 | /$owner/$repo 的概覽、議題、標籤、里程碑、討論、專案、Actions，直接協作管理 | 個人文件，維持與企業營運隔離 |

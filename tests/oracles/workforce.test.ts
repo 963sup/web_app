@@ -2,8 +2,8 @@ import { expect, test } from 'vitest'
 import { salaryBandVersionOperations } from '../../src/modules/compensation/application/compensation-salary-band-version.services'
 import type { SalaryBandVersion } from '../../src/modules/compensation/domain/compensation-salary-band-version.aggregates'
 import type { SalaryBand } from '../../src/modules/compensation/domain/compensation-salary-band.aggregates'
-import type { CompensationStore } from '../../src/modules/compensation/ports/compensation-record.ports'
-import { jobGrade } from '../../src/modules/compensation/domain/compensation-job-grade.aggregates'
+
+import { jobGrade } from '../../src/modules/workforce/domain/workforce-job-grade.aggregates'
 
 test('a competing salary policy cannot overwrite a newer approved version', async () => {
   const versions = new Map<string, SalaryBandVersion>()
@@ -32,14 +32,8 @@ test('a competing salary policy cannot overwrite a newer approved version', asyn
     rank: 1,
     description: '',
   })
-  const grades: CompensationStore = {
+  const grades = {
     grade: () => Promise.resolve(grade),
-    gradeByCode: () => Promise.resolve(grade),
-    createGrade: () => {},
-    load: () => Promise.resolve(null),
-    create: () => {},
-    save: () => {},
-    versions: () => Promise.resolve([]),
   }
   const a = salaryBandVersionOperations(store, bands, grades, () => Promise.resolve(true), 'a')
   const b = salaryBandVersionOperations(store, bands, grades, () => Promise.resolve(true), 'b')

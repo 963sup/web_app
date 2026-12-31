@@ -1063,6 +1063,9 @@ await test('finance, attendance, compensation, and payroll are separate activate
 })
 
 await test('workforce has only registered organization and identity dependencies', () => {
+  assert.ok(contexts.workforce.owns.includes('job-grade'))
+  assert.ok(!contexts.compensation.owns.includes('job-grade'))
+  assert.ok(contexts.compensation.consumes.includes('workforce/grade.ports'))
   assert.deepEqual(contexts.workforce.consumes, [
     'organization/access.ports',
     'identity/directory.ports',
@@ -1283,7 +1286,8 @@ await test('each preserved operations* collection belongs solely to its owning o
       'operationsAttendanceLocationEvidence',
       'src/modules/attendance/adapters/attendance-record.outbound.ts',
     ],
-    ['operationsJobGrades', 'src/modules/compensation/adapters/compensation-record.outbound.ts'],
+    ['operationsJobGrades', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
+    ['workforceFamilies', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
     [
       'operationsCompensations',
       'src/modules/compensation/adapters/compensation-record.outbound.ts',

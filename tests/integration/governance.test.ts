@@ -43,9 +43,19 @@ test('transactional membership and account lifecycle', async () => {
       band: null,
     })
     await expect(salaryBandOperation(a.token, { ...band, action: 'set' })).rejects.toThrow()
-    const grade = (await workforceOperation(a.token, {
+    await expect(
+      workforceOperation(a.token, {
+        action: 'createGrade',
+        organizationId: org,
+        name: 'old',
+        code: 'OLD',
+        rank: 1,
+      }),
+    ).rejects.toThrow()
+    const grade = (await workspace(a.token, {
+      op: 'positions',
       action: 'createGrade',
-      organizationId: org,
+      org,
       code: 'L1',
       name: 'L1',
       rank: 1,
@@ -124,6 +134,11 @@ test('transactional membership and account lifecycle', async () => {
     })
     expect(await salaryBandOperation(a.token, { ...band, action: 'get' })).toEqual({
       band: { ...band, versionId: proposal.id },
+    })
+    await expect(
+      workspace(a.token, { op: 'positions', action: 'list', org }),
+    ).resolves.toMatchObject({
+      bands: [{ jobGradeId: grade.id, minimum: 10, midpoint: 20, maximum: 30 }],
     })
     await expect(
       workforceOperation(b.token, {

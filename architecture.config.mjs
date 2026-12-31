@@ -17,11 +17,10 @@ export const contexts = {
     consumes: [],
   },
   compensation: {
-    purpose:
-      'Own job grades, salary bands, version proposals, and approved member compensation rates',
-    owns: ['job-grade', 'salary-band', 'salary-band-version', 'compensation'],
+    purpose: 'Own salary bands, version proposals, and approved member compensation rates',
+    owns: ['salary-band', 'salary-band-version', 'compensation'],
     decides: ['salary-band', 'compensation'],
-    consumes: ['organization/access.ports'],
+    consumes: ['organization/access.ports', 'workforce/grade.ports'],
   },
   payroll: {
     purpose: 'Own settlement proposals, pay calculations, approvals, and atomic payout results',
@@ -125,7 +124,7 @@ export const contexts = {
   },
   workforce: {
     purpose: 'Manage organization positions and immediate primary assignments',
-    owns: ['position', 'position-assignment'],
+    owns: ['job-family', 'job-grade', 'position', 'position-assignment'],
     decides: ['position'],
     consumes: ['organization/access.ports', 'identity/directory.ports'],
   },
@@ -311,6 +310,7 @@ export const serverScopes = {
     'src/modules/attendance/application/attendance-record.services.ts',
     'src/modules/collaboration/adapters/collaboration-catalog.outbound.ts',
     'src/modules/collaboration/application/collaboration-repository.queries.ts',
+    'src/modules/workforce/adapters/workforce-position.outbound.ts',
     'src/modules/compensation/adapters/compensation-record.outbound.ts',
     'src/modules/compensation/adapters/compensation-salary-band-version.outbound.ts',
     'src/modules/compensation/adapters/compensation-salary-band.outbound.ts',
@@ -454,6 +454,7 @@ export const serverScopes = {
     'src/modules/social/adapters/social-follow.outbound.ts',
   ],
   'src/interfaces/web/workspace-resources.server.ts': [
+    'src/modules/compensation/adapters/compensation-salary-band.outbound.ts',
     'src/modules/collaboration/application/collaboration-repository.commands.ts',
     'src/modules/collaboration/application/collaboration-overview.queries.ts',
     'src/infrastructure/firebase/audit.server.ts',
@@ -979,7 +980,8 @@ const protectedCollections = new Map([
     'operationsAttendanceLocationEvidence',
     'src/modules/attendance/adapters/attendance-record.outbound.ts',
   ],
-  ['operationsJobGrades', 'src/modules/compensation/adapters/compensation-record.outbound.ts'],
+  ['operationsJobGrades', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
+  ['workforceFamilies', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
   ['operationsCompensations', 'src/modules/compensation/adapters/compensation-record.outbound.ts'],
   [
     'operationsSalaryBands',

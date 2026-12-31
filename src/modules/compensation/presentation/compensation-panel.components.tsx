@@ -12,27 +12,14 @@ type Field = readonly [name: string, label: string, type?: string]
 type Section = 'salaryBand' | 'compensation'
 
 const actions: Record<
-  | 'createGrade'
-  | 'proposeSalaryBand'
-  | 'decideSalaryBand'
-  | 'proposeCompensation'
-  | 'decideCompensation',
+  'proposeSalaryBand' | 'decideSalaryBand' | 'proposeCompensation' | 'decideCompensation',
   { label: string; group: Section; fields: ReadonlyArray<Field> }
 > = {
-  createGrade: {
-    label: '建立職級',
-    group: 'salaryBand',
-    fields: [
-      ['code', '職級代碼'],
-      ['name', '名稱'],
-      ['rank', '排序', 'number'],
-    ],
-  },
   proposeSalaryBand: {
     label: '申請薪資帶',
     group: 'salaryBand',
     fields: [
-      ['jobGradeId', '職級'],
+      ['jobGradeId', '職等'],
       ['minimum', '每小時下限', 'number'],
       ['midpoint', '每小時中點', 'number'],
       ['maximum', '每小時上限', 'number'],
@@ -51,7 +38,7 @@ const actions: Record<
     group: 'compensation',
     fields: [
       ['accountId', '成員'],
-      ['jobGradeId', '職級'],
+      ['jobGradeId', '職等'],
       ['rate', '每小時費率（Contribution）', 'number'],
       ['effectiveFrom', '生效時間', 'datetime-local'],
     ],
@@ -88,6 +75,7 @@ export function CompensationPanel({
   } = useQuery<CompensationViewProjection>({
     queryKey: ['workspace', 'workforce', organizationId],
     queryFn: loadView,
+    refetchOnMount: 'always',
     enabled: typeof window !== 'undefined',
   })
   const onReload = () => void refetch()
@@ -108,7 +96,7 @@ export function CompensationPanel({
     ? (Object.keys(actions) as Array<ActionKey>).filter((key) => actions[key].group === section)
     : []
   const selected = action && available.includes(action) ? action : ''
-  const gradeName = (id: string) => grades.find((grade) => grade.id === id)?.name ?? '職級'
+  const gradeName = (id: string) => grades.find((grade) => grade.id === id)?.name ?? '職等'
 
   const requests =
     selected === 'decideSalaryBand'
@@ -186,7 +174,7 @@ export function CompensationPanel({
 
     const emptyHint =
       fieldNames.has('jobGradeId') && !grades.length
-        ? '尚未建立任何職級，請先點擊「建立職級」。'
+        ? '尚未建立任何職等，請至「人力編制 → 職等」建立。'
         : fieldNames.has('id') && !requests.length
           ? '目前無可審核項目（提案人不可審核自己的申請，須由另一位組織擁有者審核）。'
           : '目前沒有可選擇的資料或待審批項目。'
@@ -220,8 +208,8 @@ export function CompensationPanel({
         {selected === 'proposeCompensation' && effectiveGradeId && (
           <p className="text-xs text-muted-foreground tabular-nums">
             {activeBandForGrade
-              ? `此職級生效薪資帶：${activeBandForGrade.minimum} – ${activeBandForGrade.maximum}（中點 ${activeBandForGrade.midpoint}）`
-              : '此職級尚未有核准生效的薪資帶，請先至「薪資帶」完成審核。'}
+              ? `此職等生效薪資帶：${activeBandForGrade.minimum} – ${activeBandForGrade.maximum}（中點 ${activeBandForGrade.midpoint}）`
+              : '此職等尚未有核准生效的薪資帶，請先至「薪資帶」完成審核。'}
           </p>
         )}
 
@@ -238,7 +226,7 @@ export function CompensationPanel({
                   onChange={(event) => setSelectedGradeId(event.target.value)}
                   className="w-full"
                 >
-                  <NativeSelectOption value="">選擇職級</NativeSelectOption>
+                  <NativeSelectOption value="">選擇職等</NativeSelectOption>
                   {grades.map((grade) => (
                     <NativeSelectOption key={grade.id} value={grade.id}>
                       {grade.code} · {grade.name}
@@ -349,7 +337,7 @@ export function CompensationPanel({
           : !view
             ? '載入中…'
             : section === 'salaryBand'
-              ? `職級 ${grades.length} · 生效 ${bands.length} · 待審 ${view.salaryRequests.length}`
+              ? `職等 ${grades.length} · 生效 ${bands.length} · 待審 ${view.salaryRequests.length}`
               : `待審 ${view.compensationRequests.length}`}
       </p>
 
@@ -381,7 +369,8 @@ export function CompensationPanel({
       {section === 'salaryBand' && (
         <>
           <p className="text-xs text-muted-foreground">
-            流程：① 建立職級 → ② 申請薪資帶（下限 ≤ 中點 ≤ 上限）→ ③ 由另一位組織擁有者審核生效。
+            流程：① 在人力編制建立職等 → ② 申請薪資帶（下限 ≤ 中點 ≤ 上限）→ ③
+            由另一位組織擁有者審核生效。
           </p>
           {grades.length > 0 && (
             <SalaryBandTable

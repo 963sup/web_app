@@ -5,12 +5,12 @@ import {
 import type { SalaryBand } from '../domain/compensation-salary-band.aggregates'
 import type { SalaryBandVersionStore } from '../ports/compensation-salary-band-version.ports'
 import type { SalaryBandStore } from '../ports/compensation-salary-band.ports'
-import type { CompensationStore } from '../ports/compensation-record.ports'
+import type { GradeReader } from '../../workforce/ports/workforce-grade.ports'
 
 export function salaryBandVersionOperations(
   store: SalaryBandVersionStore,
   bands: SalaryBandStore,
-  grades: CompensationStore,
+  grades: GradeReader,
   authorize: (org: string) => Promise<boolean>,
   actor: string,
 ) {

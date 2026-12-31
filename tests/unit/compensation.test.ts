@@ -4,7 +4,7 @@ import {
   compensationOperations,
   compensationRatePort,
 } from '../../src/modules/compensation/application/compensation-record.services'
-import { jobGrade } from '../../src/modules/compensation/domain/compensation-job-grade.aggregates'
+import { jobGrade } from '../../src/modules/workforce/domain/workforce-job-grade.aggregates'
 import {
   decideCompensation,
   proposeCompensation,
@@ -43,12 +43,13 @@ const input = {
   effectiveFrom: 10,
 }
 
-function makeCompensationStore(initial: ReadonlyArray<Compensation> = []): CompensationStore {
+function makeCompensationStore(
+  initial: ReadonlyArray<Compensation> = [],
+): CompensationStore & { grade: () => Promise<typeof grade> } {
   const records = new Map(initial.map((entry) => [entry.id, entry]))
   return {
     grade: () => Promise.resolve(grade),
-    gradeByCode: () => Promise.resolve(grade),
-    createGrade: () => {},
+
     load: (id) => Promise.resolve(records.get(id) ?? null),
     create: (value) => {
       records.set(value.id, value)
