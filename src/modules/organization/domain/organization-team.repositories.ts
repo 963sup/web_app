@@ -1,6 +1,7 @@
 import type { Assignment, Team } from './organization-team.aggregates'
 
 export type Teams = {
+  generation?: (team: string) => Promise<string | null>
   all: () => Promise<Array<Team>>
   hasChildren: (team: string) => Promise<boolean>
   find: (team: string) => Promise<Team | undefined>

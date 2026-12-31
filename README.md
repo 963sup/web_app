@@ -4,7 +4,22 @@
 
 > **AI Agent 與開發者導覽**：操作規範見 [`AGENTS.md`](AGENTS.md)，系統架構與業務邊界見 [`ARCHITECTURE.md`](ARCHITECTURE.md)，機器執行的路徑與相依白名單見 [`architecture.config.mjs`](architecture.config.mjs)。
 
-[Workforce 職位與任職設計草案](src/modules/workforce/SPEC.md) 涵蓋組織與企業編制、兼任、代理及匯報關係。目前僅供設計審閱。
+[Workforce 組織職位與主職](src/modules/workforce/SPEC.md) 已接入組織的職位、成員分頁。企業職位、代理與匯報關係另行規劃。
+
+## 規格與設計導覽
+
+[產品規格](SPEC.md) · [產品設計](DESIGN.md) · [七層功能分配](ARCHITECTURE.md#seven-scopes)
+
+| 範圍 | 規格 | 設計 |
+| --- | --- | --- |
+| 入口與導覽 | [SPEC](src/interfaces/SPEC.md) | [DESIGN](src/interfaces/DESIGN.md) |
+| 平台機制 | [SPEC](src/platform/SPEC.md) | [DESIGN](src/platform/DESIGN.md) |
+| 技術服務 | [SPEC](src/infrastructure/SPEC.md) | [DESIGN](src/infrastructure/DESIGN.md) |
+| 共用值 | — | [DESIGN](src/shared/DESIGN.md) |
+| 驗收 | [SPEC](tests/SPEC.md) | [DESIGN](tests/DESIGN.md) |
+| 工具鏈 | — | [DESIGN](tooling/DESIGN.md) |
+
+各[業務模組](src/modules/)的 SPEC.md 定義行為，DESIGN.md 說明決策與取捨。草案不代表已啟用。
 
 ## 環境需求與初次使用
 
@@ -143,3 +158,9 @@ Bot 權限一律依發言者已綁定的個人帳號即時驗證。於 LINE 或 
 - pnpm agent focus notification 會列出原生 AST 宣告、候選測試與 Intent 摘要。建置、型別檢查與瀏覽器測試依序執行，避免同時寫入翻譯產物。
 
 [薪資帶矩陣草案](src/modules/compensation/SPEC.md#salary-matrix) 涵蓋職系、雙軌、版本核准和舊制相容性。
+
+## 如何判讀文件
+
+先讀 [產品行為](SPEC.md)，再查 [設計理由](DESIGN.md)、[權責](ARCHITECTURE.md) 與模組規格。Implemented 表示已有實作，Partial 表示只有部分能力，Proposed 是草案，Deferred 是延後，Deprecated 僅供遷移。階段編號本身不代表交付狀態。
+
+驗證另計。Verified 限於已通過測試實際斷言的情境，Unverified 表示證據不足，Not Applicable 用於尚未實作的草案。參見[驗證索引](tests/DESIGN.md)。

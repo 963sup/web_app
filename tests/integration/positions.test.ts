@@ -1,0 +1,152 @@
+import { workspace } from '../../src/interfaces/web/workspace.server'
+import { manage } from '../../src/interfaces/web/governance.server'
+import { exchange } from '../../src/interfaces/web/identity.server'
+import { expect, test } from 'vitest'
+import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
+import { positions } from '../../src/modules/workforce/application/workforce-position.commands'
+import { positionStore } from '../../src/modules/workforce/adapters/workforce-position.outbound'
+import type { PositionInput } from '../../src/modules/workforce/application/workforce-api.dtos'
+
+test('position races, replay, revoked membership and history', async () => {
+  expect(process.env.WEB_APP_ENV).toBe('local')
+  expect(process.env.FIRESTORE_EMULATOR_HOST).toMatch(/^(localhost|127[.]0[.]0[.]1):18080$/)
+  const db = connectFirebase('demo-web-app').firestore
+  const org = 'org-' + crypto.randomUUID().slice(0, 8)
+  let revision = 'v1'
+  const run = (input: PositionInput, actor = 'boss', now = 100) =>
+    db.runTransaction((tx) =>
+      positions(
+        {
+          store: positionStore(db, tx, org),
+          access: {
+            scope: (s) => s,
+            role: (s, u) => Promise.resolve(s !== org ? null : u === 'boss' ? 'owner' : 'member'),
+            membership: () => Promise.resolve(revision),
+            organizations: () => Promise.resolve([]),
+            teams: () => Promise.resolve([]),
+            team: () => Promise.resolve(null),
+          },
+          eligible: () => Promise.resolve(true),
+          directory: { displayUser: (id) => Promise.resolve(id) },
+          audit: () => {},
+        },
+        actor,
+        input,
+        now,
+      ),
+    )
+  const base = { op: 'positions' as const, org }
+  const create = {
+    ...base,
+    action: 'create' as const,
+    code: 'eng',
+    team: '',
+    title: '工程師',
+    revision: 0,
+    key: crypto.randomUUID(),
+  }
+  await expect(run(create, 'member')).rejects.toThrow('Denied')
+  await expect(run({ ...create, org: 'outside' })).rejects.toThrow('Denied')
+  await run(create)
+  await expect(run(create)).resolves.toEqual({ revision: 1 })
+  await expect(run({ ...create, title: '不同' })).rejects.toThrow('conflict')
+  await run({ ...create, code: 'ops', key: crypto.randomUUID() })
+  const assign = (code: string, user: string) => ({
+    ...base,
+    action: 'assign' as const,
+    user,
+    code,
+    revision: 1,
+    key: crypto.randomUUID(),
+  })
+  const race = await Promise.allSettled([run(assign('eng', 'lee')), run(assign('ops', 'lee'))])
+  expect(race.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+  const code = race[0].status === 'fulfilled' ? 'eng' : 'ops'
+  await expect(run(assign(code, 'other'))).rejects.toThrow()
+  const list = { ...base, action: 'list' as const }
+  expect(JSON.stringify(await run(list, 'member'))).toContain('lee')
+  revision = 'v2'
+  expect(JSON.stringify(await run(list, 'member'))).not.toContain('lee')
+  const history = { ...base, action: 'history' as const, code }
+  await expect(run(history, 'member')).rejects.toThrow('Denied')
+  await run(
+    { ...base, action: 'end', code, revision: 2, key: crypto.randomUUID(), reason: '離組' },
+    'boss',
+    200,
+  )
+  expect(await run(history)).toMatchObject([{ start: 100, end: 200, reason: '離組' }])
+  const again = (user: string) => run({ ...assign(code, user), revision: 3 }, 'boss', 201)
+  const same = await Promise.allSettled([again('lee'), again('other')])
+  expect(same.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+}, 30000)
+
+test('verified workspace composes organization, team, member visibility and position lifecycle', async () => {
+  expect(process.env.WEB_APP_ENV).toBe('local')
+  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
+  const register = () =>
+    exchange(
+      'register',
+      {
+        provider: 'firebase',
+        issuer: 'demo',
+        subject: crypto.randomUUID(),
+        proof: crypto.randomUUID(),
+      },
+      null,
+    )
+  const boss = await register(),
+    worker = await register()
+  const org = 'pos' + crypto.randomUUID().slice(0, 8)
+  await manage(boss.token, { org, op: 'create', name: 'Studio' })
+  const base = { org, op: 'positions' }
+  const list = { ...base, action: 'list' }
+  await expect(workspace(worker.token, list)).rejects.toThrow()
+  const invite = (await manage(boss.token, { org, op: 'invite', target: worker.userId })) as {
+    id: string
+  }
+  await manage(worker.token, { org, op: 'accept', id: invite.id })
+  await manage(boss.token, {
+    org,
+    op: 'team',
+    action: 'create',
+    team: 'quality',
+    parent: '',
+    target: worker.userId,
+  })
+  const command = (action: string, revision: number, fields: Record<string, string> = {}) => ({
+    ...base,
+    code: 'QA',
+    key: crypto.randomUUID(),
+    action,
+    revision,
+    ...fields,
+  })
+  const create = command('create', 0, { team: 'quality', title: '品管' })
+  await expect(workspace(worker.token, create)).rejects.toThrow()
+  await workspace(boss.token, create)
+  await expect(workspace(boss.token, list)).resolves.toMatchObject({
+    owner: true,
+    teams: ['quality'],
+    rows: [{ code: 'QA', teamValid: true }],
+  })
+  await workspace(boss.token, command('freeze', 1))
+  await expect(
+    workspace(boss.token, command('assign', 2, { user: worker.userId })),
+  ).rejects.toThrow()
+  await workspace(boss.token, command('resume', 2))
+  await workspace(boss.token, command('assign', 3, { user: worker.userId }))
+  await expect(workspace(worker.token, list)).resolves.toMatchObject({
+    owner: false,
+    people: [],
+    rows: [{ holder: worker.userId, title: '品管' }],
+  })
+  await expect(workspace(boss.token, command('close', 4))).rejects.toThrow()
+  await workspace(boss.token, command('update', 4, { title: '品管主管', team: 'quality' }))
+  await workspace(boss.token, command('end', 5, { reason: '調任' }))
+  await workspace(boss.token, command('close', 6))
+  await expect(workspace(worker.token, list)).resolves.toMatchObject({ rows: [] })
+  await expect(
+    workspace(boss.token, { ...base, action: 'history', code: 'QA' }),
+  ).resolves.toMatchObject([{ title: '品管', reason: '調任' }])
+  await expect(workspace(boss.token, command('resume', 7))).rejects.toThrow()
+})

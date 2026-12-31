@@ -22,7 +22,7 @@ Own canonical account eligibility, external identity bindings, and `@handle` own
 
 ## Invariants
 - `ExternalIdentity` equality compares all three fields: `(provider, issuer, subject)`.
-- Account creation requires explicit user registration; never auto-merge across providers by email or display name.
+- Verified login or registration creates an account for an unowned external identity; never auto-merge across providers by email or display name.
 - Link code issuance requires an unbound source; claiming requires a valid session issued within 5 minutes and deletes the code on single use.
 - Unlinking requires a recent session (within 5 minutes) and revokes both the unique index and all of the user's sessions.
 - `changeStatus` is server-only and revokes all sessions on transition.

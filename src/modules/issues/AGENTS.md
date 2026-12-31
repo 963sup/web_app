@@ -26,7 +26,7 @@ Own repository-scoped numbered issues, milestones, assignees, sub-issues, depend
 ## Invariants
 - Monotonic per-repository numbering (`#1, #2, #3`) allocated transactionally via `platform/execution/sequence.contract` (`repo:${repositoryId}:issue`); numbers are never reused.
 - Every read and write authorizes through `collaboration/repository-access.ports` inside the same transaction.
-- Any actor with repository read access may list, view, and comment; creating, editing, and changing state require `write` or `admin`.
+- Use effective capabilities. Creation requires createIssue, state changes require triage, editing requires triage and editIssue. Archived repositories reject mutations.
 - Title is 1–200 chars, body up to 8,000 chars, and labels are deduplicated canonical slugs (max 10).
 - `issues/issue-access.ports` exposes authorized lookups so `project` never leaks private repository issues.
 

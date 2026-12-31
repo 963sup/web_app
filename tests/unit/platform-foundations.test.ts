@@ -461,12 +461,19 @@ test('lost delivery acknowledgement never schedules a second settlement', async 
     { id: 'ack', type: 'issue.closed', aggregateId: 'repo', payload: {} },
     100,
   )
+  const deliveries: Array<string> = []
+  const send = (e: OutboxEvent) => {
+    deliveries.push(e.id)
+    return Promise.resolve()
+  }
   const settle = vi.fn(store.settle).mockRejectedValueOnce(Error('ack lost'))
-  await expect(
-    deliverOutboxBatch({ ...store, settle }, () => Promise.resolve(), { nowMs: 100 }),
-  ).rejects.toThrow('ack lost')
+  await expect(deliverOutboxBatch({ ...store, settle }, send, { nowMs: 100 })).rejects.toThrow(
+    'ack lost',
+  )
   expect(settle).toHaveBeenCalledTimes(1)
   expect(settle.mock.calls[0][1].status).toBe('delivered')
+  await deliverOutboxBatch(store, send, { nowMs: 200000 })
+  expect(deliveries).toEqual(['ack', 'ack'])
 })
 
 test('a superseded claim cannot report delivery or retry', async () => {

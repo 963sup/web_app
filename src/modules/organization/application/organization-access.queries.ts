@@ -6,6 +6,15 @@ import type { OrganizationAccess } from '../ports/organization-access.ports'
 export function accessQuery(repo: Registry): OrganizationAccess {
   return {
     scope: login,
+    async staffing(org) {
+      const users: Array<string> = []
+      for await (const page of membershipPages(repo, 'org', org))
+        users.push(...page.map((m) => m.userId))
+      return { users, teams: await teamNames(repo, org) }
+    },
+    async generation(org, slug) {
+      return (await repo.teams(org).generation?.(teamSlug(slug))) ?? null
+    },
     async membership(org, user) {
       const m = await repo.member(org, user)
       return m ? (m.revision ?? 'original') : null

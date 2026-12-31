@@ -48,6 +48,7 @@ test('organization workforce uses existing transport and hides owner actions fro
           members: [],
           salaryRequests: [],
           compensationRequests: [],
+          bands: owner ? [{ jobGradeId: 'grade-1', minimum: 10, midpoint: 20, maximum: 30 }] : [],
           grades: owner ? [{ id: 'grade-1', code: 'L1', name: '初級' }] : [],
         },
       })
@@ -68,6 +69,7 @@ test('organization workforce uses existing transport and hides owner actions fro
   await page.getByRole('link', { name: '返回空間總覽' }).click()
   await page.getByRole('link', { name: /^薪資帶/ }).click()
   await expect(page.getByText('薪資帶', { exact: true })).toHaveCount(1)
+  await expect(page.getByText('200.0%', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '申請薪資帶', exact: true }).click()
   await page.getByLabel('職級').selectOption('grade-1')
   await page.getByLabel('下限').fill('10')
@@ -282,4 +284,63 @@ test('member follows an organization, opens a new discussion in Explore and unfo
   await expect(toggle('追蹤')).toBeVisible()
   await page.goto('/explore')
   await expect(page.getByText('尚無可見的追蹤動態')).toBeVisible()
+})
+
+test('positions create and appoint through the organization menu', async ({ page }) => {
+  let revision = 0
+  await page.route('**/api/identity', async (route) => {
+    const { action, operation } = route.request().postDataJSON()
+    const reply = (json: object) => route.fulfill({ json })
+    if (action === 'current') return reply({ userId: 'demo', providers: ['line'] })
+    if (operation?.op === 'pins') return reply({ pins: [] })
+    if (operation?.op === 'positions') {
+      if (operation.action === 'list')
+        return reply({
+          owner: true,
+          rows: revision
+            ? [
+                {
+                  code: 'ENG',
+                  title: '平台工程師',
+                  team: '',
+                  teamValid: true,
+                  state: 'active',
+                  revision,
+                  holder: revision === 2 ? 'person' : '',
+                  label: revision === 2 ? '小明' : '',
+                  occupied: revision === 2,
+                },
+              ]
+            : [],
+          people: [{ id: 'person', label: '小明' }],
+          teams: [],
+        })
+      expect(operation.revision).toBe(revision)
+      if (revision === 0)
+        expect(operation).toMatchObject({ action: 'create', title: '平台工程師', code: 'ENG' })
+      else expect(operation).toMatchObject({ action: 'assign', user: 'person' })
+      return reply({ revision: ++revision })
+    }
+    return reply({
+      kind: 'organization',
+      org: 'studio',
+      name: 'Studio',
+      role: 'owner',
+      canAdmin: true,
+      repos: [],
+      teams: [],
+      projects: [],
+    })
+  })
+  await page.goto('/studio')
+  await page.getByRole('link', { name: /^職位/ }).click()
+  await page.getByRole('button', { name: '新增職位' }).click()
+  await page.getByLabel('職位代碼').fill('ENG')
+  await page.getByLabel('職稱', { exact: true }).fill('平台工程師')
+  await page.getByRole('button', { name: '確認', exact: true }).click()
+  await page.getByRole('button', { name: '指派主職' }).click()
+  await page.getByLabel('任職成員').selectOption('person')
+  await page.getByRole('button', { name: '確認', exact: true }).click()
+  await expect(page.getByText('已補實', { exact: true })).toBeVisible()
+  await expect(page.getByText(/未配置團隊 · 小明/)).toBeVisible()
 })

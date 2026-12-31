@@ -1,6 +1,6 @@
 # Organization｜組織角色與角色分配
 
-設計稿 · P1、P2、P3 與 P4 的組織責任。尚未實作本次擴充。
+設計稿 · P1、P2、P3 與 P4 的組織責任。Partial。角色來源合併已有[整合案例](../../../tests/integration/roles.test.ts)。以下分期是設計範圍，不能據此推定每個設定頁與通道都已交付。
 
 ## 1. 邊界
 
@@ -56,3 +56,21 @@ Modify Admin Role 導向此處的敏感操作限制。Owner 分別決定是否�
 - P4：角色撤銷與寫入競爭時按交易提交順序生效。授權來源與稽核結果可互相核對。
 
 參考 [Organization roles](https://docs.github.com/en/organizations/managing-peoples-access-to-your-organization-with-roles/using-organization-roles) · [Base permissions](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/setting-base-permissions-for-an-organization)
+
+## 邀請與權限來源 · 取捨與反例
+
+組織提供角色、直接及繼承成員事實。移除一條路徑後重新求有效來源，不能假設權限全失。驗收要分別移除直接與父團隊授予。
+
+[行為契約](SPEC.md)
+
+## 邀請的合法終點
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending
+    pending --> accepted
+    pending --> declined
+    pending --> revoked
+```
+
+接受後的成員變更由 Membership 處理，不能靠重播邀請恢復舊資格。

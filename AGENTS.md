@@ -64,3 +64,7 @@ Repository-wide operating contract for `web_app`, an enterprise governance, ERP 
 - Emulator integration: `pnpm firebase:exec 'pnpm test:integration'` (Auth `19099`, Firestore `18080`, Storage `19199`, UI `14000`)
 - Browser E2E: `pnpm test:e2e`
 - Localization compile: `pnpm i18n:compile`
+
+## Documentation changes
+
+When changing observable behavior, reconcile the owning SPEC with callers and rejection tests. Keep rationale and recovery trade-offs in DESIGN. Link shared rules instead of duplicating them. Use the README status vocabulary. Record unresolved product choices explicitly and keep generated architecture sections generated.

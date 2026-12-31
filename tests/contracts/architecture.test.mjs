@@ -18,6 +18,7 @@ import {
   allowed,
   compositionRouteRule,
   contexts,
+  draftContexts,
   guidance,
   routeUiRule,
   shadcnControlRule,
@@ -1061,23 +1062,14 @@ await test('finance, attendance, compensation, and payroll are separate activate
   }
 })
 
-await test('workforce is a documentation-only draft', () => {
-  const root = 'src/modules/workforce/'
-  assert.equal(Object.hasOwn(contexts, 'workforce'), false)
-  assert.deepEqual(readdirSync(root).sort(), ['AGENTS.md', 'SPEC.md'])
-  for (const file of ['AGENTS.md', 'SPEC.md']) {
-    assert.equal(allowed(root + file), true)
-    assert.ok(readFileSync(root + file, 'utf8').trim())
-  }
-  for (const file of [
-    'README.md',
-    'domain/workforce-position.aggregates.ts',
-    'application/workforce-assignment.commands.ts',
-  ]) {
-    assert.equal(allowed(root + file), false)
-  }
+await test('workforce has only registered organization and identity dependencies', () => {
+  assert.deepEqual(contexts.workforce.consumes, [
+    'organization/access.ports',
+    'identity/directory.ports',
+  ])
+  assert.ok(!draftContexts.includes('workforce'))
+  assert.equal(allowed('src/modules/workforce/README.md'), false)
 })
-
 await test('registered context files stay flat', () => {
   for (const [layer, file] of [
     ['domain', 'identity-account.aggregates.ts'],
@@ -1126,12 +1118,19 @@ await test('shadcn control policy rejects native controls but allows semantic la
 })
 
 void test('design and spec documents are limited to registered roots', () => {
-  for (const root of ['automation', 'organization', 'collaboration'])
+  for (const root of [...Object.keys(contexts), ...draftContexts])
     for (const f of ['SPEC', 'DESIGN']) {
-      assert.ok(allowed('src/modules/' + root + '/' + f + '.md'))
+      const path = 'src/modules/' + root + '/' + f + '.md'
+      assert.ok(allowed(path), path)
+      assert.ok(readFileSync(path, 'utf8').trim(), path)
       assert.equal(allowed('src/modules/' + root + '/domain/' + f + '.md'), false)
     }
-  for (const f of ['issues/DESIGN.md', 'automation/domain/DESIGN.md', 'automation/OTHER.md'])
+  for (const f of [
+    'unregistered/DESIGN.md',
+    'workforce/OTHER.md',
+    'automation/domain/DESIGN.md',
+    'automation/OTHER.md',
+  ])
     assert.equal(allowed('src/modules/' + f), false)
 })
 
@@ -1298,6 +1297,10 @@ await test('each preserved operations* collection belongs solely to its owning o
       'src/modules/compensation/adapters/compensation-salary-band-version.outbound.ts',
     ],
     ['operationsSettlements', 'src/modules/payroll/adapters/payroll-settlement.outbound.ts'],
+    ['workforcePositions', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
+    ['workforceAssignments', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
+    ['workforcePrimary', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
+    ['workforceReceipts', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
     ['documents', 'src/modules/documents/adapters/documents-document.outbound.ts'],
     ['documentRevisions', 'src/modules/documents/adapters/documents-document.outbound.ts'],
   ]
@@ -1321,4 +1324,32 @@ await test('source policy rejects suppression and unvalidated Oracle DSL adoptio
   }
   assert.throws(() => checkSource('tests/example.oracle.ts', ''))
   assert.doesNotThrow(() => checkSource(file, "import {test} from 'vitest'"))
+})
+
+await test('product and system documents exist only at approved contract paths', () => {
+  for (const dir of [
+    '',
+    'src/interfaces/',
+    'src/platform/',
+    'src/infrastructure/',
+    'src/shared/',
+    'tests/',
+    'tooling/',
+  ]) {
+    for (const file of ['SPEC.md', 'DESIGN.md']) {
+      const path = dir + file
+      const required = file === 'DESIGN.md' || !['src/shared/', 'tooling/'].includes(dir)
+      assert.equal(allowed(path), required, path)
+      if (required) assert.match(readFileSync(path, 'utf8'), /^# .+\n[\s\S]+\n## /, path)
+    }
+  }
+  for (const path of [
+    'src/DESIGN.md',
+    'src/interfaces/web/SPEC.md',
+    'src/platform/session/DESIGN.md',
+    'src/infrastructure/redis/SPEC.md',
+    'tests/unit/SPEC.md',
+    'tooling/sub/DESIGN.md',
+  ])
+    assert.equal(allowed(path), false, path)
 })

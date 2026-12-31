@@ -1,6 +1,6 @@
 # Collaboration｜儲存庫角色與有效權限規格 v1
 
-依據 [DESIGN.md](./DESIGN.md)。P0 及 P4 的儲存庫責任。
+Partial · 權限運算已有實作。各階段的畫面、稽核與切換要求逐項驗收，未列證據者為 Unverified。依據 [DESIGN.md](./DESIGN.md)。P0 及 P4 的儲存庫責任。
 
 ## 1. 責任與範圍
 
@@ -66,3 +66,9 @@ Repository → Settings → Manage access 沿用現有協作者與 Team 清單�
 ## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
 
 個人庫與組織庫共用工作分頁。個人庫不接受團隊授權。企業團隊須同時有有效來源席位及目的隸屬版本。移除任一來源後重算其餘能力，庫管理權不含薪酬、定位證據或預算支用權。
+
+## 能力解析 · 驗收界線
+
+庫改名保留識別，移轉後重算授權。封存時即使能力存在仍須拒絕受限寫入。
+
+[設計取捨](DESIGN.md)

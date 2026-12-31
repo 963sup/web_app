@@ -1,6 +1,6 @@
 # Organization｜組織角色與角色分配規格 v1
 
-依據 [DESIGN.md](./DESIGN.md)。P1～P3 及 P4 的組織責任。
+Partial · 權限運算已有實作。各階段的畫面、稽核與切換要求逐項驗收，未列證據者為 Unverified。依據 [DESIGN.md](./DESIGN.md)。P1～P3 及 P4 的組織責任。
 
 ## 1. 責任與不變條件
 
@@ -68,10 +68,16 @@ Enterprise 的 maxBasePermission 只限制基本授權來源。設定頁並列�
 | P3-02 | 五項限制可獨立收緊。庫 Admin 不能自行解除，撤銷後待寫入作業受阻                        |
 | P4-O  | 手機與桌面結果一致，授權來源、實際操作及稽核可核對，查詢失敗不顯示為空清單             |
 
-## Workforce · 設計草案
+## Workforce · 組織主職邊界
 
 成員資格、團隊與角色仍由 Organization 管理。職位與匯報關係不自動改變權限。 [Workforce SPEC](../workforce/SPEC.md)
 
 ## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
 
 組織管理成員及團隊，團隊階層提供庫授權事實。團隊可以服務多個庫，組織仍擁有庫。未來職位配置或成本視圖不會把薪酬與錢包移交團隊。
+
+## 邀請與權限來源 · 驗收界線
+
+邀請 pending 可轉 accepted、declined 或 revoked。只有接受可進入入組流程。成員離開後舊團隊資格不可沿用。
+
+[設計取捨](DESIGN.md)

@@ -43,7 +43,7 @@ Payroll MUST NOT 直接存取 `attendance`、`compensation` 或 `finance` 的 Re
 - 付款交易識別碼格式 MUST 維持為 `settlement-${attendanceId}`。
 - 對外操作名稱（`proposeSettlement`、`decideSettlement`、`paySettlement`）與稽核動作前綴（`workforce.*`）維持不變。
 
-## Workforce · 設計草案
+## Workforce · 組織主職邊界
 
 離任不阻擋歷史工時結算。任職異動不改寫薪酬快照。 [Workforce SPEC](../workforce/SPEC.md)
 
@@ -52,3 +52,9 @@ Payroll MUST NOT 直接存取 `attendance`、`compensation` 或 `finance` 的 Re
 ## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
 
 組織結算，帳號收款。未來庫成本按工作區段分攤，合計須與結算相符。分攤不建立第二筆 Settlement 或觸發第二次轉帳。
+
+## 核准與付款分離 · 驗收界線
+
+PAY-01 同出勤已有結算即拒絕新提案，包括已駁回者。PAY-02 付款須已核准、金額正且尚無 payment。PAY-03 兩端錢包和付款結果共同提交。
+
+[設計取捨](DESIGN.md)

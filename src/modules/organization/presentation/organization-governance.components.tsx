@@ -231,6 +231,7 @@ export function OrganizationDirectory({
 
 /** Single-organization member & sent-invitation management embedded inside `/$org`. */
 export function OrganizationMembersPanel({
+  titles,
   org,
   canAdmin,
   onMutated,
@@ -238,6 +239,7 @@ export function OrganizationMembersPanel({
 }: {
   org: string
   canAdmin: boolean
+  titles?: ReadonlyMap<string, string>
   onMutated?: () => void
   post: GovernancePost
 }) {
@@ -337,7 +339,8 @@ export function OrganizationMembersPanel({
                 className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
               >
                 <span className="min-w-0 break-all">
-                  {m.label ?? m.userId} ·{' '}
+                  {m.label ?? m.userId}
+                  {titles?.has(m.userId) ? ' · ' + titles.get(m.userId) : ''} ·{' '}
                   <span className="text-muted-foreground">{roleLabels[m.role] ?? m.role}</span>
                 </span>
                 {m.canRemove && (

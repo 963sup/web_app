@@ -62,6 +62,7 @@ function dispatch(
     case 'repoProjects':
     case 'project':
     case 'projectField':
+    case 'positions':
     case 'documents':
     case 'notification':
     case 'subscription':

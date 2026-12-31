@@ -17,7 +17,7 @@ Migrated from the retired `operations` module. Normative keywords follow BCP 14 
 5. **Rate Resolution**: `resolveForWindow` returns the single approved version matching `membershipRevision` with `effectiveFrom <= startAt`, or `null` if none applies or another approved version starts within `(startAt, endAt)`.
 6. **Compatibility**: Preserve `operationsJobGrades`, `operationsSalaryBands`, `operationsSalaryBandVersions`, `operationsCompensations`, `salaryBandOperation`, and audit actions (`workforce.create-grade`, `workforce.propose-salary-band`, `workforce.decide-salary-band`, `workforce.propose-compensation`, `workforce.decide-compensation`).
 
-## Workforce · 設計草案
+## Workforce · 組織主職邊界
 
 JobGrade and pay policies stay here. Position assignments do not adjust pay. [Workforce SPEC](../workforce/SPEC.md)
 
@@ -25,7 +25,7 @@ JobGrade and pay policies stay here. Position assignments do not adjust pay. [Wo
 
 ## 薪資帶矩陣設計（提案，未啟用）
 
-目前仍依上方 Requirements 執行。下列設計只在組織明確採用後生效。[Workforce 規格](../workforce/SPEC.md) 定義職務事實。矩陣是依組織與查詢時點組合的唯讀視圖，無獨立寫入 API、集合或模組。
+現行職等表另顯示展幅、下一職等中點增幅及重疊額，費率提案顯示中點比率與帶內位置試算。試算不改變核准。下列設計只在組織明確採用後生效。[Workforce 規格](../workforce/SPEC.md) 定義職務事實。矩陣是依組織與查詢時點組合的唯讀視圖，無獨立寫入 API、集合或模組。
 
 ### 所有權與依賴
 
@@ -93,3 +93,9 @@ JobGrade and pay policies stay here. Position assignments do not adjust pay. [Wo
 ## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
 
 現行管理入口在組織的薪資帶與薪酬區塊。企業範本、本人跨組織檢視及職系矩陣屬規劃。團隊和庫都不是選帶鍵，報表不得推導個人時薪。
+
+## 版本與生效 · 驗收界線
+
+提案與核准是不同決策。核准時重查基準版本及有效時間。舊方案不得隨新薪資帶自動重算。
+
+[設計取捨](DESIGN.md)

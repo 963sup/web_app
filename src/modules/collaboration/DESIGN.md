@@ -1,6 +1,6 @@
 # Collaboration｜儲存庫角色與有效權限
 
-設計稿 · P0 與 P4 的儲存庫責任。尚未實作本次擴充。
+設計稿 · P0 與 P4 的儲存庫責任。Partial。角色來源合併已有[整合案例](../../../tests/integration/roles.test.ts)。以下分期是設計範圍，不能據此推定每個設定頁與通道都已交付。
 
 ## 1. 邊界
 
@@ -50,3 +50,9 @@ Owner 或已獲授權的庫 Admin 可管理單庫存取。禁止自行提權、�
 - 跨模組：直接呼叫 API 與畫面操作結果一致。合法關閉可觸發已批准的 Workflow，Actor 不因此取得 Bot 權限。指派不增加負責人的庫權限。
 
 參考 [Repository roles](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization) · [Actions](../automation/SPEC.md)
+
+## 能力解析 · 取捨與反例
+
+以操作能力傳遞結果，讓 Issues 可區分提出、分類和編輯。驗收同一人同時有直接與團隊授權，撤掉其中一項後只保留其餘有效能力。
+
+[行為契約](SPEC.md)

@@ -1,5 +1,5 @@
 // Draft contexts permit documentation only; activation requires an explicit registry entry.
-export const draftContexts = ['workforce']
+export const draftContexts = []
 
 // Only activated business contexts belong here. See ARCHITECTURE.md.
 export const contexts = {
@@ -122,6 +122,12 @@ export const contexts = {
       'discussions/discussion-access.ports',
       'identity/directory.ports',
     ],
+  },
+  workforce: {
+    purpose: 'Manage organization positions and immediate primary assignments',
+    owns: ['position', 'position-assignment'],
+    decides: ['position'],
+    consumes: ['organization/access.ports', 'identity/directory.ports'],
   },
   documents: {
     purpose:
@@ -374,6 +380,7 @@ export const serverScopes = {
     'src/modules/collaboration/application/collaboration-api.dtos.ts',
     'src/modules/collaboration/application/collaboration-workspace.dtos.ts',
     'src/modules/discussions/application/discussions-api.dtos.ts',
+    'src/modules/workforce/application/workforce-api.dtos.ts',
     'src/modules/documents/application/documents-api.dtos.ts',
     'src/modules/enterprise/application/enterprise-api.dtos.ts',
     'src/modules/enterprise/application/enterprise-workspace.dtos.ts',
@@ -458,7 +465,9 @@ export const serverScopes = {
     'src/modules/collaboration/application/collaboration-repository.queries.ts',
     'src/modules/discussions/adapters/discussions-discussion.outbound.ts',
     'src/modules/discussions/application/discussions-discussion-access.queries.ts',
+    'src/modules/workforce/adapters/workforce-position.outbound.ts',
     'src/modules/documents/adapters/documents-document.outbound.ts',
+    'src/modules/workforce/adapters/workforce-workspace.inbound.ts',
     'src/modules/documents/adapters/documents-workspace.inbound.ts',
     'src/modules/enterprise/application/enterprise-scope.queries.ts',
     'src/modules/issues/adapters/issues-issue.outbound.ts',
@@ -831,12 +840,28 @@ const moduleScopedPatterns = {
   infrastructure: '[.](?:' + moduleInfraRoles + ')[.]ts$',
 }
 
+const areaDocuments = new Set([
+  'SPEC.md',
+  'DESIGN.md',
+  'src/platform/SPEC.md',
+  'src/platform/DESIGN.md',
+  'src/interfaces/SPEC.md',
+  'src/interfaces/DESIGN.md',
+  'src/infrastructure/SPEC.md',
+  'src/infrastructure/DESIGN.md',
+  'src/shared/DESIGN.md',
+  'tests/SPEC.md',
+  'tests/DESIGN.md',
+  'tooling/DESIGN.md',
+])
+
 export function allowed(path, registry = contexts) {
   if (path === 'src/infrastructure/firebase/admin.client.ts') return false
   if (
-    draftContexts.some(
-      (id) =>
-        path === 'src/modules/' + id + '/AGENTS.md' || path === 'src/modules/' + id + '/SPEC.md',
+    draftContexts.some((id) =>
+      ['AGENTS.md', 'SPEC.md', 'DESIGN.md'].some(
+        (file) => path === 'src/modules/' + id + '/' + file,
+      ),
     )
   )
     return true
@@ -849,15 +874,7 @@ export function allowed(path, registry = contexts) {
     !Object.hasOwn(registry, id)
   )
     return false
-  if (
-    [
-      'src/modules/automation/DESIGN.md',
-      'src/modules/organization/DESIGN.md',
-      'src/modules/collaboration/DESIGN.md',
-    ].includes(path)
-  )
-    return true
-  if (guidance.has(path)) return true
+  if (areaDocuments.has(path) || guidance.has(path)) return true
   if (top === 'tests')
     return (
       testFiles.test(path) ||
@@ -866,7 +883,7 @@ export function allowed(path, registry = contexts) {
   if (frameworkFiles.includes(path)) return true
   if (top === 'src' && area === 'modules') {
     const parts = path.split('/')
-    if (parts.length === 4 && ['AGENTS.md', 'SPEC.md'].includes(parts[3])) return true
+    if (parts.length === 4 && ['AGENTS.md', 'SPEC.md', 'DESIGN.md'].includes(parts[3])) return true
     if (parts[3] === 'tests') {
       return (
         parts.length === 5 &&
@@ -973,6 +990,10 @@ const protectedCollections = new Map([
     'src/modules/compensation/adapters/compensation-salary-band-version.outbound.ts',
   ],
   ['operationsSettlements', 'src/modules/payroll/adapters/payroll-settlement.outbound.ts'],
+  ['workforcePositions', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
+  ['workforceAssignments', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
+  ['workforcePrimary', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
+  ['workforceReceipts', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
   ['documents', 'src/modules/documents/adapters/documents-document.outbound.ts'],
   ['documentRevisions', 'src/modules/documents/adapters/documents-document.outbound.ts'],
   ['handles', 'src/modules/identity/adapters/identity-account.outbound.ts'],

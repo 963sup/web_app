@@ -12,7 +12,7 @@ Bounded business modules owning authoritative facts, policy decisions, aggregate
   - `presentation/<module>-<name>.{components.tsx|hooks.ts|query-options.ts|schemas.ts}`
   - `infrastructure/<module>-<name>.{config|di|migrations}.ts`
   - `tests/<module>-<name>.{unit|integration|contract}.test.ts`
-- Draft contexts in `draftContexts` hold only `AGENTS.md` and `SPEC.md` until activated.
+- Each registered module maintains SPEC.md (observable behavior and acceptance criteria) and DESIGN.md (ownership, flow and trade-offs) at its root. Draft contexts allow only AGENTS.md, SPEC.md and DESIGN.md until activated.
 
 ## Decides
 - Module boundary registration (`purpose`, `owns`, `decides`, `consumes`) in `architecture.config.mjs` before adding a module's first use case.

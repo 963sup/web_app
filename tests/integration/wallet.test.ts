@@ -33,6 +33,9 @@ test('wallet uniqueness, issuance, atomic transfer, replay and denial', async ()
     await run((ops) => ops.transfer(id + '-t', platform, account, 40, 'actor'))
     await run((ops) => ops.transfer(id + '-t', platform, account, 40, 'actor'))
     await expect(
+      run((ops) => ops.transfer(id + '-t', platform, account, 40, 'actor'), deny),
+    ).rejects.toThrow('Denied')
+    await expect(
       run((ops) => ops.transfer(id + '-bad', account, platform, 41, 'actor')),
     ).rejects.toThrow()
     expect((await run((ops) => ops.get(account)))?.balance).toBe(40)

@@ -86,3 +86,9 @@
 ## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
 
 庫內 Actions 使用當前庫權與獨立工作流程授權。庫移轉後舊授權須重新核准。未來企業政策或組織總覽不構成執行授權。
+
+## 重跑與對帳 · 驗收界線
+
+Grant 從 active 轉 revoked，重新授予另建紀錄。Run 使用 queued、in_progress、needs_reconciliation、completed，步驟的 uncertain 不等於失敗。
+
+[設計取捨](DESIGN.md)

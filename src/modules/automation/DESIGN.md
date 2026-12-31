@@ -60,3 +60,9 @@ src/modules/automation/
 
 1. 新增第二個模板（例如 `schedule` 每日巡檢、未指派逾時提醒、出勤異常檢查）時，只需在 `automation-registry.services.ts` 註冊新的 `TriggerSpec` / `ActionSpec` 與模板步驟，調度與 `Grant`/`Receipt`/`Run` 層免改。
 2. 有實際刪除需求時，可為 `Workflow` 補上軟刪除（保留歷史 Run 與稽核快照）。
+
+## 重跑與對帳 · 取捨與反例
+
+先按原步驟識別查證外部效果，再決定能否續跑。重跑需要可追溯的新執行紀錄。不得重發未知結果的寫入來探測成功與否。
+
+[行為契約](SPEC.md)

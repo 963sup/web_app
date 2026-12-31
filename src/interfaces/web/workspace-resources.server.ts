@@ -11,6 +11,8 @@ import {
 } from '../../modules/discussions/adapters/discussions-discussion.outbound'
 import { auditSink } from '../../infrastructure/firebase/audit.server'
 import { recordAudit } from '../../platform/audit/record.server'
+import { positionStore } from '../../modules/workforce/adapters/workforce-position.outbound'
+import { handlePositions } from '../../modules/workforce/adapters/workforce-workspace.inbound'
 import { documentStore } from '../../modules/documents/adapters/documents-document.outbound'
 import { handleDocumentsWorkspace } from '../../modules/documents/adapters/documents-workspace.inbound'
 import { issueStore, openIssueCount } from '../../modules/issues/adapters/issues-issue.outbound'
@@ -48,6 +50,7 @@ export async function dispatchResources(
         | 'repoProjects'
         | 'project'
         | 'projectField'
+        | 'positions'
         | 'documents'
         | 'notification'
         | 'subscription'
@@ -127,6 +130,36 @@ export async function dispatchResources(
     )
   }
 
+  if (op === 'positions') {
+    const org = access.scope(input.org)
+    return handlePositions(
+      {
+        store: positionStore(...transaction, org),
+        access,
+        directory,
+        eligible,
+        audit(action, id, revision) {
+          recordAudit(
+            auditSink(...transaction),
+            { requestId: crypto.randomUUID(), principal: { userId: actor } },
+            {
+              id: crypto.randomUUID(),
+              channel: 'web',
+              scope: { kind: 'organization', id: org },
+              action,
+              outcome: 'allowed',
+              target: { kind: 'position', id, revision },
+              summary: { revision },
+            },
+            now,
+          )
+        },
+      },
+      actor,
+      input,
+      now,
+    )
+  }
   if (op === 'documents') {
     const audit = auditSink(...transaction)
     const requestId = crypto.randomUUID()

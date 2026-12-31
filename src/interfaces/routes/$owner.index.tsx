@@ -14,6 +14,7 @@ import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 import { OrganizationAuditPanel } from '../../modules/organization/presentation/organization-audit.components'
 import { useDesktop } from './-appearance'
 import { CollaborationOwnerReposSection } from '../../modules/collaboration/presentation/collaboration-repository-list.components'
+import { PositionsPanel } from '../../modules/workforce/presentation/workforce-positions.components'
 import { DocumentsPanel } from '../../modules/documents/presentation/documents-panel.components'
 import { AttendancePanel } from '../../modules/attendance/presentation/attendance-panel.components'
 import { CompensationPanel } from '../../modules/compensation/presentation/compensation-panel.components'
@@ -30,6 +31,7 @@ type OwnerSection =
   | 'projects'
   | 'teams'
   | 'members'
+  | 'positions'
   | 'documents'
   | 'followers'
   | 'following'
@@ -45,6 +47,7 @@ const sectionTitles: Record<OwnerSection, string> = {
   projects: '專案',
   teams: '團隊',
   members: '成員',
+  positions: '職位',
   documents: '文件',
   followers: '粉絲',
   following: '追蹤中',
@@ -131,6 +134,7 @@ function OwnerPage() {
           },
           { key: 'teams', label: '團隊', icon: 'users', tone: 'blue', count: data.teams.length },
           { key: 'members', label: '成員', icon: 'user', tone: 'violet', count: data.memberCount },
+          { key: 'positions', label: '職位', icon: 'users', tone: 'emerald' },
           { key: 'documents', label: '文件', icon: 'file-text', tone: 'amber' },
           { key: 'attendance', label: '出勤', icon: 'clock', tone: 'emerald' },
           ...(data.canAdmin
@@ -295,15 +299,25 @@ function OwnerPage() {
             ))}
           {data.kind === 'organization' && section === 'members' && (
             <div className="grid min-w-0 gap-5">
-              <OrganizationMembersPanel
+              <PositionsPanel
+                key={data.org}
                 org={data.org}
-                canAdmin={data.canAdmin}
-                onMutated={onSaved}
-                post={manageIdentity}
+                submit={callWorkspace}
+                members={(titles) => (
+                  <OrganizationMembersPanel
+                    titles={titles}
+                    org={data.org}
+                    canAdmin={data.canAdmin}
+                    onMutated={onSaved}
+                    post={manageIdentity}
+                  />
+                )}
               />
             </div>
           )}
-
+          {data.kind === 'organization' && section === 'positions' && (
+            <PositionsPanel key={data.org} org={data.org} submit={callWorkspace} />
+          )}
           {data.kind === 'organization' && section === 'documents' && (
             <DocumentsPanel
               org={data.org}

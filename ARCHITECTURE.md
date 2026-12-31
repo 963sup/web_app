@@ -259,7 +259,7 @@ AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage�
 
 - **擁有事實與集合**：`accounts`（`Account` 聚合根，UUID v4 `AccountId`）、`identities`（唯一索引）、`handles`（個人與組織共用，僅 Identity 可讀寫）、`proofs`（外部交換收據）、`links`（短效跨裝置綁定碼）。公開查詢契約：`identity/channel-binding.ports`、`identity/directory.ports`。Platform 的 `SessionStore` 於 `sessions` 僅存憑證雜湊指向的快照。
 - **核心規則與交易**：
-  - 外部身分以 `(provider, issuer, subject)` 完整比較（`issuer` 為 Firebase 專案、LINE Login Channel 或 Telegram Bot ID）。不同來源即使顯示名稱或信箱相同亦不自動合併；僅本人明確註冊時建立帳號。
+  - 外部身分以 `(provider, issuer, subject)` 完整比較（`issuer` 為 Firebase 專案、LINE Login Channel 或 Telegram Bot ID）。不同來源即使顯示名稱或信箱相同亦不自動合併；經入口驗證後，身分尚無擁有者時，交換指令的 login 與 register 都會建帳。bind 必須指定有效操作者。各通道仍須通過自身驗證。
   - Server Composition 在同一 Firestore 交易內讀取資格、寫入索引與聚合、消耗證明、輪替 Session。重送同一證明失敗；新的有效證明可登入同一帳號；停權阻止讀取與綁定。
   - 綁定碼僅由未綁定來源取得；領取者須具 5 分鐘內簽發的有效 Session；2 分鐘內成功使用一次即刪除。登出僅刪除當前 Session。
   - 解除綁定要求 5 分鐘內簽發的本人 Session，禁止移除最後一種登入方式，並同步刪除唯一索引與本人所有 Session。
@@ -358,9 +358,9 @@ AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage�
   - 收件匣讀取、未讀數與活動扇出皆透過 `collaboration/repository-access.ports` 即時重驗儲存庫讀權，避免撤權私人庫資訊外洩；外部通道（LINE / Telegram）透過 `identity/channel-binding.ports` 查核綁定並經 `platform/execution/outbox.contract` 寫入 `outboxEvents`。
 - **驗證**：`tests/oracles/notifications.test.ts`。
 
-### Workforce 職位與任職設計草案
+### Workforce 組織職位與主職
 
-[完整規格](src/modules/workforce/SPEC.md) 記錄組織職位、任職有效期間、企業資格、匯報與分階段驗收。僅登錄於 `draftContexts`，尚未加入正式依賴圖。組織與企業保有治理權；職位不授予任何系統角色。既有 Workforce Workspace 持續組合出勤、薪酬及結算。
+[完整規格](src/modules/workforce/SPEC.md) 記錄組織職位、任職有效期間、企業資格、匯報與分階段驗收。已啟用組織職位與即時主職。企業任職與匯報仍為草案。組織與企業保有治理權；職位不授予任何系統角色。既有 Workforce Workspace 持續組合出勤、薪酬及結算。
 
 ## 新增業務與目錄治理
 
@@ -413,7 +413,7 @@ orders: {
 
 ## 七個層級的功能分配與授權
 
-基準為 `89ddedc` 的 18 個正式模組與 Workforce 文件草案。此處描述產品視角。程式相依仍以 architecture.config.mjs 為準。下表「現」表示已有領域能力或契約，畫面另見導覽表。「擬」一律未啟用。「—」表示沒有獨立責任，不能據此推導授權。每列括號內是該業務事實的權威模組，欄位指出所有者、參與方式或投影。表格不授予任何人操作權。
+目前 19 個正式模組。此處描述產品視角。程式相依仍以 architecture.config.mjs 為準。下表「現」表示已有領域能力或契約，畫面另見導覽表。「擬」一律未啟用。「—」表示沒有獨立責任，不能據此推導授權。每列括號內是該業務事實的權威模組，欄位指出所有者、參與方式或投影。表格不授予任何人操作權。
 
 帳號是行為主體，可同時加入多個組織，也可獨立擁有個人庫。企業透過隸屬關係治理組織，組織可獨立營運。兩種團隊集合人員，兩種庫承載工作。團隊與組織庫透過授權形成多對多關係。企業團隊可跨組織，組織團隊的父子關係留在同一組織。移除一條授權不會搬移庫、解散團隊或移除其他有效授權。
 
@@ -433,7 +433,7 @@ orders: {
 | 能力（權威模組） | 用戶 | 企業 | 組織 | 企業團隊 | 組織團隊 | 個人庫 | 組織庫 |
 |---|---|---|---|---|---|---|---|
 | 職系與職涯軌道（workforce） | 擬 查看適用分類 | 擬 標準範本 | 擬 管理實際分類 | — | — | — | — |
-| 職位、職稱與任職（workforce） | 擬 任職與歷史 | 擬 集團編制 | 擬 主職及兼任 | 擬 配置 | 擬 配置 | 擬 授權展示 | 擬 授權展示 |
+| 職位、職稱與任職（workforce） | 擬 任職與歷史 | 擬 集團編制 | 現 即時主職、擬 兼任 | 擬 配置 | 現 配置 | 擬 授權展示 | 擬 授權展示 |
 | 職等與薪資帶（compensation） | — | 擬 對照範本 | 現 職等帶、擬 職系矩陣 | — | — | — | — |
 | 個人費率（compensation） | 現 計酬對象 | — | 現 提案及獨立核准 | — | — | — | — |
 | 出勤與定位（attendance） | 現 打卡及轉場 | 擬 彙總 | 現 管理出勤 | 擬 授權彙總 | 擬 授權彙總 | — | 現 工作區段及定位政策的對象 |
@@ -478,7 +478,7 @@ orders: {
 |---|---|---|
 | 用戶 | 首頁、個人頁、個人庫與專案、追蹤、通知、AI、帳號及安全設定 | 集中查看本人錢包、任職、出勤與薪酬，逐組織切換 |
 | 企業 | /enterprises/$enterprise 的庫、組織、團隊、Owners、政策、稽核 | 人員與職位、制度範本、跨組織專案與報表 |
-| 組織 | /$owner 的庫、專案、成員、團隊、文件、出勤、薪資帶、薪酬、結算、設定與稽核 | 職位、組織圖、薪酬矩陣、財務及自動化總覽 |
+| 組織 | /$owner 的庫、專案、成員、團隊、職位、文件、出勤、薪資帶、薪酬、結算、設定與稽核 | 組織圖、薪酬矩陣、財務及自動化總覽 |
 | 企業團隊 | 企業頁的團隊及席位管理 | 來源組織、職位、授權資源及跨組織工作 |
 | 組織團隊 | /orgs/$org/teams/$team 的團隊詳情及成員 | 職位、授權庫、工作及配置預算的整合視圖 |
 | 個人庫 | /$owner/$repo 的概覽、議題、標籤、里程碑、討論、專案、Actions，直接協作管理 | 個人文件，維持與企業營運隔離 |
@@ -492,3 +492,13 @@ orders: {
 - 同一組織的工程師在甲庫 5 小時、乙庫 3 小時，核准時薪 500 Contribution。現有 Attendance 保存連續兩段，Payroll 依單一適用費率結算 4,000，Finance 付款一次。未來成本投影分列 2,500 和 1,500，分攤總額須與結算一致，不能重複扣款或暴露個人費率。
 - 集團修改範本後，組織須明確採用並核准新版本。任職變更不調薪。兩項均為[薪資帶矩陣草案](src/modules/compensation/SPEC.md#salary-matrix)的驗收情境。
 - 新功能逐項記錄資料所有者、決策者、生效範圍、參與者、工作資源與可見投影。各模組只接受合法組合。先重用既有契約和授權查詢，不建立通用 Scope 引擎、七套 CRUD、成本模組或額外持久化副本。
+
+## 五種責任如何落在同一流程
+
+| 工作 | 事實所有者 | 操作決策 | 持久化責任 | 投影 | 授權依據 |
+| --- | --- | --- | --- | --- | --- |
+| 結算 | Attendance 工時、Compensation 費率 | Payroll 是否結算 | Payroll Adapter 保存快照 | 營運頁面 | 組織資格與獨立核准 |
+| 發薪 | Payroll 應付款、Finance 餘額 | Payroll 受理，Finance 決定移轉 | 各自 Adapter 共用交易 | 付款結果 | 當前付款權與錢包政策 |
+| 專案連結 | Issues 的議題、Project 的規劃 | Project 連結，Issues 確認讀取 | Project 保存連結 | 專案頁 | 專案資格及來源庫權限 |
+
+這是分析同一用例的五個角度，不需建立五套服務。跨域契約只能傳遞其用途所需的事實。

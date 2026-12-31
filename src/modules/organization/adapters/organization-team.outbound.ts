@@ -9,6 +9,11 @@ export function teams(db: Database, tx: Transaction, org: string): Teams {
   const links = root.collection('teamMemberships')
   const ref = (team: string, user: string) => links.doc(team + '_' + user)
   return {
+    async generation(team) {
+      const snap = await tx.get(nodes.doc(team))
+      const at = snap.createTime
+      return at ? at.seconds + '.' + at.nanoseconds : null
+    },
     async all() {
       return (await tx.get(nodes)).docs.map((d) => requiredSnapshot(d, restoreTeam))
     },

@@ -92,6 +92,7 @@ export function CompensationPanel({
   })
   const onReload = () => void refetch()
   const [action, setAction] = useState<ActionKey | ''>('')
+  const [preview, setPreview] = useState('')
   const [selectedGradeId, setSelectedGradeId] = useState('')
   const [outcome, setOutcome] = useState<
     { kind: 'idle' | 'busy' } | { kind: 'success' | 'error'; message: string }
@@ -277,6 +278,7 @@ export function CompensationPanel({
               ) : (
                 <Input
                   name={name}
+                  onChange={name === 'rate' ? (e) => setPreview(e.target.value) : undefined}
                   type={type ?? 'text'}
                   min={type === 'number' ? 0 : undefined}
                   required
@@ -286,6 +288,26 @@ export function CompensationPanel({
               )}
             </Label>
           ))}
+          {selected === 'proposeCompensation' && activeBandForGrade && preview !== '' && (
+            <output className="rounded-lg bg-muted p-3 text-sm tabular-nums">
+              試算 · 中點比率{' '}
+              {activeBandForGrade.midpoint > 0
+                ? ((Number(preview) / activeBandForGrade.midpoint) * 100).toFixed(2) + '%'
+                : '—'}{' '}
+              · 帶內位置{' '}
+              {activeBandForGrade.maximum > activeBandForGrade.minimum
+                ? (
+                    ((Number(preview) - activeBandForGrade.minimum) /
+                      (activeBandForGrade.maximum - activeBandForGrade.minimum)) *
+                    100
+                  ).toFixed(2) + '%'
+                : '—'}
+              {Number(preview) < activeBandForGrade.minimum ||
+              Number(preview) > activeBandForGrade.maximum
+                ? ' · 帶外'
+                : ''}
+            </output>
+          )}
           {selected.startsWith('decide') && (
             <Label className="grid gap-1.5">
               <span>決定</span>
@@ -390,6 +412,7 @@ export function CompensationPanel({
               disabled={busy}
               className="h-10 shrink-0 px-4 whitespace-nowrap"
               onClick={() => {
+                setPreview('')
                 setAction((prev) => (prev === key ? '' : key))
                 setSelectedGradeId('')
                 setOutcome({ kind: 'idle' })

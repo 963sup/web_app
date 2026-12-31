@@ -50,3 +50,9 @@ Documents 唯一擁有 `Document`、`DocumentRevision`、`CurrentRevision`（`cu
 ## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
 
 組織文件由 Owner 建立與改版。團隊或庫引用仍屬規劃，引用者必須另驗原文件及版本讀權。庫協作者不得經連結取得組織文件。
+
+## 版本並行 · 驗收界線
+
+DOC-01 新建從 v1 開始。兩個寫入者以同版為基礎時只能新增一份下一版。歷史版不提供原地編輯。
+
+[設計取捨](DESIGN.md)

@@ -1,16 +1,16 @@
-# Context: Workforce (design draft)
+# Context: Workforce (organization positions)
 
 ## Purpose
-Document positions and time-bounded assignments. See [SPEC.md](./SPEC.md) and the draft registry in `architecture.config.mjs`. No runtime activation.
+Document positions and time-bounded assignments. See [SPEC.md](./SPEC.md) and the active registry in `architecture.config.mjs`. No enterprise assignments.
 
 ## Owns
-Proposed Position and Assignment facts, reporting links and position history. Existing Workforce screens and transport remain with their current owners.
+workforcePositions, workforceAssignments, workforcePrimary and workforceReceipts. Existing Workforce screens and transport remain with their current owners.
 
 ## Decides
 Position lifecycle, assignment conflicts, reporting cycles and effective occupancy. No permission or salary decisions.
 
 ## Consumes
-Planned organization membership revisions, team identities and account eligibility. Enterprise eligibility needs a new authoritative contract before enterprise rollout.
+Organization membership revisions, team identities and account eligibility. Enterprise eligibility needs a new authoritative contract before enterprise rollout.
 
 ## Invariants
 Separate scope, position, person and system role. Use half-open intervals, stable identifiers and transactionally revalidated eligibility. Preserve the historical assignment after departure.
@@ -22,6 +22,6 @@ Reject cross-scope reporting, overlapping regular occupants, stale revisions, im
 Fail closed on unavailable authority. Distinguish unknown eligibility from vacancy. Do not publish partial transitions.
 
 ## Verification
-Run `pnpm check:architecture` for draft placement. Implement the scenario matrix in SPEC.md before activating each feature.
+Run `pnpm check:architecture` and the positions integration suite. Implement the scenario matrix in SPEC.md before activating each feature.
 
 See the [salary matrix proposal](../compensation/SPEC.md#salary-matrix). Classification belongs to Workforce, grade eligibility and pay to Compensation. No runtime dependency until activation.
