@@ -118,7 +118,7 @@ Bot 權限一律依發言者已綁定的個人帳號即時驗證。於 LINE 或 
 - **Attendance**（[`src/modules/attendance/SPEC.md`](src/modules/attendance/SPEC.md)）：有效成員於具寫入或管理權的組織儲存庫打卡（`clockIn`）、跨儲存庫切換工時段（`transferAttendance`）與簽退（`clockOut`）。組織 Owner 可依儲存庫設定定位政策（`unrestricted`、`location_required`、`geofence_required`），每次出勤紀錄對應定位驗證證據。
 - **Compensation**（[`src/modules/compensation/SPEC.md`](src/modules/compensation/SPEC.md)）：組織 Owner 管理職等（`code`、`name`、`rank`）與薪資帶（`minimum <= midpoint <= maximum`），版本提案與個人薪酬提案須由另一名獨立組織 Owner 核准或駁回並填寫理由。
 - **Payroll**（[`src/modules/payroll/SPEC.md`](src/modules/payroll/SPEC.md)）：透過公開 Ports 讀取已完成出勤與區間薪酬提案結算，經另一名獨立組織 Owner 核准後於同一交易內經由 Finance 轉帳給付至成員個人錢包。
-- **文件候選規格（尚未實作）**：舊版文件管理草案尚未建立 `documents` 模組或對應 Collection。
+- **Documents**（[`src/modules/documents/SPEC.md`](src/modules/documents/SPEC.md)）：於組織頁 `文件` 分區（`/$owner?section=documents`）管理組織範圍的 Markdown 文件與不可變單調整數版本（`v1, v2, ...`）；組織 Owner 建立與修改（樂觀版號衝突保留草稿），有效組織成員可唯讀檢視與查閱歷史版本。
 
 ### AI 助手（/ai）
 

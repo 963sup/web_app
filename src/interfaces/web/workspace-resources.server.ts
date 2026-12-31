@@ -8,6 +8,10 @@ import {
   discussionCount,
   discussionStore,
 } from '../../modules/discussions/adapters/discussions-discussion.outbound'
+import { auditSink } from '../../infrastructure/firebase/audit.server'
+import { recordAudit } from '../../platform/audit/record.server'
+import { documentStore } from '../../modules/documents/adapters/documents-document.outbound'
+import { handleDocumentsWorkspace } from '../../modules/documents/adapters/documents-workspace.inbound'
 import { issueStore, openIssueCount } from '../../modules/issues/adapters/issues-issue.outbound'
 import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
 import { repositoryDiscovery } from '../../modules/collaboration/application/collaboration-overview.queries'
@@ -43,6 +47,7 @@ export async function dispatchResources(
         | 'repoProjects'
         | 'project'
         | 'projectField'
+        | 'documents'
         | 'notification'
         | 'subscription'
     }
@@ -119,6 +124,37 @@ export async function dispatchResources(
 
     return handleProjectWorkspace(
       { projects, sequence, access, repoAccess, lookupIssue, directory },
+      actor,
+      input,
+      now,
+    )
+  }
+
+  if (op === 'documents') {
+    const audit = auditSink(...transaction)
+    const requestId = crypto.randomUUID()
+    return handleDocumentsWorkspace(
+      {
+        store: documentStore(...transaction),
+        access,
+        directory,
+        writeAudit: (action, organizationId, documentId, version) => {
+          recordAudit(
+            audit,
+            { requestId, principal: { userId: actor } },
+            {
+              id: crypto.randomUUID(),
+              channel: 'web',
+              scope: { kind: 'organization', id: organizationId },
+              action,
+              outcome: 'allowed',
+              target: { kind: 'document', id: documentId, revision: version },
+              summary: { version },
+            },
+            now,
+          )
+        },
+      },
       actor,
       input,
       now,

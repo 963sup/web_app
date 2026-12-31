@@ -123,6 +123,13 @@ export const contexts = {
       'identity/directory.ports',
     ],
   },
+  documents: {
+    purpose:
+      'Own organization-scoped versioned documents, immutable revisions, and optimistic concurrency',
+    owns: ['document', 'document-revision'],
+    decides: ['document'],
+    consumes: ['organization/access.ports', 'identity/directory.ports'],
+  },
   ai: {
     purpose: 'Present single-turn AI prompt drafting and assistant conversation views',
     owns: ['assistant-draft'],
@@ -366,6 +373,7 @@ export const serverScopes = {
     'src/modules/collaboration/application/collaboration-api.dtos.ts',
     'src/modules/collaboration/application/collaboration-workspace.dtos.ts',
     'src/modules/discussions/application/discussions-api.dtos.ts',
+    'src/modules/documents/application/documents-api.dtos.ts',
     'src/modules/enterprise/application/enterprise-api.dtos.ts',
     'src/modules/enterprise/application/enterprise-workspace.dtos.ts',
     'src/modules/identity/application/identity-api.dtos.ts',
@@ -439,6 +447,7 @@ export const serverScopes = {
   ],
   'src/interfaces/web/workspace-resources.server.ts': [
     'src/modules/collaboration/application/collaboration-overview.queries.ts',
+    'src/infrastructure/firebase/audit.server.ts',
     'src/infrastructure/firebase/sequence.server.ts',
     'src/interfaces/web/workspace-access.server.ts',
     'src/interfaces/web/workspace-context.server.ts',
@@ -447,6 +456,8 @@ export const serverScopes = {
     'src/modules/collaboration/application/collaboration-repository.queries.ts',
     'src/modules/discussions/adapters/discussions-discussion.outbound.ts',
     'src/modules/discussions/application/discussions-discussion-access.queries.ts',
+    'src/modules/documents/adapters/documents-document.outbound.ts',
+    'src/modules/documents/adapters/documents-workspace.inbound.ts',
     'src/modules/enterprise/application/enterprise-scope.queries.ts',
     'src/modules/issues/adapters/issues-issue.outbound.ts',
     'src/modules/issues/application/issues-issue-access.queries.ts',
@@ -457,6 +468,7 @@ export const serverScopes = {
     'src/modules/organization/application/organization-access.queries.ts',
     'src/modules/project/adapters/project-project.outbound.ts',
     'src/modules/project/adapters/project-workspace.inbound.ts',
+    'src/platform/audit/record.server.ts',
   ],
   'src/interfaces/web/workspace-tracking.server.ts': [
     'src/infrastructure/firebase/sequence.server.ts',
@@ -959,6 +971,8 @@ const protectedCollections = new Map([
     'src/modules/compensation/adapters/compensation-salary-band-version.outbound.ts',
   ],
   ['operationsSettlements', 'src/modules/payroll/adapters/payroll-settlement.outbound.ts'],
+  ['documents', 'src/modules/documents/adapters/documents-document.outbound.ts'],
+  ['documentRevisions', 'src/modules/documents/adapters/documents-document.outbound.ts'],
   ['handles', 'src/modules/identity/adapters/identity-account.outbound.ts'],
   ['aiUsage', 'src/infrastructure/firebase/ai-usage.server.ts'],
   ['aiReservations', 'src/infrastructure/firebase/ai-usage.server.ts'],

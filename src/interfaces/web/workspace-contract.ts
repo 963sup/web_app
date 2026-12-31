@@ -11,6 +11,7 @@ import { payrollEndpoints } from '../../modules/payroll/application/payroll-api.
 import { automationApi } from '../../modules/automation/application/automation-api.dtos'
 import { collaborationApi } from '../../modules/collaboration/application/collaboration-api.dtos'
 import { discussionsApi } from '../../modules/discussions/application/discussions-api.dtos'
+import { documentsApi } from '../../modules/documents/application/documents-api.dtos'
 import { enterpriseApi } from '../../modules/enterprise/application/enterprise-api.dtos'
 import { identityApi } from '../../modules/identity/application/identity-api.dtos'
 import { issuesApi } from '../../modules/issues/application/issues-api.dtos'
@@ -116,6 +117,7 @@ const operations = {
   ...automationApi,
   ...collaborationApi,
   ...discussionsApi,
+  ...documentsApi,
   ...enterpriseApi,
   ...identityApi,
   ...issuesApi,

@@ -34,6 +34,8 @@ const orgAuditActionLabels: Record<string, string> = {
   'repository.team-revoked': '撤銷組織團隊',
   'repository.enterprise-team-granted': '授權企業團隊',
   'repository.enterprise-team-revoked': '撤銷企業團隊',
+  'document.create': '建立組織文件',
+  'document.update': '更新組織文件',
 }
 
 /** Owner-only immutable governance audit log viewer for `/$org?section=audit`. */

@@ -62,6 +62,7 @@ function dispatch(
     case 'repoProjects':
     case 'project':
     case 'projectField':
+    case 'documents':
     case 'notification':
     case 'subscription':
       return dispatchResources(transaction, session, input)

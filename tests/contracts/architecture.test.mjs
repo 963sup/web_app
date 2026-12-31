@@ -991,7 +991,10 @@ await test('finance, attendance, compensation, and payroll are separate activate
   assert.equal(allowed('src/modules/attendance/domain/attendance-record.aggregates.ts'), true)
   assert.equal(allowed('src/modules/compensation/domain/compensation-record.aggregates.ts'), true)
   assert.equal(allowed('src/modules/payroll/domain/payroll-settlement.aggregates.ts'), true)
-  for (const id of ['operations', 'workforce', 'information', 'knowledge', 'documents', 'ledger']) {
+  assert.equal(allowed('src/modules/documents/AGENTS.md'), true)
+  assert.equal(allowed('src/modules/documents/SPEC.md'), true)
+  assert.equal(allowed('src/modules/documents/domain/documents-document.aggregates.ts'), true)
+  for (const id of ['operations', 'workforce', 'information', 'knowledge', 'ledger']) {
     assert.equal(allowed('src/modules/' + id + '/AGENTS.md'), false, id)
     assert.equal(allowed('src/modules/' + id + '/SPEC.md'), false, id)
   }
@@ -1013,8 +1016,8 @@ await test('registered context files stay flat', () => {
   }
 })
 
-await test('split modules allow specification and flat implementation', () => {
-  for (const id of ['finance', 'attendance', 'compensation', 'payroll']) {
+await test('split and documents modules allow specification and flat implementation', () => {
+  for (const id of ['finance', 'attendance', 'compensation', 'payroll', 'documents']) {
     const root = 'src/modules/' + id + '/'
     for (const file of ['AGENTS.md', 'SPEC.md']) {
       assert.equal(allowed(root + file), true, root + file)
@@ -1217,6 +1220,8 @@ await test('each preserved operations* collection belongs solely to its owning o
       'src/modules/compensation/adapters/compensation-salary-band-version.outbound.ts',
     ],
     ['operationsSettlements', 'src/modules/payroll/adapters/payroll-settlement.outbound.ts'],
+    ['documents', 'src/modules/documents/adapters/documents-document.outbound.ts'],
+    ['documentRevisions', 'src/modules/documents/adapters/documents-document.outbound.ts'],
   ]
   const outsider = 'src/modules/payroll/adapters/payroll-other.outbound.ts'
   for (const [collection, owner] of owners) {

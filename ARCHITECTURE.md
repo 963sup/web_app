@@ -319,7 +319,10 @@ AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage�
   - **擁有事實與集合**：`operationsSettlements`（唯一寫入者：`adapters/payroll-settlement.outbound.ts`）。消費：`attendance/settlement-source.ports`、`compensation/rate.ports`、`finance/transfer.ports`。詳見 `src/modules/payroll/SPEC.md`。
   - **核心規則**：僅接受已完成出勤且區間內具單一核准薪酬，以 `BigInt` 向下取整計算應付金額；經獨立核准後於同一 Firestore 交易透過 `FinanceTransferPort` 以 `settlement-${attendanceId}` 執行轉帳與結算付款更新。
   - **驗證**：`tests/unit/settlement-flow.test.ts`、`tests/unit/compensation.test.ts`、`tests/e2e/workforce.spec.ts`。
-- **文件管理候選規格（尚未實作）**：舊版規格提及之 `operationsDocuments`、`operationsDocumentRevisions` 經查證並不存在於程式碼與持久化 Adapter 中，目前僅保留為未實作候選規格，不建立 `documents` 模組。
+- **Documents (`src/modules/documents`)**：
+  - **擁有事實與集合**：`documents`、`documentRevisions`（唯一寫入者：`adapters/documents-document.outbound.ts`）。消費：`organization/access.ports`、`identity/directory.ports`。詳見 `src/modules/documents/SPEC.md`。
+  - **核心規則**：僅支援 `Organization` 歸屬範圍；建立文件原子建立主文件與不可變 `v1` 修訂；修改須提供 `expectedVersion`，衝突回傳結構化 `{ kind: 'conflict', currentVersion }` 且不寫入；每次成功更新建立新版本（`<documentId>_<version>`，嚴格 create-only）並同步快照標題與 Markdown 內文；寫入成功同步記錄 `document.create` / `document.update` 組織稽核紀錄。所有讀寫（含歷史版本查詢）於交易內重驗組織權限與跨組織隔離。
+  - **驗證**：`tests/unit/documents.test.ts`、`tests/contracts/documents.test.ts`、`tests/integration/documents.test.ts`。
 
 ### 6. Issues (`src/modules/issues`)
 

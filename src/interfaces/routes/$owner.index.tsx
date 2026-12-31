@@ -14,6 +14,7 @@ import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 import { OrganizationAuditPanel } from '../../modules/organization/presentation/organization-audit.components'
 import { useDesktop } from './-appearance'
 import { CollaborationOwnerReposSection } from '../../modules/collaboration/presentation/collaboration-repository-list.components'
+import { DocumentsPanel } from '../../modules/documents/presentation/documents-panel.components'
 import { AttendancePanel } from '../../modules/attendance/presentation/attendance-panel.components'
 import { CompensationPanel } from '../../modules/compensation/presentation/compensation-panel.components'
 import { PayrollSettlementPanel } from '../../modules/payroll/presentation/payroll-settlement.components'
@@ -29,6 +30,7 @@ type OwnerSection =
   | 'projects'
   | 'teams'
   | 'members'
+  | 'documents'
   | 'followers'
   | 'following'
   | 'attendance'
@@ -43,6 +45,7 @@ const sectionTitles: Record<OwnerSection, string> = {
   projects: '專案',
   teams: '團隊',
   members: '成員',
+  documents: '文件',
   followers: '粉絲',
   following: '追蹤中',
   attendance: '出勤',
@@ -128,6 +131,7 @@ function OwnerPage() {
           },
           { key: 'teams', label: '團隊', icon: 'users', tone: 'blue', count: data.teams.length },
           { key: 'members', label: '成員', icon: 'user', tone: 'violet', count: data.memberCount },
+          { key: 'documents', label: '文件', icon: 'file-text', tone: 'amber' },
           { key: 'attendance', label: '出勤', icon: 'clock', tone: 'emerald' },
           ...(data.canAdmin
             ? ([
@@ -298,6 +302,13 @@ function OwnerPage() {
                 post={manageIdentity}
               />
             </div>
+          )}
+
+          {data.kind === 'organization' && section === 'documents' && (
+            <DocumentsPanel
+              org={data.org}
+              submit={(input) => callWorkspace(input as Parameters<typeof callWorkspace>[0])}
+            />
           )}
 
           {data.kind === 'organization' && section === 'attendance' && (
