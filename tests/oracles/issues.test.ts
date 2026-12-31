@@ -86,6 +86,10 @@ function memoryIssues(): IssueStore {
     addComment(comment) {
       comments.push(comment)
     },
+    labelNames: () => Promise.resolve(['bug', 'p1']),
+    saveLabelNames: () => {
+      throw Error('Unexpected write')
+    },
     listMilestones(repoId) {
       return Promise.resolve([...milestones.values()].filter((m) => m.repositoryId === repoId))
     },

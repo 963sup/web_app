@@ -13,6 +13,8 @@ import { formatRelativeAge } from '@/interfaces/shadcn/format'
 
 export type IssueListView = {
   repositoryId: string
+  labelNames: Array<string>
+  canManageLabels: boolean
   canTriage: boolean
   canWrite: boolean
   items: Array<{
@@ -31,12 +33,15 @@ export type IssueListView = {
 }
 
 export type MilestoneListView = {
+  canDelete: boolean
   canWrite: boolean
   milestones: Array<{
     number: number
     title: string
     description: string
     dueOn: number | null
+    openIssues: number
+    closedIssues: number
     state: 'open' | 'closed'
   }>
 }
@@ -53,8 +58,6 @@ export function IssuesList({
   milestones,
   workflows,
   onCreateIssue,
-  onCreateMilestone,
-  onToggleMilestoneState,
 }: {
   owner: string
   repo: string
@@ -67,8 +70,6 @@ export function IssuesList({
     labels: string
     milestoneNumber: number | null
   }) => Promise<{ number: number }>
-  onCreateMilestone: (payload: { title: string; dueOn: number | null }) => Promise<void>
-  onToggleMilestoneState: (number: number, nextState: 'open' | 'closed') => Promise<void>
 }) {
   const [creating, setCreating] = useState(false)
   const [searching, setSearching] = useState(false)
@@ -118,7 +119,7 @@ export function IssuesList({
     },
   })
 
-  const labelOptions = [...new Set(data.items.flatMap((item) => item.labels))].sort()
+  const labelOptions = data.labelNames
   const authorOptions = [...new Set(data.items.map((item) => item.authorLabel))].sort()
   const assigneeOptions = [
     ...new Set(data.items.flatMap((item) => item.assigneeEntries.map((e) => e.label))),
@@ -184,6 +185,14 @@ export function IssuesList({
           )}
         </div>
       </header>
+      <nav aria-label="議題管理" className="flex gap-4 border-b text-sm font-medium">
+        <Link className="py-3" to="/$owner/$repo/labels" params={{ owner, repo }}>
+          標籤 · {labelOptions.length}
+        </Link>
+        <Link className="py-3" to="/$owner/$repo/milestones" params={{ owner, repo }}>
+          里程碑 · {milestones?.milestones.length ?? 0}
+        </Link>
+      </nav>
       {workflows.length > 0 && (
         <nav aria-label="Workflows" className="flex flex-wrap gap-3">
           {workflows.map((f) => (
@@ -349,78 +358,6 @@ export function IssuesList({
           {note}
         </p>
       )}
-
-      <details className="border-y border-border py-2.5 text-xs">
-        <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground tabular-nums">
-          里程碑 ({milestones?.milestones.length ?? 0})
-        </summary>
-        <div className="mt-3 grid gap-2">
-          {milestones?.canWrite && (
-            <form
-              className="flex flex-wrap gap-2"
-              onSubmit={async (e) => {
-                e.preventDefault()
-                const form = e.currentTarget
-                setBusy(true)
-                setNote('')
-                try {
-                  const dueRaw = formValue(form, 'dueOn')
-                  await onCreateMilestone({
-                    title: formValue(form, 'title'),
-                    dueOn: dueRaw ? Date.parse(dueRaw) : null,
-                  })
-                  form.reset()
-                } catch {
-                  setNote('建立里程碑失敗。')
-                } finally {
-                  setBusy(false)
-                }
-              }}
-            >
-              <Input
-                name="title"
-                required
-                maxLength={120}
-                placeholder="新里程碑標題（如 Q2 稽核）"
-                className="min-w-40 flex-1 text-xs"
-              />
-              <Input name="dueOn" type="date" className="text-xs" />
-              <Button type="submit" size="sm" variant="secondary" disabled={busy}>
-                新增里程碑
-              </Button>
-            </form>
-          )}
-          {(milestones?.milestones ?? []).map((m) => (
-            <div
-              key={m.number}
-              className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 py-2 last:border-b-0"
-            >
-              <span>
-                <span className="font-mono text-muted-foreground">#{m.number}</span> {m.title}
-                {m.dueOn ? ` · 截止 ${new Date(m.dueOn).toISOString().slice(0, 10)}` : ''}
-              </span>
-              {milestones?.canWrite && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={async () => {
-                    setBusy(true)
-                    try {
-                      await onToggleMilestoneState(m.number, m.state === 'open' ? 'closed' : 'open')
-                    } finally {
-                      setBusy(false)
-                    }
-                  }}
-                >
-                  {m.state === 'open' ? '關閉' : '重開'}
-                </Button>
-              )}
-            </div>
-          ))}
-        </div>
-      </details>
 
       {visible.length > 0 ? (
         <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">

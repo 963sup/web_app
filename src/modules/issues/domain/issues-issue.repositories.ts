@@ -8,6 +8,8 @@ export type TrackingIssueStore = IssueStore & {
   track: (repo: RepositoryId, id: string, number: number) => void
 }
 export type IssueStore = {
+  labelNames: (id: RepositoryId) => Promise<Array<string>>
+  saveLabelNames: (id: RepositoryId, names: Array<string>) => void
   list: (repositoryId: RepositoryId) => Promise<Array<Issue>>
   listByRepositories: (repositoryIds: ReadonlyArray<RepositoryId>) => Promise<Array<Issue>>
   listByAuthor: (authorId: string) => Promise<Array<Issue>>

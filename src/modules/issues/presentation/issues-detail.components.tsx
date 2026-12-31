@@ -87,6 +87,7 @@ export function IssuesDetail({
   relations,
   milestones,
   issueOptions,
+  labelOptions,
   subscriptionSlot,
   onMutate,
 }: {
@@ -95,6 +96,7 @@ export function IssuesDetail({
   data: IssueDetailView
   relations: IssueRelationView | null
   milestones: ReadonlyArray<IssueMilestoneOption>
+  labelOptions: ReadonlyArray<string>
   issueOptions: ReadonlyArray<{ number: number; title: string; labels: Array<string> }>
   subscriptionSlot?: ReactNode
   onMutate: (payload: Record<string, unknown>, op?: string) => Promise<void>
@@ -308,10 +310,7 @@ export function IssuesDetail({
           <Input name="title" required maxLength={200} defaultValue={current.title} />
           <Textarea name="body" rows={4} defaultValue={current.body} />
           <div className="flex flex-wrap gap-2">
-            <IssueLabels
-              options={issueOptions.flatMap((item) => item.labels)}
-              initial={current.labels}
-            />
+            <IssueLabels options={labelOptions} initial={current.labels} />
             <Button type="submit" size="sm" disabled={busy}>
               儲存變更
             </Button>

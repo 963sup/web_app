@@ -22,13 +22,14 @@ function IssueDetailPage() {
     (view) => view.issue.number,
   )
   const issueOptions = useWorkspace<{
+    labelNames: Array<string>
     items: Array<{ number: number; title: string; labels: Array<string> }>
   }>(`issues:${owner}:${repo}`, () => callWorkspace({ op: 'issue', owner, repo, action: 'list' }))
   const relations = useWorkspace<IssueRelationView>(`rel:${owner}:${repo}:${number}`, () =>
     callWorkspace<IssueRelationView>({ op: 'issueRelation', owner, repo, action: 'view', number }),
   )
   const milestones = useWorkspace<{ milestones: Array<IssueMilestoneOption> }>(
-    `ms:${owner}:${repo}`,
+    `milestones:${owner}:${repo}`,
     () =>
       callWorkspace<{ milestones: Array<IssueMilestoneOption> }>({
         op: 'milestone',
@@ -64,6 +65,7 @@ function IssueDetailPage() {
         repo={repo}
         data={data}
         relations={relations.data}
+        labelOptions={issueOptions.data?.labelNames ?? []}
         issueOptions={issueOptions.data?.items ?? []}
         milestones={milestones.data?.milestones ?? []}
         subscriptionSlot={
@@ -88,6 +90,7 @@ function IssueDetailPage() {
         onMutate={async (payload, op = 'issue') => {
           await callWorkspace({ op, owner, repo, number, ...payload })
           refresh(`issues:${owner}:${repo}`, payload.action === 'react')
+          if (payload.action === 'setMilestone' || payload.action === 'state') milestones.reload()
           if (op === 'issueRelation') relations.reload()
         }}
       />

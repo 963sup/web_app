@@ -1,6 +1,6 @@
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
 import { readSnapshot, requiredSnapshot } from '../../../shared/primitives/snapshot'
-import { uuidV4 } from '../../../shared/primitives/values'
+import { canonicalSlug, uuidV4 } from '../../../shared/primitives/values'
 import { issueReaction, restoreComment, restoreIssue } from '../domain/issues-issue.aggregates'
 import {
   dependencyKey,
@@ -22,6 +22,16 @@ export function issueStore(db: Database, tx: Transaction): TrackingIssueStore {
   const trackingRef = (repo: string, id: string) =>
     db.collection('issueMilestoneTracking').doc(repo + '_' + uuidV4(id))
   return {
+    async labelNames(id) {
+      const snap = await tx.get(db.collection('issueLabels').doc(id))
+      if (!snap.exists) return []
+      const names: unknown = snap.get('names')
+      if (!Array.isArray(names)) throw Error('Invalid labels')
+      return names.map((name) => canonicalSlug(name))
+    },
+    saveLabelNames(id, names) {
+      tx.set(db.collection('issueLabels').doc(id), { names })
+    },
     async trackingNumber(repo, id) {
       const snap = await tx.get(trackingRef(repo, id))
       if (!snap.exists) return undefined

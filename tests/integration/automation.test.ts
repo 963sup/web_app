@@ -80,6 +80,7 @@ test('Actions pins versions, rechecks access and deduplicates dispatch and miles
       revision = 1,
     ) => call('actions', 'run', { repositoryId, id, revision, requestId, preview }, token)
     await expect(run(false, crypto.randomUUID(), b.token)).resolves.toHaveProperty('error')
+    await call('issue', 'createLabel', { title: 'bug' })
     for (const title of ['Task A', 'Task B'])
       await call('issue', 'create', { title, milestoneNumber: 1, labels: 'bug' })
     const items = async () =>
@@ -237,6 +238,7 @@ test('Actions pins versions, rechecks access and deduplicates dispatch and miles
     ).toBeGreaterThan(10)
   } finally {
     if (repositoryId) {
+      await db.collection('issueLabels').doc(repositoryId).delete()
       for (const log of (
         await db.collection('auditLogs').where('scope.id', '==', repositoryId).get()
       ).docs)

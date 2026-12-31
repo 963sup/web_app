@@ -55,6 +55,7 @@ export async function milestone(
     return {
       repositoryId: repo.repositoryId,
       canWrite,
+      canDelete: canWrite && repo.abilities.write,
       milestones: milestones.map((m) => {
         const stat = counts.get(m.number) ?? { open: 0, closed: 0 }
         return {

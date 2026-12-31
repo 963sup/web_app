@@ -10,7 +10,7 @@ export function IssueLabels({
   initial?: ReadonlyArray<string>
 }) {
   const [selected, setSelected] = useState([...initial])
-  const [draft, setDraft] = useState('')
+
   const choices = [...new Set([...options, ...selected])]
   return (
     <fieldset className="grid gap-2">
@@ -35,31 +35,6 @@ export function IssueLabels({
           </Button>
         ))}
       </div>
-      <details>
-        <summary className="text-sm text-muted-foreground">新增標籤</summary>
-        <div className="flex gap-2 pt-2">
-          <Input
-            aria-label="新標籤"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') event.preventDefault()
-            }}
-          />
-          <Button
-            type="button"
-            disabled={!draft.trim() || selected.length >= 10}
-            onClick={() => {
-              const label = draft.trim().toLowerCase()
-              if (!label.includes(',') && !selected.includes(label))
-                setSelected((current) => [...current, label])
-              setDraft('')
-            }}
-          >
-            加入標籤
-          </Button>
-        </div>
-      </details>
       <Input type="hidden" name="labels" value={selected.join(',')} />
     </fieldset>
   )

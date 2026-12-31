@@ -47,6 +47,33 @@ function cleanBody(raw?: string) {
   return value
 }
 
+export function labelCatalog(names: ReadonlyArray<string>, items: ReadonlyArray<Issue>) {
+  return new Set([...names, ...items.flatMap((item) => item.labels)])
+}
+
+export function changeLabel(
+  catalog: Set<string>,
+  items: ReadonlyArray<Issue>,
+  previous: string | null,
+  next: string | null,
+  now: number,
+) {
+  if (previous && !catalog.delete(previous)) throw Error('Unknown label')
+  if (next) {
+    if (catalog.has(next)) throw Error('Duplicate label')
+    catalog.add(next)
+  }
+  const changed: Array<Issue> = []
+  if (previous)
+    for (const item of items) {
+      if (!item.labels.includes(previous)) continue
+      const labels = item.labels.filter((name) => name !== previous)
+      if (next) labels.push(next)
+      changed.push(editIssue(item, undefined, undefined, labels, now))
+    }
+  return { names: [...catalog], changed }
+}
+
 function cleanLabels(raw?: ReadonlyArray<string>): ReadonlyArray<string> {
   if (!raw?.length) return []
   const unique = new Set<string>()

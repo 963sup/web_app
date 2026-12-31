@@ -1,4 +1,4 @@
-import { uuidV4 } from '../../../shared/primitives/values'
+import { canonicalSlug, uuidV4 } from '../../../shared/primitives/values'
 import type {
   AnyRepositoryAccess,
   RepositoryAssigneeEligibility,
@@ -6,11 +6,13 @@ import type {
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import type { IssueActivityEvent } from '../domain/issues-issue-activity.events'
 import {
+  changeLabel,
   cleanAssignees,
   createComment,
   editIssue,
   issueNumber,
   issueReaction,
+  labelCatalog,
   openIssue,
   setIssueAssignees,
   setIssueMilestone,
@@ -93,10 +95,36 @@ export async function issue(
   const canTriage = !archived && repo.abilities.triage
   const { action } = input
 
+  async function selectedLabels(previous: ReadonlyArray<string> = []) {
+    const selected = parseLabels(input.labels)?.map(canonicalSlug)
+    if (!selected || (!selected.length && !previous.length)) return selected
+    const names = await store.labelNames(repo.repositoryId)
+    if ([...selected, ...previous].every((name) => names.includes(name))) return selected
+    const catalog = labelCatalog(names, await store.list(repo.repositoryId))
+    if (selected.some((name) => !catalog.has(name))) throw Error('Unknown label')
+    if (previous.length) store.saveLabelNames(repo.repositoryId, [...catalog])
+    return selected
+  }
+  const canManageLabels = !archived && repo.abilities.write
+  if (action === 'createLabel' || action === 'editLabel' || action === 'deleteLabel') {
+    if (!canManageLabels) throw Error('Denied')
+    const [names, items] = await Promise.all([
+      store.labelNames(repo.repositoryId),
+      store.list(repo.repositoryId),
+    ])
+    const catalog = labelCatalog(names, items)
+    const previous = action === 'createLabel' ? null : canonicalSlug(input.labels ?? '')
+    const next = action === 'deleteLabel' ? null : canonicalSlug(input.title?.trim() ?? '')
+    const result = changeLabel(catalog, items, previous, next, now)
+    for (const item of result.changed) store.save(item)
+    store.saveLabelNames(repo.repositoryId, result.names)
+    return { label: next }
+  }
   if (action === 'list') {
-    const [items, milestones] = await Promise.all([
+    const [items, milestones, names] = await Promise.all([
       store.list(repo.repositoryId),
       store.listMilestones(repo.repositoryId),
+      store.labelNames(repo.repositoryId),
     ])
     const counts = await store.commentCounts(items.map((item) => item.id))
     const milestoneMap = new Map(milestones.map((m) => [m.number, m]))
@@ -105,6 +133,8 @@ export async function issue(
       repositoryId: repo.repositoryId,
       canWrite: !archived && repo.abilities.createIssue,
       canTriage,
+      canManageLabels,
+      labelNames: [...labelCatalog(names, items)].sort(),
       canEdit: canWrite,
       archived,
       items: items.map((item) => {
@@ -144,6 +174,7 @@ export async function issue(
       const ms = await store.milestoneByNumber(repo.repositoryId, msNum)
       if (!ms) throw Error('Milestone not found')
     }
+    const labels = await selectedLabels()
     const num = await sequence.next('repo:' + repo.repositoryId + ':issue')
     const created = openIssue(
       crypto.randomUUID(),
@@ -152,7 +183,7 @@ export async function issue(
       actor,
       input.title,
       input.body,
-      parseLabels(input.labels),
+      labels,
       now,
       verifiedAssignees,
       msNum,
@@ -247,7 +278,13 @@ export async function issue(
   if (!canTriage || (action === 'edit' && !canWrite)) throw Error('Denied')
 
   if (action === 'edit') {
-    const updated = editIssue(existing, input.title, input.body, parseLabels(input.labels), now)
+    const updated = editIssue(
+      existing,
+      input.title,
+      input.body,
+      await selectedLabels(existing.labels),
+      now,
+    )
     store.save(updated)
     return { number: updated.number }
   }

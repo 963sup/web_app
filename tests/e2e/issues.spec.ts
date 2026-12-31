@@ -10,6 +10,8 @@ test('issue creation is progressive and reuses existing labels', async ({ page }
       return route.fulfill({
         json: {
           repositoryId: 'repo',
+          labelNames: ['bug'],
+          canManageLabels: true,
           canWrite: true,
           canTriage: true,
           items: [
@@ -130,6 +132,8 @@ test('focused inbox opens the issue, replies and returns to the same filter', as
     if (o?.op === 'issue' && o.action === 'list')
       return send({
         repositoryId: 'repo',
+        labelNames: [],
+        canManageLabels: false,
         canWrite: false,
         items: [{ ...issue, commentCount: reply ? 1 : 0, updatedAt: 2, milestoneTitle: null }],
       })
@@ -228,3 +232,63 @@ test('issue comment links locate authorized replies across navigation', async ({
   await expect(page.getByRole('alert')).toBeVisible()
   await expect(target).toHaveCount(0)
 })
+
+for (const [path, title] of [
+  ['labels', '標籤'],
+  ['milestones', '里程碑'],
+] as const) {
+  test('manage ' + path + ' from Issues', async ({ page }) => {
+    if (path === 'labels') await page.setViewportSize({ width: 360, height: 800 })
+    let label = '',
+      milestone = ''
+    await page.route('**/api/identity', (route) => {
+      const { action, operation: o } = route.request().postDataJSON()
+      const send = (json: unknown) => route.fulfill({ json })
+      if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
+      if (o?.op === 'issue') {
+        if (o.action === 'createLabel' || (o.action === 'editLabel' && o.labels === label))
+          label = o.title
+        if (o.action === 'deleteLabel' && o.labels === label) label = ''
+        return send({ items: [], canManageLabels: true, labelNames: label ? [label] : [] })
+      }
+      if (o?.op === 'milestone') {
+        if (o.action === 'create' || (o.action === 'edit' && o.number === 1)) milestone = o.title
+        if (o.action === 'delete' && o.number === 1) milestone = ''
+        return send({
+          canWrite: true,
+          canDelete: true,
+          milestones: milestone
+            ? [
+                {
+                  number: 1,
+                  title: milestone,
+                  state: 'open',
+                  openIssues: 0,
+                  closedIssues: 0,
+                  dueOn: null,
+                  description: '',
+                },
+              ]
+            : [],
+        })
+      }
+      return send({ pins: [], flows: [] })
+    })
+    await page.goto('/studio/plan/issues')
+    await page.getByRole('link', { name: new RegExp('^' + title) }).click()
+    await expect(page).toHaveURL(new RegExp('/' + path + '$'))
+    const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+    for (const [action, value] of [
+      ['新增' + title, 'alpha'],
+      ['編輯', 'beta'],
+    ] as const) {
+      await click(action)
+      await page.getByLabel(title + '名稱').fill(value)
+      await click('儲存')
+      await expect(page.getByText(value, { exact: true })).toBeVisible()
+    }
+    page.once('dialog', (dialog) => void dialog.accept())
+    await click('刪除')
+    await expect(page.getByText('尚無' + title)).toBeVisible()
+  })
+}

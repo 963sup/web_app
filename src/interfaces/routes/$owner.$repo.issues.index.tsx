@@ -47,28 +47,8 @@ function IssuesListPage() {
           ...payload,
         })
         reload()
+        if (payload.milestoneNumber) milestones.reload()
         return res
-      }}
-      onCreateMilestone={async (payload) => {
-        await callWorkspace({
-          op: 'milestone',
-          owner,
-          repo,
-          action: 'create',
-          ...payload,
-        })
-        milestones.reload()
-      }}
-      onToggleMilestoneState={async (number, state) => {
-        await callWorkspace({
-          op: 'milestone',
-          owner,
-          repo,
-          action: 'state',
-          number,
-          state,
-        })
-        milestones.reload()
       }}
     />
   )

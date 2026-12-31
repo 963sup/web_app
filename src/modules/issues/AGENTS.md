@@ -8,6 +8,7 @@ Own repository-scoped numbered issues, milestones, assignees, sub-issues, depend
 - `issues` — keyed by `${repositoryId}_${number}`.
 - `issueReactions` — one thumbs-up or heart per issue, actor and kind. Readers may change only their own reactions on unarchived repositories.
 - `issueComments` — immutable comment records keyed by UUID v4 `id`.
+- `issueLabels` — repository label names. Write access is required for catalog changes. Renames and deletions update assigned issues atomically.
 - `milestones` — repository milestone aggregates.
 - `issueSublinks` — parent/child sub-issue links.
 - `issueDependencies` — blocking/blocked-by dependency edges.
