@@ -1,3 +1,4 @@
+import type { DiscussionCommand } from '../application/discussions-api.dtos'
 import type { DiscussionDetailView } from '../application/discussions-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
@@ -28,13 +29,13 @@ export function DiscussionsDetail({
   owner: string
   repo: string
   data: DiscussionDetailView
-  onMutate: (payload: Record<string, string | number | boolean | null | undefined>) => Promise<void>
+  onMutate: (payload: DiscussionCommand) => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
   const [note, setNote] = useState('')
 
-  async function act(payload: Record<string, string | number | boolean | null | undefined>) {
+  async function act(payload: DiscussionCommand) {
     setBusy(true)
     setNote('')
     try {
@@ -78,7 +79,9 @@ export function DiscussionsDetail({
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={() => void act({ action: 'lock', locked: data.nextLocked })}
+              onClick={() =>
+                data.nextLocked !== null && void act({ action: 'lock', locked: data.nextLocked })
+              }
             >
               {item.locked ? '解除鎖定' : '鎖定討論'}
             </Button>
@@ -188,7 +191,10 @@ export function DiscussionsDetail({
                         size="sm"
                         variant="ghost"
                         disabled={busy}
-                        onClick={() => void act({ action: 'answer', ...comment.answerAction })}
+                        onClick={() =>
+                          comment.answerAction &&
+                          void act({ action: 'answer', ...comment.answerAction })
+                        }
                       >
                         {isAnswer ? '取消採納' : '標記為解答'}
                       </Button>

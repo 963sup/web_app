@@ -1,3 +1,5 @@
+import { parseWorkforce } from '../application/operations-api.dtos'
+import type { WorkforceCommand, WorkforceResult } from '../application/operations-api.dtos'
 import type { LocationPolicy, WorkforceView } from '../application/operations-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
@@ -153,7 +155,9 @@ function SalaryBandTable({ rows }: { rows: ReadonlyArray<SalaryBandTableRow> }) 
   )
 }
 
-type Post = (operation: Record<string, unknown>) => Promise<unknown>
+type Post = <TCommand extends WorkforceCommand>(
+  operation: TCommand,
+) => Promise<WorkforceResult<TCommand>>
 function captureLocation() {
   return new Promise<{ latitude: number; longitude: number; accuracy: number; capturedAt: number }>(
     (resolve, reject) => {
@@ -342,11 +346,11 @@ export function OperationsWorkforce({
     const form = new FormData(event.currentTarget)
     if (!selected || busy) return
     const [key, config] = selected
-    const operation: Record<string, unknown> = { action: key, organizationId }
+    const values: { [key: string]: string | number } = {}
     for (const [name, , type] of config.fields) {
       const raw = form.get(name)
       const value = typeof raw === 'string' ? raw.trim() : ''
-      operation[name] =
+      values[name] =
         type === 'number'
           ? Number(value)
           : type === 'datetime-local'
@@ -354,29 +358,33 @@ export function OperationsWorkforce({
             : value
     }
     if (key === 'proposeSalaryBand') {
-      const min = Number(operation.minimum)
-      const mid = Number(operation.midpoint)
-      const max = Number(operation.maximum)
+      const min = Number(values.minimum)
+      const mid = Number(values.midpoint)
+      const max = Number(values.maximum)
       if (min > mid || mid > max) {
         setOutcome({ kind: 'error', message: '薪資帶須符合「下限 ≤ 中點 ≤ 上限」。' })
         return
       }
     }
-    if (key.startsWith('decide')) operation.status = form.get('status')
+    if (key.startsWith('decide')) {
+      const status = form.get('status')
+      if (typeof status === 'string') values.status = status
+    }
     setOutcome({ kind: 'busy' })
     try {
+      let location
       if (['clockIn', 'transferAttendance', 'clockOut'].includes(key)) {
         const currentPolicy =
           key === 'clockOut'
             ? view?.activeLocationPolicy
-            : ((await post({
+            : await post({
                 action: 'locationPolicy',
                 organizationId,
-                repositoryName: operation.repositoryName,
-              })) as LocationPolicy)
+                repositoryName: String(values.repositoryName),
+              })
         if (currentPolicy && currentPolicy.mode !== 'unrestricted') {
           try {
-            operation.location = await captureLocation()
+            location = await captureLocation()
           } catch (cause) {
             setOutcome({
               kind: 'error',
@@ -386,7 +394,14 @@ export function OperationsWorkforce({
           }
         }
       }
-      await post(operation)
+      await post(
+        parseWorkforce({
+          action: key,
+          organizationId,
+          ...values,
+          ...(location ? { location } : {}),
+        }),
+      )
       setOutcome({ kind: 'success', message: config.label + '完成' })
       setAction('')
       setSelectedGradeId('')
@@ -687,11 +702,11 @@ export function OperationsWorkforce({
                 setOutcome({ kind: 'busy' })
                 try {
                   setPolicy(
-                    (await post({
+                    await post({
                       action: 'locationPolicy',
                       organizationId,
                       repositoryName,
-                    })) as LocationPolicy,
+                    }),
                   )
                   setOutcome({ kind: 'idle' })
                 } catch {
@@ -790,12 +805,12 @@ export function OperationsWorkforce({
                       setOutcome({ kind: 'busy' })
                       try {
                         setPolicy(
-                          (await post({
+                          await post({
                             action: 'configureLocationPolicy',
                             organizationId,
                             repositoryName: policyRepo,
                             policy,
-                          })) as LocationPolicy,
+                          }),
                         )
                         setOutcome({ kind: 'success', message: '定位政策已儲存' })
                         onReload()

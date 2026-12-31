@@ -1,4 +1,3 @@
-import type { ProjectView } from '../../modules/project/application/project-workspace.dtos'
 import { createFileRoute } from '@tanstack/react-router'
 import { ProjectBoard } from '../../modules/project/presentation/project-board.components'
 import { callWorkspace } from '../web/workspace-api'
@@ -9,14 +8,11 @@ export const Route = createFileRoute('/orgs/$org/projects/$number')({ component:
 
 function OrgProjectPage() {
   const { org, number } = Route.useParams()
-  const { data, loading, error, reload } = useWorkspace<ProjectView>(
-    'project:' + org + ':' + number,
-    () => callWorkspace<ProjectView>({ op: 'project', owner: org, action: 'view', number }),
+  const { data, loading, error, reload } = useWorkspace('project:' + org + ':' + number, () =>
+    callWorkspace({ op: 'project', owner: org, action: 'view', number }),
   )
 
-  const home = useWorkspace<{ repos: Array<{ name: string }> }>('owner:' + org, () =>
-    callWorkspace({ op: 'owner', owner: org }),
-  )
+  const home = useWorkspace('owner:' + org, () => callWorkspace({ op: 'owner', owner: org }))
   return (
     <PageLayout
       crumbs={[{ label: org, to: '/' + org }, { label: '專案' }]}
@@ -29,7 +25,7 @@ function OrgProjectPage() {
           repositories={(home.data?.repos ?? []).map((repo) => ({ owner: org, name: repo.name }))}
           loadIssues={async (owner, repo) =>
             (
-              await callWorkspace<{ items: Array<{ number: number; title: string }> }>({
+              await callWorkspace({
                 op: 'issue',
                 owner,
                 repo,
@@ -37,8 +33,8 @@ function OrgProjectPage() {
               })
             ).items
           }
-          onMutate={async (payload, op = 'project') => {
-            await callWorkspace({ op, owner: org, number, ...payload })
+          onMutate={async (payload) => {
+            await callWorkspace({ op: 'project', owner: org, number, ...payload })
             reload()
           }}
         />

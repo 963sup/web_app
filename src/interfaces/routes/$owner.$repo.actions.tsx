@@ -1,4 +1,3 @@
-import type { ActionsView } from '../../modules/automation/application/automation-workspace.dtos'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { Workflows } from '../../modules/automation/presentation/automation-workflows.components'
@@ -23,10 +22,9 @@ function Page() {
     search = Route.useSearch(),
     navigate = Route.useNavigate(),
     client = useQueryClient()
-  const base = { op: 'actions', owner, repo }
-  const { data, error, loading, reload } = useWorkspace<ActionsView>(
-    'actions:' + owner + ':' + repo,
-    () => callWorkspace({ ...base, action: 'list' }),
+  const base = { op: 'actions', owner, repo } as const
+  const { data, error, loading, reload } = useWorkspace('actions:' + owner + ':' + repo, () =>
+    callWorkspace({ ...base, action: 'list' }),
   )
   if (loading) return <p>載入中…</p>
   if (error || !data)
@@ -42,12 +40,12 @@ function Page() {
       {...{ owner, repo, data, search, reload }}
       go={(next) => navigate({ search: next })}
       send={async (command) => {
-        const answer = await callWorkspace<{ id?: string; runId?: string; error?: string }>({
+        const answer = await callWorkspace({
           ...command,
           ...base,
           repositoryId: data.repositoryId,
         })
-        if (!answer.error && command.action !== 'candidate')
+        if (!('error' in answer) && command.action !== 'candidate')
           await client.invalidateQueries({ queryKey: ['workspace'] })
         return answer
       }}

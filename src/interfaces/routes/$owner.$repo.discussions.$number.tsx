@@ -1,4 +1,3 @@
-import type { DiscussionDetailView } from '../../modules/discussions/application/discussions-workspace.dtos'
 import { createFileRoute } from '@tanstack/react-router'
 import { DiscussionsDetail } from '../../modules/discussions/presentation/discussions-detail.components'
 import { callWorkspace } from '../web/workspace-api'
@@ -10,11 +9,11 @@ export const Route = createFileRoute('/$owner/$repo/discussions/$number')({
 
 function DiscussionDetailPage() {
   const { owner, repo, number } = Route.useParams()
-  const { data, loading, error, readError, refresh } = useThread<DiscussionDetailView>(
+  const { data, loading, error, readError, refresh } = useThread(
     'discussion:' + owner + ':' + repo + ':' + number,
     number,
     () =>
-      callWorkspace<DiscussionDetailView>({
+      callWorkspace({
         op: 'discussion',
         owner,
         repo,

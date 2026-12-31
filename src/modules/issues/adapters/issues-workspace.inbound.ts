@@ -1,3 +1,5 @@
+import type { Requests } from '../../../shared/primitives/schema'
+import type { issuesApi } from '../application/issues-api.dtos'
 import type { IssueDetailView, IssueListView } from '../application/issues-workspace.dtos'
 import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
@@ -6,29 +8,7 @@ import { issue } from '../application/issues-issue.commands'
 import { issueRelation } from '../application/issues-issue-relation.commands'
 import { milestone } from '../application/issues-milestone.commands'
 
-export type IssuesWorkspaceInput = {
-  op: 'issue' | 'milestone' | 'issueRelation'
-  owner?: string
-  repo?: string
-  action?: string
-  number?: number | string
-  title?: string
-  body?: string
-  description?: string
-  labels?: string
-  color?: string
-  state?: string
-  reaction?: string
-  active?: boolean
-  reason?: string
-  assignee?: string
-  assignees?: ReadonlyArray<string>
-  milestoneNumber?: number | string | null
-  dueOn?: number | string | null
-  targetOwner?: string
-  targetRepo?: string
-  targetNumber?: number | string
-}
+type IssuesWorkspaceInput = Requests<typeof issuesApi>
 
 export async function handleIssuesWorkspace(
   deps: {

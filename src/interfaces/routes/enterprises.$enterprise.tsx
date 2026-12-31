@@ -1,9 +1,4 @@
-import type {
-  EnterpriseAuditEntry,
-  EnterpriseDetailView,
-  EnterpriseRosterMember,
-  EnterpriseTeamCandidate,
-} from '../../modules/enterprise/application/enterprise-workspace.dtos'
+import type { EnterpriseTeamCandidate } from '../../modules/enterprise/application/enterprise-workspace.dtos'
 import { createFileRoute } from '@tanstack/react-router'
 import { EnterpriseDetail } from '../../modules/enterprise/presentation/enterprise-detail.components'
 import type { EnterpriseSection } from '../../modules/enterprise/presentation/enterprise-detail.components'
@@ -33,9 +28,8 @@ export const Route = createFileRoute('/enterprises/$enterprise')({
 function EnterprisePage() {
   const { enterprise } = Route.useParams()
   const { section = null } = Route.useSearch()
-  const { data, loading, error, reload } = useWorkspace<EnterpriseDetailView>(
-    'enterprise:' + enterprise,
-    () => callWorkspace<EnterpriseDetailView>({ op: 'enterprise', enterprise, action: 'details' }),
+  const { data, loading, error, reload } = useWorkspace('enterprise:' + enterprise, () =>
+    callWorkspace({ op: 'enterprise', enterprise, action: 'details' }),
   )
 
   return (
@@ -53,7 +47,7 @@ function EnterprisePage() {
             reload()
           }}
           onLoadRoster={(team) =>
-            callWorkspace<Array<EnterpriseRosterMember>>({
+            callWorkspace({
               op: 'enterprise',
               enterprise,
               action: 'roster',
@@ -73,7 +67,7 @@ function EnterprisePage() {
             })
           }
           onLoadAudit={() =>
-            callWorkspace<Array<EnterpriseAuditEntry>>({
+            callWorkspace({
               op: 'audit',
               scopeKind: 'enterprise',
               scopeId: enterprise,

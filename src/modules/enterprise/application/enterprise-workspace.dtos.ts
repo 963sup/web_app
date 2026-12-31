@@ -1,12 +1,40 @@
-type EnterpriseInternalRepo = {
-  owner: string
-  name: string
-  description: string
-}
-type EnterpriseOwnerView = {
-  user: string
-  label: string
-}
+import type { Value } from '../../../shared/primitives/schema'
+import {
+  either,
+  flag,
+  list,
+  nil,
+  one,
+  optional,
+  shape,
+  text,
+} from '../../../shared/primitives/schema'
+
+export const readEnterpriseDetailView = shape({
+  name: text,
+  admin: flag,
+  links: list(
+    shape({ org: text, active: flag, canApprove: flag, canDetach: flag, id: either(nil, text) }),
+  ),
+  teams: list(text),
+  owners: optional(list(shape({ user: text, label: text }))),
+  internalRepos: optional(list(shape({ owner: text, name: text, description: text }))),
+  policy: optional(
+    shape({
+      allowInternalRepositories: flag,
+      allowOutsideCollaborators: flag,
+      maxBasePermission: one('none', 'read', 'write'),
+    }),
+  ),
+})
+export const readEnterpriseRosterMember = shape({
+  org: text,
+  user: text,
+  label: optional(text),
+})
+
+export type EnterpriseDetailView = Value<typeof readEnterpriseDetailView>
+export type EnterpriseRosterMember = Value<typeof readEnterpriseRosterMember>
 export type EnterpriseAuditEntry = {
   id: string
   actorLabel: string
@@ -17,25 +45,4 @@ export type EnterpriseAuditEntry = {
   occurredAtMs: number
   summary: Readonly<Record<string, string | number | boolean | null>>
 }
-type EnterprisePolicyView = {
-  allowInternalRepositories: boolean
-  allowOutsideCollaborators: boolean
-  maxBasePermission: 'none' | 'read' | 'write'
-}
-export type EnterpriseDetailView = {
-  name: string
-  admin: boolean
-  links: Array<{
-    org: string
-    active: boolean
-    canApprove: boolean
-    canDetach: boolean
-    id: string | null
-  }>
-  teams: Array<string>
-  owners?: Array<EnterpriseOwnerView>
-  internalRepos?: Array<EnterpriseInternalRepo>
-  policy?: EnterprisePolicyView
-}
-export type EnterpriseRosterMember = { org: string; user: string; label?: string }
 export type EnterpriseTeamCandidate = { user: string; label: string }

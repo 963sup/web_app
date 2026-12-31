@@ -1,13 +1,7 @@
-import type { RepoLinkItem } from '../../modules/collaboration/application/collaboration-workspace.dtos'
-import type { ProjectView } from '../../modules/project/application/project-workspace.dtos'
-import type { InboxView } from '../../modules/notifications/application/notifications-workspace.dtos'
-import type { EnterpriseDetailView } from '../../modules/enterprise/application/enterprise-workspace.dtos'
 import { useQuery } from '@tanstack/react-query'
 import { identitySessionQueryOptions } from '../../modules/identity/presentation/identity-session.query-options'
 import { sendIdentity } from '../web/identity-login'
 import * as labels from '../i18n/generated/messages.js'
-import type { MyWorkFeedDto } from '../../modules/my-work/application/my-work-feed.dtos'
-import type { HomeSummary } from './-workspace'
 import { Input } from '../shadcn/input'
 import { callWorkspace } from '../web/workspace-api'
 import { createFileRoute } from '@tanstack/react-router'
@@ -135,7 +129,7 @@ const tasks: Record<Task, () => string> = {
 async function prepare(task: Task, query: string) {
   const q = query.trim()
   const work = (kind: 'issues' | 'discussions') =>
-    callWorkspace<MyWorkFeedDto>({
+    callWorkspace({
       op: 'myWork',
       kind,
       state: 'open',
@@ -145,7 +139,7 @@ async function prepare(task: Task, query: string) {
     })
   switch (task) {
     case 'inbox': {
-      const data = await callWorkspace<InboxView>({
+      const data = await callWorkspace({
         op: 'notification',
         action: 'list',
         unreadOnly: true,
@@ -188,7 +182,7 @@ async function prepare(task: Task, query: string) {
     case 'risk': {
       const match = /^([a-z0-9-]+)#([1-9]\d*)$/i.exec(q)
       if (!match) throw Error('Missing project')
-      const board = await callWorkspace<ProjectView>({
+      const board = await callWorkspace({
         op: 'project',
         action: 'view',
         owner: match[1],
@@ -210,7 +204,7 @@ async function prepare(task: Task, query: string) {
     }
     case 'approval': {
       if (!q) throw Error('Missing enterprise')
-      const data = await callWorkspace<EnterpriseDetailView>({
+      const data = await callWorkspace({
         op: 'enterprise',
         action: 'details',
         enterprise: q,
@@ -228,7 +222,7 @@ async function prepare(task: Task, query: string) {
       const [issues, discussions, home] = await Promise.all([
         work('issues'),
         work('discussions'),
-        callWorkspace<HomeSummary<RepoLinkItem>>({ op: 'home' }),
+        callWorkspace({ op: 'home' }),
       ])
       const resources = [...home.personalRepos, ...home.sharedRepos]
         .map((x) => x.name)

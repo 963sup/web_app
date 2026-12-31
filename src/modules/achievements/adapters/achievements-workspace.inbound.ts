@@ -1,11 +1,9 @@
+import type { Requests } from '../../../shared/primitives/schema'
+import type { achievementsApi } from '../application/achievements-api.dtos'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import { listAccountAchievements } from '../application/achievements-grant.queries'
 
-export type AchievementsWorkspaceInput = {
-  op: 'achievements'
-  owner?: string
-  target?: string
-}
+type AchievementsWorkspaceInput = Requests<typeof achievementsApi>
 
 export async function handleAchievementsWorkspace(
   deps: {
@@ -14,5 +12,5 @@ export async function handleAchievementsWorkspace(
   },
   input: AchievementsWorkspaceInput,
 ) {
-  return listAccountAchievements(deps.achievements, deps.directory, input.target ?? input.owner)
+  return listAccountAchievements(deps.achievements, deps.directory, input.target)
 }

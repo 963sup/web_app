@@ -1,5 +1,3 @@
-import type { WatchersView } from '../../modules/notifications/application/notifications-workspace.dtos'
-import type { RepoDetailView } from '../../modules/collaboration/application/collaboration-workspace.dtos'
 import { useDesktop } from './-appearance'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
@@ -27,14 +25,13 @@ function RepoIndexPage() {
   const { owner, repo } = Route.useParams()
   const { section = null } = Route.useSearch()
   const router = useRouter()
-  const { data, loading, error, reload } = useWorkspace<RepoDetailView>(
-    'repo:' + owner + ':' + repo,
-    () => callWorkspace<RepoDetailView>({ op: 'repo', owner, repo }),
+  const { data, loading, error, reload } = useWorkspace('repo:' + owner + ':' + repo, () =>
+    callWorkspace({ op: 'repo', owner, repo }),
   )
-  const watchers = useWorkspace<WatchersView>(
+  const watchers = useWorkspace(
     'watchers:' + owner + ':' + repo,
     () =>
-      callWorkspace<WatchersView>({
+      callWorkspace({
         op: 'subscription',
         owner,
         repo,

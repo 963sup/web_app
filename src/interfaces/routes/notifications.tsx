@@ -1,4 +1,3 @@
-import type { InboxView } from '../../modules/notifications/application/notifications-workspace.dtos'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { NotificationsInbox } from '../../modules/notifications/presentation/notifications-inbox.components'
 import type { InboxFilter } from '../../modules/notifications/presentation/notifications-inbox.components'
@@ -32,7 +31,7 @@ function NotificationsPage() {
   const navigate = useNavigate({ from: '/notifications' })
   const client = useQueryClient()
   const invalidate = useInvalidateWorkspace()
-  const inbox = useWorkspace<InboxView>(
+  const inbox = useWorkspace(
     'inbox:' + user + ':' + (cursor ?? '') + ':' + filter + ':' + encodeURIComponent(term),
     () =>
       callWorkspace({

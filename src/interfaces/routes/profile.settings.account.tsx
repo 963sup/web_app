@@ -40,7 +40,7 @@ function Account() {
             <IdentityHandleForm
               currentHandle={account.handle ?? null}
               onClaim={async (handle) => {
-                const result = await callWorkspace<{ handle: string }>({
+                const result = await callWorkspace({
                   op: 'claimHandle',
                   handle,
                 })

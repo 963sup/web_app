@@ -1,3 +1,4 @@
+import type { InboxCommand } from '../application/notifications-api.dtos'
 import type {
   InboxView,
   SubscriptionState,
@@ -32,14 +33,19 @@ export function NotificationsInbox({
   filter: InboxFilter
   term: string
   onFilterChange: (filter: InboxFilter, term?: string) => void
-  onMutate: (payload: Record<string, unknown>) => Promise<void>
+  onMutate: (payload: InboxCommand) => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
 
   const [selected, select] = useState<Array<string>>([])
-  const [undo, setUndo] = useState<{ ids: Array<string>; action: string } | null>(null)
-  const [pending, setPending] = useState<{ action: string; ids: Array<string> } | null>(null)
+  const [undo, setUndo] = useState<{ ids: Array<string>; action: InboxCommand['action'] } | null>(
+    null,
+  )
+  const [pending, setPending] = useState<{
+    action: InboxCommand['action']
+    ids: Array<string>
+  } | null>(null)
   const start = useRef<{ id: string; x: number; y: number } | null>(null)
   const rows = inbox.items
     .map((item) => {
@@ -65,27 +71,20 @@ export function NotificationsInbox({
         (!item.done && (filter !== 'unread' || item.unread) && (filter !== 'saved' || item.saved)),
     )
   const targets = inbox.items.filter((x) => selected.includes(x.id) && !x.done)
-  function batch(action: string) {
+  function batch(action: InboxCommand['action']) {
     const ids = targets
       .filter((x) => (action === 'save' ? !x.saved : action === 'markRead' ? x.unread : true))
       .map((x) => x.id)
     if (ids.length) void act({ action, ids })
   }
-  async function act(
-    payload: {
-      action: string
-      ids?: Array<string>
-      id?: string
-      preferences?: Record<string, unknown>
-    },
-    revert = false,
-  ) {
+  async function act(payload: InboxCommand, revert = false) {
     if (busy) return
     if (!navigator.onLine) {
       setNote('離線中，請連線後再試。')
       return
     }
-    const ids = payload.ids ?? (payload.id ? [payload.id] : [])
+    const ids =
+      payload.action === 'markAllRead' ? [] : (payload.ids ?? (payload.id ? [payload.id] : []))
     setPending({ action: payload.action, ids })
     setUndo(null)
     setBusy(true)
@@ -93,13 +92,14 @@ export function NotificationsInbox({
     try {
       await onMutate(payload)
       select([])
-      const inverse: Record<string, string> = {
+      const inverse: Partial<Record<InboxCommand['action'], InboxCommand['action']>> = {
         save: 'unsave',
         unsave: 'save',
         markRead: 'markUnread',
         markUnread: 'markRead',
       }
-      if (!revert && inverse[payload.action]) setUndo({ ids, action: inverse[payload.action] })
+      const undoAction = inverse[payload.action]
+      if (!revert && undoAction) setUndo({ ids, action: undoAction })
     } catch {
       setNote('更新通知狀態失敗。')
     } finally {

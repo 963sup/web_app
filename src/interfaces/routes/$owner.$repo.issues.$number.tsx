@@ -1,10 +1,3 @@
-import type { SubscriptionView } from '../../modules/notifications/application/notifications-workspace.dtos'
-import type {
-  IssueDetailView,
-  IssueRelationView,
-  LabelCatalog,
-  MilestoneListView,
-} from '../../modules/issues/application/issues-workspace.dtos'
 import { createFileRoute } from '@tanstack/react-router'
 import { IssuesDetail } from '../../modules/issues/presentation/issues-detail.components'
 import { ThreadSubscriptionButton } from '../../modules/notifications/presentation/notifications-inbox.components'
@@ -16,29 +9,28 @@ export const Route = createFileRoute('/$owner/$repo/issues/$number')({ component
 function IssueDetailPage() {
   const { owner, repo, number } = Route.useParams()
   const invalidate = useInvalidateWorkspace()
-  const { data, loading, error, readError, refresh } = useThread<IssueDetailView>(
+  const { data, loading, error, readError, refresh } = useThread(
     `issue:${owner}:${repo}:${number}`,
     number,
     () => callWorkspace({ op: 'issue', owner, repo, action: 'view', number }),
     (view) => view.issue.number,
   )
-  const issueOptions = useWorkspace<{
-    labelCatalog: LabelCatalog
-    items: Array<{ number: number; title: string; labels: Array<string> }>
-  }>(`issues:${owner}:${repo}`, () => callWorkspace({ op: 'issue', owner, repo, action: 'list' }))
-  const relations = useWorkspace<IssueRelationView>(`rel:${owner}:${repo}:${number}`, () =>
-    callWorkspace<IssueRelationView>({ op: 'issueRelation', owner, repo, action: 'view', number }),
+  const issueOptions = useWorkspace(`issues:${owner}:${repo}`, () =>
+    callWorkspace({ op: 'issue', owner, repo, action: 'list' }),
   )
-  const milestones = useWorkspace<MilestoneListView>(`milestones:${owner}:${repo}`, () =>
-    callWorkspace<MilestoneListView>({
+  const relations = useWorkspace(`rel:${owner}:${repo}:${number}`, () =>
+    callWorkspace({ op: 'issueRelation', owner, repo, action: 'view', number }),
+  )
+  const milestones = useWorkspace(`milestones:${owner}:${repo}`, () =>
+    callWorkspace({
       op: 'milestone',
       owner,
       repo,
       action: 'list',
     }),
   )
-  const sub = useWorkspace<SubscriptionView>(`sub:issue:${owner}:${repo}:${number}`, () =>
-    callWorkspace<SubscriptionView>({
+  const sub = useWorkspace(`sub:issue:${owner}:${repo}:${number}`, () =>
+    callWorkspace({
       op: 'subscription',
       owner,
       repo,
@@ -76,7 +68,6 @@ function IssueDetailPage() {
                 op: 'subscription',
                 owner,
                 repo,
-                number,
                 action: 'setThread',
                 threadKind: 'issue',
                 threadNumber: data.issue.number,
@@ -87,11 +78,11 @@ function IssueDetailPage() {
             }}
           />
         }
-        onMutate={async (payload, op = 'issue') => {
-          await callWorkspace({ op, owner, repo, number, ...payload })
+        onMutate={async (payload) => {
+          await callWorkspace({ op: 'issue', owner, repo, number, ...payload })
           refresh(`issues:${owner}:${repo}`, payload.action === 'react')
           if (payload.action === 'setMilestone' || payload.action === 'state') milestones.reload()
-          if (op === 'issueRelation') relations.reload()
+          if ('op' in payload) relations.reload()
         }}
       />
     </>

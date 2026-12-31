@@ -1,12 +1,9 @@
+import type { Requests } from '../../../shared/primitives/schema'
+import type { socialApi } from '../application/social-api.dtos'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import { follow } from '../application/social-follow.commands'
 
-export type SocialWorkspaceInput = {
-  op: 'social'
-  action?: string
-  target?: string
-  owner?: string
-}
+type SocialWorkspaceInput = Extract<Requests<typeof socialApi>, { op: 'social' }>
 
 export async function handleSocialWorkspace(
   deps: {
@@ -23,7 +20,7 @@ export async function handleSocialWorkspace(
     actor,
     {
       action: input.action,
-      target: input.target ?? input.owner,
+      target: input.target,
     },
     now,
   )

@@ -1,4 +1,3 @@
-import type { RepoLinkItem } from '../../modules/collaboration/application/collaboration-workspace.dtos'
 import { useQuery } from '@tanstack/react-query'
 import { handle } from '../../shared/primitives/handle'
 import { Pin, QuickAccess } from './-shortcuts'
@@ -8,14 +7,12 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
-import type { MyWorkFeedDto } from '../../modules/my-work/application/my-work-feed.dtos'
 import { loginProof, sendIdentity } from '../web/identity-login'
 import { callWorkspace } from '../web/workspace-api'
 import { formatRelativeAge, formatUserLabel } from '../shadcn/format'
 import { Icon } from '../shadcn/icon'
 import { Button } from '../shadcn/button'
 import { useWorkspace } from './-workspace'
-import type { HomeSummary } from './-workspace'
 
 export const Route = createFileRoute('/explore')({
   validateSearch: (s: Record<string, unknown>): { q?: string } =>
@@ -134,8 +131,7 @@ function SearchHeader({ q }: { q: string }) {
 function RecommendedRepos({ user }: { user: string }) {
   const result = useQuery({
     queryKey: ['workspace', 'recommendedRepos', user],
-    queryFn: () =>
-      callWorkspace<{ items: Array<{ owner: string; name: string }> }>({ op: 'recommendedRepos' }),
+    queryFn: () => callWorkspace({ op: 'recommendedRepos' }),
     staleTime: 0,
     gcTime: 0,
     enabled: typeof window !== 'undefined',
@@ -162,11 +158,11 @@ function RecommendedRepos({ user }: { user: string }) {
     </Group>
   )
 }
-type WeeklyRepo = { owner: string; name: string; count: number }
+
 function WeeklyTrending({ user }: { user: string }) {
   const trending = useQuery({
     queryKey: ['workspace', 'weeklyTrending', user],
-    queryFn: () => callWorkspace<{ items: Array<WeeklyRepo> }>({ op: 'weeklyTrending' }),
+    queryFn: () => callWorkspace({ op: 'weeklyTrending' }),
     staleTime: 0,
     gcTime: 0,
     enabled: typeof window !== 'undefined',
@@ -204,14 +200,10 @@ function WeeklyTrending({ user }: { user: string }) {
     </Group>
   )
 }
-type Activity = { owner: string; name: string; createdAt: number } & (
-  | { kind: 'star'; user: string }
-  | { kind: 'discussion'; number: number; title: string }
-)
 function ActivityFeed({ user }: { user: string }) {
   const feed = useQuery({
     queryKey: ['workspace', 'activityFeed', user],
-    queryFn: () => callWorkspace<{ items: Array<Activity> }>({ op: 'activityFeed' }),
+    queryFn: () => callWorkspace({ op: 'activityFeed' }),
     staleTime: 0,
     gcTime: 0,
     enabled: typeof window !== 'undefined',
@@ -272,9 +264,7 @@ function ActivityFeed({ user }: { user: string }) {
 }
 function Directory({ account }: { account: LoginAccount }) {
   const { q = '' } = Route.useSearch()
-  const home = useWorkspace<HomeSummary<RepoLinkItem>>('home:' + account.userId, () =>
-    callWorkspace({ op: 'home' }),
-  )
+  const home = useWorkspace('home:' + account.userId, () => callWorkspace({ op: 'home' }))
   const { data } = home
   const matches = (name: string) => name.toLowerCase().includes(q.toLowerCase())
   const repos = [...(data?.personalRepos ?? []), ...(data?.sharedRepos ?? [])].filter((x) =>
@@ -369,7 +359,7 @@ function Directory({ account }: { account: LoginAccount }) {
 }
 function Work({ kind, user, q }: { kind: 'issues' | 'discussions'; user: string; q: string }) {
   const issues = kind === 'issues'
-  const feed = useWorkspace<MyWorkFeedDto>(
+  const feed = useWorkspace(
     'explore:' + user + ':' + kind + ':' + encodeURIComponent(q),
     () => callWorkspace({ op: 'myWork', kind, search: q, state: 'all', scope: 'all', limit: 5 }),
     Boolean(q),
@@ -417,11 +407,9 @@ function Work({ kind, user, q }: { kind: 'issues' | 'discussions'; user: string;
 }
 
 function People({ user, q }: { user: string; q: string }) {
-  const { data, loading, error, reload } = useWorkspace<{
-    people: Array<string>
-    teams: Array<{ org: string; team: string }>
-  }>('directory:' + user + ':' + encodeURIComponent(q), () =>
-    callWorkspace({ op: 'directorySearch', search: q }),
+  const { data, loading, error, reload } = useWorkspace(
+    'directory:' + user + ':' + encodeURIComponent(q),
+    () => callWorkspace({ op: 'directorySearch', search: q }),
   )
   return (
     <Group title="組織成員與團隊">

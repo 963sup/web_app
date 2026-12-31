@@ -1,4 +1,3 @@
-import type { RepoProjectsView } from '../../modules/project/application/project-workspace.dtos'
 import { createFileRoute } from '@tanstack/react-router'
 import { ProjectRepoList } from '../../modules/project/presentation/project-list.components'
 import { callWorkspace } from '../web/workspace-api'
@@ -10,9 +9,8 @@ export const Route = createFileRoute('/$owner/$repo/projects/')({
 
 function RepoProjectsPage() {
   const { owner, repo } = Route.useParams()
-  const { data, loading, error, reload } = useWorkspace<RepoProjectsView>(
-    'repoProjects:' + owner + ':' + repo,
-    () => callWorkspace<RepoProjectsView>({ op: 'repoProjects', owner, repo }),
+  const { data, loading, error, reload } = useWorkspace('repoProjects:' + owner + ':' + repo, () =>
+    callWorkspace({ op: 'repoProjects', owner, repo }),
   )
 
   if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
@@ -27,7 +25,7 @@ function RepoProjectsPage() {
     <ProjectRepoList
       data={data}
       onCreate={async (payload) => {
-        const res = await callWorkspace<{ number: number }>({
+        const res = await callWorkspace({
           op: 'project',
           owner,
           action: 'create',

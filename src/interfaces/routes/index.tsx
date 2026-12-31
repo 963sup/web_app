@@ -1,4 +1,3 @@
-import type { RepoLinkItem } from '../../modules/collaboration/application/collaboration-workspace.dtos'
 import { Checkbox } from '@/interfaces/shadcn/checkbox'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
@@ -25,7 +24,6 @@ import { Login } from '../../modules/identity/presentation/identity-login.compon
 import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
 import type {
   MyWorkDiscussionItemDto,
-  MyWorkFeedDto,
   MyWorkIssueItemDto,
 } from '../../modules/my-work/application/my-work-feed.dtos'
 import { MyWorkFeed } from '../../modules/my-work/presentation/my-work-feed.components'
@@ -35,7 +33,6 @@ import { loginProof, sendIdentity } from '../web/identity-login'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 
-import type { HomeSummary } from './-workspace'
 import { Pin, QuickAccess } from './-shortcuts'
 import { Tools } from './-shell'
 
@@ -85,7 +82,7 @@ function buildWorkPayload(
   cursor?: string,
 ) {
   return {
-    op: 'myWork',
+    op: 'myWork' as const,
     kind,
     ...(filters.repository ? { repository: filters.repository } : {}),
     ...(filters.search ? { search: filters.search } : {}),
@@ -102,7 +99,7 @@ function buildWorkPayload(
           category: filters.category,
           answered: filters.answered,
           locked: filters.locked,
-          scope: filters.scope === 'created' ? 'created' : 'all',
+          scope: filters.scope === 'created' ? ('created' as const) : ('all' as const),
         }),
     ...(cursor ? { cursor } : {}),
   }
@@ -201,8 +198,8 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
   }>({ key: '', items: [], nextCursor: undefined })
   const [loadingMore, setLoadingMore] = useState(false)
 
-  const { data, loading, reload } = useWorkspace<HomeSummary<RepoLinkItem>>('home:' + userId, () =>
-    callWorkspace<HomeSummary<RepoLinkItem>>({ op: 'home' }),
+  const { data, loading, reload } = useWorkspace('home:' + userId, () =>
+    callWorkspace({ op: 'home' }),
   )
   const isBrowser = typeof window !== 'undefined'
   const workFeed = useQuery(
@@ -211,7 +208,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
       section === 'discussions' ? 'discussions' : 'issues',
       filters,
       () =>
-        callWorkspace<MyWorkFeedDto>(
+        callWorkspace(
           buildWorkPayload(section === 'discussions' ? 'discussions' : 'issues', filters),
         ),
       isWorkFeed && isBrowser,
@@ -270,9 +267,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
     setLoadingMore(true)
     setNote('')
     try {
-      const nextPage = await callWorkspace<MyWorkFeedDto>(
-        buildWorkPayload(section, filters, effectiveNextCursor),
-      )
+      const nextPage = await callWorkspace(buildWorkPayload(section, filters, effectiveNextCursor))
       setPagedState((prev) => ({
         key: filterKey,
         items: [...(prev.key === filterKey ? prev.items : []), ...nextPage.items],

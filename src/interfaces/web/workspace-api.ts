@@ -1,11 +1,20 @@
-export async function callWorkspace<T>(
-  operation: Record<string, unknown>,
-  action: 'workspace' | 'workforce' | 'salaryBand' = 'workspace',
-): Promise<T> {
-  return postIdentity<T>({ action, operation })
+import type { WorkspaceRequest, WorkspaceResult } from './workspace-contract'
+
+export function callWorkspace<const TRequest extends WorkspaceRequest>(
+  operation: TRequest,
+): Promise<WorkspaceResult<TRequest>> {
+  return send({ action: 'workspace', operation })
 }
 
-export async function postIdentity<T>(body: Record<string, unknown>): Promise<T> {
+type IdentityRequest =
+  | { action: 'manage' | 'workforce'; operation: object }
+  | { action: string; provider?: string; credential?: string; operation?: never }
+export function postIdentity<T>(body: IdentityRequest): Promise<T> {
+  return send(body)
+}
+async function send<T>(
+  body: IdentityRequest | { action: 'workspace'; operation: WorkspaceRequest },
+): Promise<T> {
   const response = await fetch('/api/identity', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

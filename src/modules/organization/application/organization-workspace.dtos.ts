@@ -1,3 +1,23 @@
+import type { Value } from '../../../shared/primitives/schema'
+import { either, flag, list, nil, one, shape, text } from '../../../shared/primitives/schema'
+
+export const readTeamView = shape({
+  canDelete: flag,
+  canManage: flag,
+  candidates: list(shape({ userId: text, label: text })),
+  roster: list(
+    shape({
+      canDrop: flag,
+      roleAction: either(nil, one('promote', 'demote')),
+      team: text,
+      userId: text,
+      label: text,
+      role: one('member', 'maintainer'),
+    }),
+  ),
+})
+
+export type TeamView = Value<typeof readTeamView>
 export type MemberRow = {
   canRemove: boolean
   roleAction: 'member' | 'owner' | null
@@ -25,19 +45,6 @@ export type OrganizationAuditEntry = {
   targetId: string
   occurredAtMs: number
   summary: Readonly<Record<string, string | number | boolean | null>>
-}
-export type TeamView = {
-  canDelete: boolean
-  canManage: boolean
-  candidates: Array<{ userId: string; label: string }>
-  roster: Array<{
-    canDrop: boolean
-    roleAction: 'promote' | 'demote' | null
-    team: string
-    userId: string
-    label: string
-    role: 'member' | 'maintainer'
-  }>
 }
 export type OwnerTeamItem = {
   team: string

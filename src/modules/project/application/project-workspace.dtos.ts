@@ -1,42 +1,62 @@
-export type ProjectFieldView = {
-  id: string
-  name: string
-  kind: 'text' | 'number' | 'date' | 'single_select' | 'iteration'
-  options: ReadonlyArray<{ id: string; name: string }>
-  iterations: ReadonlyArray<{ id: string; title: string; startDate: number; durationDays: number }>
-}
-export type ProjectView = {
-  risk: {
-    visible: number
-    open: number
-    conflicts: number
-    closedWithOpen: boolean
-    samples: Array<{ title: string; status: string }>
-  }
-  project: { id: string; number: number; title: string; description: string; closed: boolean }
-  nextState: 'open' | 'closed' | null
-  canWrite: boolean
-  fields: Array<ProjectFieldView>
-  items: Array<{
-    id: string
-    kind: 'draft' | 'issue'
-    title: string
-    status: 'todo' | 'in_progress' | 'done'
-    fieldValues: Record<string, string | number>
-    redacted: boolean
-    issueState: 'open' | 'closed' | null
-    issueRef: { ownerHandle: string; repo: string; number: number } | null
-  }>
-}
-export type RepoProjectsView = {
-  ownerKind: 'personal' | 'organization'
-  ownerSlug: string
-  canViewOwnerProjects: boolean
-  projects: Array<OwnerProjectItem & { linkedCount: number }>
-}
-export type OwnerProjectItem = {
-  number: number
-  title: string
-  description: string
-  closed: boolean
-}
+import type { Value } from '../../../shared/primitives/schema'
+import {
+  dictionary,
+  either,
+  flag,
+  list,
+  nil,
+  numeric,
+  one,
+  readonlyList,
+  shape,
+  text,
+} from '../../../shared/primitives/schema'
+
+export const readProjectView = shape({
+  risk: shape({
+    visible: numeric,
+    open: numeric,
+    conflicts: numeric,
+    closedWithOpen: flag,
+    samples: list(shape({ title: text, status: text })),
+  }),
+  project: shape({ id: text, number: numeric, title: text, description: text, closed: flag }),
+  nextState: either(nil, one('closed', 'open')),
+  canWrite: flag,
+  fields: list(
+    shape({
+      id: text,
+      name: text,
+      kind: one('number', 'text', 'date', 'single_select', 'iteration'),
+      options: readonlyList(shape({ id: text, name: text })),
+      iterations: readonlyList(
+        shape({ id: text, title: text, startDate: numeric, durationDays: numeric }),
+      ),
+    }),
+  ),
+  items: list(
+    shape({
+      id: text,
+      kind: one('issue', 'draft'),
+      title: text,
+      status: one('todo', 'in_progress', 'done'),
+      fieldValues: dictionary(either(text, numeric)),
+      redacted: flag,
+      issueState: either(nil, one('closed', 'open')),
+      issueRef: either(nil, shape({ ownerHandle: text, repo: text, number: numeric })),
+    }),
+  ),
+})
+export const readRepoProjectsView = shape({
+  ownerKind: one('personal', 'organization'),
+  ownerSlug: text,
+  canViewOwnerProjects: flag,
+  projects: list(
+    shape({ number: numeric, title: text, description: text, closed: flag, linkedCount: numeric }),
+  ),
+})
+
+export type ProjectView = Value<typeof readProjectView>
+export type RepoProjectsView = Value<typeof readRepoProjectsView>
+export type ProjectFieldView = ProjectView['fields'][number]
+export type OwnerProjectItem = Omit<RepoProjectsView['projects'][number], 'linkedCount'>

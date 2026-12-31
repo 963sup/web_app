@@ -1,7 +1,3 @@
-import type {
-  IssueListView,
-  MilestoneListView,
-} from '../../modules/issues/application/issues-workspace.dtos'
 import { createFileRoute } from '@tanstack/react-router'
 import { IssuesList } from '../../modules/issues/presentation/issues-list.components'
 import { callWorkspace } from '../web/workspace-api'
@@ -11,17 +7,15 @@ export const Route = createFileRoute('/$owner/$repo/issues/')({ component: Issue
 
 function IssuesListPage() {
   const { owner, repo } = Route.useParams()
-  const { data, loading, error, reload } = useWorkspace<IssueListView>(
-    'issues:' + owner + ':' + repo,
-    () => callWorkspace<IssueListView>({ op: 'issue', owner, repo, action: 'list' }),
+  const { data, loading, error, reload } = useWorkspace('issues:' + owner + ':' + repo, () =>
+    callWorkspace({ op: 'issue', owner, repo, action: 'list' }),
   )
-  const milestones = useWorkspace<MilestoneListView>('milestones:' + owner + ':' + repo, () =>
-    callWorkspace<MilestoneListView>({ op: 'milestone', owner, repo, action: 'list' }),
+  const milestones = useWorkspace('milestones:' + owner + ':' + repo, () =>
+    callWorkspace({ op: 'milestone', owner, repo, action: 'list' }),
   )
 
-  const names = useWorkspace<{ flows: Array<{ id: string; name: string }> }>(
-    'workflowNames:' + owner + ':' + repo,
-    () => callWorkspace({ op: 'actions', action: 'names', owner, repo }),
+  const names = useWorkspace('workflowNames:' + owner + ':' + repo, () =>
+    callWorkspace({ op: 'actions', action: 'names', owner, repo }),
   )
   if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
   if (error || !data)
@@ -39,7 +33,7 @@ function IssuesListPage() {
       milestones={milestones.data}
       workflows={names.error ? [] : (names.data?.flows ?? [])}
       onCreateIssue={async (payload) => {
-        const res = await callWorkspace<{ number: number }>({
+        const res = await callWorkspace({
           op: 'issue',
           owner,
           repo,

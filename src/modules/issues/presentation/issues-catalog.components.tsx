@@ -1,3 +1,4 @@
+import type { CatalogCommand } from '../application/issues-api.dtos'
 import type { IssueListView, MilestoneListView } from '../application/issues-workspace.dtos'
 import { LabelBadges, LabelFields } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
@@ -16,7 +17,7 @@ export function IssueCatalog({
   owner: string
   repo: string
   data: IssueListView | MilestoneListView
-  save: (payload: Record<string, unknown>) => Promise<void>
+  save: (payload: CatalogCommand) => Promise<void>
 }) {
   const labels = 'labelCatalog' in data
   const title = labels ? '標籤' : '里程碑'
@@ -26,7 +27,7 @@ export function IssueCatalog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const milestone = typeof edit === 'object' ? edit : null
-  async function submit(payload: Record<string, unknown>) {
+  async function submit(payload: CatalogCommand) {
     setBusy(true)
     setError('')
     try {
@@ -75,24 +76,29 @@ export function IssueCatalog({
           onSubmit={(e) => {
             e.preventDefault()
             const form = new FormData(e.currentTarget)
-            const values = { title: form.get('title') }
-            void submit(
-              labels
-                ? {
-                    ...values,
-                    action: edit ? 'editLabel' : 'createLabel',
-                    labels: edit ?? undefined,
-                    color: form.get('color'),
-                    description: form.get('description'),
-                  }
-                : {
-                    ...values,
-                    action: edit ? 'edit' : 'create',
-                    number: milestone?.number,
-                    description: form.get('description'),
-                    dueOn: form.get('dueOn') || null,
-                  },
-            )
+            const field = (name: string) => {
+              const v = form.get(name)
+              return typeof v === 'string' ? v : ''
+            }
+            const values = {
+              title: field('title'),
+              description: field('description'),
+            }
+            if (labels) {
+              const color = field('color')
+              void submit(
+                typeof edit === 'string'
+                  ? { ...values, op: 'issue', action: 'editLabel', labels: edit, color }
+                  : { ...values, op: 'issue', action: 'createLabel', color },
+              )
+            } else {
+              const dueOn = field('dueOn') || null
+              void submit(
+                milestone
+                  ? { ...values, op: 'milestone', action: 'edit', number: milestone.number, dueOn }
+                  : { ...values, op: 'milestone', action: 'create', dueOn },
+              )
+            }
           }}
         >
           <label className="grid gap-1 text-sm">
@@ -193,7 +199,9 @@ export function IssueCatalog({
                       variant="outline"
                       disabled={busy}
                       onClick={() =>
+                        ms.nextState &&
                         void submit({
+                          op: 'milestone',
                           action: 'state',
                           number: ms.number,
                           state: ms.nextState,
@@ -227,8 +235,8 @@ export function IssueCatalog({
                         )
                           void submit(
                             ms
-                              ? { action: 'delete', number: ms.number }
-                              : { action: 'deleteLabel', labels: name },
+                              ? { op: 'milestone', action: 'delete', number: ms.number }
+                              : { op: 'issue', action: 'deleteLabel', labels: name },
                           )
                       }}
                     >

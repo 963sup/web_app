@@ -1,18 +1,14 @@
-import type { PublicProfile } from '../../modules/identity/application/identity-workspace.dtos'
-import type { RepoLinkItem } from '../../modules/collaboration/application/collaboration-workspace.dtos'
 import { useDesktop } from './-appearance'
 import { useState } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
 import { CollaborationRepoLinks } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
 import { useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import type { AchievementListDto } from '../../modules/achievements/application/achievements-grant.dtos'
 import { AchievementBadgesStrip } from '../../modules/achievements/presentation/achievements-badge.components'
 import { achievementsListQueryOptions } from '../../modules/achievements/presentation/achievements-grant.query-options'
 import { Login } from '../../modules/identity/presentation/identity-login.components'
 import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
 import { IdentityProfile } from '../../modules/identity/presentation/identity-profile.components'
-import type { SocialSummaryDto } from '../../modules/social/application/social-follow.dtos'
 import { SocialStatsRow } from '../../modules/social/presentation/social-follow.components'
 import { socialSummaryQueryOptions } from '../../modules/social/presentation/social-follow.query-options'
 import { loginProof, sendIdentity } from '../web/identity-login'
@@ -20,9 +16,6 @@ import { callWorkspace } from '../web/workspace-api'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 
-import type { HomeSummary as Home } from './-workspace'
-
-type HomeSummary = Home<RepoLinkItem, PublicProfile>
 export const Route = createFileRoute('/profile/')({ component: Profile })
 
 function Profile() {
@@ -52,20 +45,18 @@ function ProfileBody({ account }: { account: LoginAccount }) {
 
   const isBrowser = typeof window !== 'undefined'
   const selfSlug = account.handle ?? account.userId
-  const home = useWorkspace<HomeSummary>('home:' + account.userId, () =>
-    callWorkspace<HomeSummary>({ op: 'home' }),
-  )
+  const home = useWorkspace('home:' + account.userId, () => callWorkspace({ op: 'home' }))
   const social = useQuery(
     socialSummaryQueryOptions(
       selfSlug,
-      () => callWorkspace<SocialSummaryDto>({ op: 'social', action: 'summary', target: selfSlug }),
+      () => callWorkspace({ op: 'social', action: 'summary', target: selfSlug }),
       isBrowser,
     ),
   )
   const achievements = useQuery(
     achievementsListQueryOptions(
       selfSlug,
-      () => callWorkspace<AchievementListDto>({ op: 'achievements', target: selfSlug }),
+      () => callWorkspace({ op: 'achievements', target: selfSlug }),
       isBrowser,
     ),
   )
@@ -82,7 +73,7 @@ function ProfileBody({ account }: { account: LoginAccount }) {
   const [open, setOpen] = useState(false)
   const stars = useQuery({
     queryKey: ['workspace', 'stars', account.userId],
-    queryFn: () => callWorkspace<Array<RepoLinkItem>>({ op: 'stars' }),
+    queryFn: () => callWorkspace({ op: 'stars' }),
     enabled: open,
     staleTime: 0,
   })

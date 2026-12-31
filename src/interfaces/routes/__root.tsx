@@ -47,9 +47,9 @@ function SessionShell() {
       {session.data?.userId ? (
         <Shortcuts
           request={(action, target, adjacent) =>
-            callWorkspace<{ pins: Array<string> }>({
+            callWorkspace({
               op: 'pins',
-              expectedUser: session.data?.userId,
+              expectedUser: session.data?.userId ?? '',
               action,
               target,
               adjacent,

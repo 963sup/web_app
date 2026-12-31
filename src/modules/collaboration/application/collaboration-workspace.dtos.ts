@@ -1,50 +1,71 @@
-export type RepoDetailView = {
-  ownerHandle: string
-  ownerKind: 'personal' | 'organization'
-  name: string
-  description: string
-  permission: string
-  repositoryId?: string
-  revision: number
-  canTransfer: boolean
-  nextVisibility: 'private' | 'internal' | null
-  canManage: boolean
-  canManageAccess: boolean
-  archiveAction: 'archive' | 'unarchive' | null
-  base?: string
-  sources: Array<{ kind: string; target: string; level: string }>
-  visibility: 'internal' | 'private'
-  affiliated: boolean
-  archived?: boolean
-  allowInternalRepositories?: boolean
-  allowOutsideCollaborators?: boolean
-  grantChoices: {
-    members: Array<{ userId: string; label: string }>
-    teams: Array<string>
-    enterpriseTeams: Array<string>
-  }
-  grantLevels: ReadonlyArray<string>
-  canGrantTeam: boolean
-  canGrantEnterpriseTeam: boolean
-  grants: Array<{
-    changeAction: 'team' | 'enterpriseTeam' | 'grant'
-    removeAction: 'unteam' | 'unenterprise' | 'revoke'
-    type: string
-    target: string
-    label: string
-    level: string
-  }>
-  canWrite: boolean
-  canAdmin: boolean
-  starred: boolean
-  starCount: number
-  subscription: 'watching' | 'participating' | 'ignored' | null
-  counts: { issues: number; discussions: number; projects?: number; watchers: number }
-}
-export type OwnerRepoItem = {
-  name: string
-  permission: string
-}
-export type RepoLinkItem = OwnerRepoItem & {
-  owner: string
-}
+import type { Value } from '../../../shared/primitives/schema'
+import {
+  either,
+  flag,
+  list,
+  nil,
+  numeric,
+  one,
+  optional,
+  readonlyList,
+  shape,
+  text,
+} from '../../../shared/primitives/schema'
+
+export const readRepoDetailView = shape({
+  ownerHandle: text,
+  ownerKind: one('personal', 'organization'),
+  name: text,
+  description: text,
+  permission: text,
+  repositoryId: optional(text),
+  revision: numeric,
+  canTransfer: flag,
+  nextVisibility: either(nil, one('private', 'internal')),
+  canManage: flag,
+  canManageAccess: flag,
+  archiveAction: either(nil, one('archive', 'unarchive')),
+  base: optional(text),
+  sources: list(shape({ kind: text, target: text, level: text })),
+  visibility: one('private', 'internal'),
+  affiliated: flag,
+  archived: optional(flag),
+  allowInternalRepositories: optional(flag),
+  allowOutsideCollaborators: optional(flag),
+  grantChoices: shape({
+    members: list(shape({ userId: text, label: text })),
+    teams: list(text),
+    enterpriseTeams: list(text),
+  }),
+  grantLevels: readonlyList(text),
+  canGrantTeam: flag,
+  canGrantEnterpriseTeam: flag,
+  grants: list(
+    shape({
+      changeAction: one('team', 'enterpriseTeam', 'grant'),
+      removeAction: one('revoke', 'unteam', 'unenterprise'),
+      type: text,
+      target: text,
+      label: text,
+      level: text,
+    }),
+  ),
+  canWrite: flag,
+  canAdmin: flag,
+  starred: flag,
+  starCount: numeric,
+  subscription: either(nil, one('watching', 'participating', 'ignored')),
+  counts: shape({
+    issues: numeric,
+    discussions: numeric,
+    projects: optional(numeric),
+    watchers: numeric,
+  }),
+})
+export const readRepoLinkItem = shape({ name: text, permission: text, owner: text })
+export const readWeeklyRepo = shape({ owner: text, name: text, count: numeric })
+
+export type RepoDetailView = Value<typeof readRepoDetailView>
+export type RepoLinkItem = Value<typeof readRepoLinkItem>
+
+export type OwnerRepoItem = Omit<RepoLinkItem, 'owner'>

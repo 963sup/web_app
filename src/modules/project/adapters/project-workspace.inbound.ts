@@ -1,3 +1,5 @@
+import type { Requests } from '../../../shared/primitives/schema'
+import type { projectApi } from '../application/project-api.dtos'
 import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { IssueLookup } from '../../issues/ports/issues-issue-access.ports'
@@ -7,30 +9,7 @@ import { project } from '../application/project-project.commands'
 import { projectField } from '../application/project-project-field.commands'
 import { listRepositoryProjects } from '../application/project-project.queries'
 
-export type ProjectWorkspaceInput = {
-  op: 'repoProjects' | 'project' | 'projectField'
-  owner?: string
-  repo?: string
-  action?: string
-  number?: number | string
-  title?: string
-  description?: string
-  state?: string
-  itemId?: string
-  status?: string
-  fieldId?: string
-  value?: string | number | null
-  issueOwner?: string
-  issueRepo?: string
-  issueNumber?: number | string
-  name?: string
-  fieldKind?: string
-  options?: ReadonlyArray<string>
-  optionName?: string
-  iterationTitle?: string
-  startDate?: number | string
-  durationDays?: number | string
-}
+type ProjectWorkspaceInput = Requests<typeof projectApi>
 
 export async function handleProjectWorkspace(
   deps: {
@@ -59,7 +38,7 @@ export async function handleProjectWorkspace(
       resolved.kind,
       resolved.targetId,
       resolved.slug,
-      input.repo ?? '',
+      input.repo,
       now,
     )
   }

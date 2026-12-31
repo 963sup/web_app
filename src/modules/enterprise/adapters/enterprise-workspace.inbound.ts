@@ -1,26 +1,12 @@
+import type { Requests } from '../../../shared/primitives/schema'
+import type { enterpriseApi } from '../application/enterprise-api.dtos'
 import type { EnterpriseDetailView } from '../application/enterprise-workspace.dtos'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 import { enterpriseDetails } from '../application/enterprise-scope.queries'
 import { enterprise } from '../application/enterprise-enterprise.commands'
 
-export type EnterpriseWorkspaceInput = {
-  enterprise?: string
-  action?: string
-  name?: string
-  org?: string
-  team?: string
-  target?: string
-  id?: string
-}
-
-const readOnlyEnterpriseActions = new Set([
-  'mine',
-  'details',
-  'roster',
-  'affiliationCandidates',
-  'teamCandidates',
-])
+type EnterpriseWorkspaceInput = Requests<typeof enterpriseApi>
 
 export async function handleEnterpriseWorkspace(
   deps: {
@@ -37,8 +23,7 @@ export async function handleEnterpriseWorkspace(
   input: EnterpriseWorkspaceInput,
 ) {
   const { enterprises, access, eligible, directory } = deps
-  const action = typeof input.action === 'string' ? input.action : ''
-  if (!readOnlyEnterpriseActions.has(action)) throw Error('Denied')
+  const { action } = input
   if (action === 'details') {
     const { detail, internalLinks } = await enterpriseDetails(
       enterprises,
@@ -62,10 +47,7 @@ export async function handleEnterpriseWorkspace(
     {
       enterprise: input.enterprise,
       action,
-      name: input.name,
-      org: input.org,
       team: input.team,
-      id: input.id,
     },
     eligible,
   )

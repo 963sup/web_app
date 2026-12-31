@@ -1,29 +1,11 @@
+import type { Requests } from '../../../shared/primitives/schema'
+import type { notificationsApi } from '../application/notifications-api.dtos'
 import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import { notification } from '../application/notifications-notification.commands'
-import type { NotificationInput } from '../application/notifications-notification.commands'
 import { subscription } from '../application/notifications-subscription.commands'
 
-export type NotificationsWorkspaceInput = {
-  op: 'notification' | 'subscription'
-  owner?: string
-  repo?: string
-  action?: string
-  expectedEvent?: string
-  id?: string
-  repositoryId?: string
-  unreadOnly?: boolean
-  ids?: Array<string>
-  cursor?: unknown
-  view?: string
-  term?: string
-  includeDone?: boolean
-  limit?: number
-  preferences?: NotificationInput['preferences']
-  threadKind?: string
-  threadNumber?: number | string
-  state?: string
-}
+type NotificationsWorkspaceInput = Requests<typeof notificationsApi>
 
 export async function handleNotificationsWorkspace(
   deps: {

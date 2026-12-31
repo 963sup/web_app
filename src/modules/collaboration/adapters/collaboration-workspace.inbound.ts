@@ -1,3 +1,5 @@
+import type { Requests } from '../../../shared/primitives/schema'
+import type { collaborationApi } from '../application/collaboration-api.dtos'
 import type { RepoDetailView } from '../application/collaboration-workspace.dtos'
 import type { EnterpriseScope } from '../../enterprise/ports/enterprise-scope.ports'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
@@ -6,11 +8,7 @@ import { repositoryOverview } from '../application/collaboration-repository.quer
 
 type RepoId = Awaited<ReturnType<typeof repositoryOverview>>['detail']['repositoryId']
 
-export type CollaborationWorkspaceInput = {
-  op: 'repo'
-  owner?: string
-  repo?: string
-}
+type CollaborationWorkspaceInput = Extract<Requests<typeof collaborationApi>, { op: 'repo' }>
 
 export async function handleCollaborationWorkspace(
   deps: {
@@ -43,7 +41,7 @@ export async function handleCollaborationWorkspace(
     actor,
     enterpriseScope,
     resolved,
-    input.repo ?? '',
+    input.repo,
   )
   const grants = await Promise.all(
     rawGrants.map(async (g) => ({

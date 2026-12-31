@@ -154,9 +154,13 @@ export function boundaries(registry = contexts) {
         path: '^src/modules/[^/]+/domain/.*[.]events[.]ts$',
       },
     ),
-    rule('routes-only-modules', '^src/interfaces/(?!routes/(?!-)|' + trustedServerPattern + '$)', {
-      path: '^src/modules/',
-    }),
+    rule(
+      'routes-only-modules',
+      '^src/interfaces/(?!routes/(?!-)|web/workspace-contract[.]ts$|' + trustedServerPattern + '$)',
+      {
+        path: '^src/modules/',
+      },
+    ),
     rule('routes-only-presentation-reach', '^src/interfaces/(?!routes/(?!-))', {
       reachable: true,
       path: '^src/modules/[^/]+/presentation/',

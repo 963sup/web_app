@@ -1,3 +1,4 @@
+import type { IssueCommand } from '../application/issues-api.dtos'
 import type {
   IssueDetailView,
   IssueMilestoneOption,
@@ -52,20 +53,20 @@ export function IssuesDetail({
   relations: IssueRelationView | null
   milestones: ReadonlyArray<IssueMilestoneOption>
   labelCatalog: LabelCatalog
-  issueOptions: ReadonlyArray<{ number: number; title: string; labels: Array<string> }>
+  issueOptions: ReadonlyArray<{ number: number; title: string; labels: ReadonlyArray<string> }>
   subscriptionSlot?: ReactNode
-  onMutate: (payload: Record<string, unknown>, op?: string) => Promise<void>
+  onMutate: (payload: IssueCommand) => Promise<void>
 }) {
   const [relationScope, setRelationScope] = useState('local')
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
   const [note, setNote] = useState('')
 
-  async function act(payload: Record<string, unknown>, op = 'issue') {
+  async function act(payload: IssueCommand) {
     setBusy(true)
     setNote('')
     try {
-      await onMutate(payload, op)
+      await onMutate(payload)
       if (payload.action !== 'react') setEditing(false)
     } catch {
       setNote('操作失敗，請確認目標、權限或防環限制。')
@@ -156,6 +157,7 @@ export function IssuesDetail({
                 variant="outline"
                 disabled={busy}
                 onClick={() =>
+                  data.stateAction &&
                   void act({
                     action: 'state',
                     ...data.stateAction,
@@ -301,15 +303,15 @@ export function IssuesDetail({
                       type="button"
                       disabled={busy}
                       onClick={() =>
-                        void act(
-                          {
-                            action: item.removeAction,
-                            targetOwner: item.ref?.ownerHandle,
-                            targetRepo: item.ref?.repo,
-                            targetNumber: item.ref?.number,
-                          },
-                          'issueRelation',
-                        )
+                        item.ref &&
+                        item.removeAction &&
+                        void act({
+                          op: 'issueRelation',
+                          action: item.removeAction,
+                          targetOwner: item.ref.ownerHandle,
+                          targetRepo: item.ref.repo,
+                          targetNumber: item.ref.number,
+                        })
                       }
                       className="text-muted-foreground hover:text-rose-300"
                     >
@@ -333,15 +335,15 @@ export function IssuesDetail({
                       type="button"
                       disabled={busy}
                       onClick={() =>
-                        void act(
-                          {
-                            action: item.removeAction,
-                            targetOwner: item.ref?.ownerHandle,
-                            targetRepo: item.ref?.repo,
-                            targetNumber: item.ref?.number,
-                          },
-                          'issueRelation',
-                        )
+                        item.ref &&
+                        item.removeAction &&
+                        void act({
+                          op: 'issueRelation',
+                          action: item.removeAction,
+                          targetOwner: item.ref.ownerHandle,
+                          targetRepo: item.ref.repo,
+                          targetNumber: item.ref.number,
+                        })
                       }
                       className="text-muted-foreground hover:text-rose-300"
                     >
@@ -368,8 +370,9 @@ export function IssuesDetail({
                   setNote('格式請輸入 #編號 或 owner/repo#編號')
                   return
                 }
-                const relAction = formValue(form, 'relAction') || 'addSubIssue'
-                void act({ action: relAction, ...parsed }, 'issueRelation')
+                const relAction =
+                  formValue(form, 'relAction') === 'addBlockedBy' ? 'addBlockedBy' : 'addSubIssue'
+                void act({ op: 'issueRelation', action: relAction, ...parsed })
                 form.reset()
               }}
             >

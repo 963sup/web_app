@@ -1,4 +1,3 @@
-import type { TeamView } from '../../modules/organization/application/organization-workspace.dtos'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { OrganizationTeamDetail } from '../../modules/organization/presentation/organization-team-detail.components'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
@@ -10,8 +9,8 @@ export const Route = createFileRoute('/orgs/$org/teams/$team')({ component: Team
 function TeamPage() {
   const { org, team } = Route.useParams()
   const router = useRouter()
-  const { data, loading, error, reload } = useWorkspace<TeamView>(`team:${org}:${team}`, () =>
-    callWorkspace<TeamView>({ op: 'team', org, team, action: 'view' }),
+  const { data, loading, error, reload } = useWorkspace(`team:${org}:${team}`, () =>
+    callWorkspace({ op: 'team', org, team, action: 'view' }),
   )
 
   return (

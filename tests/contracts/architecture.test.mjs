@@ -337,9 +337,31 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
       'server-scope-governance',
     ],
     [
-      'interfaces/web/workspace.server',
+      'interfaces/web/workspace-resources.server',
       'modules/collaboration/application/collaboration-repository.queries',
       null,
+    ],
+    ['interfaces/web/workspace.server', 'interfaces/web/workspace-context.server', null],
+    [
+      'interfaces/web/workspace.server',
+      'modules/collaboration/application/collaboration-repository.queries',
+      'server-scope-workspace',
+    ],
+    ['interfaces/web/workspace-contract', 'modules/issues/application/issues-api.dtos', null],
+    [
+      'interfaces/web/workspace-contract',
+      'modules/issues/application/issues-issue.commands',
+      'server-scope-workspace-contract.ts',
+    ],
+    [
+      'interfaces/web/workspace-tracking.server',
+      'modules/issues/adapters/issues-workspace.inbound',
+      null,
+    ],
+    [
+      'interfaces/web/workspace-overview.server',
+      'modules/issues/adapters/issues-workspace.inbound',
+      'server-scope-workspace-overview',
     ],
     [
       'interfaces/web/workspace.server',

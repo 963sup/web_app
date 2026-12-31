@@ -1,3 +1,5 @@
+import type { Requests } from '../../../shared/primitives/schema'
+import type { discussionsApi } from '../application/discussions-api.dtos'
 import type {
   DiscussionDetailView,
   DiscussionListView,
@@ -7,17 +9,7 @@ import type { UserDirectoryPort } from '../../identity/ports/identity-directory.
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import { discussion } from '../application/discussions-discussion.commands'
 
-export type DiscussionsWorkspaceInput = {
-  owner?: string
-  repo?: string
-  action?: string
-  number?: number | string
-  category?: string
-  title?: string
-  body?: string
-  locked?: boolean
-  commentId?: string | null
-}
+type DiscussionsWorkspaceInput = Requests<typeof discussionsApi>
 
 export async function handleDiscussionsWorkspace(
   deps: {

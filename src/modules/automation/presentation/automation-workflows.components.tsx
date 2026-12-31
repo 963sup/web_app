@@ -1,3 +1,4 @@
+import type { WorkflowCommand } from '../application/automation-api.dtos'
 import type { ActionsView, Flow, Person, Run } from '../application/automation-workspace.dtos'
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
@@ -18,7 +19,7 @@ type Props = {
   reload: () => void
   go: (next: Selection) => Promise<void>
   send: (
-    command: Record<string, unknown>,
+    command: WorkflowCommand,
   ) => Promise<{ person?: Person; error?: string; id?: string; runId?: string }>
 }
 const template = '異常自動建立 Issue'
@@ -145,7 +146,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
     params: { owner, repo },
     search: next,
   })
-  async function submit(command: Record<string, unknown>) {
+  async function submit(command: WorkflowCommand) {
     if (busy) return
     setBusy(true)
     setError('')
@@ -219,9 +220,9 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
           onSubmit={(e) => {
             e.preventDefault()
             void submit({
-              action: editing ? 'edit' : 'create',
-              id: editing?.id,
-              generation: initialVersion,
+              ...(editing
+                ? { action: 'edit' as const, id: editing.id, generation: editing.generation }
+                : { action: 'create' as const }),
               name,
               milestone,
               selected,
@@ -407,6 +408,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
                       disabled={busy}
                       variant="outline"
                       onClick={() =>
+                        flow.approvalAction &&
                         void submit({
                           action: flow.approvalAction,
                           id: flow.id,
@@ -471,6 +473,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
                       variant="outline"
                       disabled={busy}
                       onClick={() =>
+                        flow.nextEnabled !== null &&
                         void submit({
                           action: 'toggle',
                           id: flow.id,

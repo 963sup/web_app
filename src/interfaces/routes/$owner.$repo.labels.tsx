@@ -1,4 +1,3 @@
-import type { IssueListView } from '../../modules/issues/application/issues-workspace.dtos'
 import { createFileRoute } from '@tanstack/react-router'
 import { IssueCatalog } from '../../modules/issues/presentation/issues-catalog.components'
 import { callWorkspace } from '../web/workspace-api'
@@ -7,9 +6,9 @@ import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 export const Route = createFileRoute('/$owner/$repo/labels')({ component: CatalogPage })
 function CatalogPage() {
   const { owner, repo } = Route.useParams()
-  const scope = { op: 'issue', owner, repo }
+  const scope = { op: 'issue', owner, repo } as const
   const invalidate = useInvalidateWorkspace()
-  const { data, error } = useWorkspace<IssueListView>('issues:' + owner + ':' + repo, () =>
+  const { data, error } = useWorkspace('issues:' + owner + ':' + repo, () =>
     callWorkspace({ ...scope, action: 'list' }),
   )
   if (error || !data) return <p role="status">{error || '載入中…'}</p>
@@ -20,7 +19,7 @@ function CatalogPage() {
       repo={repo}
       data={data}
       save={async (payload) => {
-        await callWorkspace({ ...scope, ...payload })
+        await callWorkspace({ owner, repo, ...payload })
         invalidate()
       }}
     />

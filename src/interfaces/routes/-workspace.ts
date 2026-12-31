@@ -56,21 +56,6 @@ export function useInvalidateWorkspace() {
   )
 }
 
-type OrgEntry = { org: string; role: string }
-
-export type HomeSummary<TRepo = unknown, TProfile = unknown> = {
-  profile?: TProfile
-  feedback?: { owner: string; repo: string }
-  unreadNotifications: number
-  userId: string
-  handle: string | null
-  organizations: Array<OrgEntry>
-  personalRepos: Array<TRepo>
-  sharedRepos: Array<TRepo>
-  personalProjects: Array<{ number: number; title: string; closed: boolean }>
-  enterprises: Array<string>
-}
-
 export function useThread<T>(
   key: string,
   number: string,

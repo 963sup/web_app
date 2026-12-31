@@ -1,4 +1,3 @@
-import type { DiscussionListView } from '../../modules/discussions/application/discussions-workspace.dtos'
 import { createFileRoute } from '@tanstack/react-router'
 import { DiscussionsList } from '../../modules/discussions/presentation/discussions-list.components'
 import { callWorkspace } from '../web/workspace-api'
@@ -14,9 +13,8 @@ function DiscussionsListPage() {
   const { compose } = Route.useSearch()
   const navigate = Route.useNavigate()
   const { owner, repo } = Route.useParams()
-  const { data, loading, error, reload } = useWorkspace<DiscussionListView>(
-    'discussions:' + owner + ':' + repo,
-    () => callWorkspace<DiscussionListView>({ op: 'discussion', owner, repo, action: 'list' }),
+  const { data, loading, error, reload } = useWorkspace('discussions:' + owner + ':' + repo, () =>
+    callWorkspace({ op: 'discussion', owner, repo, action: 'list' }),
   )
 
   if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
@@ -35,7 +33,7 @@ function DiscussionsListPage() {
       repo={repo}
       data={data}
       onCreate={async (payload) => {
-        const res = await callWorkspace<{ number: number }>({
+        const res = await callWorkspace({
           op: 'discussion',
           owner,
           repo,

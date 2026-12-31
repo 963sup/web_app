@@ -1,12 +1,8 @@
-import type { OwnerProjectItem } from '../../modules/project/application/project-workspace.dtos'
 import type {
-  OrganizationAuditEntry,
-  OwnerTeamItem,
-  RoleSettings,
-} from '../../modules/organization/application/organization-workspace.dtos'
-import type { WorkforceView } from '../../modules/operations/application/operations-workspace.dtos'
-import type { PublicProfile } from '../../modules/identity/application/identity-workspace.dtos'
-import type { OwnerRepoItem } from '../../modules/collaboration/application/collaboration-workspace.dtos'
+  WorkforceCommand,
+  WorkforceResult,
+} from '../../modules/operations/application/operations-api.dtos'
+import type { RoleSettings } from '../../modules/organization/application/organization-workspace.dtos'
 import { OrganizationRoles } from '../../modules/organization/presentation/organization-roles.components'
 import { useDesktop } from './-appearance'
 import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
@@ -19,7 +15,6 @@ import { Separator } from '@/interfaces/shadcn/separator'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import type { AchievementListDto } from '../../modules/achievements/application/achievements-grant.dtos'
 import { AchievementBadgesStrip } from '../../modules/achievements/presentation/achievements-badge.components'
 import { achievementsListQueryOptions } from '../../modules/achievements/presentation/achievements-grant.query-options'
 import { CollaborationOwnerReposSection } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
@@ -30,10 +25,6 @@ import {
 } from '../../modules/organization/presentation/organization-governance.components'
 import { OrganizationOwnerTeamsSection } from '../../modules/organization/presentation/organization-team-detail.components'
 import { ProjectOwnerSection } from '../../modules/project/presentation/project-list.components'
-import type {
-  SocialListDto,
-  SocialSummaryDto,
-} from '../../modules/social/application/social-follow.dtos'
 import {
   SocialFollowButton,
   SocialFollowList,
@@ -50,31 +41,6 @@ import { isUuid } from '../../shared/primitives/values'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'
-
-type OwnerView = { canCreateRepository: boolean; canCreateProject: boolean } & (
-  | {
-      kind: 'user'
-      profile?: PublicProfile
-      handle: string
-      isSelf: boolean
-      repos: Array<OwnerRepoItem>
-      projects: Array<OwnerProjectItem>
-    }
-  | {
-      kind: 'organization'
-      org: string
-      name: string
-      role: string
-      canAdmin: boolean
-      following: boolean
-      discussionSource?: string
-      basePermission?: string
-      memberCount?: number
-      repos: Array<OwnerRepoItem>
-      teams: Array<OwnerTeamItem>
-      projects: Array<OwnerProjectItem>
-    }
-)
 
 type OwnerSection =
   | 'repos'
@@ -151,21 +117,23 @@ function OwnerPage() {
   const queryClient = useQueryClient()
   const invalidateWorkspace = useInvalidateWorkspace()
   const isBrowser = typeof window !== 'undefined'
-  const { data, loading, error, reload } = useWorkspace<OwnerView>('owner:' + owner, () =>
-    callWorkspace<OwnerView>({ op: 'owner', owner }),
+  const { data, loading, error, reload } = useWorkspace('owner:' + owner, () =>
+    callWorkspace({ op: 'owner', owner }),
   )
 
   const orgSlug = data?.kind === 'organization' ? data.org : ''
   const userSlug = data?.kind === 'user' ? data.handle : ''
-  const workforce = useWorkspace<WorkforceView>(
+  const postWorkforce = <TCommand extends WorkforceCommand>(operation: TCommand) =>
+    postIdentity<WorkforceResult<TCommand>>({ action: 'workforce', operation })
+  const workforce = useWorkspace(
     'workforce:' + orgSlug,
-    () => callWorkspace<WorkforceView>({ action: 'view', organizationId: orgSlug }, 'workforce'),
+    () => postWorkforce({ action: 'view', organizationId: orgSlug }),
     Boolean(orgSlug && isWorkforceSection(section)),
   )
   const socialSummary = useQuery(
     socialSummaryQueryOptions(
       userSlug,
-      () => callWorkspace<SocialSummaryDto>({ op: 'social', action: 'summary', target: userSlug }),
+      () => callWorkspace({ op: 'social', action: 'summary', target: userSlug }),
       Boolean(userSlug) && isBrowser,
     ),
   )
@@ -175,7 +143,7 @@ function OwnerPage() {
       userSlug,
       followListKind,
       () =>
-        callWorkspace<SocialListDto>({
+        callWorkspace({
           op: 'social',
           action: followListKind,
           target: userSlug,
@@ -186,7 +154,7 @@ function OwnerPage() {
   const achievements = useQuery(
     achievementsListQueryOptions(
       userSlug,
-      () => callWorkspace<AchievementListDto>({ op: 'achievements', target: userSlug }),
+      () => callWorkspace({ op: 'achievements', target: userSlug }),
       Boolean(userSlug) && isBrowser,
     ),
   )
@@ -195,7 +163,13 @@ function OwnerPage() {
   const [followBusy, setFollowBusy] = useState<string | null>(null)
   const [note, setNote] = useState('')
 
-  async function run(op: Record<string, string | number | undefined>) {
+  async function run(op: {
+    op: 'project'
+    owner: string
+    action: 'create'
+    title: string
+    description?: string
+  }) {
     setBusy(true)
     setNote('')
     try {
@@ -254,9 +228,6 @@ function OwnerPage() {
     : slug
   const canCreate = !!data?.canCreateRepository
   const canCreateProject = !!data?.canCreateProject
-  const postWorkforce = (operation: Record<string, unknown>) =>
-    callWorkspace(operation, 'workforce')
-
   const menuRows: Array<{
     key: OwnerSection
     label: string
@@ -605,7 +576,7 @@ function OwnerPage() {
               org={data.org}
               canAdmin={data.canAdmin}
               onLoad={() =>
-                callWorkspace<Array<OrganizationAuditEntry>>({
+                callWorkspace({
                   op: 'audit',
                   scopeKind: 'organization',
                   scopeId: data.org,

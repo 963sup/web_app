@@ -30,11 +30,11 @@ function Preferences({ user }: { user: string }) {
   const queryKey = ['workspace', 'notif-prefs', user]
   const prefs = useQuery({
     queryKey,
-    queryFn: () => callWorkspace<PreferenceView>({ op: 'notification', action: 'getPreferences' }),
+    queryFn: () => callWorkspace({ op: 'notification', action: 'getPreferences' }),
   })
   const save = useMutation({
     mutationFn: (preferences: Partial<PreferenceView>) =>
-      callWorkspace<PreferenceView>({
+      callWorkspace({
         op: 'notification',
         action: 'updatePreferences',
         preferences,

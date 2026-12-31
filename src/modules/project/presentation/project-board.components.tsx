@@ -1,3 +1,4 @@
+import type { BoardCommand } from '../application/project-api.dtos'
 import type { ProjectFieldView, ProjectView } from '../application/project-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
@@ -47,7 +48,7 @@ export function ProjectBoard({
   data: ProjectView
   repositories: ReadonlyArray<{ owner: string; name: string }>
   loadIssues: (owner: string, repo: string) => Promise<Array<{ number: number; title: string }>>
-  onMutate: (payload: Record<string, unknown>, op?: string) => Promise<void>
+  onMutate: (payload: BoardCommand) => Promise<void>
 }) {
   const [adding, setAdding] = useState<'draft' | 'issue' | null>(null)
   const [external, setExternal] = useState(false)
@@ -58,11 +59,11 @@ export function ProjectBoard({
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
 
-  async function mutate(payload: Record<string, unknown>, op = 'project') {
+  async function mutate(payload: BoardCommand) {
     setBusy(true)
     setNote('')
     try {
-      await onMutate(payload, op)
+      await onMutate(payload)
     } catch {
       setNote('操作失敗，請確認格式、週期不重疊與存取權限。')
     } finally {
@@ -117,6 +118,7 @@ export function ProjectBoard({
               variant="outline"
               disabled={busy}
               onClick={() =>
+                data.nextState &&
                 void mutate({
                   action: 'state',
                   state: data.nextState,
@@ -293,20 +295,18 @@ export function ProjectBoard({
                 e.preventDefault()
                 const form = e.currentTarget
                 const rawOptions = formValue(form, 'options')
-                void mutate(
-                  {
-                    action: 'create',
-                    name: formValue(form, 'name'),
-                    fieldKind: formValue(form, 'fieldKind'),
-                    options: rawOptions
-                      ? rawOptions
-                          .split(',')
-                          .map((s) => s.trim())
-                          .filter(Boolean)
-                      : undefined,
-                  },
-                  'projectField',
-                )
+                void mutate({
+                  op: 'projectField',
+                  action: 'create',
+                  name: formValue(form, 'name'),
+                  fieldKind: formValue(form, 'fieldKind'),
+                  options: rawOptions
+                    ? rawOptions
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean)
+                    : undefined,
+                })
                 form.reset()
               }}
             >
@@ -354,7 +354,7 @@ export function ProjectBoard({
                     type="button"
                     disabled={busy}
                     onClick={() =>
-                      void mutate({ action: 'delete', fieldId: field.id }, 'projectField')
+                      void mutate({ op: 'projectField', action: 'delete', fieldId: field.id })
                     }
                     className="text-rose-300 hover:underline"
                   >
@@ -367,16 +367,14 @@ export function ProjectBoard({
                     onSubmit={(e) => {
                       e.preventDefault()
                       const form = e.currentTarget
-                      void mutate(
-                        {
-                          action: 'addIteration',
-                          fieldId: field.id,
-                          iterationTitle: formValue(form, 'iterationTitle'),
-                          startDate: Date.parse(formValue(form, 'startDate')),
-                          durationDays: Number(formValue(form, 'durationDays')),
-                        },
-                        'projectField',
-                      )
+                      void mutate({
+                        op: 'projectField',
+                        action: 'addIteration',
+                        fieldId: field.id,
+                        iterationTitle: formValue(form, 'iterationTitle'),
+                        startDate: Date.parse(formValue(form, 'startDate')),
+                        durationDays: Number(formValue(form, 'durationDays')),
+                      })
                       form.reset()
                     }}
                   >
@@ -407,14 +405,12 @@ export function ProjectBoard({
                     onSubmit={(e) => {
                       e.preventDefault()
                       const form = e.currentTarget
-                      void mutate(
-                        {
-                          action: 'addOption',
-                          fieldId: field.id,
-                          optionName: formValue(form, 'optionName'),
-                        },
-                        'projectField',
-                      )
+                      void mutate({
+                        op: 'projectField',
+                        action: 'addOption',
+                        fieldId: field.id,
+                        optionName: formValue(form, 'optionName'),
+                      })
                       form.reset()
                     }}
                   >
