@@ -1,5 +1,4 @@
 {
-  "packageManager": "pnpm@12.29.0",
   "name": "web-app",
   "private": true,
   "type": "module",
@@ -36,7 +35,7 @@
     "@line/bot-sdk": "11.4.0",
     "@line/liff": "2.32.0",
     "@shadcn/react": "^0.3.1",
-    "@tanstack/ai": "1.16.0",
+    "@tanstack/ai": "1.17.0",
     "@tanstack/ai-openai": "1.5.0",
     "@tanstack/ai-react": "1.5.0",
     "@tanstack/charts": "1.5.0",
@@ -102,45 +101,31 @@
     "vitest": "5.1.2"
   },
   "intent": {
-    "skills": [
-      "@tanstack/ai",
-      "@tanstack/cli",
-      "@tanstack/db",
-      "@tanstack/devtools",
-      "@tanstack/devtools-event-client",
-      "@tanstack/devtools-vite",
-      "@tanstack/highlight",
-      "@tanstack/hotkeys",
-      "@tanstack/markdown",
-      "@tanstack/oracles",
-      "@tanstack/react-db",
-      "@tanstack/react-hotkeys",
-      "@tanstack/react-router",
-      "@tanstack/react-start",
-      "@tanstack/router-core",
-      "@tanstack/router-plugin",
-      "@tanstack/start-client-core",
-      "@tanstack/start-server-core",
-      "@tanstack/virtual-file-routes"
-    ]
+    "skills": ["@tanstack/ai", "@tanstack/cli", "@tanstack/db", "@tanstack/devtools", "@tanstack/devtools-event-client", "@tanstack/devtools-vite", "@tanstack/highlight", "@tanstack/hotkeys", "@tanstack/markdown", "@tanstack/oracles", "@tanstack/react-db", "@tanstack/react-hotkeys", "@tanstack/react-router", "@tanstack/react-start", "@tanstack/router-core", "@tanstack/router-plugin", "@tanstack/start-client-core", "@tanstack/start-server-core", "@tanstack/virtual-file-routes"]
   },
   "overrides": {
-    "@tanstack/cli>diff": "^8.0.3",
-    "@tanstack/publish-config>simple-git": "^4.0.1",
-    "@microsoft/api-extractor>minimatch": "^3.1.4",
-    "@microsoft/api-extractor>lodash": "^4.18.1",
-    "@microsoft/tsdoc-config>ajv": "^8.18.0",
-    "@vue/language-core>minimatch": "^11.0.8",
-    "@rushstack/node-core-library>ajv": "^8.18.0",
-    "@tanstack/cli>zod": "4.6.7",
-    "@tanstack/create>zod": "4.6.7"
-  },
-  "packageExtensions": {
-    "@oxc-parser/binding-wasm32-wasi@0.120.0": {
-      "dependencies": {
-        "@emnapi/core": "1.11.3",
-        "@emnapi/runtime": "1.11.3"
-      }
+    "@tanstack/cli": {
+      "diff": "^8.0.3",
+      "zod": "4.6.7"
+    },
+    "@tanstack/publish-config": {
+      "simple-git": "^4.0.1"
+    },
+    "@microsoft/api-extractor": {
+      "minimatch": "^3.1.4",
+      "lodash": "^4.18.1"
+    },
+    "@microsoft/tsdoc-config": {
+      "ajv": "^8.18.0"
+    },
+    "@vue/language-core": {
+      "minimatch": "^11.0.8"
+    },
+    "@rushstack/node-core-library": {
+      "ajv": "^8.18.0"
+    },
+    "@tanstack/create": {
+      "zod": "4.6.7"
     }
   }
 }
