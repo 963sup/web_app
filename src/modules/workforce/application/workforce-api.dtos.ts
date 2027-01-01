@@ -14,7 +14,7 @@ const current = shape({ user: text, team: text, id: text, jobCode: text, title: 
 const view = shape({
   policyId: optional(text),
   quotes: optional(list(shape({ jobCode: text, rate: numeric }))),
-  owner: flag,
+  canManage: flag,
   catalog: list(shape(entry)),
   assignments: list(current),
   departments: list(shape({ team: text, code: text })),

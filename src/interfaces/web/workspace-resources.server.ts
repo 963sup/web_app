@@ -1,3 +1,4 @@
+import { pendingWork } from './time.server'
 import { assignmentPay, assignmentPreview, compensations } from '../../modules/compensation/server'
 import {
   accessibleRepositories,
@@ -59,7 +60,9 @@ export async function dispatchResources(
   >,
 ) {
   const { op } = input
+  const context = repositoryAccess(transaction, actor)
   const {
+    business,
     organizations,
     repositories,
     enterprises,
@@ -69,7 +72,7 @@ export async function dispatchResources(
     directory,
     eligible,
     ownerHandle,
-  } = repositoryAccess(transaction, actor)
+  } = context
 
   const accessible = accessibleRepositories(repositories, access, actor, enterpriseScope)
   if (op === 'myWork') {
@@ -132,6 +135,7 @@ export async function dispatchResources(
     const pay = compensations(...transaction)
     const result = await positions(
       {
+        rights: await business(org),
         store: positionStore(...transaction, org, organizations.teams(org)),
         pay: (job, quote) => assignmentPay(pay, actor, job, quote),
         access,
@@ -167,7 +171,7 @@ export async function dispatchResources(
       input,
       now,
     )
-    if ('owner' in result && result.owner)
+    if ('canManage' in result && result.canManage)
       return {
         ...result,
         ...(await assignmentPreview(pay, org, result.catalog, (user) =>
@@ -207,10 +211,28 @@ export async function dispatchResources(
     )
   }
 
-  return handleNotificationsWorkspace(
+  const result = await handleNotificationsWorkspace(
     { notifications: notificationRepository(...transaction), repoAccess, directory, accessible },
     actor,
     input,
     now,
   )
+  if (
+    input.op === 'notification' &&
+    input.action === 'list' &&
+    !input.cursor &&
+    !input.term &&
+    !input.repositoryId
+  )
+    return {
+      ...result,
+      approvals: await pendingWork(
+        transaction,
+        context,
+        actor,
+        now,
+        await access.organizations(actor),
+      ),
+    }
+  return result
 }

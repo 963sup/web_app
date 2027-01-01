@@ -16,7 +16,8 @@ export async function teamAuthority(
   const teams = repo.teams(org)
   const node = await teams.find(team)
   if (!node || !(await repo.load(login(org)))) throw Error('Not found')
-  const direct = isOwner ? undefined : await teams.direct(team, actor)
+  const direct =
+    isOwner || (await teams.delegated?.(team)) ? undefined : await teams.direct(team, actor)
   return {
     canManage: permits(role, direct?.role, 'add'),
     canDelete: async (empty: boolean) =>

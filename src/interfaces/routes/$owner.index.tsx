@@ -1,3 +1,4 @@
+import { BusinessGrants } from '../../modules/authorization/ui'
 import { OrganizationOwnerTeamsSection } from '../../modules/team/ui'
 import { PublicDetails, UserHeading } from '../../modules/identity/ui'
 import {
@@ -191,6 +192,13 @@ function OwnerPage() {
 
           {section === 'settings' && (
             <OrganizationSettings
+              grants={
+                <BusinessGrants
+                  org={orgSlug}
+                  load={() => sendWorkforce({ action: 'grantView', organizationId: orgSlug })}
+                  submit={sendWorkforce}
+                />
+              }
               key={orgSlug}
               desktop={desktop}
               data={data.kind === 'organization' ? data : null}
@@ -232,11 +240,11 @@ function OwnerPage() {
                   org={data.org}
                   submit={callWorkspace}
                   matrix={(grid) =>
-                    data.canAdmin ? (
+                    data.salaries ? (
                       <CompensationPanel
                         mode="matrix"
                         grid={grid}
-                        canAdmin={data.canAdmin}
+                        canAdmin={Boolean(data.salaries)}
                         organizationId={data.org}
                         loadView={loadWorkforce}
                         submitAction={sendWorkforce}
@@ -312,14 +320,14 @@ function OwnerPage() {
                   mode="personal"
                   key={data.org}
                   organizationId={data.org}
-                  canAdmin={data.canAdmin}
+                  canAdmin={Boolean(data.salaries)}
                   loadView={loadWorkforce}
                 />
               )}
               {section === 'settlement' && (
                 <PayrollSettlementPanel
                   organizationId={data.org}
-                  canAdmin={data.canAdmin}
+                  canAdmin={Boolean(data.payroll)}
                   loadView={() =>
                     sendWorkforce({ action: 'payrollView', organizationId: data.org })
                   }

@@ -63,7 +63,7 @@ export const contexts = {
   },
   authorization: {
     purpose: 'Evaluate effective organization and repository permissions',
-    owns: ['effective-permission'],
+    owns: ['effective-permission', 'business-grants'],
     decides: ['access', 'repository-permission'],
     consumes: ['membership'],
   },
@@ -640,6 +640,7 @@ protect(
   'documents',
   'documentRevisions',
 )
+protect('src/modules/authorization/adapters/authorization-business.outbound.ts', 'businessGrants')
 protect('src/modules/identity/adapters/identity-account.outbound.ts', 'handles')
 protect('src/infrastructure/firebase/ai-usage.server.ts', 'aiUsage', 'aiReservations')
 

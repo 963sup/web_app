@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/interfaces/shadcn/button'
 import { readRoleSettings } from '../application/organization-workspace.dtos'
@@ -7,6 +8,7 @@ import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-sel
 type Post = (body: { action: 'manage'; operation: object }) => Promise<unknown>
 export function OrganizationSettings({
   data,
+  grants,
   desktop,
   postIdentity,
   onSaved,
@@ -17,6 +19,7 @@ export function OrganizationSettings({
     repos: ReadonlyArray<{ name: string }>
     canAdmin: boolean
   } | null
+  grants: ReactNode
   desktop: boolean
   postIdentity: Post
   onSaved: () => void
@@ -33,6 +36,7 @@ export function OrganizationSettings({
   if (!data?.canAdmin) return <p role="alert">僅組織管理員可存取組織設定。</p>
   return (
     <>
+      {grants}
       {isError && <p role="alert">操作失敗，請確認名稱格式及存取權限。</p>}
       {desktop && (
         <label className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm font-medium">

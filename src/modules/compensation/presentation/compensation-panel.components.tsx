@@ -21,7 +21,7 @@ type PayProps = { canAdmin: boolean; organizationId: string; loadView: () => Pro
   | { mode: 'matrix'; grid: Grid; submitAction: (payload: PayCommand) => Promise<unknown> }
 )
 export function CompensationPanel(props: PayProps) {
-  if (!props.canAdmin) return <p role="alert">僅組織管理員可查看薪酬。</p>
+  if (!props.canAdmin) return <p role="alert">沒有查看薪酬的權限。</p>
   return <PayView {...props} />
 }
 function PayView(props: PayProps) {
@@ -118,7 +118,7 @@ function SalaryMatrix({
     try {
       await mutation.mutateAsync(payload)
       notify(
-        payload.action === 'proposePolicy' ? '薪資政策已送審，待另一位 Owner 核准。' : '審核完成。',
+        payload.action === 'proposePolicy' ? '薪資政策已送審，待其他審批人核准。' : '審核完成。',
       )
       return true
     } catch {
@@ -133,15 +133,19 @@ function SalaryMatrix({
   const labels = new Map(view.members.map((m) => [m.id, m.label]))
   return (
     <section className="grid min-w-0 gap-4">
-      <PolicyForm
-        key={policy?.id ?? 'initial'}
-        grid={grid}
-        bases={bases}
-        org={organizationId}
-        policy={policy}
-        busy={busy}
-        submit={submit}
-      />
+      {view.canPropose !== false ? (
+        <PolicyForm
+          key={policy?.id ?? 'initial'}
+          grid={grid}
+          bases={bases}
+          org={organizationId}
+          policy={policy}
+          busy={busy}
+          submit={submit}
+        />
+      ) : (
+        grid.render()
+      )}
       {message && (
         <p role="status" className="text-sm">
           {message}

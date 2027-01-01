@@ -44,7 +44,7 @@ export function MemberJob(
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span>{local ? row.title + ' · ' + row.jobCode : row ? '主職於 ' + row.team : '未指派'}</span>
-      {view.owner && (
+      {view.canManage && (
         <Sheet open={!!intent} onOpenChange={(open) => choose(open ? 'menu' : undefined)}>
           <SheetTrigger render={<Button size="sm" variant="outline" />}>任職管理</SheetTrigger>
           <SheetContent className="overflow-y-auto p-5">

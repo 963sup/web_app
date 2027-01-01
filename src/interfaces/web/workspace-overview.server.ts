@@ -1,3 +1,4 @@
+import { pendingWork } from './time.server'
 import { listTeams } from '../../modules/team/server'
 import { socialStore } from '../../modules/social/server'
 import {
@@ -26,7 +27,9 @@ export async function dispatchOverview(
   input: Extract<WorkspaceRequest, { op: 'home' | 'owner' | 'activityFeed' }>,
 ) {
   const { op } = input
+  const context = repositoryAccess(transaction, actor)
   const {
+    business,
     accounts,
     organizations,
     repositories,
@@ -36,7 +39,7 @@ export async function dispatchOverview(
     repoAccess,
     directory,
     ownerHandle,
-  } = repositoryAccess(transaction, actor)
+  } = context
 
   if (op === 'home') {
     const projects = projectStore(...transaction)
@@ -80,6 +83,13 @@ export async function dispatchOverview(
       userId: actor,
       profile: account?.profile,
       handle: account?.handle ?? null,
+      approvals: await pendingWork(
+        transaction,
+        context,
+        actor,
+        now,
+        orgs.map((o) => o.org),
+      ),
       unreadNotifications: unreadCount,
       organizations: orgs,
       ...homeRepos,
@@ -159,6 +169,8 @@ export async function dispatchOverview(
       name: orgRecord.name,
       role,
       following: await socialStore(...transaction).followsOrg(actor, orgRecord.org),
+      salaries: (await business(orgRecord.org)).salaries,
+      payroll: (await business(orgRecord.org)).payroll,
       canAdmin,
       canCreateRepository: canAdmin,
       canCreateProject: proj.canCreate,

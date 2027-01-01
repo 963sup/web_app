@@ -48,6 +48,11 @@ export function teams(db: Database, tx: Transaction, org: string): Teams {
   const links = root.collection('teamMemberships')
   const ref = (team: string, user: string) => links.doc(team + '_' + user)
   return {
+    async version(team) {
+      const snap = await tx.get(nodes.doc(teamSlug(team)))
+      const stamp = snap.createTime
+      return stamp ? team + '@' + stamp.seconds + '.' + stamp.nanoseconds : ''
+    },
     async configure(team, code, name, revision) {
       if (
         !name ||

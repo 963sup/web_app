@@ -61,7 +61,10 @@ export async function settlementChoices(db: Database, tx: Transaction, org: stri
             accountId: value.accountId,
             amount: value.amount,
             canDecide: value.approval.status === 'pending' && value.approval.requestedBy !== actor,
-            canPay: value.approval.status === 'approved' && !value.payment,
+            canPay:
+              value.approval.status === 'approved' &&
+              value.approval.decidedBy !== actor &&
+              !value.payment,
           },
         ]
       : [],

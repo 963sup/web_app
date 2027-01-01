@@ -303,6 +303,8 @@ export function OwnerNavigation({
     | {
         kind: 'organization'
         teams: ReadonlyArray<unknown>
+        salaries?: boolean
+        payroll?: boolean
         memberCount?: number
         canAdmin: boolean
       }
@@ -334,10 +336,10 @@ export function OwnerNavigation({
       { key: 'timesheet', icon: 'clock', tone: 'violet' },
       { key: 'attendance', icon: 'clock', tone: 'emerald' },
     )
+    if (data.salaries) menuRows.push({ key: 'compensation', icon: 'wallet', tone: 'blue' })
+    if (data.payroll) menuRows.push({ key: 'settlement', icon: 'receipt', tone: 'slate' })
     if (data.canAdmin)
       menuRows.push(
-        { key: 'compensation', icon: 'wallet', tone: 'blue' },
-        { key: 'settlement', icon: 'receipt', tone: 'slate' },
         { key: 'settings', icon: 'settings', tone: 'slate' },
         { key: 'audit', icon: 'receipt', tone: 'slate' },
       )
@@ -367,6 +369,44 @@ export function OwnerNavigation({
             </span>
           </Button>
         </div>
+      ))}
+    </section>
+  )
+}
+export function ApprovalQueue({
+  tasks,
+}: {
+  tasks?: ReadonlyArray<{
+    org: string
+    section: 'leave' | 'timesheet' | 'positions' | 'settlement'
+    count: number
+  }>
+}) {
+  if (!tasks?.length) return null
+  return (
+    <section className="grid gap-2 rounded-xl border p-4" aria-label="待我處理">
+      <h2 className="font-semibold">待我處理</h2>
+      {tasks.map(({ org, section, count }) => (
+        <Link
+          key={org + ':' + section}
+          to="/$owner"
+          params={{ owner: org }}
+          search={{ section }}
+          className="flex min-h-11 items-center justify-between gap-3 rounded-md px-2 hover:bg-muted"
+        >
+          <span>
+            {org} ·{' '}
+            {
+              {
+                leave: '請假審批',
+                timesheet: '工時審批',
+                positions: '薪資政策審批',
+                settlement: '結算審批與付款',
+              }[section]
+            }
+          </span>
+          <strong>{count}</strong>
+        </Link>
       ))}
     </section>
   )

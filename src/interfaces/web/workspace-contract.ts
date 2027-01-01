@@ -1,3 +1,5 @@
+import { approvalTasks, notificationsApi } from '../../modules/notifications/contracts'
+import { businessEndpoints } from '../../modules/authorization/contracts'
 import { teamApi } from '../../modules/team/contracts'
 import { enterpriseApi, enterpriseGovernance } from '../../modules/enterprise/contracts'
 import {
@@ -16,7 +18,6 @@ import { discussionsApi } from '../../modules/discussions/contracts'
 import { positionsApi } from '../../modules/workforce/contracts'
 import { documentsApi } from '../../modules/documents/contracts'
 import { issuesApi } from '../../modules/issues/contracts'
-import { notificationsApi } from '../../modules/notifications/contracts'
 import { projectApi } from '../../modules/project/contracts'
 import { socialApi } from '../../modules/social/contracts'
 import { achievementsApi } from '../../modules/achievements/contracts'
@@ -67,6 +68,8 @@ const readOwnerView = either(
     name: text,
     role: text,
     canAdmin: flag,
+    salaries: optional(flag),
+    payroll: optional(flag),
     following: flag,
     discussionSource: optional(text),
     basePermission: optional(text),
@@ -86,6 +89,7 @@ const readOwnerView = either(
   }),
 )
 const readHomeSummary = shape({
+  approvals: optional(approvalTasks),
   profile: optional(readPublicProfile),
   feedback: optional(shape({ owner: text, repo: text })),
   unreadNotifications: numeric,
@@ -197,6 +201,7 @@ const readWorkforceView = shape({
   ),
   attendance: either(nil, shape({ organizationId: text, clockInAt: numeric })),
   policy: optional(policyView),
+  canPropose: optional(flag),
   pendingPolicies: optional(list(policyView)),
   pay: optional(list(memberPay)),
 })
@@ -207,6 +212,7 @@ const workforce = {
   ...compensationEndpoints,
   ...payrollEndpoints,
   ...timeEndpoints,
+  ...businessEndpoints,
 }
 
 type WorkforceCommand = Commands<typeof workforce, never>

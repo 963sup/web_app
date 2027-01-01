@@ -18,6 +18,7 @@ test('primary assignment races, replay, revoked membership and history', async (
     db.runTransaction((tx) =>
       positions(
         {
+          rights: { can: () => actor === 'boss' },
           store: positionStore(db, tx, org, teams(db, tx, org)),
           access: {
             scope: (s) => s,
@@ -285,7 +286,7 @@ test('verified workspace composes organization, team, member visibility and posi
   await workspace(boss.token, assign)
   const result = (await workspace(worker.token, list)) as { assignments: Array<{ id: string }> }
   expect(result).toMatchObject({
-    owner: false,
+    canManage: false,
 
     assignments: [{ user, team, title: '高階', jobCode: 'QA42' }],
   })

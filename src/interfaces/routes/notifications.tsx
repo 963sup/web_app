@@ -1,3 +1,4 @@
+import { ApprovalQueue } from '../../modules/my-work/ui'
 import { NotificationsInbox, useInbox } from '../../modules/notifications/ui'
 import type { InboxFilter } from '../../modules/notifications/ui'
 import { identitySessionQueryOptions } from '../../modules/identity/ui'
@@ -41,6 +42,9 @@ function NotificationsPage() {
     )
   return (
     <PageLayout crumbs={[{ label: '收件匣' }]} loading={inbox.loading} error={inbox.error}>
+      {!cursor && !term && (filter === 'unread' || filter === 'all') && (
+        <ApprovalQueue tasks={inbox.data?.approvals} />
+      )}
       {inbox.data && (
         <NotificationsInbox
           key={JSON.stringify([user, filter, term, cursor])}
@@ -57,6 +61,9 @@ function NotificationsPage() {
             invalidate('home')
           }}
         />
+      )}
+      {!cursor && !term && (filter === 'unread' || filter === 'all') && (
+        <ApprovalQueue tasks={inbox.data?.approvals} />
       )}
       {inbox.data && (cursor || inbox.data.nextCursor) && (
         <nav aria-label="收件匣分頁" className="flex items-center justify-between text-sm">

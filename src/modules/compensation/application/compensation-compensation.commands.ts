@@ -1,4 +1,4 @@
-import { requireOwner } from '../../authorization/policy'
+import type { BusinessAuthority } from '../../authorization/contracts'
 import type { JobReader } from '../../workforce/contracts'
 import type { MembershipReader } from '../../membership/contracts'
 import { decideApproval, requestApproval } from '../../../shared/kernel/approval'
@@ -75,6 +75,7 @@ export async function payView(
   const jobs = new Map(roster.map((r) => [r.accountId, { jobCode: r.jobCode, title: r.title }]))
   return {
     jobs,
+    catalog,
     ...(current ? { policy: project(current, catalog) } : {}),
     pendingPolicies: policies
       .filter((v) => v.approval.status === 'pending' && v.approval.requestedBy !== actor)
@@ -90,9 +91,13 @@ export async function executeCompensation(
   eligible: (user: string) => Promise<boolean>,
   actor: string,
   now: number,
+  rights: BusinessAuthority,
 ) {
   const org = access.scope(input.organizationId)
-  await requireOwner(access, org, actor)
+  if (
+    !rights.can(input.action === 'proposePolicy' ? 'compensation.manage' : 'compensation.approve')
+  )
+    throw Error('Denied')
   const policies = await store.policies(org),
     current = activePolicy(policies)
   const previous = current?.id ?? ''

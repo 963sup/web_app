@@ -1,9 +1,9 @@
 import { scopedRecords } from '../../../infrastructure/firebase/scoped-records.server'
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
 import { reviewed, validatePeriod, validateReview } from '../../../shared/kernel/work-period'
-import { flag, shape, text } from '../../../shared/primitives/schema'
+import { flag, list, shape, text } from '../../../shared/primitives/schema'
 
-const read = shape({ ...reviewed, paid: flag, category: text }, true)
+const read = shape({ ...reviewed, scopes: list(text), paid: flag, category: text }, true)
 export function absences(db: Database, tx: Transaction, org: string) {
   return scopedRecords(
     db.collection('organizations').doc(org).collection('leaveRequests'),

@@ -1,4 +1,4 @@
-import { organizationAuthority } from '../../authorization/policy'
+import type { BusinessAuthority } from '../../authorization/contracts'
 import type { MembershipReader } from '../../membership/contracts'
 import type { UserDirectoryPort } from '../../identity/contracts'
 import { classification, validEntry } from '../domain/workforce-job.aggregates'
@@ -7,6 +7,7 @@ import type { Assignment, PositionStore } from '../ports/workforce-position.port
 import type { PositionInput } from './workforce-api.dtos'
 
 export type Staffing = {
+  rights: BusinessAuthority
   store: PositionStore
   access: MembershipReader
   directory: Pick<UserDirectoryPort, 'displayUser'>
@@ -17,10 +18,11 @@ export type Staffing = {
 export async function positions(staff: Staffing, actor: string, input: PositionInput, now: number) {
   const { access, eligible, store, directory, audit } = staff
   const org = access.scope(input.org)
-  const { canRead, canAdmin: owner } = await organizationAuthority(access, org, actor)
-  if (!canRead || !(await eligible(actor)) || (!owner && input.action !== 'list'))
+  const canManage = staff.rights.can('workforce.manage')
+  const canRead = await access.role(org, actor)
+  if (!canRead || !(await eligible(actor)) || (!canManage && input.action !== 'list'))
     throw Error('Denied')
-  if (input.action === 'list') return roster(staff, org, owner, now)
+  if (input.action === 'list') return roster(staff, org, canManage, now)
   if (input.action === 'history')
     return Promise.all(
       (await store.history(input.user)).map(async (a) => ({
@@ -60,7 +62,7 @@ export async function positions(staff: Staffing, actor: string, input: PositionI
 async function roster(
   { store, access, directory }: Staffing,
   org: string,
-  owner: boolean,
+  canManage: boolean,
   now: number,
 ) {
   const catalog = await store.catalog()
@@ -87,11 +89,11 @@ async function roster(
     }),
   )
   return {
-    owner,
+    canManage,
     catalog,
     assignments,
     departments: await store.departments(),
-    teams: owner ? await store.availableTeams() : [],
+    teams: canManage ? await store.availableTeams() : [],
   }
 }
 async function saveClassification(

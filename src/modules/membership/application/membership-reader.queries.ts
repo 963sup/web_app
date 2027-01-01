@@ -18,11 +18,16 @@ type Source = {
   }
 } & MembershipStore & { load: (org: OrganizationId) => Promise<OrganizationSettings | undefined> }
 export function membershipReader(repo: Source): MembershipReader {
+  const byOrg = new Map<string, Promise<Array<string>>>()
   const byUser = new Map<string, Promise<Array<string>>>()
   const inherited = new Map<string, Promise<Array<string>>>()
   return {
     scope: login,
-    staffing: (org) => organizationUsers(repo, org),
+    staffing(org) {
+      const users = byOrg.get(org) ?? organizationUsers(repo, org)
+      byOrg.set(org, users)
+      return users
+    },
     async membership(org, user) {
       return (await repo.member(org, user))?.revision ?? null
     },

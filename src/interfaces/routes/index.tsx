@@ -1,4 +1,5 @@
 import {
+  ApprovalQueue,
   WorkHeader,
   WorkNavigation,
   parseWorkFilters,
@@ -87,6 +88,7 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
               : 'grid gap-6'
           }
         >
+          <ApprovalQueue tasks={data?.approvals} />
           <WorkNavigation
             userId={userId}
             counts={

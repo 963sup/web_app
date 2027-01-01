@@ -54,6 +54,7 @@ export const compensationEndpoints = {
 }
 export type PayCommand = Commands<typeof compensationEndpoints, never>
 export type CompensationViewProjection = {
+  canPropose?: boolean
   catalog?: ReadonlyArray<CatalogEntry>
   members: ReadonlyArray<{ id: string; label: string; job?: { jobCode: string; title: string } }>
   policy?: Value<typeof policyView>

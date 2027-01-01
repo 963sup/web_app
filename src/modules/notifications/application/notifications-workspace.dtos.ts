@@ -6,11 +6,20 @@ import {
   nil,
   numeric,
   one,
+  optional,
   shape,
   text,
 } from '../../../shared/primitives/schema'
 
+export const approvalTasks = list(
+  shape({
+    org: text,
+    section: one('leave', 'timesheet', 'positions', 'settlement'),
+    count: numeric,
+  }),
+)
 export const readInboxView = shape({
+  approvals: optional(approvalTasks),
   nextCursor: either(nil, text),
   unreadCount: numeric,
   items: list(

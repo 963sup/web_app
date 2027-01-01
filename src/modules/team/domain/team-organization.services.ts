@@ -76,7 +76,8 @@ export async function manageTeam(
   if (action !== 'add' && action !== 'drop' && action !== 'promote' && action !== 'demote')
     throw Error('Unknown action')
   if (typeof target !== 'string' || !/^[-a-f0-9]{36}$/.test(target)) throw Error('Invalid account')
-  const manager = isOwner(role) ? undefined : await teams.direct(team, userId)
+  const manager =
+    isOwner(role) || (await teams.delegated?.(team)) ? undefined : await teams.direct(team, userId)
   const previous = await teams.direct(team, target)
   if (!permits(role, manager?.role, action, previous?.role) || !(await repo.member(org, target)))
     throw Error('Denied')

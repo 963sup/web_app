@@ -105,7 +105,7 @@ export function Matrix({
               return (
                 <TableRow key={role}>
                   <TableCell className="sticky left-0 z-10 border-r bg-background p-1">
-                    {view.owner ? (
+                    {view.canManage ? (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -194,7 +194,7 @@ export function Matrix({
             </Button>
           ))}
         </div>
-        {view.owner && family && !adding && (
+        {view.canManage && family && !adding && (
           <Button
             className="ml-auto"
             size="sm"
@@ -206,7 +206,7 @@ export function Matrix({
           </Button>
         )}
       </div>
-      {view.owner && (adding || !family) && (
+      {view.canManage && (adding || !family) && (
         <form
           className="flex flex-wrap items-end gap-2 rounded-xl border p-4"
           onSubmit={(e) => {
@@ -280,7 +280,7 @@ export function Matrix({
           {notice}
         </p>
       )}
-      {view.owner && edit && (
+      {view.canManage && edit && (
         <form
           key={edit.code}
           className="flex flex-wrap items-center gap-2"
@@ -320,7 +320,7 @@ export function Matrix({
           </Button>
         </form>
       )}
-      {family && (view.owner ? matrix({ family, code, render }) : render())}
+      {family && matrix({ family, code, render })}
       {family && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <strong>

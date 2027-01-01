@@ -39,7 +39,7 @@ test('organization workforce uses existing transport and hides owner actions fro
     if (operation?.op === 'positions')
       return route.fulfill({
         json: {
-          owner,
+          canManage: owner,
           catalog,
           teams: [],
 
@@ -55,6 +55,8 @@ test('organization workforce uses existing transport and hides owner actions fro
           name: 'Studio',
           role: owner ? 'owner' : 'member',
           canAdmin: owner,
+          payroll: owner,
+          salaries: owner,
           repos: [],
           teams: [],
           projects: [],
@@ -178,7 +180,7 @@ test('organization workforce uses existing transport and hides owner actions fro
   expect(submitted).toBe(true)
   owner = false
   await page.goto('/studio?section=compensation')
-  await expect(page.getByRole('alert')).toContainText('僅組織管理員可查看薪酬')
+  await expect(page.getByRole('alert')).toContainText('沒有查看薪酬的權限')
   await expect(page.getByLabel('成員', { exact: true })).toHaveCount(0)
   await page.goto('/studio?section=positions')
   await page.reload()
@@ -216,6 +218,8 @@ test('settlement uses selected approved timesheet and never asks for an internal
           name: 'Studio',
           role: 'owner',
           canAdmin: true,
+          payroll: true,
+          salaries: true,
           repos: [],
           teams: [],
           projects: [],
@@ -279,6 +283,8 @@ test('owner selects one discussion source and a member opens its existing discus
       name: 'Studio',
       role: owner ? 'owner' : 'member',
       canAdmin: owner,
+      payroll: owner,
+      salaries: owner,
       repos: [{ name: 'app', permission: owner ? 'admin' : 'read' }],
       discussionSource: source,
       teams: [],
@@ -478,7 +484,7 @@ test('team members own assignments and the grid derives active headcount', async
       }
       if (operation.action === 'list')
         return reply({
-          owner: true,
+          canManage: true,
           catalog: catalog(),
           policyId: 'policy',
           quotes: [
@@ -543,6 +549,8 @@ test('team members own assignments and the grid derives active headcount', async
       name: 'Studio',
       role: 'owner',
       canAdmin: true,
+      payroll: true,
+      salaries: true,
       repos: [],
       teams: [
         {
@@ -646,7 +654,7 @@ test('members can see colleagues sharing a grade but cannot appoint or see pay',
       })
     if (operation?.op === 'positions')
       return reply({
-        owner: false,
+        canManage: false,
 
         teams: [],
         departments: [{ team: 'eng', code: 'ENG' }],
@@ -699,6 +707,8 @@ test('team schedule, leave review and automatic mobile time records', async ({ p
           name: 'Studio',
           role: 'owner',
           canAdmin: true,
+          payroll: true,
+          salaries: true,
           repos: [],
           teams: [],
           projects: [],

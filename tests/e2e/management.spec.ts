@@ -13,6 +13,8 @@ test.beforeEach(async ({ page }) => {
         name: 'Studio',
         role: 'owner',
         canAdmin: true,
+        payroll: true,
+        salaries: true,
         repos: [],
         teams: [],
         projects: [],

@@ -73,6 +73,8 @@ export function settlementOperations(
     async pay(timesheetId: string, at: number) {
       const value = await requireSettlement(timesheetId, 'pay')
       if (value.payment) return value
+      if (value.approval.status === 'approved' && value.approval.decidedBy === actorAccountId)
+        throw Error('Independent payment required')
       if (!/^[A-Za-z0-9_-]{1,100}$/.test(timesheetId)) throw Error('Invalid sheet id')
       const transactionId = 'settlement-' + timesheetId
       const next = paySettlement(value, transactionId, at)
