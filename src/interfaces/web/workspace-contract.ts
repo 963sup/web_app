@@ -9,6 +9,7 @@ import { organizationApi, organizationGovernance } from '../../modules/organizat
 import { accountGovernance, identityApi, readPublicProfile } from '../../modules/identity/contracts'
 import { attendanceEndpoints, readLocationPolicy } from '../../modules/attendance/contracts'
 import { compensationEndpoints, memberPay, policyView } from '../../modules/compensation/contracts'
+import { timeEndpoints } from '../../modules/timesheet/contracts'
 import { payrollEndpoints } from '../../modules/payroll/contracts'
 import { automationApi } from '../../modules/automation/contracts'
 import { discussionsApi } from '../../modules/discussions/contracts'
@@ -184,12 +185,6 @@ export function parseGovernance(input: unknown) {
 
 const readWorkforceView = shape({
   activeLocationPolicy: either(nil, readLocationPolicy),
-  settlementRows: list(
-    shape({ attendanceId: text, label: text, amount: numeric, canDecide: flag, canPay: flag }),
-  ),
-  completedAttendances: list(
-    shape({ id: text, label: text, clockInAt: numeric, clockOutAt: numeric }),
-  ),
   catalog: optional(
     list(shape({ code: text, name: text, revision: numeric, maxGrade: numeric, active: flag })),
   ),
@@ -211,6 +206,7 @@ const workforce = {
   ...attendanceEndpoints,
   ...compensationEndpoints,
   ...payrollEndpoints,
+  ...timeEndpoints,
 }
 
 type WorkforceCommand = Commands<typeof workforce, never>

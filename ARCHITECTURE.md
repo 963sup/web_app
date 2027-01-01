@@ -37,7 +37,7 @@ Web、LINE 和 Telegram 共用同一組業務用例。這個模組化單體以�
 
 **編制與薪酬**　Team 管理平行的企業團隊與可巢狀的組織團隊。每個組織團隊最多啟用一套編制，代碼在組織內唯一。Workforce 推導九列職位與九欄職等，各團隊獨立設定基薪、增幅與公式，組織統一核准版本。任職只綁定直接團隊成員，每人在組織內最多一個主職。離開團隊或組織前須先結束任職。矩陣人數由有效任職推導。Compensation 依核准的公式計薪，另一位 Owner 審核後生效。調職時在同一交易結束舊任職、建立新任職並更新費率，降薪須有同意紀錄。
 
-**出勤與付款**　Attendance 保留連續工時與資格版本。Payroll 只接受覆蓋整段工時的單一有效費率，保存結算快照。Finance 在核准後原子扣款與入帳。結果未明時先查交易紀錄，避免重複付款。
+**工時與付款**　Scheduling 安排團隊班次，Leave 管理有薪與無薪假。Attendance 的出勤分段、已結束的班次及核准有薪假可預填 Timesheet。Payroll 只接受經獨立核准的工時，以相同任職版本且覆蓋整段工時的單一費率保存結算快照。Finance 在核准後原子扣款與入帳。結果未明時先查交易紀錄，避免重複付款。
 
 ## 變更架構
 
@@ -52,7 +52,7 @@ Web、LINE 和 Telegram 共用同一組業務用例。這個模組化單體以�
 ```mermaid
 flowchart TD
     infrastructure --> platform
-    infrastructure -.-> shared
+    infrastructure --> shared
     interfaces --> infrastructure
     interfaces --> modules
     interfaces --> platform

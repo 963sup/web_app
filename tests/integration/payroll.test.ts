@@ -32,7 +32,7 @@ test('aborted payroll rolls back both wallets and concurrent retries pay once', 
       id,
       organizationId: id,
       accountId: id,
-      attendanceId: id,
+      timesheetId: id,
       compensationId: id,
       durationMs: 3600000,
       rate: 30,
@@ -67,23 +67,23 @@ test('aborted payroll rolls back both wallets and concurrent retries pay once', 
     db.runTransaction((tx) =>
       executePayroll(
         action === 'decideSettlement'
-          ? { organizationId, action, attendanceId: id, status: 'approved', reason: 'ok' }
-          : { organizationId, action, attendanceId: id },
+          ? { organizationId, action, timesheetId: id, status: 'approved', reason: 'ok' }
+          : { organizationId, action, timesheetId: id },
         {
           actor: 'owner2',
           now: 3,
           payments: settlements(db, tx),
           finance: financeTransferPort(wallets(db, tx), allow),
           permitted: allow,
-          attendanceSource: {
-            completed: () =>
+          timesheetSource: {
+            approved: () =>
               Promise.resolve({
                 id,
                 organizationId: id,
                 accountId: id,
                 membershipRevision: 'm',
-                clockInAt: 1,
-                clockOutAt: 3600001,
+                startAt: 1,
+                endAt: 3600001,
               }),
           },
           compensationRates: {

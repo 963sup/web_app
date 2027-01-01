@@ -15,6 +15,7 @@ import {
 import { OwnerNavigation, sectionTitles } from '../../modules/my-work/ui'
 import { MemberTitles, PositionsPanel } from '../../modules/workforce/ui'
 import { DocumentsPanel } from '../../modules/documents/ui'
+import { TimePanel } from '../../modules/timesheet/ui'
 import { AttendancePanel } from '../../modules/attendance/ui'
 import { CompensationPanel } from '../../modules/compensation/ui'
 import { PayrollSettlementPanel } from '../../modules/payroll/ui'
@@ -29,6 +30,9 @@ import { isUuid } from '../../shared/primitives/values'
 import { PageLayout } from './-shell'
 
 type OwnerSection = keyof typeof sectionTitles
+function isTimeSection(s: OwnerSection | null) {
+  return s === 'scheduling' || s === 'leave' || s === 'timesheet'
+}
 const validSections = new Set(Object.keys(sectionTitles))
 
 const manageIdentity = (operation: Record<string, string | number>) =>
@@ -258,6 +262,17 @@ function OwnerPage() {
                 />
               )}
 
+              {isTimeSection(section) && (
+                <TimePanel
+                  key={data.org + section}
+                  organizationId={data.org}
+                  section={section}
+                  load={() =>
+                    sendWorkforce({ action: 'timeView', section, organizationId: data.org })
+                  }
+                  submit={sendWorkforce}
+                />
+              )}
               {section === 'attendance' && (
                 <AttendancePanel
                   organizationId={data.org}
@@ -305,7 +320,9 @@ function OwnerPage() {
                 <PayrollSettlementPanel
                   organizationId={data.org}
                   canAdmin={data.canAdmin}
-                  loadView={loadWorkforce}
+                  loadView={() =>
+                    sendWorkforce({ action: 'payrollView', organizationId: data.org })
+                  }
                   key={data.org}
                   submitAction={sendWorkforce}
                 />

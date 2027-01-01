@@ -16,13 +16,13 @@ import {
 import { Sheet, SheetContent, SheetTitle } from '@/interfaces/shadcn/sheet'
 import type { Commands } from '../../../shared/primitives/schema'
 
-type Command = Commands<typeof payrollEndpoints, never>
+type Command = Commands<Omit<typeof payrollEndpoints, 'payrollView'>, never>
 const labels = {
   proposeSettlement: '提出結算',
   decideSettlement: '審核結算',
   paySettlement: '付款結算',
 }
-type Entry = { attendanceId: string; label: string; action: Command['action'] }
+type Entry = { timesheetId: string; label: string; action: Command['action'] }
 
 export function PayrollSettlementPanel({
   organizationId,
@@ -36,7 +36,7 @@ export function PayrollSettlementPanel({
   submitAction: (command: Command) => Promise<unknown>
 }) {
   const view = useQuery({
-    queryKey: ['workspace', 'workforce', organizationId],
+    queryKey: ['workspace', 'payroll', organizationId],
     queryFn: loadView,
     enabled: typeof window !== 'undefined',
   })
@@ -49,20 +49,20 @@ export function PayrollSettlementPanel({
     },
   })
   const rows: Array<Entry> = []
-  for (const a of view.data?.completedAttendances ?? []) {
+  for (const a of view.data?.approvedTimesheets ?? []) {
     rows.push({
       action: 'proposeSettlement',
-      attendanceId: a.id,
+      timesheetId: a.id,
       label:
         a.label +
         ' · ' +
-        new Date(a.clockInAt).toLocaleString('zh-TW') +
+        new Date(a.startAt).toLocaleString('zh-TW') +
         ' – ' +
-        new Date(a.clockOutAt).toLocaleTimeString('zh-TW'),
+        new Date(a.endAt).toLocaleTimeString('zh-TW'),
     })
   }
   for (const s of view.data?.settlementRows ?? []) {
-    const item = { attendanceId: s.attendanceId, label: s.label + ' · ' + s.amount }
+    const item = { timesheetId: s.timesheetId, label: s.label + ' · ' + s.amount }
     if (s.canDecide) rows.push({ ...item, action: 'decideSettlement' })
     if (s.canPay) rows.push({ ...item, action: 'paySettlement' })
   }
@@ -76,7 +76,7 @@ export function PayrollSettlementPanel({
   return (
     <section className="grid gap-4">
       <p role="status">
-        可結算 {view.data.completedAttendances.length} · 待審{' '}
+        可結算 {view.data.approvedTimesheets.length} · 待審{' '}
         {view.data.settlementRows.filter((s) => s.canDecide).length} · 待付{' '}
         {view.data.settlementRows.filter((s) => s.canPay).length}
       </p>
@@ -85,13 +85,13 @@ export function PayrollSettlementPanel({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>出勤與結算</TableHead>
+              <TableHead>核准工時與結算</TableHead>
               <TableHead>操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
-              <TableRow key={row.action + row.attendanceId}>
+              <TableRow key={row.action + row.timesheetId}>
                 <TableCell className="whitespace-normal">{row.label}</TableCell>
                 <TableCell>
                   <Button
@@ -130,7 +130,7 @@ export function PayrollSettlementPanel({
               onSubmit={(event) => {
                 event.preventDefault()
                 if (change.isPending) return
-                const base = { organizationId, attendanceId: entry.attendanceId }
+                const base = { organizationId, timesheetId: entry.timesheetId }
                 if (entry.action !== 'decideSettlement') {
                   change.mutate({ ...base, action: entry.action })
                   return

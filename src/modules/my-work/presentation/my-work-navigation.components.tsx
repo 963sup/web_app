@@ -282,6 +282,9 @@ export const sectionTitles = {
   documents: '文件',
   followers: '粉絲',
   following: '追蹤中',
+  scheduling: '排班',
+  leave: '請假',
+  timesheet: '工時填報',
   attendance: '出勤',
   compensation: '薪酬',
   settlement: '結算',
@@ -326,6 +329,9 @@ export function OwnerNavigation({
       { key: 'members', icon: 'user', tone: 'violet', count: data.memberCount },
       { key: 'positions', icon: 'users', tone: 'emerald' },
       { key: 'documents', icon: 'file-text', tone: 'amber' },
+      { key: 'scheduling', icon: 'clock', tone: 'blue' },
+      { key: 'leave', icon: 'clock', tone: 'amber' },
+      { key: 'timesheet', icon: 'clock', tone: 'violet' },
       { key: 'attendance', icon: 'clock', tone: 'emerald' },
     )
     if (data.canAdmin)

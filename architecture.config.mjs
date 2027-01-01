@@ -18,11 +18,24 @@ export const contexts = {
     decides: ['compensation'],
     consumes: ['authorization', 'membership', 'workforce'],
   },
+  scheduling: { purpose: 'Plan team shifts', owns: ['shift'], decides: ['shift'], consumes: [] },
+  leave: {
+    purpose: 'Review paid and unpaid absences',
+    owns: ['absence'],
+    decides: ['absence'],
+    consumes: [],
+  },
+  timesheet: {
+    purpose: 'Confirm payable intervals from work and paid leave',
+    owns: ['timesheet'],
+    decides: ['timesheet'],
+    consumes: [],
+  },
   payroll: {
     purpose: 'Own settlement proposals, pay calculations, approvals, and atomic payout results',
     owns: ['settlement'],
     decides: ['settlement'],
-    consumes: ['attendance', 'compensation', 'finance'],
+    consumes: ['timesheet', 'compensation', 'finance'],
   },
   collaboration: {
     purpose: 'Own repository visibility and explicit access',
@@ -231,7 +244,7 @@ const presentationRoles = 'components[.]tsx|(?:hooks|query-options|schemas)[.]ts
 const moduleInfraRoles = 'config|di|migrations'
 
 export const trustedServerPattern =
-  '(?:web/(?:ai|provider|notifications|identity|session|governance(?:-audit)?|operations|workspace(?:-access|-context|-directory|-overview|-resources|-tracking)?|activity|actions)|messaging/bot(?:-account)?|(?:line|telegram)/webhook/[^/]+)[.]server[.]ts'
+  '(?:web/(?:ai|provider|notifications|identity|session|governance(?:-audit)?|operations|time|workspace(?:-access|-context|-directory|-overview|-resources|-tracking)?|activity|actions)|messaging/bot(?:-account)?|(?:line|telegram)/webhook/[^/]+)[.]server[.]ts'
 const wiringPattern =
   '(?:' +
   trustedServerPattern +
@@ -590,6 +603,14 @@ function protect(owner, ...collections) {
     protectedCollections.set(collection, owner)
   }
 }
+protect('src/modules/scheduling/adapters/scheduling-shift.outbound.ts', 'plannedShifts')
+protect('src/modules/leave/adapters/leave-absence.outbound.ts', 'leaveRequests')
+protect(
+  'src/modules/timesheet/adapters/timesheet-record.outbound.ts',
+  'workTimesheets',
+  'calendarVersions',
+)
+protect('src/modules/payroll/adapters/payroll-settlement.outbound.ts', 'operationsSettlements')
 protect(
   'src/modules/finance/adapters/finance-wallet.outbound.ts',
   'operationsWallets',

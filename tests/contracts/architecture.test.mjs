@@ -958,6 +958,8 @@ await test('finance, attendance, compensation, and payroll are separate activate
   assert.equal(allowed('src/modules/attendance/domain/attendance-record.aggregates.ts'), true)
   assert.equal(allowed('src/modules/compensation/domain/compensation-policy.aggregates.ts'), true)
   assert.equal(allowed('src/modules/payroll/domain/payroll-settlement.aggregates.ts'), true)
+  assert.deepEqual(contexts.payroll.consumes, ['timesheet', 'compensation', 'finance'])
+  for (const id of ['scheduling', 'leave', 'timesheet']) assert.ok(contexts[id])
   assert.equal(allowed('src/modules/documents/domain/documents-document.aggregates.ts'), true)
   for (const id of ['operations', 'information', 'knowledge', 'ledger']) {
     assert.equal(allowed('src/modules/' + id + '/AGENTS.md'), false, id)

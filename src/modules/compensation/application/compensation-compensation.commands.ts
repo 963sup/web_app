@@ -1,7 +1,7 @@
 import { requireOwner } from '../../authorization/policy'
 import type { JobReader } from '../../workforce/contracts'
 import type { MembershipReader } from '../../membership/contracts'
-import { decideApproval, requestApproval } from '../domain/compensation-approval.value-objects'
+import { decideApproval, requestApproval } from '../../../shared/kernel/approval'
 import { hourlyRate, validateRules } from '../domain/compensation-policy.aggregates'
 import type { Policy } from '../domain/compensation-policy.aggregates'
 import type { CompensationStore } from '../ports/compensation-record.ports'

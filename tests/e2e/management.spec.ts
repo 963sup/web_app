@@ -159,22 +159,22 @@ test('settlement decisions and payment stay attached to the eligible row', async
   await page.route('**/api/identity', (route) => {
     const { action, operation } = route.request().postDataJSON()
     if (action !== 'workforce') return route.fallback()
-    if (operation.action === 'view')
+    if (operation.action === 'payrollView')
       return route.fulfill({
         json: {
           activeLocationPolicy: null,
           attendance: null,
           members: [],
           catalog: [],
-          completedAttendances: [],
+          approvedTimesheets: [],
           settlementRows: [
-            { attendanceId: 'a', label: 'Alice', amount: 300, canDecide: true, canPay: false },
-            { attendanceId: 'b', label: 'Bob', amount: 240, canDecide: false, canPay: true },
+            { timesheetId: 'a', label: 'Alice', amount: 300, canDecide: true, canPay: false },
+            { timesheetId: 'b', label: 'Bob', amount: 240, canDecide: false, canPay: true },
           ],
         },
       })
     commands.push(operation)
-    return route.fulfill({ json: { id: operation.attendanceId } })
+    return route.fulfill({ json: { id: operation.timesheetId } })
   })
   await page.goto('/studio?section=settlement')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
@@ -197,11 +197,11 @@ test('settlement decisions and payment stay attached to the eligible row', async
     {
       action: 'decideSettlement',
       organizationId: 'studio',
-      attendanceId: 'a',
+      timesheetId: 'a',
       reason: 'wrong hours',
       status: 'rejected',
     },
-    { action: 'paySettlement', organizationId: 'studio', attendanceId: 'b' },
+    { action: 'paySettlement', organizationId: 'studio', timesheetId: 'b' },
   ])
 })
 

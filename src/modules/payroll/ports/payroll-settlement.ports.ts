@@ -1,7 +1,7 @@
 import type { Settlement } from '../domain/payroll-settlement.aggregates'
 
 export type SettlementStore = {
-  load: (attendanceId: string) => Promise<Settlement | null>
+  load: (timesheetId: string) => Promise<Settlement | null>
   create: (value: Settlement) => void
   save: (value: Settlement) => void
 }

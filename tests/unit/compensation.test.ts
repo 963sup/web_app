@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { clockIn, clockOut } from '../../src/modules/attendance/domain/attendance-record.aggregates'
+
 import { compensationRatePort } from '../../src/modules/compensation/application/compensation-record.services'
 import {
   decideSettlement,
@@ -43,20 +43,18 @@ it('rejects windows crossing a pay change or end and isolates memberships', asyn
   expect(await read(40, 50)).toBeNull()
   expect(await read(10, 20, 'm2')).toBeNull()
 })
-it('prices completed attendance and requires independent approval', () => {
-  const attendance = clockIn('at', 'o', 'a', 's', 'r', 10, 'm1')
-  expect(() =>
-    proposeSettlement('st', { ...attendance, clockOutAt: 5 }, approved, 'manager', 3600010),
-  ).toThrow()
-  const completed = clockOut(attendance, 3600010)
+it('prices approved timesheets and requires independent approval', () => {
   const completedFact = {
-    id: completed.id,
-    organizationId: completed.organizationId,
-    accountId: completed.accountId,
-    membershipRevision: completed.membershipRevision,
-    clockInAt: completed.clockInAt,
-    clockOutAt: completed.clockOutAt!,
+    id: 'at',
+    organizationId: 'o',
+    accountId: 'a',
+    membershipRevision: 'm1',
+    startAt: 10,
+    endAt: 3600010,
   }
+  expect(() =>
+    proposeSettlement('st', { ...completedFact, endAt: 5 }, approved, 'manager', 3600010),
+  ).toThrow()
   const settlement = proposeSettlement('st', completedFact, approved, 'manager', 3600010)
   expect(settlement.amount).toBe(150)
   expect(decideSettlement(settlement, 'approved', 'owner', 3600011, 'ok').approval.status).toBe(
@@ -65,17 +63,16 @@ it('prices completed attendance and requires independent approval', () => {
 })
 
 it('does not revive compensation after membership changes', () => {
-  const attendance = clockOut(clockIn('at', 'o', 'a', 's', 'r', 10, 'm2'), 3600010)
   expect(() =>
     proposeSettlement(
       'st',
       {
-        id: attendance.id,
-        organizationId: attendance.organizationId,
-        accountId: attendance.accountId,
-        membershipRevision: attendance.membershipRevision,
-        clockInAt: attendance.clockInAt,
-        clockOutAt: attendance.clockOutAt!,
+        id: 'at',
+        organizationId: 'o',
+        accountId: 'a',
+        membershipRevision: 'm2',
+        startAt: 10,
+        endAt: 3600010,
       },
       approved,
       'manager',

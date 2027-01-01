@@ -1,4 +1,4 @@
-import type { AttendanceSettlementSource } from '../../attendance/contracts'
+import type { TimesheetSource } from '../../timesheet/contracts'
 import type { CompensationRatePort } from '../../compensation/contracts'
 import type { FinanceTransferPort } from '../../finance/contracts'
 import {
@@ -10,21 +10,21 @@ import type { SettlementAuthorization, SettlementStore } from '../ports/payroll-
 
 /**
  * Coordinates settlement proposals, independent approvals, and atomic payouts
- * across attendance, compensation, and finance public ports inside one transaction.
+ * across sheet, compensation, and finance public ports inside one transaction.
  */
 export function settlementOperations(
   store: SettlementStore,
   finance: FinanceTransferPort,
   authorize: SettlementAuthorization,
   actorAccountId: string,
-  attendanceSource?: AttendanceSettlementSource,
+  timesheetSource?: TimesheetSource,
   compensationRates?: CompensationRatePort,
 ) {
-  async function requireSettlement(attendanceId: string, action: 'decide' | 'pay') {
-    const value = await store.load(attendanceId)
+  async function requireSettlement(timesheetId: string, action: 'decide' | 'pay') {
+    const value = await store.load(timesheetId)
     if (
       !value ||
-      value.attendanceId !== attendanceId ||
+      value.timesheetId !== timesheetId ||
       !actorAccountId.trim() ||
       !(await authorize({
         actorAccountId,
@@ -37,49 +37,44 @@ export function settlementOperations(
     return value
   }
   return {
-    async propose(attendanceId: string, at: number) {
-      if (!attendanceSource || !compensationRates || !actorAccountId.trim()) throw Error('Denied')
-      const attendance = await attendanceSource.completed(attendanceId)
+    async propose(timesheetId: string, at: number) {
+      if (!timesheetSource || !compensationRates || !actorAccountId.trim()) throw Error('Denied')
+      const sheet = await timesheetSource.approved(timesheetId)
       if (
-        !attendance ||
-        attendance.id !== attendanceId ||
+        !sheet ||
+        sheet.id !== timesheetId ||
         !(await authorize({
           actorAccountId,
-          organizationId: attendance.organizationId,
-          accountId: attendance.accountId,
+          organizationId: sheet.organizationId,
+          accountId: sheet.accountId,
           action: 'propose',
         }))
       )
         throw Error('Denied')
-      if (await store.load(attendanceId)) throw Error('Settlement exists')
+      if (await store.load(timesheetId)) throw Error('Settlement exists')
       const effective = await compensationRates.resolveForWindow({
-        organizationId: attendance.organizationId,
-        accountId: attendance.accountId,
-        membershipRevision: attendance.membershipRevision,
-        startAt: attendance.clockInAt,
-        endAt: attendance.clockOutAt,
+        organizationId: sheet.organizationId,
+        accountId: sheet.accountId,
+        membershipRevision: sheet.membershipRevision,
+        startAt: sheet.startAt,
+        endAt: sheet.endAt,
       })
       if (!effective) throw Error('Missing or changing compensation')
-      const value = proposeSettlement(attendanceId, attendance, effective, actorAccountId, at)
+      const value = proposeSettlement(timesheetId, sheet, effective, actorAccountId, at)
       store.create(value)
       return value
     },
-    async decide(
-      attendanceId: string,
-      status: 'approved' | 'rejected',
-      at: number,
-      reason: string,
-    ) {
-      const value = await requireSettlement(attendanceId, 'decide')
+    async decide(timesheetId: string, status: 'approved' | 'rejected', at: number, reason: string) {
+      const value = await requireSettlement(timesheetId, 'decide')
       const next = decideSettlement(value, status, actorAccountId, at, reason)
       store.save(next)
       return next
     },
-    async pay(attendanceId: string, at: number) {
-      const value = await requireSettlement(attendanceId, 'pay')
+    async pay(timesheetId: string, at: number) {
+      const value = await requireSettlement(timesheetId, 'pay')
       if (value.payment) return value
-      if (!/^[A-Za-z0-9_-]{1,100}$/.test(attendanceId)) throw Error('Invalid attendance id')
-      const transactionId = 'settlement-' + attendanceId
+      if (!/^[A-Za-z0-9_-]{1,100}$/.test(timesheetId)) throw Error('Invalid sheet id')
+      const transactionId = 'settlement-' + timesheetId
       const next = paySettlement(value, transactionId, at)
       if (await finance.hasTransaction(transactionId))
         throw Error('Settlement transaction conflict')

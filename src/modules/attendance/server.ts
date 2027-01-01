@@ -1,7 +1,6 @@
 export {
   attendanceLocations,
-  attendanceSettlementSource,
   attendances,
-  completedAttendanceChoices,
+  completedSegments,
 } from './adapters/attendance-record.outbound'
 export { recordAttendance } from './application/attendance-record.services'

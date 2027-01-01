@@ -69,7 +69,7 @@ test('organization workforce uses existing transport and hides owner actions fro
           activeLocationPolicy: null,
           attendance: null,
           settlementRows: [],
-          completedAttendances: [],
+          approvedTimesheets: [],
           members: [
             {
               id: 'member',
@@ -200,7 +200,9 @@ test('organization workforce uses existing transport and hides owner actions fro
   await expect(page.getByRole('button', { name: '上班打卡' })).toBeVisible()
 })
 
-test('settlement uses selected attendance and never asks for an internal ID', async ({ page }) => {
+test('settlement uses selected approved timesheet and never asks for an internal ID', async ({
+  page,
+}) => {
   await page.route('**/api/identity', async (route) => {
     const { action, operation } = route.request().postDataJSON()
     if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
@@ -219,7 +221,7 @@ test('settlement uses selected attendance and never asks for an internal ID', as
           projects: [],
         },
       })
-    if (operation.action === 'view')
+    if (operation.action === 'payrollView')
       return route.fulfill({
         json: {
           activeLocationPolicy: null,
@@ -227,17 +229,15 @@ test('settlement uses selected attendance and never asks for an internal ID', as
           members: [],
           catalog: [],
           settlementRows: [],
-          completedAttendances: [
-            { id: 'attendance-1', label: '@member', clockInAt: 1000, clockOutAt: 2000 },
-          ],
+          approvedTimesheets: [{ id: 'sheet-1', label: '@member', startAt: 1000, endAt: 2000 }],
         },
       })
     expect(operation).toEqual({
       action: 'proposeSettlement',
       organizationId: 'studio',
-      attendanceId: 'attendance-1',
+      timesheetId: 'sheet-1',
     })
-    return route.fulfill({ json: { id: 'attendance-1' } })
+    return route.fulfill({ json: { id: 'sheet-1' } })
   })
   await page.goto('/studio')
   await page.getByRole('link', { name: /^結算/ }).click()
@@ -526,7 +526,7 @@ test('team members own assignments and the grid derives active headcount', async
         activeLocationPolicy: null,
         attendance: null,
         settlementRows: [],
-        completedAttendances: [],
+        approvedTimesheets: [],
         members: [],
         catalog: catalog(),
         policy: {
@@ -681,4 +681,74 @@ test('members can see colleagues sharing a grade but cannot appoint or see pay',
   await page.getByRole('link', { name: /團隊成員與任職/ }).click()
   await expect(page.getByText('工程師 · ENG32')).toBeVisible()
   await expect(page.getByRole('button', { name: '任職管理' })).toHaveCount(0)
+})
+
+test('team schedule, leave review and mobile timesheet prefill', async ({ page }) => {
+  const calls: Array<Record<string, unknown>> = []
+  const window = { startAt: 1719907200123, endAt: 1719910800123 }
+  await page.route('**/api/identity', async (route) => {
+    const { action, operation } = route.request().postDataJSON()
+    if (action === 'current')
+      return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
+    if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
+    if (action === 'workspace')
+      return route.fulfill({
+        json: {
+          kind: 'organization',
+          org: 'studio',
+          name: 'Studio',
+          role: 'owner',
+          canAdmin: true,
+          repos: [],
+          teams: [],
+          projects: [],
+        },
+      })
+    if (operation?.action === 'timeView')
+      return route.fulfill({
+        json: {
+          members:
+            operation.section === 'scheduling'
+              ? [{ accountId: 'staff', team: 'eng', label: '@member' }]
+              : [],
+          rows:
+            operation.section === 'leave'
+              ? [
+                  {
+                    ...window,
+                    id: 'l',
+                    label: '@member',
+                    detail: '特休 · 有薪',
+                    status: 'pending',
+                    canCancel: false,
+                    canDecide: true,
+                  },
+                ]
+              : [],
+          suggestions:
+            operation.section === 'timesheet' ? [{ ...window, label: '出勤', leaveId: '' }] : [],
+        },
+      })
+    calls.push(operation)
+    return route.fulfill({ json: { id: 'ok' } })
+  })
+  await page.goto('/studio?section=scheduling')
+  await page.getByLabel('團隊與成員').selectOption({ label: 'eng · @member' })
+  await page.getByLabel('開始', { exact: true }).fill('2035-07-01T09:00')
+  await page.getByLabel('結束', { exact: true }).fill('2035-07-01T18:00')
+  await page.getByRole('button', { name: '新增排班' }).click()
+  await expect(page.getByText('已更新', { exact: true })).toBeVisible()
+  expect(calls.pop()).toMatchObject({ action: 'planShift', accountId: 'staff', team: 'eng' })
+  await page.goto('/studio?section=leave')
+  await page.getByLabel('審核理由').fill('確認')
+  await page.getByRole('button', { name: '核准', exact: true }).click()
+  await expect(page.getByText('已更新', { exact: true })).toBeVisible()
+  expect(calls.pop()).toMatchObject({ action: 'decideLeave', status: 'approved', id: 'l' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/studio?section=timesheet')
+  await page.getByRole('button', { name: /出勤 ·/ }).press('Enter')
+  await page.getByRole('button', { name: '送出工時' }).click()
+  await expect(page.getByText('已更新', { exact: true })).toBeVisible()
+  expect(calls.pop()).toMatchObject({ action: 'submitTime', ...window, organizationId: 'studio' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })

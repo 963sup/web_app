@@ -1,19 +1,19 @@
-import type { AttendanceSettlementSource } from '../../attendance/contracts'
+import type { TimesheetSource } from '../../timesheet/contracts'
 import type { CompensationRatePort } from '../../compensation/contracts'
 import type { FinanceTransferPort } from '../../finance/contracts'
 import type { SettlementAuthorization, SettlementStore } from '../ports/payroll-settlement.ports'
 import { settlementOperations } from './payroll-settlement.services'
 
 export type PayrollCommand =
-  | { action: 'proposeSettlement'; organizationId: string; attendanceId: string }
+  | { action: 'proposeSettlement'; organizationId: string; timesheetId: string }
   | {
       action: 'decideSettlement'
       organizationId: string
-      attendanceId: string
+      timesheetId: string
       status: 'approved' | 'rejected'
       reason: string
     }
-  | { action: 'paySettlement'; organizationId: string; attendanceId: string }
+  | { action: 'paySettlement'; organizationId: string; timesheetId: string }
 
 function str(value: string) {
   if (!value.trim() || value.length > 2000) throw Error('Invalid input')
@@ -27,7 +27,7 @@ export async function executePayroll(
     now,
     payments,
     finance,
-    attendanceSource,
+    timesheetSource,
     compensationRates,
     permitted,
     writeAudit,
@@ -36,7 +36,7 @@ export async function executePayroll(
     now: number
     payments: SettlementStore
     finance: FinanceTransferPort
-    attendanceSource: AttendanceSettlementSource
+    timesheetSource: TimesheetSource
     compensationRates: CompensationRatePort
     permitted: SettlementAuthorization
     writeAudit: (
@@ -54,28 +54,28 @@ export async function executePayroll(
     (request) =>
       request.organizationId === row.organizationId ? permitted(request) : Promise.resolve(false),
     actor,
-    attendanceSource,
+    timesheetSource,
     compensationRates,
   )
   switch (row.action) {
     case 'proposeSettlement': {
-      const attendanceId = str(row.attendanceId)
-      const result = await settlement.propose(attendanceId, now)
-      writeAudit('proposeSettlement', 'settlement', attendanceId, result.organizationId)
+      const timesheetId = str(row.timesheetId)
+      const result = await settlement.propose(timesheetId, now)
+      writeAudit('proposeSettlement', 'settlement', timesheetId, result.organizationId)
       return result
     }
     case 'decideSettlement': {
-      const attendanceId = str(row.attendanceId)
-      const result = await settlement.decide(attendanceId, row.status, now, str(row.reason))
-      writeAudit('decideSettlement', 'settlement', attendanceId, result.organizationId, {
+      const timesheetId = str(row.timesheetId)
+      const result = await settlement.decide(timesheetId, row.status, now, str(row.reason))
+      writeAudit('decideSettlement', 'settlement', timesheetId, result.organizationId, {
         decision: row.status,
       })
       return result
     }
     case 'paySettlement': {
-      const attendanceId = str(row.attendanceId)
-      const result = await settlement.pay(attendanceId, now)
-      writeAudit('paySettlement', 'settlement', attendanceId, result.organizationId)
+      const timesheetId = str(row.timesheetId)
+      const result = await settlement.pay(timesheetId, now)
+      writeAudit('paySettlement', 'settlement', timesheetId, result.organizationId)
       return result
     }
   }

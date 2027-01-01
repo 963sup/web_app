@@ -1,5 +1,5 @@
 import { calculateGrid, familyPattern, parseJob } from '../../../shared/kernel/job-code'
-import type { Approval } from './compensation-approval.value-objects'
+import type { Approval } from '../../../shared/kernel/approval'
 
 type Rules = {
   bases: ReadonlyArray<{

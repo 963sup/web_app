@@ -172,6 +172,20 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
       await expect(attendance('transferAttendance', other)).rejects.toThrow('Denied')
       await expect(attendance('clockOut', other)).rejects.toThrow('Denied')
       await expect(attendance('clockOut', org)).resolves.toMatchObject({ id: shift.id })
+      await expect(
+        workforceOperation(a.token, {
+          action: 'timeView',
+          organizationId: org,
+          section: 'timesheet',
+        }),
+      ).resolves.toMatchObject({ suggestions: [{ label: '出勤' }] })
+      await expect(
+        workforceOperation(a.token, {
+          action: 'proposeSettlement',
+          organizationId: org,
+          timesheetId: shift.id,
+        }),
+      ).rejects.toThrow('Denied')
     } finally {
       await db.collection('operationsActiveAttendances').doc(a.userId).delete()
       await db.collection('operationsAttendances').doc(shift.id).delete()

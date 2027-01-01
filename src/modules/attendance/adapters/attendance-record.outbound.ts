@@ -11,7 +11,6 @@ import type {
   LocationPolicy,
 } from '../domain/attendance-record.aggregates'
 import type { AttendanceStore } from '../ports/attendance-record.ports'
-import type { AttendanceSettlementSource } from '../ports/attendance-settlement-source.ports'
 
 export function attendances(db: Database, tx: Transaction): AttendanceStore {
   const records = db.collection('operationsAttendances')
@@ -19,39 +18,6 @@ export function attendances(db: Database, tx: Transaction): AttendanceStore {
   function key(id: string) {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw Error('Invalid attendance key')
     return id
-  }
-  function restore(row: unknown, id: string, accountId: string): Attendance {
-    if (!row || typeof row !== 'object') throw Error('Invalid attendance snapshot')
-    const data = row as Attendance
-    if (
-      data.id !== id ||
-      data.accountId !== accountId ||
-      data.clockOutAt !== undefined ||
-      !Array.isArray(data.segments) ||
-      !data.segments.length
-    )
-      throw Error('Invalid attendance snapshot')
-    const first = data.segments[0]
-    let result = clockIn(
-      id,
-      data.organizationId,
-      accountId,
-      first.id,
-      first.repositoryId,
-      data.clockInAt,
-      data.membershipRevision,
-    )
-    for (const segment of data.segments.slice(1)) {
-      result = transferAttendance(result, segment.id, segment.repositoryId, segment.startedAt)
-    }
-    if (
-      result.segments.some((segment, i) => {
-        const stored = data.segments[i]
-        return segment.startedAt !== stored.startedAt || segment.endedAt !== stored.endedAt
-      })
-    )
-      throw Error('Invalid attendance segments')
-    return result
   }
   return {
     async active(accountId) {
@@ -107,75 +73,58 @@ export function attendanceLocations(db: Database, tx: Transaction) {
   }
 }
 
-async function completedAttendance(db: Database, tx: Transaction, id: string) {
-  if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw Error('Invalid attendance key')
-  const row = (await tx.get(db.collection('operationsAttendances').doc(id))).data()
-  return row ? restoreCompleted(id, row as Attendance) : null
-}
-
-export function attendanceSettlementSource(
-  db: Database,
-  tx: Transaction,
-): AttendanceSettlementSource {
-  return {
-    async completed(attendanceId) {
-      const value = await completedAttendance(db, tx, attendanceId)
-      if (!value || value.clockOutAt === undefined) return null
-      return {
-        id: value.id,
-        organizationId: value.organizationId,
-        accountId: value.accountId,
-        membershipRevision: value.membershipRevision,
-        clockInAt: value.clockInAt,
-        clockOutAt: value.clockOutAt,
-      }
-    },
-  }
-}
-
-function restoreCompleted(id: string, row: Attendance) {
-  if (row.id !== id || !row.segments.length || row.clockOutAt === undefined)
-    throw Error('Invalid completed attendance')
-  const first = row.segments[0]
-  let value = clockIn(
+function restore(row: unknown, id: string, accountId: string, completed = false): Attendance {
+  if (!row || typeof row !== 'object') throw Error('Invalid attendance snapshot')
+  const data = row as Attendance
+  if (
+    data.id !== id ||
+    data.accountId !== accountId ||
+    (data.clockOutAt !== undefined) !== completed ||
+    !Array.isArray(data.segments) ||
+    !data.segments.length
+  )
+    throw Error('Invalid attendance snapshot')
+  const first = data.segments[0]
+  let result = clockIn(
     id,
-    row.organizationId,
-    row.accountId,
+    data.organizationId,
+    accountId,
     first.id,
     first.repositoryId,
-    row.clockInAt,
-    row.membershipRevision,
+    data.clockInAt,
+    data.membershipRevision,
   )
-  for (const segment of row.segments.slice(1))
-    value = transferAttendance(value, segment.id, segment.repositoryId, segment.startedAt)
-  value = clockOut(value, row.clockOutAt)
+  for (const segment of data.segments.slice(1)) {
+    result = transferAttendance(result, segment.id, segment.repositoryId, segment.startedAt)
+  }
+  if (data.clockOutAt !== undefined) result = clockOut(result, data.clockOutAt)
   if (
-    value.segments.some(
-      (segment, i) =>
-        segment.startedAt !== row.segments[i].startedAt ||
-        segment.endedAt !== row.segments[i].endedAt,
-    )
+    result.segments.some((segment, i) => {
+      const stored = data.segments[i]
+      return segment.startedAt !== stored.startedAt || segment.endedAt !== stored.endedAt
+    })
   )
     throw Error('Invalid attendance segments')
-  return value
+  return result
 }
-export async function completedAttendanceChoices(db: Database, tx: Transaction, org: string) {
+export async function completedSegments(
+  db: Database,
+  tx: Transaction,
+  org: string,
+  user: string,
+  revision: string,
+) {
   const rows = await tx.get(
-    db.collection('operationsAttendances').where('organizationId', '==', org),
+    db
+      .collection('operationsAttendances')
+      .where('organizationId', '==', org)
+      .where('accountId', '==', user),
   )
-  const values = rows.docs
-    .filter((doc) => typeof doc.data().clockOutAt === 'number')
-    .map((doc) => restoreCompleted(doc.id, doc.data() as Attendance))
-  return values.flatMap((value) =>
-    value.clockOutAt !== undefined
-      ? [
-          {
-            id: value.id,
-            accountId: value.accountId,
-            clockInAt: value.clockInAt,
-            clockOutAt: value.clockOutAt,
-          },
-        ]
-      : [],
-  )
+  return rows.docs.flatMap((doc) => {
+    const data = doc.data() as Attendance
+    if (data.clockOutAt === undefined || data.membershipRevision !== revision) return []
+    return restore(data, doc.id, user, true).segments.flatMap((s) =>
+      s.endedAt && s.endedAt > s.startedAt ? [{ startAt: s.startedAt, endAt: s.endedAt }] : [],
+    )
+  })
 }

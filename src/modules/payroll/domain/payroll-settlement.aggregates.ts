@@ -1,21 +1,10 @@
 import { nonNegativeAmount } from './payroll-amount.value-objects'
-import { decideApproval, requestApproval } from './payroll-approval.value-objects'
-import type { Approval } from './payroll-approval.value-objects'
+import { decideApproval, requestApproval } from '../../../shared/kernel/approval'
+import type { Approval } from '../../../shared/kernel/approval'
 
+import type { WorkPeriod } from '../../../shared/kernel/work-period'
 /**
- * Completed attendance snapshot facts required to compute a settlement.
- */
-export type SettlementAttendance = Readonly<{
-  id: string
-  organizationId: string
-  accountId: string
-  membershipRevision: string
-  clockInAt: number
-  clockOutAt: number
-}>
-
-/**
- * Approved compensation snapshot facts covering the attendance window.
+ * Approved compensation snapshot facts covering the sheet window.
  */
 export type SettlementCompensation = Readonly<{
   id: string
@@ -30,7 +19,7 @@ export type Settlement = Readonly<{
   id: string
   organizationId: string
   accountId: string
-  attendanceId: string
+  timesheetId: string
   compensationId: string
   durationMs: number
   rate: number
@@ -41,30 +30,30 @@ export type Settlement = Readonly<{
 
 export function proposeSettlement(
   id: string,
-  attendance: SettlementAttendance,
+  sheet: WorkPeriod,
   compensation: SettlementCompensation,
   actor: string,
   at: number,
 ): Settlement {
-  const end = attendance.clockOutAt
+  const end = sheet.endAt
   if (
     !id.trim() ||
     end > at ||
-    end < attendance.clockInAt ||
-    attendance.organizationId !== compensation.organizationId ||
-    attendance.accountId !== compensation.accountId ||
-    attendance.membershipRevision !== compensation.membershipRevision ||
-    compensation.effectiveFrom > attendance.clockInAt
+    end <= sheet.startAt ||
+    sheet.organizationId !== compensation.organizationId ||
+    sheet.accountId !== compensation.accountId ||
+    sheet.membershipRevision !== compensation.membershipRevision ||
+    compensation.effectiveFrom > sheet.startAt
   )
     throw Error('Invalid settlement')
-  const durationMs = nonNegativeAmount(end - attendance.clockInAt)
+  const durationMs = nonNegativeAmount(end - sheet.startAt)
   const rate = nonNegativeAmount(compensation.rate)
   const amount = nonNegativeAmount(Number((BigInt(durationMs) * BigInt(rate)) / 3600000n))
   return {
     id,
-    organizationId: attendance.organizationId,
-    accountId: attendance.accountId,
-    attendanceId: attendance.id,
+    organizationId: sheet.organizationId,
+    accountId: sheet.accountId,
+    timesheetId: sheet.id,
     compensationId: compensation.id,
     durationMs,
     rate,

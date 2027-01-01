@@ -1,6 +1,6 @@
 # web_app
 
-以 TanStack Start 和 Firebase 建置的協作平台，整合 Web、LINE 與 Telegram。團隊可以在儲存庫管理議題、討論和專案，在組織管理編制、薪酬、出勤與結算。
+以 TanStack Start 和 Firebase 建置的協作平台，整合 Web、LINE 與 Telegram。團隊可以在儲存庫管理議題、討論和專案，在組織管理編制、薪酬、排班、請假、出勤、工時與結算。
 
 [架構與權限](ARCHITECTURE.md) · [開發指引](AGENTS.md) · [環境變數範例](.env.example)
 

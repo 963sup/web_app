@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import type { AttendanceSettlementSource } from '../../src/modules/attendance/ports/attendance-settlement-source.ports'
+import type { TimesheetSource } from '../../src/modules/timesheet/contracts'
 import type { CompensationRatePort } from '../../src/modules/compensation/ports/compensation-rate.ports'
 import { financeTransferPort } from '../../src/modules/finance/application/finance-wallet.services'
 import { createWallet, walletId } from '../../src/modules/finance/domain/finance-wallet.aggregates'
@@ -9,16 +9,16 @@ import { settlementOperations } from '../../src/modules/payroll/application/payr
 import type { Settlement } from '../../src/modules/payroll/domain/payroll-settlement.aggregates'
 
 function createFixture(initialOrgBalance: number) {
-  const attendanceSource: AttendanceSettlementSource = {
-    completed: (id) =>
+  const timesheetSource: TimesheetSource = {
+    approved: (id) =>
       id === 'at'
         ? Promise.resolve({
             id: 'at',
             organizationId: 'o',
             accountId: 'a',
             membershipRevision: 'm1',
-            clockInAt: 10,
-            clockOutAt: 28800010,
+            startAt: 10,
+            endAt: 28800010,
           })
         : Promise.resolve(null),
   }
@@ -69,7 +69,7 @@ function createFixture(initialOrgBalance: number) {
     finance,
     () => Promise.resolve(true),
     'manager',
-    attendanceSource,
+    timesheetSource,
     compensationRates,
   )
   const owner = settlementOperations(
@@ -77,7 +77,7 @@ function createFixture(initialOrgBalance: number) {
     finance,
     () => Promise.resolve(true),
     'owner',
-    attendanceSource,
+    timesheetSource,
     compensationRates,
   )
   return {
@@ -94,7 +94,7 @@ function createFixture(initialOrgBalance: number) {
   }
 }
 
-it('settles completed attendance, rejects premature/self approval and duplicates, and pays once', async () => {
+it('settles completed sheet, rejects premature/self approval and duplicates, and pays once', async () => {
   const f = createFixture(2000)
   await expect(f.manager.propose('missing', 28800010)).rejects.toThrow('Denied')
   expect((await f.manager.propose('at', 28800010)).amount).toBe(1200)

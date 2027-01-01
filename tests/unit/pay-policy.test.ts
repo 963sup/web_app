@@ -3,10 +3,7 @@ import {
   hourlyRate,
   validateRules,
 } from '../../src/modules/compensation/domain/compensation-policy.aggregates'
-import {
-  decideApproval,
-  requestApproval,
-} from '../../src/modules/compensation/domain/compensation-approval.value-objects'
+import { decideApproval, requestApproval } from '../../src/shared/kernel/approval'
 
 test('rules reject invalid bases and overflow, round only once and preserve independent approval', () => {
   const rules = { bases: [{ family: 'QA', positionBps: 2500, gradeBps: 500, base: 10 }] }
