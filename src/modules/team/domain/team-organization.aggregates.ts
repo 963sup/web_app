@@ -26,15 +26,15 @@ export async function ancestry(
   return path
 }
 export async function effective(
-  tree: ReadonlyMap<string, string>,
+  parentOf: (id: string) => Promise<string | undefined>,
   direct: ReadonlyArray<Pick<Assignment, 'team' | 'role'>>,
 ) {
   const roles = new Map<string, Access>()
   for (const { team, role } of direct) {
-    const parent = tree.get(team)
+    const parent = await parentOf(team)
     if (parent === undefined) throw Error('Missing team')
     roles.set(team, role)
-    for (const ancestor of await ancestry((id) => Promise.resolve(tree.get(id)), team, parent))
+    for (const ancestor of await ancestry(parentOf, team, parent))
       if (!roles.has(ancestor)) roles.set(ancestor, 'inherited')
   }
   return roles

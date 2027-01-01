@@ -1,3 +1,4 @@
+import { baseOptions } from '../../../shared/kernel/repository-permission'
 import type { Grant, RoleSettings } from '../application/organization-workspace.dtos'
 import { useState } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
@@ -29,7 +30,6 @@ const limits = [
   ['outside', '邀請外部協作者'],
   ['actions', '批准自動寫入'],
 ] as const
-const baseOptions = ['none', 'read', 'triage', 'moderate', 'write']
 type RoleChange =
   | {
       op: 'roleAssignment'

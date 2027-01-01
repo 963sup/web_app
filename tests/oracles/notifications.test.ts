@@ -10,10 +10,7 @@ import type {
   AccountChannelLookup,
 } from '../../src/modules/identity/ports/identity-channel-binding.ports'
 import type { IssueActivityEvent } from '../../src/modules/issues/domain/issues-issue-activity.events'
-import {
-  handleDiscussionActivity,
-  handleIssueActivity,
-} from '../../src/modules/notifications/application/notifications-activity.event-handlers'
+import { handleActivity } from '../../src/modules/notifications/application/notifications-activity.event-handlers'
 import { notification } from '../../src/modules/notifications/application/notifications-notification.commands'
 import { subscription } from '../../src/modules/notifications/application/notifications-subscription.commands'
 import {
@@ -295,8 +292,13 @@ describe('Notifications oracle', () => {
       occurredAt: Date.UTC(2026, 0, 15, 10, 0, 0),
     }
 
-    const first = await handleIssueActivity(
-      store,
+    const first = await handleActivity(
+      {
+        ...store,
+        getSubscription() {
+          throw Error('Subscriptions were already loaded for this repository and thread')
+        },
+      },
       { canReadRepository, lookupChannel, outbox },
       issueEvent,
       Date.UTC(2026, 0, 15, 10, 0, 0),
@@ -319,7 +321,7 @@ describe('Notifications oracle', () => {
     ])
 
     // Replaying the exact same eventId is an idempotent no-op
-    const replay = await handleIssueActivity(
+    const replay = await handleActivity(
       store,
       { canReadRepository, lookupChannel, outbox },
       issueEvent,
@@ -346,7 +348,7 @@ describe('Notifications oracle', () => {
       summary: '已標記最佳解答',
       occurredAt: Date.UTC(2026, 0, 15, 11, 0, 0),
     }
-    const discResult = await handleDiscussionActivity(
+    const discResult = await handleActivity(
       store,
       { canReadRepository, lookupChannel, outbox },
       discussionEvent,
@@ -441,7 +443,7 @@ describe('Notifications oracle', () => {
     expect(isInQuietHours(pref, Date.UTC(2026, 0, 16, 7, 0, 0))).toBe(false)
 
     // Activity during quiet hours saves web inbox notification but suppresses external push
-    const quietResult = await handleIssueActivity(
+    const quietResult = await handleActivity(
       store,
       {
         canReadRepository: () => Promise.resolve(true),
@@ -547,7 +549,7 @@ describe('Notifications oracle', () => {
       notification(store, access, recipient, { action: 'save', id: notifId }, 2004),
     ).rejects.toThrow('Cannot save completed notification')
     // New activity on the same thread coalesces & reopens the done notification with same ID
-    const reopened = await handleIssueActivity(
+    const reopened = await handleActivity(
       store,
       {
         canReadRepository: () => Promise.resolve(true),

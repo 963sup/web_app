@@ -1,3 +1,4 @@
+import { isLevel } from '../../authorization/policy'
 import type { ReserveOrganizationHandle } from '../../identity/contracts'
 import type { Organization } from '../domain/organization-organization.aggregates'
 import { uuidV4 } from '../../../shared/primitives/values'
@@ -7,7 +8,6 @@ import {
   create,
   restrictions,
   setBasePermission,
-  validRole,
 } from '../domain/organization-organization.aggregates'
 import { login, teamSlug } from '../domain/organization-login.value-objects'
 import { otherActiveOwner, transition } from '../../membership/policy'
@@ -203,8 +203,8 @@ async function changeAccess(
     typeof previous !== 'string' ||
     typeof level !== 'string' ||
     (!previous && !level) ||
-    (previous && !validRole(previous)) ||
-    (level && !validRole(level))
+    (previous && !isLevel(previous)) ||
+    (level && !isLevel(level))
   )
     throw Error('Invalid role')
   const member = kind === 'user' ? await repo.member(org, uuidV4(target)) : undefined
@@ -218,7 +218,7 @@ async function changeAccess(
     a.kind === kind && a.target === target && a.role === role
   if (previous && !grants.some((a) => matches(a, previous))) throw Error('Missing role')
   const allocations = grants.filter((a) => !matches(a, previous))
-  if (validRole(level) && !allocations.some((a) => matches(a, level)))
+  if (isLevel(level) && !allocations.some((a) => matches(a, level)))
     allocations.push({
       kind,
       target,

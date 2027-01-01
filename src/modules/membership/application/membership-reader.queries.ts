@@ -16,12 +16,9 @@ export function membershipReader(repo: Source): MembershipReader {
   const inherited = new Map<string, Promise<Array<string>>>()
   return {
     scope: login,
-    async staffing(org) {
-      return organizationUsers(repo, org)
-    },
+    staffing: (org) => organizationUsers(repo, org),
     async membership(org, user) {
-      const m = await repo.member(org, user)
-      return m?.revision ?? null
+      return (await repo.member(org, user))?.revision ?? null
     },
     async organizations(user) {
       return (await memberships(repo, user)).map((m) => m.org)
@@ -35,12 +32,7 @@ export function membershipReader(repo: Source): MembershipReader {
     async settings(org) {
       const record = await repo.load(login(org))
       if (!record) throw Error('Missing organization')
-      return {
-        basePermission: record.basePermission ?? 'none',
-        readIssues: record.readIssues === true,
-        limits: record.limits ?? [],
-        allocations: record.allocations ?? [],
-      }
+      return record
     },
     async teams(org, user) {
       const key = org + ':' + user
@@ -55,22 +47,16 @@ export function membershipReader(repo: Source): MembershipReader {
   async function resolveTeams(org: string, user: string) {
     if (!(await repo.member(org, user))) return []
     const store = repo.teams(org)
-    const names = new Set<string>()
-    const cache = new Map<string, string>()
+    const parents = new Map<string, string>()
     async function parent(id: string) {
-      if (!cache.has(id)) {
-        const node = await store.find(id)
-        if (!node) throw Error('Missing team')
-        cache.set(id, node.parent)
-      }
-      return cache.get(id) ?? ''
+      const cached = parents.get(id)
+      if (cached !== undefined) return cached
+      const node = await store.find(id)
+      if (node) parents.set(id, node.parent)
+      return node?.parent
     }
-    for (const entry of await store.assignments(user)) {
-      names.add(entry.team)
-      for (const id of await repo.ancestry(parent, entry.team, await parent(entry.team)))
-        names.add(id)
-    }
-    return [...names]
+    const roles = await repo.effective(parent, await store.assignments(user))
+    return [...roles.keys()]
   }
 }
 

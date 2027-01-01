@@ -4,107 +4,56 @@ import type { AccountChannelLookup } from '../../identity/contracts'
 import type { IssueActivityEvent } from '../../issues/contracts'
 import { enqueueDeliveryTask } from './notifications-delivery.services'
 import type { OutboxWriter } from '../../../platform/execution/outbox.contract'
-import type { RepositoryId } from '../../../shared/kernel/repository-id'
-import { timestamp, uuidV4 } from '../../../shared/primitives/values'
+import { isUuidV4, timestamp } from '../../../shared/primitives/values'
 import { upsertNotificationFromActivity } from '../domain/notifications-notification.aggregates'
 import type {
   Notification,
-  NotificationOwnerKind,
   NotificationReason,
-  NotificationThreadKind,
 } from '../domain/notifications-notification.aggregates'
 import { defaultNotificationPreference } from '../domain/notifications-notification-preference.aggregates'
 import {
   buildChannelDeliveryTasks,
   resolveNotificationReason,
 } from '../domain/notifications-notification.policies'
-import type {
-  ChannelBindingRef,
-  ChannelDeliveryTask,
-  RecipientRoutingInput,
-} from '../domain/notifications-notification.policies'
+import type { ChannelDeliveryTask } from '../domain/notifications-notification.policies'
 import type { NotificationStore } from '../domain/notifications-notification.repositories'
-import {
-  repositorySubscriptionKey,
-  threadSubscriptionKey,
-} from '../domain/notifications-subscription.aggregates'
 
-export type ActivityHandlerDeps = Readonly<{
+type ActivityHandlerDeps = Readonly<{
   canReadRepository: RepositoryAssigneeEligibility
   lookupChannel: AccountChannelLookup
   outbox?: OutboxWriter
 }>
 
-export type ActivityDispatchResult = Readonly<{
-  notified: Array<
-    Readonly<{
-      recipientId: string
-      notificationId: string
-      reason: NotificationReason
-    }>
-  >
-  dispatched: Array<ChannelDeliveryTask>
-  skipped: number
-}>
-
-type NormalizedActivity = Readonly<{
-  eventId: string
-  activityKind: RecipientRoutingInput['activityKind']
-  threadKind: NotificationThreadKind
-  repositoryId: RepositoryId
-  ownerKind: NotificationOwnerKind
-  ownerId: string
-  ownerHandle: string
-  repoName: string
-  threadNumber: number
-  title: string
-  actor: string
-  assignees: ReadonlySet<string>
-  mentionedAccountIds: ReadonlySet<string>
-  threadAuthor?: string
-  participantIds: ReadonlySet<string>
-  summary: string
-  occurredAt: number
-}>
-
-function isValidUuid(value: string): boolean {
-  try {
-    uuidV4(value)
-    return true
-  } catch {
-    return false
-  }
-}
-
-async function processNormalizedActivity(
+export async function handleActivity(
   store: NotificationStore,
   deps: ActivityHandlerDeps,
-  activity: NormalizedActivity,
+  activity: IssueActivityEvent | DiscussionActivityEvent,
   now: number,
-): Promise<ActivityDispatchResult> {
+) {
+  const issue = 'issueNumber' in activity
+  const threadKind = issue ? 'issue' : 'discussion'
+  const threadNumber = issue ? activity.issueNumber : activity.discussionNumber
+  const assignees = new Set(issue ? activity.assignees : [])
+  const mentions = new Set(activity.mentionedAccountIds)
+  const participants = new Set(activity.participantIds)
   const at = timestamp(now)
   const [repoSubs, threadSubs] = await Promise.all([
     store.listSubscriptionsForRepository(activity.repositoryId),
-    store.listSubscriptionsForThread(
-      activity.threadKind,
-      activity.repositoryId,
-      activity.threadNumber,
-    ),
+    store.listSubscriptionsForThread(threadKind, activity.repositoryId, threadNumber),
   ])
 
   const repoSubMap = new Map(repoSubs.map((sub) => [sub.accountId, sub.state]))
   const threadSubMap = new Map(threadSubs.map((sub) => [sub.accountId, sub.state]))
 
   const candidates = new Set<string>([
-    ...activity.assignees,
-    ...activity.mentionedAccountIds,
-    ...activity.participantIds,
+    ...assignees,
+    ...mentions,
+    ...participants,
     ...repoSubMap.keys(),
     ...threadSubMap.keys(),
   ])
 
   const pendingNotifications: Array<Notification> = []
-  const pendingTasks: Array<ChannelDeliveryTask> = []
   const notified: Array<
     Readonly<{ recipientId: string; notificationId: string; reason: NotificationReason }>
   > = []
@@ -113,39 +62,22 @@ async function processNormalizedActivity(
 
   // Phase 1: execute all reads before any transaction writes (Firestore invariant)
   for (const recipientId of candidates) {
-    if (!isValidUuid(recipientId)) {
+    if (!isUuidV4(recipientId)) {
       skipped += 1
       continue
     }
 
-    const [storedPreference, directThreadSub, directRepoSub] = await Promise.all([
-      store.getPreference(recipientId),
-      threadSubMap.has(recipientId)
-        ? Promise.resolve(undefined)
-        : store.getSubscription(
-            threadSubscriptionKey(
-              recipientId,
-              activity.threadKind,
-              activity.repositoryId,
-              activity.threadNumber,
-            ),
-          ),
-      repoSubMap.has(recipientId)
-        ? Promise.resolve(undefined)
-        : store.getSubscription(repositorySubscriptionKey(recipientId, activity.repositoryId)),
-    ])
-
-    const preference = storedPreference ?? defaultNotificationPreference(recipientId, at)
-    const threadSubscription = threadSubMap.get(recipientId) ?? directThreadSub?.state ?? null
-    const repositorySubscription = repoSubMap.get(recipientId) ?? directRepoSub?.state ?? null
-
+    const preference =
+      (await store.getPreference(recipientId)) ?? defaultNotificationPreference(recipientId, at)
+    const threadSubscription = threadSubMap.get(recipientId) ?? null
+    const repositorySubscription = repoSubMap.get(recipientId) ?? null
     const reason = resolveNotificationReason({
       recipientId,
       actor: activity.actor,
-      activityKind: activity.activityKind,
-      isAssignee: activity.assignees.has(recipientId),
-      isMentioned: activity.mentionedAccountIds.has(recipientId),
-      isParticipant: activity.participantIds.has(recipientId),
+      activityKind: activity.type,
+      isAssignee: assignees.has(recipientId),
+      isMentioned: mentions.has(recipientId),
+      isParticipant: participants.has(recipientId),
       threadSubscription,
       repositorySubscription,
       preference,
@@ -169,9 +101,9 @@ async function processNormalizedActivity(
 
     const existing = await store.byThread(
       recipientId,
-      activity.threadKind,
+      threadKind,
       activity.repositoryId,
-      activity.threadNumber,
+      threadNumber,
     )
 
     const { notification: next, changed } = upsertNotificationFromActivity(existing, {
@@ -179,13 +111,13 @@ async function processNormalizedActivity(
       authored: activity.threadAuthor === recipientId,
       recipientId,
       reason,
-      threadKind: activity.threadKind,
+      threadKind,
       repositoryId: activity.repositoryId,
       ownerKind: activity.ownerKind,
       ownerId: activity.ownerId,
       ownerHandle: activity.ownerHandle,
       repoName: activity.repoName,
-      threadNumber: activity.threadNumber,
+      threadNumber,
       title: activity.title,
       summary: activity.summary,
       actor: activity.actor,
@@ -206,16 +138,7 @@ async function processNormalizedActivity(
     if (preference.lineEnabled || preference.telegramEnabled) {
       const channelInfo = await deps.lookupChannel(recipientId)
       if (channelInfo?.active && channelInfo.channels.length) {
-        const translatedChannels: Array<ChannelBindingRef> = channelInfo.channels.map((ch) => ({
-          provider: ch.provider,
-          issuer: ch.issuer,
-          subject: ch.subject,
-        }))
-        const tasks = buildChannelDeliveryTasks(next, preference, translatedChannels, at)
-        for (const task of tasks) {
-          pendingTasks.push(task)
-          dispatched.push(task)
-        }
+        dispatched.push(...buildChannelDeliveryTasks(next, preference, channelInfo.channels, at))
       }
     }
   }
@@ -225,74 +148,10 @@ async function processNormalizedActivity(
     store.saveNotification(next)
   }
   if (deps.outbox) {
-    for (const task of pendingTasks) {
+    for (const task of dispatched) {
       enqueueDeliveryTask(deps.outbox, task, at)
     }
   }
 
   return { notified, dispatched, skipped }
-}
-
-export async function handleIssueActivity(
-  store: NotificationStore,
-  deps: ActivityHandlerDeps,
-  event: IssueActivityEvent,
-  now: number,
-): Promise<ActivityDispatchResult> {
-  return processNormalizedActivity(
-    store,
-    deps,
-    {
-      eventId: event.eventId,
-      activityKind: event.type,
-      threadKind: 'issue',
-      repositoryId: event.repositoryId,
-      ownerKind: event.ownerKind,
-      ownerId: event.ownerId,
-      ownerHandle: event.ownerHandle,
-      repoName: event.repoName,
-      threadNumber: event.issueNumber,
-      title: event.title,
-      actor: event.actor,
-      assignees: new Set(event.assignees),
-      mentionedAccountIds: new Set(event.mentionedAccountIds),
-      threadAuthor: event.threadAuthor,
-      participantIds: new Set(event.participantIds),
-      summary: event.summary,
-      occurredAt: event.occurredAt,
-    },
-    now,
-  )
-}
-
-export async function handleDiscussionActivity(
-  store: NotificationStore,
-  deps: ActivityHandlerDeps,
-  event: DiscussionActivityEvent,
-  now: number,
-): Promise<ActivityDispatchResult> {
-  return processNormalizedActivity(
-    store,
-    deps,
-    {
-      eventId: event.eventId,
-      activityKind: event.type,
-      threadKind: 'discussion',
-      repositoryId: event.repositoryId,
-      ownerKind: event.ownerKind,
-      ownerId: event.ownerId,
-      ownerHandle: event.ownerHandle,
-      repoName: event.repoName,
-      threadNumber: event.discussionNumber,
-      title: event.title,
-      actor: event.actor,
-      assignees: new Set(),
-      mentionedAccountIds: new Set(event.mentionedAccountIds),
-      threadAuthor: event.threadAuthor,
-      participantIds: new Set(event.participantIds),
-      summary: event.summary,
-      occurredAt: event.occurredAt,
-    },
-    now,
-  )
 }

@@ -86,6 +86,27 @@ test('processActivityOutboxEvent fails loudly on unsupported type or corrupt pay
   await expect(
     processActivityOutboxEvent({ ...base, type: 'activity.issue.notify', payload: '{}' }, 1000),
   ).rejects.toThrow('Invalid issue activity payload')
+  await expect(
+    processActivityOutboxEvent(
+      {
+        ...base,
+        type: 'activity.issue.notify',
+        aggregateId: crypto.randomUUID(),
+        payload: JSON.stringify(issueEvent),
+      },
+      1000,
+    ),
+  ).rejects.toThrow('Invalid issue activity payload')
+  await expect(
+    processActivityOutboxEvent(
+      {
+        ...base,
+        type: 'activity.discussion.notify',
+        payload: JSON.stringify({ ...discussionEvent, issueNumber: 1 }),
+      },
+      1000,
+    ),
+  ).rejects.toThrow('Invalid discussion activity payload')
 })
 
 test('aborted channel attempt never leaks into a retry', () => {

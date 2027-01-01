@@ -21,7 +21,10 @@ export async function listTeams(repo: Registry, self: Membership) {
 
   const nodes = await teams.all()
   const tree = new Map(nodes.map((n) => [n.team, n.parent]))
-  const roles = await effective(tree, await teams.assignments(userId))
+  const roles = await effective(
+    (id) => Promise.resolve(tree.get(id)),
+    await teams.assignments(userId),
+  )
   return nodes.map((node) => ({
     ...node,
     role: roles.get(node.team) ?? null,

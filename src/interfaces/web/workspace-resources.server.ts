@@ -22,10 +22,10 @@ import {
   discussionStore,
   discussionWorkQuery,
 } from '../../modules/discussions/server'
-import { handlePositions, positionStore } from '../../modules/workforce/server'
+import { positionStore, positions } from '../../modules/workforce/server'
 import { documentStore, handleDocumentsWorkspace } from '../../modules/documents/server'
 import { affiliatedTeams } from '../../modules/enterprise/server'
-import { handleMyWorkWorkspace } from '../../modules/my-work/server'
+import { queryMyWorkFeed } from '../../modules/my-work/server'
 import { grantCandidates } from '../../modules/membership/server'
 import { teamNames } from '../../modules/organization/server'
 import { auditSink } from '../../infrastructure/firebase/audit.server'
@@ -73,7 +73,7 @@ export async function dispatchResources(
 
   const accessible = accessibleRepositories(repositories, access, actor, enterpriseScope)
   if (op === 'myWork') {
-    return handleMyWorkWorkspace(
+    return queryMyWorkFeed(
       {
         accessibleRepositories: accessible,
         queryIssues: issueWorkQuery(issueStore(...transaction)),
@@ -130,7 +130,7 @@ export async function dispatchResources(
   if (op === 'positions') {
     const org = access.scope(input.org)
     const pay = compensations(...transaction)
-    const result = await handlePositions(
+    const result = await positions(
       {
         store: positionStore(...transaction, org, organizations.teams(org)),
         pay: (job, quote) => assignmentPay(pay, actor, job, quote),

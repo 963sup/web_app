@@ -1,10 +1,10 @@
+import { isLevel } from '../../authorization/policy'
 import { invariant, timestamp, uuidV4 } from '../../../shared/primitives/values'
 import { login, teamSlug } from '../domain/organization-login.value-objects'
 import {
   create,
   isBaseRepositoryPermission,
   restrictions,
-  validRole,
 } from '../domain/organization-organization.aggregates'
 
 import type { Invitation } from '../domain/organization-invitation.aggregates'
@@ -71,7 +71,7 @@ function restoreGovernance(row: Row) {
       (kind === 'team' || kind === 'user') &&
         typeof target === 'string' &&
         typeof stamp === 'string' &&
-        validRole(role),
+        isLevel(role),
     )
     invariant(
       kind === 'team'

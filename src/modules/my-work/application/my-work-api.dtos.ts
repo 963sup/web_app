@@ -1,3 +1,4 @@
+import type { Requests } from '../../../shared/primitives/schema'
 import {
   readMyWorkDiscussionAnswered,
   readMyWorkDiscussionCategory,
@@ -35,3 +36,5 @@ export const myWorkApi = {
     ),
   },
 }
+
+export type MyWorkFeedRequest = Omit<Requests<typeof myWorkApi>, 'op' | 'action'>

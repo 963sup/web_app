@@ -1,28 +1,8 @@
 import { infiniteQueryOptions } from '@tanstack/react-query'
-import type {
-  MyWorkDiscussionAnswered,
-  MyWorkDiscussionCategory,
-  MyWorkDiscussionLocked,
-  MyWorkFeedDto,
-  MyWorkIssueScope,
-  MyWorkIssueState,
-  MyWorkKind,
-  MyWorkSort,
-} from '../application/my-work-feed.dtos'
+import type { MyWorkFeedDto, MyWorkKind } from '../application/my-work-feed.dtos'
+import type { MyWorkFeedRequest } from '../application/my-work-api.dtos'
 
-export type MyWorkFiltersState = {
-  repository: string
-  search: string
-  sort: MyWorkSort
-  state: MyWorkIssueState
-  scope: MyWorkIssueScope
-  label: string
-  author: string
-  assignee: string
-  category: MyWorkDiscussionCategory
-  answered: MyWorkDiscussionAnswered
-  locked: MyWorkDiscussionLocked
-}
+export type MyWorkFiltersState = Required<Omit<MyWorkFeedRequest, 'kind' | 'cursor' | 'limit'>>
 
 export function myWorkFeedQueryOptions(
   userId: string,

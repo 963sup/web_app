@@ -19,7 +19,6 @@ import {
 } from '../domain/notifications-notification-preference.aggregates'
 import { canNotification } from '../domain/notifications-notification.policies'
 import type { NotificationStore } from '../domain/notifications-notification.repositories'
-import { canManagePreference } from '../domain/notifications-subscription.policies'
 
 export async function notification(
   store: NotificationStore,
@@ -30,16 +29,15 @@ export async function notification(
 ) {
   const actorId = uuidV4(actor)
   const targetAccountId = input.recipientId !== undefined ? uuidV4(input.recipientId) : actorId
+  if (!canNotification(actorId, targetAccountId)) throw Error('Denied')
   const { action } = input
 
   if (action === 'getPreferences') {
-    if (!canManagePreference(actorId, targetAccountId)) throw Error('Denied')
     const stored = await store.getPreference(actorId)
     return stored ?? defaultNotificationPreference(actorId, now)
   }
 
   if (action === 'updatePreferences') {
-    if (!canManagePreference(actorId, targetAccountId)) throw Error('Denied')
     if (!input.preferences || typeof input.preferences !== 'object') {
       throw Error('Invalid preferences')
     }
@@ -49,8 +47,6 @@ export async function notification(
     store.savePreference(updated)
     return updated
   }
-
-  if (!canNotification(actorId, targetAccountId)) throw Error('Denied')
 
   if (action === 'list') return inboxList(store, repoAccess, actorId, input, now)
   if (action === 'unreadCount') return unreadNotifications(store, repoAccess, actor)

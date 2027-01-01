@@ -1,5 +1,7 @@
-const roles = ['read', 'triage', 'moderate', 'write', 'maintain', 'admin'] as const
-export type Level = (typeof roles)[number]
+import { roles } from '../../../shared/kernel/repository-permission'
+import type { Level } from '../../../shared/kernel/repository-permission'
+
+export type { Level } from '../../../shared/kernel/repository-permission'
 export function grantLevels(kind: 'personal' | 'organization'): ReadonlyArray<Level> {
   return kind === 'organization' ? roles : ['read', 'write']
 }
@@ -23,13 +25,9 @@ export function capabilities(levels: ReadonlyArray<Level>) {
 }
 export function permission(admin: boolean, levels: ReadonlyArray<Level>): Level | null {
   // Display label only. Authorization uses the complete set of capabilities.
-  const a = capabilities(levels)
-  if (admin || a.admin) return 'admin'
-  if (a.maintain) return 'maintain'
-  if (a.write) return 'write'
-  if (a.moderate) return 'moderate'
-  if (a.triage) return 'triage'
-  return levels.includes('read') ? 'read' : null
+  if (admin) return 'admin'
+  for (let i = roles.length - 1; i >= 0; i--) if (levels.includes(roles[i])) return roles[i]
+  return null
 }
 export function internalRead(
   internal: string | undefined,

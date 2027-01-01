@@ -1,14 +1,6 @@
-import { organizationRegistry } from './workspace-access.server'
-import { membershipReader } from '../../modules/membership/server'
-import { enterpriseTeams } from '../../modules/team/server'
-import { groups, scopeQuery } from '../../modules/enterprise/server'
-import { accounts as accountStore, isEligibleAccount } from '../../modules/identity/server'
+import { repositoryContext } from './workspace-access.server'
 import type { IssueActivityEvent } from '../../modules/issues/contracts'
-import {
-  catalog,
-  repositoryAssigneeEligibility,
-  workflowApproval,
-} from '../../modules/collaboration/server'
+import { repositoryAssigneeEligibility, workflowApproval } from '../../modules/collaboration/server'
 import {
   ACTIONS_BOT_ID,
   deliverClosure,
@@ -102,11 +94,12 @@ export async function processClosure(message: OutboxEvent) {
         const actions = actionsStore(db, tx)
         const events: Array<IssueActivityEvent> = []
         const more = await deliverClosure(actions, dispatch, phase, now, async (by, scope) => {
-          const accounts = accountStore(db, tx)
-          const access = membershipReader(organizationRegistry(db, tx))
-          const repositories = catalog(db, tx)
-          const enterprise = scopeQuery(groups(db, tx, enterpriseTeams(db, tx)), access)
-          const eligible = (id: string) => isEligibleAccount(accounts, id)
+          const {
+            access,
+            repositories,
+            enterpriseScope: enterprise,
+            eligible,
+          } = repositoryContext([db, tx])
           const delegated = await workflowApproval(
             repositories,
             access,

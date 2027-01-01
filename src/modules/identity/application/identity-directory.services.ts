@@ -1,5 +1,5 @@
+import { isUuidV4, uuidV4 } from '../../../shared/primitives/values'
 import { handle } from '../../../shared/primitives/handle'
-import { uuidV4 } from '../../../shared/primitives/values'
 import { claimHandle } from '../domain/identity-account.aggregates'
 import type { Account } from '../domain/identity-account.aggregates'
 import { accountId } from '../domain/identity-account-id.value-objects'
@@ -51,7 +51,7 @@ export function createUserDirectory(
       if (typeof raw !== 'string') throw Error('Not found')
       const trimmed = raw.trim()
       if (!trimmed) throw Error('Not found')
-      if (/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(trimmed)) {
+      if (isUuidV4(trimmed)) {
         const found = await accounts.load(accountId(trimmed))
         if (!found || found.status !== 'active') throw Error('Not found')
         return {

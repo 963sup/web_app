@@ -1,42 +1,11 @@
-import type { AccessibleRepositories, AccessibleRepository } from '../../authorization/contracts'
+import type { AccessibleRepositories } from '../../authorization/contracts'
 import type { DiscussionWorkQuery } from '../../discussions/contracts'
 import type { UserDirectoryPort } from '../../identity/contracts'
 import type { IssueWorkQuery } from '../../issues/contracts'
-import type {
-  MyWorkDiscussionAnswered,
-  MyWorkDiscussionCategory,
-  MyWorkDiscussionLocked,
-  MyWorkDiscussionScope,
-  MyWorkDiscussionsPageDto,
-  MyWorkFeedDto,
-  MyWorkIssueScope,
-  MyWorkIssueState,
-  MyWorkIssuesPageDto,
-  MyWorkKind,
-  MyWorkRepositoryFacet,
-  MyWorkSort,
-  MyWorkUserFacet,
-} from './my-work-feed.dtos'
+import type { MyWorkFeedRequest } from './my-work-api.dtos'
+import type { MyWorkFeedDto, MyWorkUserFacet } from './my-work-feed.dtos'
 
-export type MyWorkFeedRequest = {
-  kind: MyWorkKind
-  repository?: string
-  search?: string
-  sort?: MyWorkSort
-  cursor?: string
-  limit?: number
-  state?: MyWorkIssueState
-  issueScope?: MyWorkIssueScope
-  label?: string
-  author?: string
-  assignee?: string
-  category?: MyWorkDiscussionCategory
-  answered?: MyWorkDiscussionAnswered
-  locked?: MyWorkDiscussionLocked
-  discussionScope?: MyWorkDiscussionScope
-}
-
-export type MyWorkFeedDeps = {
+type MyWorkFeedDeps = {
   accessibleRepositories: AccessibleRepositories
   queryIssues: IssueWorkQuery
   queryDiscussions: DiscussionWorkQuery
@@ -60,7 +29,7 @@ export async function queryMyWorkFeed(
   const labelFor = deps.directory.displayUser
 
   const enriched = await Promise.all(
-    repos.map(async (repo: AccessibleRepository) => {
+    repos.map(async (repo) => {
       const owner = repo.ownerKind === 'personal' ? await labelFor(repo.ownerId) : repo.ownerId
       return {
         ...repo,
@@ -73,7 +42,7 @@ export async function queryMyWorkFeed(
   const byKey = new Map(enriched.map((repo) => [repo.key, repo]))
   const authorizedIds = enriched.map((repo) => repo.repositoryId)
 
-  const repositoryFacets: ReadonlyArray<MyWorkRepositoryFacet> = [...enriched]
+  const repositoryFacets = [...enriched]
     .sort((a, b) => a.key.localeCompare(b.key))
     .map((repo) => ({
       key: `${repo.ownerHandle}/${repo.name}`,
@@ -102,18 +71,11 @@ export async function queryMyWorkFeed(
     }
   }
 
+  const filters = { ...request, repositoryId: selectedRepo?.repositoryId }
   if (request.kind === 'discussions') {
     const page = await deps.queryDiscussions(actor, authorizedIds, {
-      repositoryId: selectedRepo?.repositoryId,
-      scope: request.discussionScope,
-      category: request.category,
-      answered: request.answered,
-      locked: request.locked,
-      author: request.author,
-      search: request.search,
-      sort: request.sort,
-      cursor: request.cursor,
-      limit: request.limit,
+      ...filters,
+      scope: request.scope === 'assigned' ? undefined : request.scope,
     })
     const [items, authors] = await Promise.all([
       Promise.all(
@@ -138,7 +100,7 @@ export async function queryMyWorkFeed(
       ),
       resolveUserFacets(page.facets.authors, labelFor),
     ])
-    const result: MyWorkDiscussionsPageDto = {
+    return {
       kind: 'discussions',
       items: items.filter((item): item is NonNullable<typeof item> => item !== null),
       nextCursor: page.nextCursor,
@@ -148,21 +110,9 @@ export async function queryMyWorkFeed(
         authors,
       },
     }
-    return result
   }
 
-  const page = await deps.queryIssues(actor, authorizedIds, {
-    repositoryId: selectedRepo?.repositoryId,
-    scope: request.issueScope,
-    state: request.state,
-    label: request.label,
-    author: request.author,
-    assignee: request.assignee,
-    search: request.search,
-    sort: request.sort,
-    cursor: request.cursor,
-    limit: request.limit,
-  })
+  const page = await deps.queryIssues(actor, authorizedIds, filters)
   const [items, authors, assignees] = await Promise.all([
     Promise.all(
       page.items.map(async (item) => {
@@ -189,7 +139,7 @@ export async function queryMyWorkFeed(
     resolveUserFacets(page.facets.authors, labelFor),
     resolveUserFacets(page.facets.assignees, labelFor),
   ])
-  const result: MyWorkIssuesPageDto = {
+  return {
     kind: 'issues',
     items: items.filter((item): item is NonNullable<typeof item> => item !== null),
     nextCursor: page.nextCursor,
@@ -200,5 +150,4 @@ export async function queryMyWorkFeed(
       assignees,
     },
   }
-  return result
 }

@@ -19,7 +19,7 @@ test('one parent, no orphan and no direct or transitive cycle', async () => {
   expect(await ancestry(lookup, 'leaf', '')).toEqual([])
 })
 test('membership rolls up only, maintainer authority never rolls up or down', async () => {
-  const result = await effective(tree, [
+  const result = await effective(lookup, [
     { team: 'leaf', role: 'maintainer' },
     { team: 'root', role: 'member' },
   ])

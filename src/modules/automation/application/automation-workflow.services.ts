@@ -1,4 +1,3 @@
-import type { Run } from '../domain/automation-run.aggregates'
 import type { WorkflowStore } from '../domain/automation-workflow.repositories'
 import { uuidV4 } from '../../../shared/primitives/values'
 import { buildFailedSteps } from './automation-registry.services'
@@ -7,10 +6,8 @@ import type { ManualRunInput, RerunInput } from './automation-manual.services'
 import { classifyError, pending } from './automation-execution.services'
 import type { ManualAttempt, StepId } from './automation-execution.services'
 
-async function runThreePhase<T>(
-  repositoryId: string,
-  requestIdRaw: string,
-  matches: (run: Run, actor: string) => boolean,
+export async function executeWorkflow<T>(
+  input: ManualRunInput | RerunInput,
   transact: (attempt: ManualAttempt) => Promise<{ actor: string; result: T }>,
   reconcile: (
     apply: (store: WorkflowStore) => Promise<{ runId: string }>,
@@ -23,8 +20,8 @@ async function runThreePhase<T>(
   const { actor, result: first } = await transact({ phase: 'accept', report })
   if (!pending(first)) return first
   if (!actor) throw Error('Denied')
-  const key = repositoryId
-  const requestId = uuidV4(requestIdRaw)
+  const key = input.repositoryId
+  const requestId = uuidV4(input.requestId)
   if (!key) throw Error('Denied')
 
   try {
@@ -37,7 +34,10 @@ async function runThreePhase<T>(
     const now = Date.now()
     return reconcile(async (store) => {
       const run = await store.run(key, requestId)
-      if (!run || !matches(run, actor)) throw Error('Denied')
+      if (!run) throw Error('Denied')
+      const matches =
+        'sourceRunId' in input ? matchesRerun(run, actor, input) : matchesManual(run, actor, input)
+      if (!matches) throw Error('Denied')
       if (run.status === 'completed') return { runId: run.id }
 
       const reason =
@@ -69,52 +69,3 @@ async function runThreePhase<T>(
     })
   }
 }
-
-/**
- * Orchestrates manual run execution across `accept -> start -> finish` with three-way errors:
- * - `retryable`: rethrows so caller can retry without falsely marking the run failed.
- * - `terminal`: settles the run as `completed / failure`.
- * - `uncertain`: reconciles first; if still unfinished, marks `needs_reconciliation`.
- */
-export function executeManual<T>(
-  input: ManualRunInput,
-  transact: (attempt: ManualAttempt) => Promise<{ actor: string; result: T }>,
-  reconcile: (
-    apply: (store: WorkflowStore) => Promise<{ runId: string }>,
-  ) => Promise<{ runId: string }>,
-) {
-  return runThreePhase(
-    input.repositoryId,
-    input.requestId,
-    (run, actor) => matchesManual(run, actor, input),
-    transact,
-    reconcile,
-  )
-}
-
-/** Orchestrates re-running a failed run across `accept -> start -> finish`. */
-export function executeRerun<T>(
-  input: RerunInput,
-  transact: (attempt: ManualAttempt) => Promise<{ actor: string; result: T }>,
-  reconcile: (
-    apply: (store: WorkflowStore) => Promise<{ runId: string }>,
-  ) => Promise<{ runId: string }>,
-) {
-  return runThreePhase(
-    input.repositoryId,
-    input.requestId,
-    (run, actor) => matchesRerun(run, actor, input),
-    transact,
-    reconcile,
-  )
-}
-
-export { publishWorkflow, toggleWorkflow } from './automation-definition.services'
-export { manageGrant } from './automation-grant.services'
-export { reconcileRun } from './automation-reconciliation.services'
-export { executeClosure, matchClosure, deliverClosure } from './automation-closure.services'
-export type { Closure, Dispatch } from './automation-closure.services'
-export { dispatchManual, dispatchRerun } from './automation-manual.services'
-export type { ManualRunInput, RerunInput } from './automation-manual.services'
-export { pending } from './automation-execution.services'
-export type { ManualAttempt } from './automation-execution.services'

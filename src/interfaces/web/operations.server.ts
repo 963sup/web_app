@@ -1,6 +1,4 @@
-import { organizationRegistry } from './workspace-access.server'
-import { membershipReader } from '../../modules/membership/server'
-import { enterpriseTeams } from '../../modules/team/server'
+import { repositoryAccess } from './workspace-access.server'
 import { jobReader } from '../../modules/workforce/server'
 import {
   attendanceLocations,
@@ -9,14 +7,12 @@ import {
   completedAttendanceChoices,
   recordAttendance,
 } from '../../modules/attendance/server'
-import { authorizeRepository, catalog } from '../../modules/collaboration/server'
 import {
   compensationRatePort,
   compensations,
   executeCompensation,
   payView,
 } from '../../modules/compensation/server'
-import { groups, scopeQuery } from '../../modules/enterprise/server'
 import {
   canIssueContribution,
   financeTransferPort,
@@ -94,9 +90,13 @@ export async function workforceOperation(token: string, input: unknown) {
     const now = Date.now()
     const requestId = crypto.randomUUID()
     const principal = resolvePrincipal(await sessions(db, tx).read(key), now)
-    const accounts = accountStore(db, tx)
-    if (!principal || !(await isEligibleAccount(accounts, principal.userId))) throw Error('Denied')
+    if (!principal) throw Error('Denied')
     const actor = principal.userId
+    const { accounts, organizations, access, eligible, repoAccess } = repositoryAccess(
+      [db, tx],
+      actor,
+    )
+    if (!(await eligible(actor))) throw Error('Denied')
     const audit = auditSink(db, tx)
     const writeAudit = (
       actionName: string,
@@ -120,20 +120,10 @@ export async function workforceOperation(token: string, input: unknown) {
         now,
       )
     }
-    const organizations = organizationRegistry(db, tx)
-    const access = membershipReader(organizations)
-    const repoAccess = authorizeRepository(
-      catalog(db, tx),
-      access,
-      actor,
-      scopeQuery(groups(db, tx, enterpriseTeams(db, tx)), access),
-    )
-
     const compensationStore = {
       ...compensations(db, tx),
       ...jobReader(db, tx, organizations.teams),
     }
-    const eligible = (user: string) => isEligibleAccount(accounts, user)
 
     async function execute() {
       switch (row.action) {

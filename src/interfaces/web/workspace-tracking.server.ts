@@ -3,8 +3,7 @@ import { handleIssuesWorkspace, issueStore, milestoneTracking } from '../../modu
 import {
   dispatchManual,
   dispatchRerun,
-  executeManual,
-  executeRerun,
+  executeWorkflow,
   findAssigneeCandidate,
   listWorkflowNames,
   listWorkflowRevisions,
@@ -51,10 +50,8 @@ export async function dispatchTracking(key: string, input: TrackingRequest) {
       return { actor: session.actor, result }
     })
   }
-  if (input.op === 'actions' && input.action === 'run')
-    return validateWorkspaceResult(input, await executeManual(input, transact, reconcileManual))
-  if (input.op === 'actions' && input.action === 'rerun')
-    return validateWorkspaceResult(input, await executeRerun(input, transact, reconcileManual))
+  if (input.op === 'actions' && (input.action === 'run' || input.action === 'rerun'))
+    return validateWorkspaceResult(input, await executeWorkflow(input, transact, reconcileManual))
   return (await transact()).result
 }
 

@@ -220,7 +220,7 @@ describe('My Work cross-repository aggregation oracle', () => {
     const assignedPage = await queryMyWorkFeed(deps, alice, {
       kind: 'issues',
       state: 'all',
-      issueScope: 'assigned',
+      scope: 'assigned',
     })
     expect(calls.listByAssignee).toBe(1)
     expect(assignedPage.items.map((i) => i.title)).toEqual(['Refactor ledger'])
@@ -295,7 +295,7 @@ describe('My Work cross-repository aggregation oracle', () => {
 
     const created = await queryMyWorkFeed(deps, alice, {
       kind: 'discussions',
-      discussionScope: 'created',
+      scope: 'created',
     })
     expect(calls.listByAuthor).toBe(1)
     expect(created.items).toHaveLength(1)

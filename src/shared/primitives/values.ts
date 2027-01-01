@@ -1,9 +1,11 @@
-export function uuidV4(value: string) {
-  if (
-    typeof value !== 'string' ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value)
+export function isUuidV4(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value)
   )
-    throw Error('Invalid UUID')
+}
+export function uuidV4(value: string) {
+  if (!isUuidV4(value)) throw Error('Invalid UUID')
   return value
 }
 export function canonicalSlug(value: string) {

@@ -1,1 +1,1 @@
-export { handleMyWorkWorkspace } from './adapters/my-work-workspace.inbound'
+export { queryMyWorkFeed } from './application/my-work-feed.queries'

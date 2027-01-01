@@ -11,7 +11,6 @@ import {
   setThreadSubscription,
   threadSubscriptionKey,
 } from '../domain/notifications-subscription.aggregates'
-import { canSubscription } from '../domain/notifications-subscription.policies'
 
 export type SubscriptionInput = {
   action?: string
@@ -56,7 +55,6 @@ export async function subscription(
 
   const kind = input.kind === 'organization' ? 'organization' : 'personal'
   const repo = await repoAccess(kind, input.ownerId ?? '', input.name ?? '')
-  if (!canSubscription(repo.permission)) throw Error('Denied')
 
   if (action === 'get') {
     const repoSub = await store.getSubscription(

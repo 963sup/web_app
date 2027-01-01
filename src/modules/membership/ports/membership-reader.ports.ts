@@ -1,3 +1,5 @@
+import type { BasePermission, Level } from '../../../shared/kernel/repository-permission'
+
 export type MembershipReader = {
   staffing?: (org: string) => Promise<Array<string>>
   membership: (org: string, user: string) => Promise<string | null>
@@ -9,13 +11,13 @@ export type MembershipReader = {
   settings?: (org: string) => Promise<OrganizationSettings>
 }
 export type OrganizationSettings = {
-  basePermission?: 'none' | 'read' | 'triage' | 'moderate' | 'write'
+  basePermission?: BasePermission
   readIssues?: boolean
   limits?: Array<string>
   allocations?: Array<{
     kind: 'user' | 'team'
     target: string
     membership: string
-    role: 'read' | 'triage' | 'moderate' | 'write' | 'maintain' | 'admin'
+    role: Level
   }>
 }

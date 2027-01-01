@@ -1,3 +1,4 @@
+import type { BasePermission } from '../../../shared/kernel/repository-permission'
 import type { MembershipReader } from '../../membership/contracts'
 import type { EnterpriseScope } from '../../enterprise/contracts'
 import { encodeSubject } from './authorization-grant.value-objects'
@@ -11,7 +12,7 @@ import type { Level } from './authorization-repository-permission.policies'
 export async function requireOwner(access: MembershipReader, org: string, actor: string) {
   if (!(await canManageOrganization(access, org, actor))) throw Error('Denied')
 }
-export type BasePermission = 'none' | 'read' | 'triage' | 'moderate' | 'write'
+export type { BasePermission } from '../../../shared/kernel/repository-permission'
 export const defaultPolicy = {
   allowInternalRepositories: true,
   allowOutsideCollaborators: true,
@@ -50,28 +51,22 @@ export async function authority(
       ? grant.target === actor && !!revision && allocations[i].membership === revision
       : teams.includes(grant.target),
   )
-  const governance = {
-    readIssues: settings?.readIssues === true,
-    limits: settings?.limits ?? [],
-    assignments,
-    sources,
-  }
   const rawBase = settings?.basePermission ?? 'none'
-  const basePermission: BasePermission = affiliation
-    ? capPermission(rawBase, policy.maxBasePermission)
-    : rawBase
   if (affiliation?.member)
     for (const team of affiliation.teams)
       subjects.add(encodeSubject({ kind: 'enterprise', affiliation: affiliation.link, team }))
   return {
     admin,
-    ...governance,
+    readIssues: settings?.readIssues === true,
+    limits: settings?.limits ?? [],
+    assignments,
+    sources,
     subjects,
     member: Boolean(role),
     organization,
     link: affiliation?.link,
     insider: affiliation?.member ?? false,
-    basePermission,
+    basePermission: capPermission(rawBase, policy.maxBasePermission),
     policy,
   }
 }

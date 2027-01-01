@@ -1,32 +1,19 @@
 import type { OrganizationId } from './organization-login.value-objects'
 
-export type BaseRepositoryPermission = 'none' | 'read' | 'triage' | 'moderate' | 'write'
-const roles = ['read', 'triage', 'moderate', 'write', 'maintain', 'admin'] as const
-type GrantRole = (typeof roles)[number]
-export function validRole(value: unknown): value is GrantRole {
-  return roles.some((r) => r === value)
-}
+import { baseOptions } from '../../../shared/kernel/repository-permission'
+import type { BasePermission } from '../../../shared/kernel/repository-permission'
+import type { OrganizationSettings } from '../../membership/contracts'
+
 export const restrictions = ['delete', 'transfer', 'visibility', 'outside', 'actions']
-type Allocation = { kind: 'team' | 'user'; target: string; role: GrantRole; membership: string }
-export type Organization = {
+export type Organization = OrganizationSettings & {
   org: OrganizationId
   name: string
   owners: number
-  allocations?: Array<Allocation>
-  limits?: Array<string>
   governanceRevision?: number
-  readIssues?: boolean
   discussionRepositoryId?: string
-  basePermission?: BaseRepositoryPermission
 }
-export function isBaseRepositoryPermission(value: unknown): value is BaseRepositoryPermission {
-  return (
-    value === 'triage' ||
-    value === 'moderate' ||
-    value === 'none' ||
-    value === 'read' ||
-    value === 'write'
-  )
+export function isBaseRepositoryPermission(value: unknown): value is BasePermission {
+  return baseOptions.some((option) => option === value)
 }
 export function create(org: OrganizationId, value: string | undefined): Organization {
   const name = value?.trim()

@@ -67,49 +67,27 @@ export async function follow(
     return { kind: action, items }
   }
 
-  if (action === 'follow') {
-    assertCanFollow(actor, targetId)
-    const edgeId = followEdgeId(actor, targetId)
-    // Phase 1: execute all reads before any writes (Firestore transaction invariant).
-    const [existingEdge, actorCounterRaw, targetCounterRaw] = await Promise.all([
-      store.getFollow(edgeId),
-      store.getCounter(actor),
-      store.getCounter(targetId),
-    ])
-    const targetCounter = targetCounterRaw ?? emptySocialCounter(targetId, now)
-    if (existingEdge) {
-      return { following: true, followerCount: targetCounter.followerCount }
-    }
-    const actorCounter = actorCounterRaw ?? emptySocialCounter(actor, now)
-    const nextActorCounter = adjustSocialCounter(actorCounter, { followingDelta: 1 }, now)
-    const nextTargetCounter = adjustSocialCounter(targetCounter, { followerDelta: 1 }, now)
-    store.saveFollow(createFollowEdge(actor, targetId, now))
-    store.saveCounter(nextActorCounter)
-    store.saveCounter(nextTargetCounter)
-    return { following: true, followerCount: nextTargetCounter.followerCount }
-  }
-
-  if (action === 'unfollow') {
-    assertCanFollow(actor, targetId)
-    const edgeId = followEdgeId(actor, targetId)
-    // Phase 1: execute all reads before any writes (Firestore transaction invariant).
-    const [existingEdge, actorCounterRaw, targetCounterRaw] = await Promise.all([
-      store.getFollow(edgeId),
-      store.getCounter(actor),
-      store.getCounter(targetId),
-    ])
-    const targetCounter = targetCounterRaw ?? emptySocialCounter(targetId, now)
-    if (!existingEdge) {
-      return { following: false, followerCount: targetCounter.followerCount }
-    }
-    const actorCounter = actorCounterRaw ?? emptySocialCounter(actor, now)
-    const nextActorCounter = adjustSocialCounter(actorCounter, { followingDelta: -1 }, now)
-    const nextTargetCounter = adjustSocialCounter(targetCounter, { followerDelta: -1 }, now)
-    store.deleteFollow(edgeId)
-    store.saveCounter(nextActorCounter)
-    store.saveCounter(nextTargetCounter)
-    return { following: false, followerCount: nextTargetCounter.followerCount }
-  }
-
-  throw Error('Unknown social action')
+  if (action !== 'follow' && action !== 'unfollow') throw Error('Unknown social action')
+  assertCanFollow(actor, targetId)
+  const following = action === 'follow'
+  const edgeId = followEdgeId(actor, targetId)
+  const [edge, actorCounter, targetCounter] = await Promise.all([
+    store.getFollow(edgeId),
+    store.getCounter(actor),
+    store.getCounter(targetId),
+  ])
+  const targetState = targetCounter ?? emptySocialCounter(targetId, now)
+  if (Boolean(edge) === following) return { following, followerCount: targetState.followerCount }
+  const delta = following ? 1 : -1
+  const nextActor = adjustSocialCounter(
+    actorCounter ?? emptySocialCounter(actor, now),
+    { followingDelta: delta },
+    now,
+  )
+  const nextTarget = adjustSocialCounter(targetState, { followerDelta: delta }, now)
+  if (following) store.saveFollow(createFollowEdge(actor, targetId, now))
+  else store.deleteFollow(edgeId)
+  store.saveCounter(nextActor)
+  store.saveCounter(nextTarget)
+  return { following, followerCount: nextTarget.followerCount }
 }

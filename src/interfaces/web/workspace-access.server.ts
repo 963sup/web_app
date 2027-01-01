@@ -25,12 +25,19 @@ export function directoryAccess(transaction: WorkspaceTransaction) {
 
   return { accounts, organizations, eligible, lookupOrg, directory, ownerHandle }
 }
-export function repositoryAccess(transaction: WorkspaceTransaction, actor: string) {
+export function repositoryContext(transaction: WorkspaceTransaction) {
   const people = directoryAccess(transaction)
   const repositories = catalog(...transaction)
   const enterprises = groups(...transaction, enterpriseTeams(...transaction))
   const access = membershipReader(people.organizations)
   const enterpriseScope = scopeQuery(enterprises, access)
-  const repoAccess = authorizeRepository(repositories, access, actor, enterpriseScope)
-  return { ...people, repositories, enterprises, access, enterpriseScope, repoAccess }
+  return { ...people, repositories, enterprises, access, enterpriseScope }
+}
+export function repositoryAccess(transaction: WorkspaceTransaction, actor: string) {
+  const context = repositoryContext(transaction)
+  const { repositories, access, enterpriseScope } = context
+  return {
+    ...context,
+    repoAccess: authorizeRepository(repositories, access, actor, enterpriseScope),
+  }
 }

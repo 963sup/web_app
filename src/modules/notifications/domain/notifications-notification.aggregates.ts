@@ -12,7 +12,7 @@ export type NotificationReason =
   | 'watching'
 
 export type NotificationThreadKind = 'issue' | 'discussion'
-export type NotificationOwnerKind = 'personal' | 'organization'
+type NotificationOwnerKind = 'personal' | 'organization'
 
 const reasons = new Set<NotificationReason>([
   'assign',

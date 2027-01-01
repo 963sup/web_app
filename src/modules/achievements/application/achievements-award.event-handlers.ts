@@ -1,5 +1,5 @@
 import type { IssueActivityEvent } from '../../issues/contracts'
-import { uuidV4 } from '../../../shared/primitives/values'
+import { isUuidV4 } from '../../../shared/primitives/values'
 import { advanceAchievementGrant } from '../domain/achievements-award.policies'
 import {
   evaluateIssueActivityForAchievements,
@@ -13,21 +13,12 @@ import {
 import type { AchievementGrant, AchievementReceipt } from '../domain/achievements-grant.aggregates'
 import type { AchievementStore } from '../domain/achievements-grant.repositories'
 
-function isValidUuid(value: string): boolean {
-  try {
-    uuidV4(value)
-    return true
-  } catch {
-    return false
-  }
-}
-
 export async function handleIssueActivityForAchievements(
   store: AchievementStore,
   event: IssueActivityEvent,
   now: number,
 ): Promise<{ awarded: ReadonlyArray<AchievementGrant> }> {
-  if (!isValidUuid(event.actor)) return { awarded: [] }
+  if (!isUuidV4(event.actor)) return { awarded: [] }
   const matches = evaluateIssueActivityForAchievements(event)
   if (!matches.length) return { awarded: [] }
 

@@ -1,3 +1,4 @@
+import { workPage } from '../../../shared/kernel/work-page'
 import type {
   DiscussionCategory,
   DiscussionWorkQuery,
@@ -14,11 +15,8 @@ const categoryOrder: ReadonlyArray<DiscussionCategory> = [
 export function discussionWorkQuery(store: DiscussionStore): DiscussionWorkQuery {
   return async (actor, authorizedRepositoryIds, filter) => {
     const allowed = new Set(authorizedRepositoryIds)
-    if (!allowed.size) {
-      return { items: [], nextCursor: null, facets: { categories: [], authors: [] } }
-    }
     const targetRepoId = filter.repositoryId
-    if (targetRepoId && !allowed.has(targetRepoId)) {
+    if (!allowed.size || (targetRepoId && !allowed.has(targetRepoId))) {
       return { items: [], nextCursor: null, facets: { categories: [], authors: [] } }
     }
 
@@ -64,19 +62,7 @@ export function discussionWorkQuery(store: DiscussionStore): DiscussionWorkQuery
       )
     })
 
-    const sortKey = filter.sort === 'created' ? 'createdAt' : 'updatedAt'
-    matched.sort((a, b) => {
-      const diff = b[sortKey] - a[sortKey]
-      if (diff !== 0) return diff
-      return b.id.localeCompare(a.id)
-    })
-
-    const limit = Math.min(Math.max(Math.trunc(filter.limit ?? 25) || 25, 1), 100)
-    const offset = filter.cursor ? Number.parseInt(filter.cursor, 10) : 0
-    const safeOffset = Number.isSafeInteger(offset) && offset > 0 ? offset : 0
-    const page = matched.slice(safeOffset, safeOffset + limit)
-    const nextCursor = safeOffset + limit < matched.length ? String(safeOffset + limit) : null
-
+    const { page, nextCursor } = workPage(matched, filter)
     return {
       items: page.map((item) => ({
         id: item.id,

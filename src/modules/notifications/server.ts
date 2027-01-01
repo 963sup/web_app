@@ -1,4 +1,4 @@
-export { fanoutWorkspaceActivity } from './adapters/notifications-fanout.inbound'
+export { handleActivity } from './application/notifications-activity.event-handlers'
 export { notificationStore } from './adapters/notifications-notification.outbound'
 export { handleNotificationsWorkspace } from './adapters/notifications-workspace.inbound'
 export {

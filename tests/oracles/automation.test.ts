@@ -3,15 +3,14 @@ import {
   deliverClosure,
   dispatchManual,
   dispatchRerun,
-  executeManual,
-  executeRerun,
+  executeWorkflow,
   manageGrant,
   matchClosure,
   publishWorkflow,
   reconcileRun,
   toggleWorkflow,
-} from '../../src/modules/automation/application/automation-workflow.services'
-import type { Dispatch } from '../../src/modules/automation/application/automation-workflow.services'
+} from '../../src/modules/automation/server'
+import type { Dispatch } from '../../src/modules/automation/server'
 import {
   listWorkflowRevisions,
   listWorkflowsView,
@@ -341,7 +340,7 @@ test.each(['queued', 'in_progress'] as const)(
     await dispatchManual(store, tracking, repo, actor, manualInput, 12, 'start')
 
     const executeLostAfterCommit = () =>
-      executeManual(
+      executeWorkflow(
         manualInput,
         async ({ phase }) => {
           const response = await dispatchManual(
@@ -386,7 +385,7 @@ test.each(['queued', 'in_progress'] as const)(
       preview: true,
     }
     await expect(
-      executeManual(
+      executeWorkflow(
         uncertainInput,
         async ({ phase }) => {
           if (phase === 'finish') throw Error('Connection dropped before commit')
@@ -458,7 +457,7 @@ test('retryable error does not finalize run as failure', async () => {
 
   const input = { repositoryId: key, id, revision: 1, requestId: uid(), preview: true }
   await expect(
-    executeManual(
+    executeWorkflow(
       input,
       async ({ phase }) => {
         if (phase === 'finish') throw new AutomationError('retryable', 'contention', 'try again')
@@ -555,7 +554,7 @@ test('reconcile resolves uncertain runs and rerun pins original revision without
 
   // Uncertain run on v2
   const uncertainInput = { repositoryId: key, id, revision: 2, requestId: uid(), preview: false }
-  await executeManual(
+  await executeWorkflow(
     uncertainInput,
     async ({ phase }) => {
       if (phase === 'finish') throw Error('Timeout after send')
@@ -628,7 +627,7 @@ test('reconcile resolves uncertain runs and rerun pins original revision without
   // Re-run creates Run #2 with attempt 2, rerunOf firstRun.id, attributed to operator
   const rerunInput = { repositoryId: key, sourceRunId: firstRun.id, requestId: uid() }
   await expect(
-    executeRerun(
+    executeWorkflow(
       rerunInput,
       async ({ phase }) => ({
         actor: operator,
@@ -665,7 +664,7 @@ test('reconcile resolves uncertain runs and rerun pins original revision without
 
   // Manual reconcile confirm_success records existing issue link
   const secondUncertain = { repositoryId: key, id, revision: 2, requestId: uid(), preview: false }
-  await executeManual(
+  await executeWorkflow(
     secondUncertain,
     async ({ phase }) => {
       if (phase === 'finish') throw Error('Lost ack')
