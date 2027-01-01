@@ -1,3 +1,4 @@
+import { departureGuard } from '../../modules/workforce/server'
 import { enterpriseTeams, teamDirectory } from '../../modules/team/server'
 import {
   catalog,
@@ -93,6 +94,7 @@ async function withGovernanceStores<T>(
     repositories: ReturnType<typeof catalog>,
     enterprises: ReturnType<typeof groups>,
     audit: ReturnType<typeof auditSink>,
+    guard: ReturnType<typeof departureGuard>,
   ) => Promise<T>,
 ) {
   return firebaseTransaction((db, tx) =>
@@ -103,6 +105,7 @@ async function withGovernanceStores<T>(
       catalog(db, tx),
       groups(db, tx, enterpriseTeams(db, tx)),
       auditSink(db, tx),
+      departureGuard(db, tx),
     ),
   )
 }
@@ -194,7 +197,7 @@ export async function manage(token: string, raw: unknown) {
   }
   let denial: { requestId: string; principal: { userId: string }; action: string } | undefined
   return withGovernanceStores(
-    async (accounts, store, organizations, repositories, enterprises, audit) => {
+    async (accounts, store, organizations, repositories, enterprises, audit, guard) => {
       const now = Date.now()
       const snapshot = await store.read(key)
       const eligible = (userId: string) => isEligibleAccount(accounts, userId)
@@ -218,7 +221,7 @@ export async function manage(token: string, raw: unknown) {
         denial = { requestId: request.requestId, principal: { userId: actor }, action: auditAction }
       if (op === 'roleSettings') {
         const data = await handleOrganizationGovernance(
-          { organizations, access, eligible, directory, reserve },
+          { organizations, access, eligible, directory, reserve, guard },
           actor,
           input,
         )
@@ -325,6 +328,7 @@ export async function manage(token: string, raw: unknown) {
             if (!source) throw Error('Denied')
             return source.repositoryId
           },
+          guard,
           prepareCleanup: (org, kind, target) => prepareDeparture(repositories, org, kind, target),
         },
         actor,

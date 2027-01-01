@@ -1,4 +1,4 @@
-import { assignmentPay, compensations, rosterPay } from '../../modules/compensation/server'
+import { assignmentPay, assignmentPreview, compensations } from '../../modules/compensation/server'
 import {
   accessibleRepositories,
   handleCollaborationWorkspace,
@@ -152,7 +152,7 @@ export async function dispatchResources(
                     ? 'team'
                     : action === 'workforce.position'
                       ? 'position'
-                      : 'seat',
+                      : 'assignment',
                 id,
                 revision,
               },
@@ -169,7 +169,7 @@ export async function dispatchResources(
     if ('owner' in result && result.owner)
       return {
         ...result,
-        ...(await rosterPay(pay, org, result.catalog, result.people, (user) =>
+        ...(await assignmentPreview(pay, org, result.catalog, (user) =>
           access.membership(org, user),
         )),
       }

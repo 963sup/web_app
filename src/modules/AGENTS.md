@@ -4,9 +4,9 @@ Keep layers flat. Domain rules and DTOs stay pure. Application services coordina
 
 ## Decisions that span modules
 
-- Identity uses provider, issuer and subject. Never merge by email. Preserve a final login method and the last organization or enterprise owner. Rejoining does not restore old seats or grants.
+- Identity uses provider, issuer and subject. Never merge by email. Preserve a final login method and the last organization or enterprise owner. Rejoining does not restore old assignments or grants.
 - Check repository visibility at the source, including project links, counts, feeds and notifications. Scope keys by owner kind. Allocate issue, discussion and project numbers atomically and never reuse them.
 - Pin automation definitions and grants. Recheck access before dispatch and deduplicate delivery. Achievement unlocks are server-only and monotonic.
 - Preserve immutable document revisions, reject stale edits and recheck membership for history. Require explicit preview and confirmation before sending workspace data to AI.
-- Separate jobs, membership and privileges. A grade may have multiple seats. Prevent overlapping occupants and preserve assignment history. Require independent salary approval and consent references for reductions.
+- Separate jobs, membership and privileges. Appoint direct team members only. Enforce one primary job per organization and user and preserve assignment history. Require independent salary approval and consent references for reductions.
 - Keep one active attendance per account and continuous segments. Settle completed work under one valid rate and membership revision. Freeze the approved snapshot. Use safe integer amounts, independent approval and one atomic ledger transfer per settlement.

@@ -21,75 +21,79 @@ const labels = {
   assign: '指派主職',
   transfer: '調職調等',
   end: '結束任職',
-  freeze: '凍結',
-  resume: '解凍',
-  close: '永久關閉編制',
 }
 type Action = keyof typeof labels
-type Seat = Roster['rows'][number]
-
 type ActionProps = {
-  row: Seat
+  user: string
+  team: string
   org: string
+  family: string
   view: Roster
   save: (input: PositionInput) => Promise<void>
   reviewPay: ReviewPay
+  row: Roster['assignments'][number] | undefined
+  label: string
 }
-export function SeatActions(props: ActionProps) {
-  const { row } = props
-  const [intent, choose] = useState<Action | 'menu'>()
-  function close() {
-    choose(undefined)
-  }
-  const canStaff = row.state === 'active' && row.teamValid
-  function button(action: Action) {
-    return (
-      <Button
-        size="sm"
-        variant={action === 'assign' ? 'default' : 'outline'}
-        onClick={() => choose(action)}
-      >
-        {labels[action]}
-      </Button>
-    )
-  }
-
+export function MemberJob(
+  props: ActionProps & { submit: (input: PositionInput) => Promise<unknown> },
+) {
+  const { org, user, view, row, label, team, submit } = props
+  const [intent, choose] = useState<Action | 'menu' | 'history'>()
+  const local = row?.team === team
+  const close = () => choose(undefined)
   return (
-    <Sheet open={!!intent} onOpenChange={(open) => choose(open ? 'menu' : undefined)}>
-      <SheetTrigger render={<Button size="sm" variant="outline" />}>管理</SheetTrigger>
-      <SheetContent className="overflow-y-auto p-5">
-        <SheetTitle>
-          {row.code} · {row.title}
-        </SheetTitle>
-        {intent && intent !== 'menu' ? (
-          <ActionForm {...props} intent={intent} close={close} />
-        ) : (
-          <div className="grid gap-2">
-            {row.occupied ? button('end') : canStaff && button('assign')}
-            {row.holder && canStaff && button('transfer')}
-            {button(row.state === 'active' ? 'freeze' : 'resume')}
-            {!row.occupied && button('close')}
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span>{local ? row.title + ' · ' + row.jobCode : row ? '主職於 ' + row.team : '未指派'}</span>
+      {view.owner && (
+        <Sheet open={!!intent} onOpenChange={(open) => choose(open ? 'menu' : undefined)}>
+          <SheetTrigger render={<Button size="sm" variant="outline" />}>任職管理</SheetTrigger>
+          <SheetContent className="overflow-y-auto p-5">
+            <SheetTitle>
+              {label} · {team}
+            </SheetTitle>
+            {intent === 'history' ? (
+              <History org={org} user={user} submit={submit} />
+            ) : intent && intent !== 'menu' ? (
+              <ActionForm {...props} intent={intent} close={close} />
+            ) : (
+              <div className="grid gap-2">
+                {!row && availablePositions(view.catalog, props.family).length > 0 && (
+                  <Button onClick={() => choose('assign')}>指派主職</Button>
+                )}
+                {local && (
+                  <>
+                    <Button onClick={() => choose('transfer')}>調職調等</Button>
+                    <Button variant="outline" onClick={() => choose('end')}>
+                      結束任職
+                    </Button>
+                  </>
+                )}
+                <Button variant="ghost" onClick={() => choose('history')}>
+                  歷任紀錄
+                </Button>
+              </div>
+            )}
+          </SheetContent>
+        </Sheet>
+      )}
+    </div>
   )
 }
-export function History({
-  row,
+function History({
+  user,
   org,
   submit,
 }: {
-  row: Seat
+  user: string
   org: string
   submit: (input: PositionInput) => Promise<unknown>
 }) {
   const history = useQuery({
-    queryKey: ['workspace', 'positions-history', org, row.code, row.revision],
+    queryKey: ['workspace', 'positions-history', org, user],
     gcTime: 0,
     retry: false,
     queryFn: async () => {
-      const data = await submit({ op: 'positions', org, action: 'history', code: row.code })
+      const data = await submit({ op: 'positions', org, action: 'history', user })
       if (!positionsApi.positions.history.response(data)) throw Error('Invalid history')
       return data
     },
@@ -116,6 +120,9 @@ export function History({
 }
 function ActionForm({
   reviewPay,
+  user,
+  team,
+  family,
   row,
   org,
   view,
@@ -128,10 +135,9 @@ function ActionForm({
 }) {
   const [status, setStatus] = useState<'idle' | 'busy' | 'error'>('idle')
   const busy = status === 'busy'
-  const [selected, pick] = useState('')
-  const [target, move] = useState(row.jobCode)
-
-  const user = intent === 'transfer' ? row.holder : selected
+  const [target, move] = useState(
+    row?.jobCode ?? (availablePositions(view.catalog, family)[0]?.code ?? family + '1') + '1',
+  )
   const pay =
     intent === 'assign' || intent === 'transfer'
       ? reviewPay({
@@ -139,15 +145,15 @@ function ActionForm({
           code: target,
           policyId: view.policyId,
           quotes: view.quotes,
-          previousRate: view.people.find((person) => person.id === user)?.previousRate,
+          previousRate: view.previousRates?.find((r) => r.user === user)?.rate,
         })
       : null
   function command(fd: FormData): PositionInput {
     const base = {
       op: 'positions' as const,
       org,
-      code: row.code,
-      revision: row.revision,
+      user,
+      team,
       key: crypto.randomUUID(),
     }
 
@@ -155,18 +161,13 @@ function ActionForm({
     const reason = typeof value === 'string' ? value : ''
     const quote = pay?.readQuote?.(fd)
     const change = quote ? { ...base, quote } : base
-    switch (intent) {
-      case 'assign':
-        return { ...change, action: intent, user: selected }
-      case 'transfer':
-        return { ...change, action: intent, jobCode: target, reason }
-      case 'end':
-        return { ...base, action: intent, reason }
-      default:
-        return { ...base, action: intent }
-    }
+    if (intent === 'assign') return { ...change, action: intent, jobCode: target }
+    if (!row) throw Error('Missing assignment')
+    const assignmentId = row.id
+    return intent === 'end'
+      ? { ...base, action: intent, reason, assignmentId }
+      : { ...change, action: intent, jobCode: target, reason, assignmentId }
   }
-  const occupied = new Set(view.rows.map((r) => r.holder))
   return (
     <form
       className="grid gap-3"
@@ -180,32 +181,14 @@ function ActionForm({
       }}
     >
       <strong>{labels[intent]}</strong>
-      {intent === 'assign' && (
-        <NativeSelect
-          name="user"
-          aria-label="任職成員"
-          required
-          value={selected}
-          onChange={(e) => pick(e.target.value)}
-        >
-          <NativeSelectOption value="">選擇未任職成員</NativeSelectOption>
-          {view.people
-            .filter((person) => !occupied.has(person.id))
-            .map((person) => (
-              <NativeSelectOption key={person.id} value={person.id}>
-                {person.label}
-              </NativeSelectOption>
-            ))}
-        </NativeSelect>
-      )}
-      {intent === 'transfer' && (
+      {intent !== 'end' && (
         <>
           <NativeSelect
             aria-label="目標職位"
             value={parseJob(target).position}
             onChange={(e) => move(e.target.value + '1')}
           >
-            {availablePositions(view.catalog, parseJob(row.jobCode).family).map((r) => (
+            {availablePositions(view.catalog, family).map((r) => (
               <NativeSelectOption key={r.code} value={r.code}>
                 {r.code} · {r.name}
               </NativeSelectOption>
@@ -240,7 +223,7 @@ function ActionForm({
       <Button
         size="sm"
         type="submit"
-        disabled={busy || pay?.blocked || (intent === 'transfer' && target === row.jobCode)}
+        disabled={busy || pay?.blocked || (intent === 'transfer' && target === row?.jobCode)}
       >
         確認
       </Button>

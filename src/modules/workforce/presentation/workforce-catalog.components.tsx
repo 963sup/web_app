@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
@@ -12,29 +12,10 @@ import {
 } from '@/interfaces/shadcn/table'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { familyPattern, levels } from '../../../shared/kernel/job-code'
-import type { EditProps } from './workforce-inline.components'
-import type { PositionInput } from '../application/workforce-api.dtos'
+import type { PositionInput, Roster } from '../application/workforce-api.dtos'
+import { Link } from '@tanstack/react-router'
 
-export function SortHead({
-  column,
-}: {
-  column: {
-    columnDef: { header?: unknown }
-    getIsSorted: () => false | 'asc' | 'desc'
-    getToggleSortingHandler: () => ((event: unknown) => void) | undefined
-  }
-}) {
-  const dir = column.getIsSorted()
-  return (
-    <TableHead aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'}>
-      <Button variant="ghost" size="sm" onClick={column.getToggleSortingHandler()}>
-        <span className="sr-only">排序依據</span>
-        {String(column.columnDef.header)}
-        <span aria-hidden="true">{dir === 'asc' ? '↑' : dir === 'desc' ? '↓' : '↕'}</span>
-      </Button>
-    </TableHead>
-  )
-}
+type EditProps = { org: string; view: Roster; save: (input: PositionInput) => Promise<void> }
 export type MatrixSlot = (grid: {
   family: string
   code: string
@@ -56,7 +37,6 @@ export function Matrix({
   matrix,
   focus,
   onFocus,
-  locked,
 }: EditProps & {
   family: string
   initialTeam: string
@@ -65,10 +45,8 @@ export function Matrix({
   matrix: MatrixSlot
   focus: string
   onFocus: (code: string) => void
-  locked: boolean
 }) {
   const [editing, editCell] = useState('')
-  const retry = useRef<{ code: string; key: string } | undefined>(undefined)
   const [adding, setAdding] = useState(view.teams.includes(initialTeam))
   const [busy, setBusy] = useState(false)
   const [notice, show] = useState('')
@@ -80,10 +58,10 @@ export function Matrix({
   }>()
   const first = view.catalog.find((e) => e.active && e.maxGrade && e.code.slice(0, -1) === family)
   const code = focus || (first?.code ?? family + '1') + '1'
-  const frozen = locked || busy
+  const frozen = busy
   const counts = new Map<string, number>()
-  for (const row of view.rows)
-    if (row.state !== 'closed') counts.set(row.jobCode, (counts.get(row.jobCode) ?? 0) + 1)
+  for (const row of view.assignments) counts.set(row.jobCode, (counts.get(row.jobCode) ?? 0) + 1)
+  const team = view.departments.find((d) => d.code === family)?.team
   async function write(input: PositionInput, done: () => void) {
     setBusy(true)
     show('')
@@ -91,11 +69,7 @@ export function Matrix({
       await save(input)
       done()
     } catch {
-      show(
-        input.action === 'create'
-          ? '未確認新增結果，請核對名冊。重試相同名額與團隊不會重複建立。'
-          : '未能儲存。請核對代碼與最新版本，草稿已保留。',
-      )
+      show('未能儲存。請核對代碼與最新版本，草稿已保留。')
     } finally {
       setBusy(false)
     }
@@ -162,7 +136,7 @@ export function Matrix({
                           </div>
                         ) : (
                           <Button
-                            aria-label={id + ' · ' + count + ' 個名額'}
+                            aria-label={id + ' · ' + count + ' 人'}
                             aria-pressed={id === code}
                             disabled={!enabled || frozen}
                             variant="ghost"
@@ -184,9 +158,7 @@ export function Matrix({
                           >
                             {enabled ? (cell ? cell(id) : id) : '—'}
                             {count > 0 && (
-                              <span className="text-[10px] text-muted-foreground">
-                                {count} 名額
-                              </span>
+                              <span className="text-[10px] text-muted-foreground">{count} 人</span>
                             )}
                           </Button>
                         )}
@@ -349,51 +321,25 @@ export function Matrix({
         </form>
       )}
       {family && (view.owner ? matrix({ family, code, render }) : render())}
-      {family && view.owner && (
-        <div className="flex flex-wrap items-center gap-2">
-          <strong className="font-mono text-sm">{code}</strong>
-          <span className="text-sm text-muted-foreground">{counts.get(code) ?? 0} 個名額</span>
-          <form
-            key={code}
-            className="ml-auto flex flex-wrap items-center gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-
-              const attempt = retry.current
-              const key = attempt?.code === code ? attempt.key : crypto.randomUUID()
-              retry.current = { code, key }
-              void write(
-                {
-                  op: 'positions',
-                  action: 'create',
-                  org,
-                  jobCode: code,
-
-                  key,
-                  revision: 0,
-                  code: 'S-' + key.replaceAll('-', '').slice(0, 12).toUpperCase(),
-                },
-                () => {
-                  retry.current = undefined
-                  onFocus(code)
-                  show(code + ' 已新增名額')
-                },
-              )
-            }}
-          >
-            <Button
-              type="submit"
-              disabled={
-                frozen ||
-                !view.catalog.some(
-                  (e) =>
-                    e.code === code.slice(0, -1) && e.active && e.maxGrade >= Number(code.at(-1)),
-                )
-              }
+      {family && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <strong>
+            {code} · {counts.get(code) ?? 0} 人
+          </strong>
+          {view.assignments
+            .filter((a) => a.jobCode === code)
+            .map((a) => (
+              <span key={a.id}>{a.label}</span>
+            ))}
+          {team && (
+            <Link
+              className="ml-auto font-medium text-primary hover:underline"
+              to="/orgs/$org/teams/$team"
+              params={{ org, team }}
             >
-              新增名額
-            </Button>
-          </form>
+              團隊成員與任職 →
+            </Link>
+          )}
         </div>
       )}
     </>

@@ -150,24 +150,31 @@ test('transactional membership and account lifecycle', async () => {
     })
     await expect(workforceOperation(b.token, { ...decision, id: stale })).rejects.toThrow('Stale')
     await expect(workforceOperation(b.token, decision)).rejects.toThrow()
-    const position = (action: string, revision: number, extra: object) => ({
+    await manage(a.token, { op: 'team', org, team: 'eng', action: 'add', target: b.userId })
+    const position = (action: string, extra: object) => ({
       op: 'positions',
       action,
       org,
-      code: 'P1',
+      team: 'eng',
+      user: b.userId,
       key: crypto.randomUUID(),
-      revision,
       ...extra,
     })
-    await workspace(a.token, position('create', 0, { jobCode: 'ENG39' }))
-    const assign = position('assign', 1, { user: b.userId })
+    const assign = position('assign', { jobCode: 'ENG39' })
     await expect(workspace(a.token, assign)).rejects.toThrow()
     const start = { ...assign, quote: { policyId: id1, previousRate: 0, rate: 92341, consent: '' } }
     await workspace(a.token, start)
     await workspace(a.token, start)
+    await expect(
+      workspace(a.token, { op: 'positions', action: 'list', org }),
+    ).resolves.toMatchObject({ previousRates: [{ user: b.userId, rate: 92341 }] })
     const initial = (await view()).pay
     expect(initial).toMatchObject([{ rate: 92341, jobCode: 'ENG39' }])
-    const change = position('transfer', 2, { jobCode: 'ENG41', reason: '升職' })
+    const change = position('transfer', {
+      assignmentId: initial[0].assignmentId,
+      jobCode: 'ENG41',
+      reason: '升職',
+    })
     const quote = { policyId: id1, previousRate: 92341, rate: 78125, consent: '' }
     await expect(workspace(a.token, { ...change, quote })).rejects.toThrow()
     await expect(
@@ -192,7 +199,10 @@ test('transactional membership and account lifecycle', async () => {
     await expect(workforceOperation(b.token, update)).rejects.toThrow()
     await workforceOperation(b.token, { ...update, consent: 'HR-02' })
     expect((await view()).pay).toMatchObject([{ rate: 62500 }])
-    await workspace(a.token, position('end', 3, { reason: '離任' }))
+    await workspace(
+      a.token,
+      position('end', { assignmentId: changed[0].assignmentId, reason: '離任' }),
+    )
     expect((await view()).pay).toEqual([])
     const history = (
       await db.collection('operationsCompensations').where('organizationId', '==', org).get()

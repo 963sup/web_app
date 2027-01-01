@@ -1183,7 +1183,6 @@ await test('each preserved operations* collection belongs solely to its owning o
       'src/modules/compensation/adapters/compensation-record.outbound.ts',
     ],
     ['operationsPayPolicies', 'src/modules/compensation/adapters/compensation-record.outbound.ts'],
-    ['workforceSeats', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
     ['workforceAssignments', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
     ['workforcePrimary', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],
     ['workforceReceipts', 'src/modules/workforce/adapters/workforce-position.outbound.ts'],

@@ -105,29 +105,27 @@ export function matrix(policy: Policy, catalog: ReadonlyArray<CatalogEntry>) {
       }),
     )
 }
-export async function rosterPay(
+export async function assignmentPreview(
   store: CompensationStore,
   org: string,
   catalog: ReadonlyArray<CatalogEntry>,
-  people: ReadonlyArray<{ id: string; label: string }>,
   membership: (user: string) => Promise<string | null>,
 ) {
   const policy = activePolicy(await store.policies(org))
   if (!policy) return {}
-  const rates = await store.rates(org)
+  const latest = new Map<string, { membershipRevision: string; rate: number }>()
+  for (const rate of await store.rates(org))
+    if (!latest.has(rate.accountId)) latest.set(rate.accountId, rate)
+  const previousRates = await Promise.all(
+    [...latest].map(async ([user, previous]) =>
+      (await membership(user)) === previous.membershipRevision
+        ? { user, rate: previous.rate }
+        : null,
+    ),
+  )
   return {
     policyId: policy.id,
     quotes: matrix(policy, catalog),
-    people: await Promise.all(
-      people.map(async (person) => {
-        const revision = await membership(person.id)
-        return {
-          ...person,
-          previousRate:
-            rates.find((r) => r.accountId === person.id && r.membershipRevision === revision)
-              ?.rate ?? 0,
-        }
-      }),
-    ),
+    previousRates: previousRates.filter((r) => r !== null),
   }
 }

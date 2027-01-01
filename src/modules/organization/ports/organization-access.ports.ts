@@ -1,6 +1,5 @@
 export type OrganizationAccess = {
   staffing?: (org: string) => Promise<Array<string>>
-  generation?: (org: string, slug: string) => Promise<string | null>
   membership: (org: string, user: string) => Promise<string | null>
   organizations: (user: string) => Promise<Array<string>>
   scope: (org: string) => string

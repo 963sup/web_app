@@ -16,7 +16,7 @@ import { OwnerNavigation, sectionTitles } from '../../modules/my-work/ui'
 import { MemberTitles, PositionsPanel } from '../../modules/workforce/ui'
 import { DocumentsPanel } from '../../modules/documents/ui'
 import { AttendancePanel } from '../../modules/attendance/ui'
-import { CompensationPanel, reviewAssignmentPay } from '../../modules/compensation/ui'
+import { CompensationPanel } from '../../modules/compensation/ui'
 import { PayrollSettlementPanel } from '../../modules/payroll/ui'
 import { ProjectOwnerSection } from '../../modules/project/ui'
 import { Button } from '@/interfaces/shadcn/button'
@@ -223,7 +223,7 @@ function OwnerPage() {
                   initialTeam={team ?? ''}
                   initialCode={data.teams.find((t) => t.team === team)?.code ?? ''}
                   onConfigured={onSaved}
-                  reviewPay={reviewAssignmentPay}
+
                   key={data.org}
                   org={data.org}
                   submit={callWorkspace}

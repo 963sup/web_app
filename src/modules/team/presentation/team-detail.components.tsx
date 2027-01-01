@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import type { OwnerTeamItem, TeamView } from '../application/team-api.dtos'
 import { Button } from '@/interfaces/shadcn/button'
@@ -6,11 +7,15 @@ import { Input, formValue } from '@/interfaces/shadcn/input'
 import { Link } from '@tanstack/react-router'
 
 export function OrganizationTeamDetail({
+  renderJob,
+  occupied,
   team,
   data,
   onMutate,
 }: {
   team: string
+  renderJob: (id: string, label: string) => ReactNode
+  occupied: (id: string) => boolean
   data: TeamView | null
   onMutate: (action: string, target: string) => Promise<void>
 }) {
@@ -84,6 +89,7 @@ export function OrganizationTeamDetail({
                   {m.role === 'maintainer' ? '維護者' : '成員'}
                 </span>
               </span>
+              {renderJob(m.userId, m.label)}
               {m.canDrop && (
                 <div className="flex gap-2">
                   {m.roleAction && (
@@ -102,7 +108,8 @@ export function OrganizationTeamDetail({
                     size="sm"
                     variant="ghost"
                     className="text-destructive hover:text-destructive"
-                    disabled={busy}
+                    disabled={busy || occupied(m.userId)}
+                    title={occupied(m.userId) ? '請先結束任職' : undefined}
                     onClick={() => act(['drop', m.userId])}
                   >
                     移出

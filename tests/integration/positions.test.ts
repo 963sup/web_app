@@ -8,7 +8,7 @@ import { positions } from '../../src/modules/workforce/application/workforce-pos
 import { positionStore } from '../../src/modules/workforce/adapters/workforce-position.outbound'
 import type { PositionInput } from '../../src/modules/workforce/application/workforce-api.dtos'
 
-test('position races, replay, revoked membership and history', async () => {
+test('primary assignment races, replay, revoked membership and history', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')
   expect(process.env.FIRESTORE_EMULATOR_HOST).toMatch(/^(localhost|127[.]0[.]0[.]1):18080$/)
   const db = connectFirebase('demo-web-app').firestore
@@ -21,7 +21,7 @@ test('position races, replay, revoked membership and history', async () => {
           store: positionStore(db, tx, org, teams(db, tx, org)),
           access: {
             scope: (s) => s,
-            generation: (_, slug) => teams(db, tx, org).generation!(slug),
+
             role: (s, u) => Promise.resolve(s !== org ? null : u === 'boss' ? 'owner' : 'member'),
             membership: () => Promise.resolve(revision),
             staffing: () => Promise.resolve(['lee', 'second', 'available']),
@@ -68,12 +68,13 @@ test('position races, replay, revoked membership and history', async () => {
     'HSE8',
     'HSE9',
   ])
+  const user = crypto.randomUUID()
   const create = {
     ...base,
-    action: 'create' as const,
-    code: 'eng',
+    user,
+    team: 'eng',
+    action: 'assign' as const,
     jobCode: 'ENG32',
-    revision: 0,
     key: crypto.randomUUID(),
   }
   await expect(run(create, 'member')).rejects.toThrow('Denied')
@@ -105,45 +106,43 @@ test('position races, replay, revoked membership and history', async () => {
     candidates.map((team) => run({ ...grid, team, code: 'OPS', key: crypto.randomUUID() })),
   )
   expect(claims.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
-  await run(create)
-  await expect(run(create)).resolves.toEqual({ revision: 1 })
-  await expect(run({ ...create, jobCode: 'ENG31' })).rejects.toThrow('conflict')
-  await run({ ...create, code: 'ops', key: crypto.randomUUID() })
-  const assign = (code: string, user: string) => ({
-    ...base,
-    action: 'assign' as const,
-    user,
-    code,
-    revision: 1,
-    key: crypto.randomUUID(),
-  })
-  const race = await Promise.allSettled([run(assign('eng', 'lee')), run(assign('ops', 'lee'))])
+  await expect(run(create)).rejects.toThrow('Direct')
+  for (const team of ['eng', 'hse'])
+    await db.runTransaction(async (tx) => {
+      expect(await teams(db, tx, org).direct(team, user)).toBeUndefined()
+      teams(db, tx, org).assign({ team, userId: user, role: 'member' })
+    })
+  await expect(run({ ...create, team: 'hse' })).rejects.toThrow()
+  const race = await Promise.allSettled([
+    run(create),
+    run({ ...create, team: 'hse', jobCode: 'HSE11', key: crypto.randomUUID() }),
+  ])
   expect(race.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
-  const code = race[0].status === 'fulfilled' ? 'eng' : 'ops'
-  await expect(run(assign(code, 'other'))).rejects.toThrow()
   const list = { ...base, action: 'list' as const }
-  await run(assign(code === 'eng' ? 'ops' : 'eng', 'second'))
-  expect(await run(list, 'member')).toMatchObject({
-    rows: [
-      { jobCode: 'ENG32', occupied: true },
-      { jobCode: 'ENG32', occupied: true },
-    ],
-  })
-  expect(JSON.stringify(await run(list, 'member'))).toContain('lee')
+  const view = await run(list)
+  if (!('assignments' in view)) throw Error('Missing view')
+  expect(view.assignments).toHaveLength(1)
+  const { id, team } = view.assignments[0]
+  const end = {
+    ...base,
+    action: 'end' as const,
+    team,
+    user,
+    assignmentId: id,
+    key: crypto.randomUUID(),
+    reason: '離任',
+  }
   revision = 'v2'
-  expect(await run(list)).toMatchObject({ people: [{ id: 'available' }] })
-  expect(JSON.stringify(await run(list, 'member'))).not.toContain('lee')
-  const history = { ...base, action: 'history' as const, code }
-  await expect(run(history, 'member')).rejects.toThrow('Denied')
-  await run(
-    { ...base, action: 'end', code, revision: 2, key: crypto.randomUUID(), reason: '離組' },
-    'boss',
-    200,
-  )
-  expect(await run(history)).toMatchObject([{ start: 100, end: 200, reason: '離組' }])
-  const again = (user: string) => run({ ...assign(code, user), revision: 3 }, 'boss', 201)
-  const same = await Promise.allSettled([again('lee'), again('other')])
-  expect(same.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+  await expect(run(end, 'boss', 200)).rejects.toThrow()
+  revision = 'v1'
+  await run(end, 'boss', 200)
+  await run(end, 'boss', 200)
+  await expect(run({ ...end, reason: '修改' }, 'boss', 201)).rejects.toThrow()
+  await expect(run({ ...base, action: 'history', user }, 'member')).rejects.toThrow('Denied')
+  expect(await run({ ...base, action: 'history', user })).toMatchObject([
+    { team, start: 100, end: 200 },
+  ])
+  expect(await run(list)).toMatchObject({ assignments: [] })
 }, 30000)
 
 test('verified workspace composes organization, team, member visibility and position lifecycle', async () => {
@@ -264,48 +263,58 @@ test('verified workspace composes organization, team, member visibility and posi
   await expect(
     workspace(boss.token, { ...family, org: other, key: crypto.randomUUID(), code: 'ABC' }),
   ).rejects.toThrow()
-  const fields = { jobCode: 'QA42' }
-  for (const invalid of ['QA47', 'QA40', 'QA4', 'QA042', 'QA02', 'XX42'].map((jobCode) => ({
-    jobCode,
-  })))
-    await expect(
-      workspace(boss.token, command('create', 0, { ...fields, ...invalid })),
-    ).rejects.toThrow()
-  const create = command('create', 0, fields)
-  await expect(workspace(worker.token, create)).rejects.toThrow()
-  await workspace(boss.token, create)
-  await expect(workspace(boss.token, list)).resolves.toMatchObject({
-    owner: true,
-    teams: [],
-    rows: [{ code: 'QA', team: 'quality', teamValid: true }],
-  })
-  await workspace(boss.token, command('freeze', 1))
-  await expect(
-    workspace(boss.token, command('assign', 2, { user: worker.userId })),
-  ).rejects.toThrow()
-  await workspace(boss.token, command('resume', 2))
-  await workspace(boss.token, command('assign', 3, { user: worker.userId }))
-  await expect(workspace(worker.token, list)).resolves.not.toHaveProperty('bands')
-  await expect(
-    workspace(boss.token, command('update', 4, { ...fields, jobCode: 'QA43' })),
-  ).rejects.toThrow()
-  await expect(workspace(worker.token, list)).resolves.toMatchObject({
+  const user = worker.userId,
+    team = 'quality'
+  const assign = {
+    ...base,
+    user,
+    team,
+    action: 'assign',
+    jobCode: 'QA42',
+    key: crypto.randomUUID(),
+  }
+  const member = { org, op: 'team', team, target: user }
+  await manage(boss.token, { ...member, action: 'create', team: 'child', parent: team })
+  await manage(boss.token, { ...member, action: 'add', team: 'child' })
+  await expect(workspace(boss.token, assign)).rejects.toThrow()
+  await manage(boss.token, { ...member, action: 'add' })
+  await expect(workspace(worker.token, assign)).rejects.toThrow()
+  for (const jobCode of ['QA47', 'QA40', 'QA4', 'QA042', 'QA02', 'XX42'])
+    await expect(workspace(boss.token, { ...assign, jobCode })).rejects.toThrow()
+  await workspace(boss.token, assign)
+  await workspace(boss.token, assign)
+  const result = (await workspace(worker.token, list)) as { assignments: Array<{ id: string }> }
+  expect(result).toMatchObject({
     owner: false,
-    people: [],
-    rows: [{ holder: worker.userId, title: '高階' }],
+
+    assignments: [{ user, team, title: '高階', jobCode: 'QA42' }],
   })
-  await expect(workspace(boss.token, command('close', 4))).rejects.toThrow()
-  await workspace(boss.token, { ...reorder, revision: 2, key: crypto.randomUUID(), name: '主管' })
+  expect(result).not.toHaveProperty('previousRates')
+  expect(result).not.toHaveProperty('quotes')
+  const assignmentId = result.assignments[0].id
+  const drop = { ...member, action: 'drop' }
+  await expect(manage(boss.token, drop)).rejects.toThrow()
+  await expect(manage(boss.token, { op: 'remove', org, target: user })).rejects.toThrow()
+  await manage(boss.token, { ...drop, team: 'child' })
   await expect(
-    workspace(boss.token, { ...rename, revision: 2, key: crypto.randomUUID(), active: false }),
+    workspace(boss.token, { ...reorder, revision: 2, key: crypto.randomUUID(), maxGrade: 1 }),
   ).rejects.toThrow()
-  await workspace(boss.token, command('end', 4, { reason: '調任' }))
-  await workspace(boss.token, command('close', 5))
-  await expect(workspace(worker.token, list)).resolves.toMatchObject({ rows: [] })
-  await expect(
-    workspace(boss.token, { ...base, action: 'history', code: 'QA' }),
-  ).resolves.toMatchObject([
+  const end = {
+    ...base,
+    user,
+    team,
+    action: 'end',
+    key: crypto.randomUUID(),
+    assignmentId,
+    reason: '調任',
+  }
+  await expect(workspace(boss.token, { ...end, assignmentId: 'stale' })).rejects.toThrow()
+  await workspace(boss.token, end)
+  await manage(boss.token, drop)
+  await manage(boss.token, { ...member, action: 'add' })
+  await expect(workspace(worker.token, list)).resolves.toMatchObject({ assignments: [] })
+  await expect(workspace(boss.token, { ...base, action: 'history', user })).resolves.toMatchObject([
     { familyName: '品質工程', jobCode: 'QA42', title: '高階', reason: '調任' },
   ])
-  await expect(workspace(boss.token, command('resume', 6))).rejects.toThrow()
+  await expect(workspace(boss.token, command('create', 0, { jobCode: 'QA42' }))).rejects.toThrow()
 }, 30000)

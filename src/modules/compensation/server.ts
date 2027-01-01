@@ -3,5 +3,5 @@ export { executeCompensation, payView } from './application/compensation-compens
 export {
   assignmentPay,
   compensationRatePort,
-  rosterPay,
+  assignmentPreview,
 } from './application/compensation-record.services'

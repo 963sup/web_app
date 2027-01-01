@@ -1,3 +1,5 @@
+import { teamAuthority } from '../application/organization-access.queries'
+import { canonicalSlug as teamSlug } from '../../../shared/primitives/values'
 import type { UserDirectoryPort } from '../../identity/contracts'
 import type { OrganizationAccess } from '../ports/organization-access.ports'
 import { createOrganization, govern } from '../application/organization-govern.commands'
@@ -16,6 +18,7 @@ export async function handleOrganizationGovernance(
     eligible: Parameters<typeof govern>[3]
     directory: UserDirectoryPort
     discussionSource?: Parameters<typeof govern>[4]
+    guard: (org: string, user: string, team?: string) => Promise<void>
     prepareCleanup?: (org: string, kind: 'user' | 'team', target: string) => Promise<() => void>
   },
   actor: string,
@@ -58,6 +61,7 @@ export async function handleOrganizationGovernance(
   ) {
     const org = deps.access.scope(resolvedInput.org ?? '')
     if ((await deps.access.role(org, actor)) !== 'owner') throw Error('Denied')
+    if (resolvedInput.op === 'remove') await deps.guard(org, resolvedInput.target ?? '')
     const cleanup =
       resolvedInput.op === 'remove'
         ? await deps.prepareCleanup(org, 'user', resolvedInput.target ?? '')
@@ -65,6 +69,13 @@ export async function handleOrganizationGovernance(
     const result = await govern(deps.organizations, actor, resolvedInput, deps.eligible)
     cleanup()
     return result
+  }
+  if (resolvedInput.op === 'team' && resolvedInput.action === 'drop') {
+    const org = deps.access.scope(resolvedInput.org ?? '')
+    const team = teamSlug(resolvedInput.team ?? '')
+    if (!(await teamAuthority(deps.organizations, deps.access, org, team, actor)).canManage)
+      throw Error('Denied')
+    await deps.guard(org, resolvedInput.target ?? '', team)
   }
   const result = await govern(deps.organizations, actor, resolvedInput, deps.eligible)
   if (resolvedInput.op === 'members' && Array.isArray(result)) {

@@ -1,6 +1,5 @@
 type JobBasis = {
   assignmentId: string
-  seat: string
   revision: number
   jobCode: string
   title: string

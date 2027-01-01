@@ -9,4 +9,4 @@ export type TeamDirectory = {
   permits: typeof permits
   manageTeam: typeof manageTeam
 }
-export type StaffingTeams = Pick<Teams, 'all' | 'configure'>
+export type StaffingTeams = Pick<Teams, 'all' | 'configure' | 'direct'>

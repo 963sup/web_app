@@ -18,12 +18,18 @@ export async function handleOrganizationTeamWorkspace(
   input: OrganizationTeamWorkspaceInput,
 ) {
   const { organizations, access, eligible, directory } = deps
-  const roster = (await govern(
-    organizations,
-    actor,
-    { op: 'team', org: input.org, team: input.team, action: 'roster' },
-    eligible,
-  )) as Array<{ team: string; userId: string; role: 'member' | 'maintainer' }>
+  const roster: Array<{ team: string; userId: string; role: 'member' | 'maintainer' }> = []
+  let cursor = ''
+  do {
+    const page = (await govern(
+      organizations,
+      actor,
+      { op: 'team', org: input.org, team: input.team, action: 'roster', cursor },
+      eligible,
+    )) as typeof roster
+    roster.push(...page)
+    cursor = page.length === 25 ? page[page.length - 1].userId : ''
+  } while (cursor)
   const orgScope = access.scope(input.org)
   const { canDelete, memberActions, canManage } = await teamAuthority(
     organizations,

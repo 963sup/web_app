@@ -9,9 +9,6 @@ export function accessQuery(repo: Registry): OrganizationAccess {
     async staffing(org) {
       return organizationUsers(repo, org)
     },
-    async generation(org, slug) {
-      return (await repo.teams(org).generation?.(teamSlug(slug))) ?? null
-    },
     async membership(org, user) {
       const m = await repo.member(org, user)
       return m?.revision ?? null

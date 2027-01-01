@@ -586,7 +586,6 @@ protect(
 protect(
   'src/modules/workforce/adapters/workforce-position.outbound.ts',
   'workforceCatalog',
-  'workforceSeats',
   'workforceAssignments',
   'workforcePrimary',
   'workforceReceipts',

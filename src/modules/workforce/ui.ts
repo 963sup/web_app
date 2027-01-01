@@ -1,1 +1,5 @@
-export { MemberTitles, PositionsPanel } from './presentation/workforce-positions.components'
+export {
+  MemberTitles,
+  PositionsPanel,
+  TeamAssignments,
+} from './presentation/workforce-positions.components'

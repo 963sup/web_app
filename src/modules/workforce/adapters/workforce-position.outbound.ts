@@ -1,7 +1,7 @@
 import type { StaffingTeams } from '../../team/contracts'
 import type { JobReader } from '../ports/workforce-job.ports'
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
-import { assignment, entry, seat } from '../ports/workforce-position.ports'
+import { assignment, entry } from '../ports/workforce-position.ports'
 import type { PositionStore } from '../ports/workforce-position.ports'
 import { numeric, shape, text } from '../../../shared/primitives/schema'
 
@@ -13,8 +13,7 @@ export function positionStore(
   org: string,
   teams: StaffingTeams,
 ): PositionStore {
-  const positions = db.collection('workforceSeats'),
-    jobs = db.collection('workforceAssignments'),
+  const jobs = db.collection('workforceAssignments'),
     locks = db.collection('workforcePrimary'),
     receipts = db.collection('workforceReceipts')
   const ref = (key: string) => org + ':' + key
@@ -23,17 +22,6 @@ export function positionStore(
   const nodes = () => (snapshot ??= teams.all())
   async function staffing(code: string) {
     return (await nodes()).find((n) => n.staffing?.code === code)?.team ?? ''
-  }
-  function decode(data: unknown, id: string) {
-    if (
-      !seat(data) ||
-      data.org !== org ||
-      ref(data.code) !== id ||
-      !Number.isSafeInteger(data.revision) ||
-      data.revision < 1
-    )
-      throw Error('Invalid position')
-    return data
   }
   function decodeJob(data: unknown, id: string) {
     if (
@@ -48,6 +36,15 @@ export function positionStore(
   }
   return {
     staffing,
+    async direct(team, user) {
+      return !!(await teams.direct(team, user))
+    },
+    async departments() {
+      return (await nodes()).flatMap((n) =>
+        n.staffing ? [{ code: n.staffing.code, team: n.team }] : [],
+      )
+    },
+
     async availableTeams() {
       return (await nodes()).filter((n) => !n.staffing).map((n) => n.team)
     },
@@ -79,17 +76,13 @@ export function positionStore(
       tx.set(catalog.doc(ref(item.code)), item)
       tx.create(receipts.doc(ref(key)), { signature, revision: item.revision })
     },
-    async all() {
-      return (await tx.get(positions.where('org', '==', org))).docs.map((d) =>
-        decode(d.data(), d.id),
+    async active() {
+      return (await tx.get(jobs.where('org', '==', org).where('end', '==', 0))).docs.map((d) =>
+        decodeJob(d.data(), d.id),
       )
     },
-    async get(code) {
-      const d = await tx.get(positions.doc(ref(code)))
-      return d.exists ? decode(d.data(), d.id) : null
-    },
-    async history(code) {
-      return (await tx.get(jobs.where('org', '==', org).where('code', '==', code))).docs
+    async history(user) {
+      return (await tx.get(jobs.where('org', '==', org).where('user', '==', user))).docs
         .map((d) => decodeJob(d.data(), d.id))
         .sort((a, b) => b.start - a.start || a.id.localeCompare(b.id))
     },
@@ -111,24 +104,27 @@ export function positionStore(
       if (!shape({ signature: text, revision: numeric })(v)) throw Error('Invalid receipt')
       return v
     },
-    commit(p, key, signature, a, prior) {
-      tx.set(positions.doc(ref(p.code)), p)
-      tx.create(receipts.doc(ref(key)), { signature, revision: p.revision })
-      if (a) {
-        const job = jobs.doc(ref(a.id)),
-          lock = locks.doc(ref(a.user))
-        if (a.end) {
-          tx.update(job, { ...a })
-          tx.delete(lock)
-        } else {
-          tx.create(job, a)
-          if (prior) {
-            tx.update(jobs.doc(ref(prior.id)), { ...prior })
-            tx.update(lock, { id: a.id })
-          } else tx.create(lock, { id: a.id })
-        }
+    commit(key, signature, a, prior) {
+      tx.create(receipts.doc(ref(key)), { signature, revision: a.revision })
+      const job = jobs.doc(ref(a.id)),
+        lock = locks.doc(ref(a.user))
+      if (a.end) {
+        tx.update(job, { ...a })
+        tx.delete(lock)
+        return
       }
+      tx.create(job, a)
+      if (prior) tx.update(jobs.doc(ref(prior.id)), { ...prior })
+      tx.set(lock, { id: a.id, team: a.team })
     },
+  }
+}
+export function departureGuard(db: Database, tx: Transaction) {
+  return async (org: string, user: string, team?: string) => {
+    if (!/^[a-f0-9-]{36}$/.test(user)) throw Error('Invalid member')
+    const primary = await tx.get(db.collection('workforcePrimary').doc(org + ':' + user))
+    if (primary.exists && (!team || primary.get('team') === team))
+      throw Error('End assignment first')
   }
 }
 export function jobReader(
@@ -159,24 +155,14 @@ export function jobReader(
         !job.jobCode
       )
         return null
-      const p = await store.get(job.code)
-      if (!p || p.state === 'closed' || p.assignment !== id || p.jobCode !== job.jobCode)
-        return null
       const role = classification(await catalog(org), job.jobCode)
       if (
         !role ||
-        !p.team ||
-        p.team !== job.team ||
-        p.team !== (await store.staffing(job.jobCode.slice(0, -2)))
+        job.team !== (await store.staffing(job.jobCode.slice(0, -2))) ||
+        !(await store.direct(job.team, user))
       )
         return null
-      return {
-        assignmentId: id,
-        seat: p.code,
-        title: role.title,
-        revision: p.revision,
-        jobCode: job.jobCode,
-      }
+      return { assignmentId: id, title: role.title, revision: job.revision, jobCode: job.jobCode }
     },
   } satisfies JobReader & { catalog: typeof catalog }
 }

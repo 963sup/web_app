@@ -2,7 +2,7 @@ import type { OrganizationAccess } from '../../organization/contracts'
 import type { UserDirectoryPort } from '../../identity/contracts'
 import { classification, validEntry } from '../domain/workforce-job.aggregates'
 import { parseJob } from '../../../shared/kernel/job-code'
-import type { Assignment, PositionStore, Seat } from '../ports/workforce-position.ports'
+import type { Assignment, PositionStore } from '../ports/workforce-position.ports'
 import type { PositionInput } from './workforce-api.dtos'
 
 export type Staffing = {
@@ -14,18 +14,16 @@ export type Staffing = {
   audit: (action: string, id: string, revision: number) => void
 }
 export async function positions(staff: Staffing, actor: string, input: PositionInput, now: number) {
-  const { access, eligible, store, directory, pay, audit } = staff
+  const { access, eligible, store, directory, audit } = staff
   const org = access.scope(input.org)
   const role = await access.role(org, actor),
     owner = role === 'owner'
   if (!role || !(await eligible(actor)) || (!owner && input.action !== 'list'))
     throw Error('Denied')
   if (input.action === 'list') return roster(staff, org, owner, now)
-  const code = input.code.trim().toUpperCase()
-  if (!/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(code)) throw Error('Invalid code')
   if (input.action === 'history')
     return Promise.all(
-      (await store.history(code)).map(async (a) => ({
+      (await store.history(input.user)).map(async (a) => ({
         jobCode: a.jobCode,
         familyName: a.familyName,
         title: a.title,
@@ -47,6 +45,9 @@ export async function positions(staff: Staffing, actor: string, input: PositionI
     if (prior.signature !== signature) throw Error('Operation conflict')
     return { revision: prior.revision }
   }
+  if (input.action === 'assign' || input.action === 'transfer' || input.action === 'end')
+    return changeAssignment(staff, input, actor, org, now, key, signature)
+  const code = input.code.trim().toUpperCase()
   if (input.action === 'configureTeam') {
     const name = input.name.trim(),
       revision = input.revision + 1
@@ -54,129 +55,45 @@ export async function positions(staff: Staffing, actor: string, input: PositionI
     audit('workforce.team', code, revision)
     return { revision }
   }
-  if (input.action === 'saveEntry')
-    return saveClassification(staff, input, org, code, key, signature)
-  const old = await store.get(code)
-  if (
-    (old?.revision ?? 0) !== input.revision ||
-    (input.action === 'create' ? !!old : !old) ||
-    old?.state === 'closed' ||
-    now < (old?.updatedAt ?? 0)
-  )
-    throw Error('Seat conflict')
-  const p: Seat = {
-    ...(old ?? {
-      org,
-      code,
-      jobCode: '',
-      team: '',
-      generation: '',
-      assignment: '',
-      createdBy: actor,
-      createdAt: now,
-      state: 'active',
-    }),
-    revision: input.revision + 1,
-    updatedAt: now,
-  }
-  let job: Assignment | undefined, priorJob: Assignment | undefined
-  switch (input.action) {
-    case 'create':
-    case 'update': {
-      await configureSeat(staff, p, input, org)
-      break
-    }
-    case 'freeze':
-      if (p.state !== 'active') throw Error('Conflict')
-      p.state = 'frozen'
-      break
-    case 'resume':
-      if (p.state !== 'frozen') throw Error('Conflict')
-      p.state = 'active'
-      break
-    case 'close':
-      if (p.assignment) throw Error('Occupied')
-      p.state = 'closed'
-      break
-    case 'transfer':
-    case 'assign': {
-      const result = await appoint(staff, input, p, actor, now, org, code)
-      job = result.job
-      priorJob = result.priorJob
-      break
-    }
-    case 'end': {
-      if (!p.assignment || !input.reason.trim() || input.reason.length > 160)
-        throw Error('Invalid end')
-      const a = await store.current(p.assignment)
-      if (a.code !== code || a.end || a.start >= now || (await store.primary(a.user)) !== a.id)
-        throw Error('Assignment conflict')
-      job = { ...a, end: now, endedBy: actor, reason: input.reason.trim() }
-      p.assignment = ''
-      break
-    }
-  }
-  if (job) await pay(job, input.quote)
-  store.commit(p, key, signature, job, priorJob)
-  audit('position.' + input.action, code, p.revision)
-  return { revision: p.revision }
+  return saveClassification(staff, input, org, code, key, signature)
 }
-
 async function roster(
-  { store, access, eligible, directory }: Staffing,
+  { store, access, directory }: Staffing,
   org: string,
   owner: boolean,
   now: number,
 ) {
   const catalog = await store.catalog()
-  const names = new Map(catalog.map((e) => [e.code, e.name]))
-  const pendingClosure = new Set<string>()
-  const rows = await Promise.all(
-    (await store.all())
-      .filter((p) => owner || p.state !== 'closed')
-      .map(async (p) => {
-        const a = p.assignment ? await store.current(p.assignment) : null
-        if (a && (a.end || a.code !== p.code || a.jobCode !== p.jobCode))
-          throw Error('Invalid assignment')
-        const valid =
-          a &&
-          a.start <= now &&
-          (await access.membership(org, a.user)) === a.membership &&
-          (await eligible(a.user))
-        if (a && !valid) pendingClosure.add(a.user)
-        const parts = parseJob(p.jobCode)
-        return {
-          jobCode: p.jobCode,
-          code: p.code,
-          title: names.get(parts.position) ?? '',
-          familyName: names.get(parts.family) ?? '',
-          team: p.team,
-          state: p.state,
-          revision: p.revision,
-          teamValid: !!p.team && (await access.generation?.(org, p.team)) === p.generation,
-          occupied: !!a,
-          holder: valid ? a.user : '',
-          label: valid ? await directory.displayUser(a.user) : '',
-        }
-      }),
-  )
-  const users = owner ? await access.staffing?.(org) : []
-  const people = await Promise.all(
-    (users ?? []).map(async (id) =>
-      !pendingClosure.has(id) && (await eligible(id))
-        ? { id, label: await directory.displayUser(id) }
-        : null,
-    ),
+  const assignments = await Promise.all(
+    (await store.active()).map(async (a) => {
+      const job = classification(catalog, a.jobCode)
+      if (
+        !job ||
+        a.start > now ||
+        (await store.primary(a.user)) !== a.id ||
+        (await access.membership(org, a.user)) !== a.membership ||
+        (await store.staffing(parseJob(a.jobCode).family)) !== a.team ||
+        !(await store.direct(a.team, a.user))
+      )
+        throw Error('Invalid assignment')
+      return {
+        id: a.id,
+        user: a.user,
+        team: a.team,
+        jobCode: a.jobCode,
+        title: job.title,
+        label: await directory.displayUser(a.user),
+      }
+    }),
   )
   return {
     owner,
     catalog,
-    rows,
+    assignments,
+    departments: await store.departments(),
     teams: owner ? await store.availableTeams() : [],
-    people: people.filter((x) => x !== null),
   }
 }
-
 async function saveClassification(
   { store, audit }: Staffing,
   input: Extract<PositionInput, { action: 'saveEntry' }>,
@@ -202,99 +119,78 @@ async function saveClassification(
   const item = { code, name, maxGrade, active, revision, org }
   if (old && (!active || maxGrade < old.maxGrade)) {
     const next = catalog.map((e) => (e.code === code ? item : e))
-    if ((await store.all()).some((p) => p.state !== 'closed' && !classification(next, p.jobCode)))
-      throw Error('In use')
+    if ((await store.active()).some((p) => !classification(next, p.jobCode))) throw Error('In use')
   }
   store.saveEntry(item, key, signature)
   audit('workforce.position', code, revision)
   return { revision }
 }
 
-async function appoint(
-  { store, access, eligible }: Staffing,
-  input: Extract<PositionInput, { action: 'assign' | 'transfer' }>,
-  p: Seat,
+async function changeAssignment(
+  { store, access, eligible, pay, audit }: Staffing,
+  input: Extract<PositionInput, { action: 'assign' | 'transfer' | 'end' }>,
   actor: string,
-  now: number,
   org: string,
-  code: string,
+  now: number,
+  key: string,
+  signature: string,
 ) {
-  let priorJob: Assignment | undefined
-  if (input.action === 'transfer') {
+  const { user, team, action } = input
+  if (!/^[a-f0-9-]{36}$/.test(user) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(team))
+    throw Error('Invalid member')
+  const membership = await access.membership(org, user)
+  if (!membership || !(await store.direct(team, user)))
+    throw Error('Direct team membership required')
+  const id = await store.primary(user)
+  let prior: Assignment | undefined
+  const reason = action === 'assign' ? '首次指派' : input.reason.trim()
+  if (!reason || reason.length > 160) throw Error('Invalid reason')
+  if (action === 'assign') {
+    if (id) throw Error('Primary conflict')
+  } else {
+    if (!id || id !== input.assignmentId) throw Error('Assignment conflict')
+    const current = await store.current(id)
     if (
-      !p.assignment ||
-      p.jobCode === input.jobCode ||
-      !input.reason.trim() ||
-      input.reason.length > 160
-    )
-      throw Error('Invalid transfer')
-    const current = await store.current(p.assignment)
-    if (
+      current.user !== user ||
+      current.team !== team ||
+      current.membership !== membership ||
       current.end ||
       current.start >= now ||
-      current.code !== code ||
-      current.jobCode !== p.jobCode
+      (action === 'transfer' && current.jobCode === input.jobCode)
     )
       throw Error('Assignment conflict')
-    priorJob = { ...current, end: now, endedBy: actor, reason: input.reason.trim() }
-    p.jobCode = input.jobCode
+    prior = { ...current, end: now, endedBy: actor, reason }
   }
-
-  const details = classification(await store.catalog(), p.jobCode)
-  if (!details) throw Error('Invalid job')
-  const user = priorJob?.user ?? input.user
-  if (
-    !user ||
-    (!priorJob && p.assignment) ||
-    p.state !== 'active' ||
-    !(await eligible(user)) ||
-    !p.team ||
-    (await store.staffing(parseJob(p.jobCode).family)) !== p.team ||
-    (await access.generation?.(org, p.team)) !== p.generation
-  )
-    throw Error('Denied')
-  const membership = await access.membership(org, user)
-  if (
-    !membership ||
-    (priorJob && membership !== priorJob.membership) ||
-    (await store.primary(user)) !== (priorJob?.id ?? null)
-  )
-    throw Error('Primary conflict')
-  p.assignment = crypto.randomUUID()
-  const job: Assignment = {
-    org,
-    code,
-    user,
-    membership,
-    id: p.assignment,
-    start: now,
-    end: 0,
-    jobCode: p.jobCode,
-    ...details,
-    team: p.team,
-    generation: p.generation,
-    assignedBy: actor,
-    revision: input.revision,
-    reason: '',
-    endedBy: '',
-  }
-  return { job, priorJob }
-}
-
-async function configureSeat(
-  { access, store }: Staffing,
-  p: Seat,
-  input: Extract<PositionInput, { action: 'create' | 'update' }>,
-  org: string,
-) {
-  if (p.assignment && p.jobCode !== input.jobCode) throw Error('End assignment first')
-  const team = await store.staffing(parseJob(input.jobCode).family)
-  if (!team || (p.team && p.team !== team) || !classification(await store.catalog(), input.jobCode))
-    throw Error('Invalid job')
-  p.jobCode = input.jobCode
-  if (!p.team) {
-    p.team = team
-    p.generation = (await access.generation?.(org, team)) ?? ''
-    if (!p.generation) throw Error('Invalid team')
-  }
+  const revision = (prior?.revision ?? 0) + 1
+  let job: Assignment
+  if (action === 'end' && prior) job = { ...prior, revision }
+  else if (action !== 'end') {
+    const { jobCode } = input
+    const details = classification(await store.catalog(), jobCode)
+    if (
+      !details ||
+      team !== (await store.staffing(parseJob(jobCode).family)) ||
+      !(await eligible(user))
+    )
+      throw Error('Invalid job')
+    job = {
+      ...details,
+      id: crypto.randomUUID(),
+      org,
+      team,
+      user,
+      membership,
+      jobCode,
+      revision,
+      assignedBy: actor,
+      start: now,
+      end: 0,
+      endedBy: '',
+      reason,
+    }
+  } else throw Error('Missing assignment')
+  await pay(job, input.quote)
+  store.commit(key, signature, job, prior)
+  audit('assignment.' + action, job.id, revision)
+  return { revision }
 }

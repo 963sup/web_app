@@ -74,11 +74,6 @@ export function teams(db: Database, tx: Transaction, org: string): Teams {
         staffing: { code, name, revision },
       })
     },
-    async generation(team) {
-      const snap = await tx.get(nodes.doc(team))
-      const at = snap.createTime
-      return at ? at.seconds + '.' + at.nanoseconds : null
-    },
     async all() {
       return (await tx.get(nodes)).docs.map((d) => requiredSnapshot(d, restoreTeam))
     },
