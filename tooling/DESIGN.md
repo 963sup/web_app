@@ -17,7 +17,7 @@
 
 修改規則前先寫出應允許及應拒絕的例子。同步登錄、必要文件與測試，使用 pnpm check:architecture 核對。新增模組必須有根層 SPEC、DESIGN 及 AGENTS，草案只允許文件。技術區域只在明確登錄的位置建立文件。根目錄與 tooling 的必要文件由契約測試直接讀取。
 
-執行 pnpm agent verify 檢查相關範圍，交付前使用 pnpm agent full 跑完整檢查、模擬器與瀏覽器驗證。失敗時先區分安裝、規則、業務測試與外部環境，不以放寬白名單或停用規則排除錯誤。
+`pnpm agent verify` 預設檢查全部變更，指定路徑時只檢查該範圍。發版或跨系統改動使用 `pnpm agent full`。失敗時先區分安裝、規則、業務測試與外部環境，不以放寬白名單或停用規則排除錯誤。
 
 維持根目錄 Oxlint 工具鏈。未來若引入 TanStack Oracle DSL，先定義其靜態語意與反例，再評估相容工具。一般 Vitest 測試通過不代表 DSL 已受驗證。
 

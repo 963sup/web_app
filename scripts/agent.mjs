@@ -192,22 +192,29 @@ if (mode === 'focus') {
     else console.log('Graph missing or stale: use focus --task=impact')
   }
 }
-const targets = unique([...paths, ...(mode === 'verify' || !paths.length ? changes() : [])])
+const targets = unique(paths.length || mode === 'full' ? paths : changes())
 if (mode !== 'full' && targets.some((p) => !valid(p))) throw Error('Unsupported path')
-const matches = (re) => targets.some((p) => re.test(p))
+const code = targets.filter((p) => !p.endsWith('.md'))
+const matches = (re) => code.some((p) => re.test(p))
 const gates = new Set()
-if (mode === 'full' || matches(/^(?!src\/|tests\/)|AGENTS\.md$/)) full.forEach((g) => gates.add(g))
 if (matches(/\.tsx?$/))
   for (const g of ['typecheck', 'lint', 'check:architecture', 'test']) gates.add(g)
+if (code.length !== targets.length || matches(/^scripts\/agent(?:\.test)?\.mjs$/))
+  gates.add('check:architecture')
 if (matches(/\.tsx$|^src\/interfaces\/|^tests\/e2e\//)) gates.add('test:e2e')
 if (
   matches(
-    /server\.|firebase|governance|^tests\/integration|^src\/(modules|platform|infrastructure)\//,
+    /server\.|firebase|governance|^tests\/integration|^src\/(?:platform|infrastructure)\/|^src\/modules\/[^/]+\/(?!presentation\/)/,
   )
 )
   gates.add('firebase:exec')
-if (matches(/^tests\/contracts\/|^src\/.*\.(css|json)$/)) gates.add('check')
-const plan = gates.has('check') ? full : [...gates]
+const plan =
+  mode === 'full' ||
+  matches(
+    /^(?!src\/|tests\/|scripts\/agent(?:\.test)?\.mjs$)|^tests\/contracts\/|^src\/.*\.(css|json)$/,
+  )
+    ? full
+    : [...gates]
 if (mode === 'plan' || mode === 'focus') {
   const docs = new Set(['AGENTS.md'])
   const policy = ['explore', 'design', 'review', 'evaluate-review'].includes(task)
@@ -218,18 +225,13 @@ if (mode === 'plan' || mode === 'focus') {
       const doc = d + '/AGENTS.md'
       if (tracked.includes(doc) && existsSync(doc) && valid(doc)) docs.add(doc)
     }
-    if (/\.tsx?$/.test(p) && existsSync(p)) {
+    if (task === 'framework' && /\.tsx?$/.test(p) && existsSync(p)) {
       for (const m of read(p).matchAll(/['"](@tanstack\/[\w-]+)['"]/g)) packages.add(m[1])
     }
   }
-  if ([...packages].some((name) => name.startsWith('@tanstack/ai-'))) packages.add('@tanstack/ai')
-  if (policy || matches(/oracles|governance|\/domain\//)) packages.add('@tanstack/oracles')
   show('Targets:', targets)
   for (const doc of [...docs].sort((a, b) => a.localeCompare(b)))
     console.log(doc, createHash('sha256').update(readFileSync(doc)).digest('hex').slice(0, 12))
-  if (matches(/(ai[.]server|routes\/ai[.]|infrastructure\/ai\/|oracles\/ai[.])/))
-    packages.add('@tanstack/ai')
-  if (matches(/modules\/[^/]+\/(domain|application)\//)) packages.add('@tanstack/oracles')
   const suites = unique(
     targets.flatMap((p) => {
       const name = p.match(/^(?:src\/modules\/|tests\/(?:integration|oracles)\/)([a-z-]+)/)?.[1]
@@ -238,47 +240,29 @@ if (mode === 'plan' || mode === 'focus') {
     }),
   )
   show('Focused suites:', suites, 6)
-  if (packages.has('@tanstack/oracles'))
-    console.log('Policy: explore → design → review → evaluate-review')
-  if (task === 'framework' && !packages.size)
-    console.log('No direct TanStack imports; check installed types before Context7')
-  if (packages.size) {
+  if (policy || task === 'framework') {
+    const ai =
+      matches(/(ai[.]server|routes\/ai[.]|infrastructure\/ai\/|oracles\/ai[.])/) ||
+      [...packages].some((name) => name.startsWith('@tanstack/ai'))
+    if (ai) packages.add('@tanstack/ai')
+    const preferred = policy ? 'oracles-' + task : ai ? 'ai-core' : 'react-router'
     const { skills } = JSON.parse(run('intent', ['list', '--json']))
-    if (task === 'framework')
-      console.log('Installed types first; Context7 only for unresolved versioned APIs')
-    if (mode === 'focus' || policy || task === 'framework' || packages.has('@tanstack/oracles')) {
-      const preferred = policy
-        ? 'oracles-' + task
-        : task !== 'framework' && packages.has('@tanstack/oracles')
-          ? 'oracles-explore'
-          : packages.has('@tanstack/ai')
-            ? 'ai-core'
-            : 'react-router'
-      const candidates = skills.filter(
-        (s) =>
-          packages.has(s.packageName) &&
-          (task !== 'framework' || s.packageName !== '@tanstack/oracles'),
-      )
-      const skill =
-        candidates.find((s) => s.skillName === preferred) ??
-        candidates.find((s) => s.packageName === '@tanstack/' + s.skillName)
-      if (policy && skill?.skillName !== preferred) throw Error('Required Oracle skill unavailable')
-      if (skill && /^@tanstack\/[a-z-]+#[a-z-]+$/.test(skill.use)) {
-        const brief = run('intent', ['load', skill.use])
-        const summary =
-          brief.match(/^description:\s*['"]?(.+)/m)?.[1] ??
-          brief.replace(/^---[\s\S]*?\n---\s*/, '').trim()
-        console.log('Intent brief:', skill.use, summary.slice(0, 360))
-      }
-    }
-    show(
-      'Intent (load only relevant IDs):',
-      skills
-        .filter((s) => packages.has(s.packageName))
-        .sort((a, b) => Number(!b.skillName.includes('/')) - Number(!a.skillName.includes('/')))
-        .map((s) => s.use),
-      8,
+    const candidates = skills.filter((s) =>
+      policy
+        ? s.packageName === '@tanstack/oracles'
+        : packages.has(s.packageName) && s.packageName !== '@tanstack/oracles',
     )
+    const skill =
+      candidates.find((s) => s.skillName === preferred) ??
+      (!policy && candidates.find((s) => s.packageName === '@tanstack/' + s.skillName))
+    if (policy && !skill) throw Error('Required Oracle skill unavailable')
+    if (skill && /^@tanstack\/[a-z-]+#[a-z-]+$/.test(skill.use)) {
+      const brief = run('intent', ['load', skill.use])
+      const summary =
+        brief.match(/^description:\s*['"]?(.+)/m)?.[1] ??
+        brief.replace(/^---[\s\S]*?\n---\s*/, '').trim()
+      console.log('Intent brief:', skill.use, summary.slice(0, 360))
+    }
   }
 }
 console.log('Gates:', plan.join(' ') || 'none')

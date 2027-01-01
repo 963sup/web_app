@@ -20,14 +20,9 @@ Repository-wide operating contract for `web_app`, an enterprise governance, ERP 
 ## Decides
 - GitHub Mobile parity: verify each interaction in official iOS/Android docs, changelogs or app captures before shipping. Record source, platform and gaps in review. Web support alone is insufficient. Keep unverified controls off mobile, preserve governance and data, remove superseded paths, and test mobile and desktop separately.
 - Ship the smallest end-to-end behavior. Reuse contracts, ports and UI, preserve authorization and invariants, and verify before extending.
-- Start `pnpm agent plan [paths]` (Git changes) or `pnpm agent focus Symbol [paths]` (rg → ast-grep → native AST). Read contracts parent-first once per session digest. Reuse unchanged evidence. Only fill gaps via repomix-explorer + `pnpm agent pack <files>`.
-- Insert `--task=<kind>` after plan/focus. Focus: `refactor` on one TS declaration for LSP consumers; confirm definitions, preview native rename and verify callers. `impact` refreshes stale Graphify AST hints; confirm in source, rebuild after moves/deletes.
-- Policy: explore → `design` before edits → `review` → `evaluate-review` with Oracles (rejects, races, replay). `framework`: installed types + matching Intent brief, load only missing detail via `pnpm exec intent load <id>`; Context7 only for unresolved version-specific APIs.
+- Read applicable guidance once. Use `pnpm agent plan [paths]` or `pnpm agent focus Symbol [paths]` when scope is unclear. Request a specific Intent brief only when needed.
 - **First principles & Occam's razor**: decompose to verified facts, explicit constraints, and causal invariants; separate facts from assumptions (name any missing critical variable); pick the fewest moving parts that satisfy all constraints; justify added complexity with a concrete failure mode; omit filler.
 - **Change ownership**: identify user action, mutated business facts, and rejecting authority before editing; inspect the owner's `AGENTS.md`, use case, callers, and tests first; prefer projections for display-only changes; share operations across Web/LINE/Telegram; split contexts only for independent decision authority.
-- **TanStack ecosystem gate**:
-  - Active (`knip` + `architecture.config.mjs` enforced): `@tanstack/react-start`, `@tanstack/react-router`, `@tanstack/react-query`, `@tanstack/react-table` (v9 `useTable`), `@tanstack/react-form`, `@tanstack/react-pacer`, `@tanstack/react-hotkeys`, `@tanstack/markdown`, `@tanstack/highlight`, `@tanstack/ai` (server-only in `src/infrastructure/ai/` and client hook in `src/interfaces/routes/ai.tsx`), plus tooling (`devtools-vite`, `oxlint-config`, `oxfmt-config`, `oracles`).
-  - Gated-off (`knip.json` `ignoreDependencies`, do not import speculatively): `@tanstack/react-store` (Table v9 internal), `@tanstack/react-virtual` (~100+ rows), `@tanstack/charts` (real analytics), `@tanstack/react-db` (local-first relational sync).
 
 ## Consumes
 - Local toolchains and scripts declared in `package.json` (`pnpm install --frozen-lockfile`).
@@ -56,14 +51,8 @@ Repository-wide operating contract for `web_app`, an enterprise governance, ERP 
 - **Drift & regressions**: boundary changes must update both accepted and rejected cases in `tests/contracts/architecture.test.mjs`; run `pnpm architecture:sync` only after reviewed cross-area changes.
 
 ## Verification
-- After edits run `pnpm agent verify` (boundaries → contracts, policy → Vitest/Oracles, persistence → emulators, UI/routes → Playwright). Before delivery run `pnpm agent full` instead for all gates. Never skip required checks on tool failure.
-- Install: `pnpm install --frozen-lockfile`
-- Full gate: `pnpm check` (build, typecheck, lint, format:check, `check:architecture`, Vitest, Knip)
-- Architecture & drift: `pnpm check:architecture` / `pnpm check:dependencies` / `pnpm architecture:sync`
-- Unit/contract/oracle suites: `pnpm test`
-- Emulator integration: `pnpm firebase:exec 'pnpm test:integration'` (Auth `19099`, Firestore `18080`, Storage `19199`, UI `14000`)
-- Browser E2E: `pnpm test:e2e`
-- Localization compile: `pnpm i18n:compile`
+- Run `pnpm agent verify [paths]` for the affected scope. Omit paths to include all changes. Use `pnpm agent full` for release or cross-cutting changes. Reuse passing checks until their inputs change.
+- Test rejection, concurrency and replay for affected policies. Preserve full CI coverage.
 
 ## Documentation changes
 

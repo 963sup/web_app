@@ -33,12 +33,20 @@ await test('shared code uses static and unit gates, config selects all gates', (
   )
   assert.match(agent('plan', 'package.json').stdout, /Gates: check firebase:exec test:e2e/)
 })
+await test('scope documentation and presentation without starting unrelated services', () => {
+  for (const path of ['README.md', 'src/modules/AGENTS.md', 'scripts/agent.mjs'])
+    assert.match(agent('plan', path).stdout, /Gates: check:architecture\s*$/)
+  const ui = agent('plan', 'src/modules/workforce/presentation')
+  assert.match(ui.stdout, /Gates: typecheck lint check:architecture test test:e2e\s*$/)
+  assert.doesNotMatch(ui.stdout, /Intent|Policy:/)
+  assert.match(agent('plan', 'src/modules/workforce/adapters').stdout, /Gates: .*firebase:exec/)
+})
 await test('focus resolves declarations and selects the matching contract', () => {
   const result = agent('focus', 'notification')
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stdout, /Native AST declarations: .*notifications-notification.commands.ts/)
   assert.match(result.stdout, /Focused suites: .*notifications.test.ts/)
-  assert.match(result.stdout, /Intent brief: @tanstack\/oracles#oracles-explore/)
+  assert.doesNotMatch(result.stdout, /Intent|Policy:/)
 })
 await test('scoped refactor discovers consumers outside the text scope without editing', () => {
   const result = agent(
