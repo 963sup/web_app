@@ -22,6 +22,7 @@ test('position races, replay, revoked membership and history', async () => {
             scope: (s) => s,
             role: (s, u) => Promise.resolve(s !== org ? null : u === 'boss' ? 'owner' : 'member'),
             membership: () => Promise.resolve(revision),
+            staffing: () => Promise.resolve({ users: ['lee', 'second', 'available'], teams: [] }),
             organizations: () => Promise.resolve([]),
             teams: () => Promise.resolve([]),
             team: () => Promise.resolve(null),
@@ -37,6 +38,35 @@ test('position races, replay, revoked membership and history', async () => {
       ),
     )
   const base = { op: 'positions' as const, org }
+  const grid = {
+    ...base,
+    action: 'saveEntry' as const,
+    code: 'HSE',
+    name: '工安部',
+    maxGrade: 0,
+    active: true,
+
+    key: crypto.randomUUID(),
+    revision: 0,
+  }
+  await expect(run(grid, 'member')).rejects.toThrow()
+  await run(grid)
+  await run(grid)
+  const result = await run({ ...base, action: 'list' })
+  if (!('catalog' in result)) throw Error('Expected roster')
+  expect(result.catalog).toHaveLength(10)
+  expect((await db.collection('workforceCatalog').where('org', '==', org).get()).size).toBe(1)
+  expect(result.catalog.filter((v) => v.maxGrade === 9).map((v) => v.code)).toEqual([
+    'HSE1',
+    'HSE2',
+    'HSE3',
+    'HSE4',
+    'HSE5',
+    'HSE6',
+    'HSE7',
+    'HSE8',
+    'HSE9',
+  ])
   const create = {
     ...base,
     action: 'create' as const,
@@ -85,6 +115,7 @@ test('position races, replay, revoked membership and history', async () => {
   })
   expect(JSON.stringify(await run(list, 'member'))).toContain('lee')
   revision = 'v2'
+  expect(await run(list)).toMatchObject({ people: [{ id: 'available' }] })
   expect(JSON.stringify(await run(list, 'member'))).not.toContain('lee')
   const history = { ...base, action: 'history' as const, code }
   await expect(run(history, 'member')).rejects.toThrow('Denied')
@@ -188,10 +219,10 @@ test('verified workspace composes organization, team, member visibility and posi
     expect(events[0]).toMatchObject({ target: { id, revision: 2 } })
   }
   await expect(workspace(boss.token, list)).resolves.toMatchObject({
-    catalog: [
-      { code: 'QA', name: '品質工程', revision: 2 },
-      { code: 'QA4', name: '高階', maxGrade: 6, revision: 2 },
-    ],
+    catalog: expect.arrayContaining([
+      expect.objectContaining({ code: 'QA', name: '品質工程', revision: 2 }),
+      expect.objectContaining({ code: 'QA4', name: '高階', maxGrade: 6, revision: 2 }),
+    ]),
   })
   const concurrent = { ...reorder, org: other }
   const race = await Promise.allSettled(
@@ -201,13 +232,13 @@ test('verified workspace composes organization, team, member visibility and posi
   )
   expect(race.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
   await expect(workspace(boss.token, { ...list, org: other })).resolves.toMatchObject({
-    catalog: [
-      { code: 'QA', revision: 1 },
-      { code: 'QA4', revision: 2 },
-    ],
+    catalog: expect.arrayContaining([
+      expect.objectContaining({ code: 'QA', revision: 1 }),
+      expect.objectContaining({ code: 'QA4', revision: 2 }),
+    ]),
   })
   const fields = { team: 'quality', jobCode: 'QA42' }
-  for (const invalid of ['QA47', 'QA40', 'QA4', 'QA042', 'QA72', 'XX42'].map((jobCode) => ({
+  for (const invalid of ['QA47', 'QA40', 'QA4', 'QA042', 'QA02', 'XX42'].map((jobCode) => ({
     jobCode,
   })))
     await expect(

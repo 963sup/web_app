@@ -18,3 +18,55 @@ test('rules reject invalid bases and overflow, round only once and preserve inde
   expect(() => validateRules({ ...rules, gradeBps: -1 })).toThrow()
   expect(() => decideApproval(requestApproval('a', 10), 'approved', 'a', 11, 'ok')).toThrow()
 })
+
+test('cell arithmetic reads rounded local cells and rejects invalid dependencies', () => {
+  const rules = (formula: string) => ({
+    positionBps: 2500,
+    gradeBps: 500,
+    bases: [
+      {
+        family: 'ENG',
+        base: 40000,
+        overrides: [
+          { code: 'ENG31', formula: '65000' },
+          { code: 'ENG32', formula },
+        ],
+      },
+    ],
+  })
+  expect(hourlyRate(rules('=ENG31 * 1.08'), 'ENG32')).toBe(70200)
+  expect(hourlyRate(rules('=(BASE + 1) / 2'), 'ENG32')).toBe(20001)
+  expect(hourlyRate(rules('50000'), 'ENG33')).toBe(68906)
+  for (const formula of [
+    '=HR11',
+    '=ENG32',
+    '=0',
+    '=1/0',
+    '=BASE*9999999999999',
+    '=alert(1)',
+    '=1+',
+    '=-1',
+    '1 2',
+    '()',
+    '1'.repeat(121),
+  ])
+    expect(() => validateRules(rules(formula))).toThrow()
+  expect(hourlyRate(rules('=BASE × (1 + 25%)^2 × (1 + 5%)^1'), 'ENG32')).toBe(65625)
+  expect(() => validateRules(rules('=2^99'))).toThrow()
+  expect(() =>
+    validateRules({
+      positionBps: 2500,
+      gradeBps: 500,
+      bases: [
+        {
+          family: 'ENG',
+          base: Number.MAX_SAFE_INTEGER,
+          overrides: [{ code: 'ENG99', formula: '1' }],
+        },
+      ],
+    }),
+  ).toThrow()
+  const loop = rules('=ENG31')
+  loop.bases[0].overrides[0].formula = '=ENG32'
+  expect(() => validateRules(loop)).toThrow('循環')
+})

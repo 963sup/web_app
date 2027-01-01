@@ -1,8 +1,12 @@
-import { familyPattern, parseJob } from '../../../shared/kernel/job-code'
+import { calculateGrid, familyPattern, parseJob } from '../../../shared/kernel/job-code'
 import type { Approval } from './compensation-approval.value-objects'
 
 type Rules = {
-  bases: ReadonlyArray<{ family: string; base: number }>
+  bases: ReadonlyArray<{
+    family: string
+    base: number
+    overrides?: ReadonlyArray<{ code: string; formula: string }> | undefined
+  }>
   positionBps: number
   gradeBps: number
 }
@@ -24,22 +28,14 @@ export function validateRules(rules: Rules) {
   for (const { family, base } of bases) {
     if (!familyPattern.test(family) || !Number.isSafeInteger(base) || base <= 0)
       throw Error('Invalid base')
-    hourlyRate(rules, family + '99')
+    ratesFor(rules, family)
   }
 }
 export function hourlyRate(rules: Rules, code: string) {
-  const { family, position, grade } = parseJob(code)
+  return ratesFor(rules, parseJob(code).family)(code)
+}
+export function ratesFor(rules: Rules, family: string) {
   const row = rules.bases.find((b) => b.family === family)
   if (!row) throw Error('Missing family base')
-  const p = BigInt(position.slice(-1)) - 1n,
-    g = BigInt(grade - 1),
-    unit = 10000n
-  const numerator =
-    BigInt(row.base) *
-    (unit + BigInt(rules.positionBps)) ** p *
-    (unit + BigInt(rules.gradeBps)) ** g
-  const denominator = unit ** (p + g)
-  const value = Number((numerator + denominator / 2n) / denominator)
-  if (!Number.isSafeInteger(value) || value <= 0) throw Error('Invalid rate')
-  return value
+  return calculateGrid(family, row.base, rules.positionBps, rules.gradeBps, row.overrides)
 }

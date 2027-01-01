@@ -1,40 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/interfaces/shadcn/sheet'
+import { useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
 import { Input } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
-import { useForm } from '@tanstack/react-form'
-import { availablePositions } from '../../../shared/kernel/job-code'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/interfaces/shadcn/table'
+
+import { calculateGrid } from '../../../shared/kernel/job-code'
 import type {
   PayCommand,
   CompensationViewProjection as View,
 } from '../application/compensation-api.dtos'
 
+type Grid = {
+  family: string
+  code: string
+  render: (cell?: (id: string) => ReactNode, editor?: ReactNode) => ReactNode
+}
 type PayProps = { canAdmin: boolean; organizationId: string; loadView: () => Promise<View> } & (
   | { mode: 'personal' }
-  | { mode: 'matrix'; submitAction: (payload: PayCommand) => Promise<unknown> }
+  | { mode: 'matrix'; grid: Grid; submitAction: (payload: PayCommand) => Promise<unknown> }
 )
 export function CompensationPanel(props: PayProps) {
   if (!props.canAdmin) return <p role="alert">僅組織管理員可查看薪酬。</p>
-  if (props.mode === 'personal') return <PayView {...props} />
-  return (
-    <Sheet>
-      <SheetTrigger render={<Button variant="outline" />}>薪資矩陣</SheetTrigger>
-      <SheetContent className="overflow-y-auto p-5 data-[side=right]:w-full data-[side=right]:sm:max-w-3xl">
-        <SheetTitle>薪資矩陣</SheetTitle>
-        <PayView {...props} />
-      </SheetContent>
-    </Sheet>
-  )
+  return <PayView {...props} />
 }
 function PayView(props: PayProps) {
   const { organizationId, loadView } = props
@@ -52,14 +40,22 @@ function PayView(props: PayProps) {
   })
   if (isError)
     return (
-      <div role="alert">
-        無法讀取薪酬。<Button onClick={() => void refetch()}>重試</Button>
-      </div>
+      <>
+        <div role="alert">
+          無法讀取薪酬。<Button onClick={() => void refetch()}>重試</Button>
+        </div>
+        {props.mode === 'matrix' && props.grid.render()}
+      </>
     )
   if (!view) return <p>載入中…</p>
 
   return props.mode === 'matrix' ? (
-    <SalaryMatrix view={view} organizationId={organizationId} submitAction={props.submitAction} />
+    <SalaryMatrix
+      grid={props.grid}
+      view={view}
+      organizationId={organizationId}
+      submitAction={props.submitAction}
+    />
   ) : (
     <PersonalPay view={view} />
   )
@@ -92,17 +88,19 @@ function PersonalPay({ view }: { view: View }) {
   )
 }
 function SalaryMatrix({
+  grid,
   view,
   organizationId,
   submitAction,
 }: {
+  grid: Grid
   view: View
   organizationId: string
   submitAction: (payload: PayCommand) => Promise<unknown>
 }) {
   const client = useQueryClient()
   const key = ['workspace', 'workforce', organizationId]
-  const [family, filter] = useState('')
+
   const [message, notify] = useState('')
   const mutation = useMutation({
     mutationFn: submitAction,
@@ -131,80 +129,23 @@ function SalaryMatrix({
   const catalog = view.catalog ?? [],
     policy = view.policy,
     review = view.pay ?? []
-  const roles = availablePositions(catalog, family)
-  const levels = Array.from(
-    { length: Math.max(0, ...roles.map((v) => v.maxGrade)) },
-    (_, i) => i + 1,
-  )
   const bases = catalog.filter((v) => v.active && !v.maxGrade)
   const labels = new Map(view.members.map((m) => [m.id, m.label]))
   return (
     <section className="grid min-w-0 gap-4">
-      <h2>薪資政策 · 每小時 Contribution</h2>
-      <p>
-        職系基薪 × (1 + 職位增幅)<sup>職位 − 1</sup> × (1 + 職等增幅)<sup>職等 − 1</sup>
-        。最後四捨五入，升職後時薪可能降低。
-      </p>
-      {bases.length ? (
-        <PolicyForm
-          key={JSON.stringify([policy?.id, bases.map((b) => b.code)])}
-          bases={bases}
-          org={organizationId}
-          policy={policy}
-          busy={busy}
-          submit={submit}
-        />
-      ) : (
-        <p>請先建立職系。</p>
-      )}
-      {message && <p role="status">{message}</p>}
-      <h3>生效時薪</h3>
-      {policy ? (
-        <>
-          <p>
-            職位增幅 {policy.positionBps / 100}% · 職等增幅 {policy.gradeBps / 100}%
-          </p>
-          <NativeSelect
-            aria-label="篩選職系"
-            value={family}
-            onChange={(e) => filter(e.target.value)}
-          >
-            <NativeSelectOption value="">全部職系</NativeSelectOption>
-            {bases.map((b) => (
-              <NativeSelectOption key={b.code} value={b.code}>
-                {b.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>職位</TableHead>
-                {levels.map((n) => (
-                  <TableHead key={n}>{n} 等</TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {roles.map((r) => (
-                <TableRow key={r.code}>
-                  <TableCell>
-                    {r.code} · {r.name}
-                  </TableCell>
-                  {levels.map((n) => (
-                    <TableCell key={n}>
-                      {n > r.maxGrade
-                        ? '—'
-                        : (policy.rates.find((v) => v.jobCode === r.code + n)?.rate ?? '未定')}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </>
-      ) : (
-        <p>尚無已核准政策。</p>
+      <PolicyForm
+        key={policy?.id ?? 'initial'}
+        grid={grid}
+        bases={bases}
+        org={organizationId}
+        policy={policy}
+        busy={busy}
+        submit={submit}
+      />
+      {message && (
+        <p role="status" className="text-sm">
+          {message}
+        </p>
       )}
       {view.pendingPolicies?.map((v) => {
         const changes = review.map((r) => ({
@@ -212,7 +153,11 @@ function SalaryMatrix({
           next: v.rates.find((t) => t.jobCode === r.jobCode)?.rate ?? 0,
         }))
         const cuts = changes.some((r) => r.next < r.rate)
-        const stale = v.previous !== (policy?.id ?? '') || changes.some((r) => !r.next)
+        const stale =
+          bases.length !== v.bases.length ||
+          bases.some((b) => !v.bases.some((row) => row.family === b.code)) ||
+          v.previous !== (policy?.id ?? '') ||
+          changes.some((r) => !r.next)
         return (
           <form
             key={v.id + JSON.stringify(review)}
@@ -247,6 +192,21 @@ function SalaryMatrix({
               {v.bases.map((b) => b.family + ' ' + b.base).join('、')} · 職位 +{v.positionBps / 100}
               % · 職等 +{v.gradeBps / 100}%
             </p>
+            <details>
+              <summary className="cursor-pointer">檢視提案費率與公式</summary>
+              {v.bases.flatMap((b) =>
+                (b.overrides ?? []).map((o) => (
+                  <p key={o.code} className="font-mono">
+                    {o.code} · {o.formula}
+                  </p>
+                )),
+              )}
+              {v.rates.map((r) => (
+                <p key={r.jobCode}>
+                  {r.jobCode} · {r.rate}
+                </p>
+              ))}
+            </details>
             {changes.map((r) => (
               <p key={r.accountId}>
                 {labels.get(r.accountId)} · {r.jobCode} · {r.rate || '未核定'} → {r.next}（差額{' '}
@@ -276,81 +236,220 @@ function SalaryMatrix({
     </section>
   )
 }
+type Draft = {
+  position: string
+  grade: string
+  amounts: Record<string, string>
+  formulas: Record<string, string>
+}
 function PolicyForm({
   org,
   bases,
   policy,
   busy,
   submit,
+  grid,
 }: {
   org: string
   bases: NonNullable<View['catalog']>
   policy: View['policy']
   busy: boolean
   submit: (action: PayCommand) => Promise<boolean>
+  grid: Grid
 }) {
-  const form = useForm({
-    defaultValues: {
+  const { family, code } = grid
+  function initial(): Draft {
+    return {
       position: String((policy?.positionBps ?? 2500) / 100),
       grade: String((policy?.gradeBps ?? 500) / 100),
-      amounts: bases.map((b) => String(policy?.bases.find((v) => v.family === b.code)?.base ?? '')),
-    },
-    onSubmit: async ({ value }) => {
-      await submit({
-        action: 'proposePolicy',
-        organizationId: org,
-        previous: policy?.id ?? '',
-        positionBps: Math.round(Number(value.position) * 100),
-        gradeBps: Math.round(Number(value.grade) * 100),
-        bases: bases.map((b, i) => ({ family: b.code, base: Number(value.amounts[i]) })),
-      })
-    },
+      amounts: Object.fromEntries(
+        bases.map((b) => [
+          b.code,
+          String(policy?.bases.find((v) => v.family === b.code)?.base ?? ''),
+        ]),
+      ),
+      formulas: Object.fromEntries(
+        (policy?.bases ?? []).flatMap((b) => (b.overrides ?? []).map((o) => [o.code, o.formula])),
+      ),
+    }
+  }
+  const [sent, setSent] = useState('')
+  const beforeEdit = useRef('')
+  const [draft, set] = useState(initial)
+  const { formulas, amounts } = draft
+  const original = initial()
+  const dirty =
+    draft.position !== original.position ||
+    draft.grade !== original.grade ||
+    bases.some((b) => (amounts[b.code] ?? '') !== original.amounts[b.code]) ||
+    [...Object.keys(formulas), ...Object.keys(original.formulas)].some(
+      (k) => (formulas[k] ?? '') !== (original.formulas[k] ?? ''),
+    )
+  const positionBps = Math.round(Number(draft.position) * 100),
+    gradeBps = Math.round(Number(draft.grade) * 100)
+  const rows = bases.map(({ code: id }) => {
+    const overrides = Object.entries(formulas)
+      .filter(([key, v]) => key.slice(0, -2) === id && v.trim())
+      .map(([key, formula]) => ({ code: key, formula: formula.trim().toUpperCase() }))
+    return { family: id, base: Number(amounts[id]), ...(overrides.length ? { overrides } : {}) }
   })
+  const draftId = JSON.stringify([rows, positionBps, gradeBps])
+  let issue = ''
+  let preview: ((id: string) => number) | undefined
+  for (const row of rows) {
+    try {
+      if (![draft.position, draft.grade].every((v) => /^\d+(\.\d{1,2})?$/.test(v)))
+        throw Error('增幅最多兩位小數')
+      const read = calculateGrid(row.family, row.base, positionBps, gradeBps, row.overrides)
+      if (row.family === family) preview = read
+    } catch (e) {
+      issue ||= row.family + ' · ' + (e instanceof Error ? e.message : '公式錯誤')
+    }
+  }
+  const active = policy?.rates.find((r) => r.jobCode === code)?.rate
+  const placeholder =
+    '=BASE' +
+    ' × (1 + ' +
+    draft.position +
+    '%)^' +
+    (Number(code.at(-2)) - 1) +
+    ' × (1 + ' +
+    draft.grade +
+    '%)^' +
+    (Number(code.at(-1)) - 1)
+  function change(value: string) {
+    set({ ...draft, formulas: { ...formulas, [code]: value } })
+  }
   return (
-    <form
-      className="grid gap-3 rounded-lg border p-3"
-      onSubmit={(e) => {
-        e.preventDefault()
-        void form.handleSubmit()
-      }}
-    >
-      {bases.map((b, i) => (
-        <form.Field key={b.code} name={`amounts[${i}]`}>
-          {(field) => (
-            <label>
-              {b.code} · {b.name} 基薪
-              <Input
-                aria-label={b.code + ' 基薪'}
-                type="number"
-                required
-                min={1}
-                value={field.state.value}
-                onChange={(e) => field.handleChange(e.target.value)}
-              />
-            </label>
-          )}
-        </form.Field>
-      ))}
-      {(['position', 'grade'] as const).map((k) => (
-        <form.Field key={k} name={k}>
-          {(field) => (
-            <label>
-              {k === 'position' ? '職位' : '職等'}增幅 (%)
-              <Input
-                type="number"
-                required
-                min={0}
-                step="0.01"
-                value={field.state.value}
-                onChange={(e) => field.handleChange(e.target.value)}
-              />
-            </label>
-          )}
-        </form.Field>
-      ))}
-      <Button disabled={busy} type="submit">
-        提出薪資政策
-      </Button>
-    </form>
+    <>
+      <div className="flex flex-wrap items-end gap-3 text-xs">
+        <label className="grid gap-1">
+          {family} 基薪
+          <Input
+            className="w-32"
+            type="number"
+            min={1}
+            placeholder="每小時"
+            value={amounts[family] ?? ''}
+            onChange={(e) => set({ ...draft, amounts: { ...amounts, [family]: e.target.value } })}
+          />
+        </label>
+        {(['position', 'grade'] as const).map((k) => (
+          <label className="grid gap-1" key={k}>
+            {k === 'position' ? '職位' : '職等'}增幅 (%)
+            <Input
+              className="w-24"
+              type="number"
+              min={0}
+              step="0.01"
+              value={draft[k]}
+              onChange={(e) => set({ ...draft, [k]: e.target.value })}
+            />
+          </label>
+        ))}
+        <span className="text-muted-foreground">增幅套用全部職系 · Contribution／小時</span>
+      </div>
+      <div className="flex min-w-0 items-center gap-2 rounded-lg border bg-muted/30 p-1.5">
+        <span className="px-2 font-mono text-sm font-semibold">{code}</span>
+        <span className="font-serif italic text-muted-foreground">ƒx</span>
+        <Input
+          key={code}
+          aria-label={code + ' 公式'}
+          maxLength={120}
+          className="min-w-0 flex-1 bg-background font-mono"
+          value={formulas[code] ?? ''}
+          placeholder={placeholder}
+          onFocus={(e) => {
+            beforeEdit.current = e.target.value
+          }}
+          onChange={(e) => change(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return
+            if (e.key === 'Escape') change(beforeEdit.current)
+            if (e.key === 'Enter') e.currentTarget.blur()
+          }}
+        />
+        <Button size="sm" variant="ghost" disabled={!formulas[code]} onClick={() => change('')}>
+          還原
+        </Button>
+      </div>
+      <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+        <span>雙擊或再點選一次即可編輯。輸入金額或公式，例如 =BASE * 1.05。</span>
+        <span>
+          {code} 生效 {active?.toLocaleString('en-US') ?? '未核定'} · 預覽{' '}
+          {preview?.(code).toLocaleString('en-US') ?? '—'}
+        </span>
+      </div>
+      <div className="text-xs">
+        {' '}
+        {issue ? (
+          <span role="alert" className="text-destructive">
+            {issue}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">
+            {dirty ? '草稿預覽 · 另一位 Owner 核准後生效' : '目前生效費率'}
+          </span>
+        )}
+      </div>
+      {grid.render(
+        (id) => (
+          <span className={formulas[id] ? 'font-semibold text-blue-600 dark:text-blue-400' : ''}>
+            {formulas[id] ? 'ƒ ' : ''}
+            {preview?.(id).toLocaleString('en-US') ?? '—'}
+          </span>
+        ),
+        <Input
+          aria-label={code + ' 行內公式'}
+          key={code}
+          ref={(node) => {
+            if (node) node.focus()
+          }}
+          className="h-11 rounded-none font-mono text-xs"
+          placeholder={placeholder}
+          maxLength={120}
+          defaultValue={formulas[code] ?? ''}
+          onFocus={(e) => {
+            beforeEdit.current = e.target.value
+          }}
+          onChange={(e) => change(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return
+            if (e.key === 'Escape') {
+              change(beforeEdit.current)
+              e.currentTarget.blur()
+            }
+            if (e.key === 'Enter') e.currentTarget.blur()
+          }}
+        />,
+      )}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <Button
+          className="ml-auto"
+          variant="ghost"
+          disabled={busy || !dirty}
+          onClick={() => set(initial())}
+        >
+          捨棄草稿
+        </Button>
+        <Button
+          disabled={busy || !!issue || !dirty || sent === draftId}
+          onClick={() =>
+            void submit({
+              action: 'proposePolicy',
+              organizationId: org,
+              previous: policy?.id ?? '',
+              positionBps,
+              gradeBps,
+              bases: rows,
+            }).then((ok) => {
+              if (ok) setSent(draftId)
+            })
+          }
+        >
+          {sent === draftId ? '已送審' : '提出薪資政策'}
+        </Button>
+      </div>
+    </>
   )
 }

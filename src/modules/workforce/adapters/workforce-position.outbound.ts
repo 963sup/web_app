@@ -4,7 +4,7 @@ import { assignment, entry, seat } from '../ports/workforce-position.ports'
 import type { PositionStore } from '../ports/workforce-position.ports'
 import { numeric, shape, text } from '../../../shared/primitives/schema'
 
-import { classification, validEntry } from '../domain/workforce-job.aggregates'
+import { classification, expandCatalog, validEntry } from '../domain/workforce-job.aggregates'
 
 export function positionStore(db: Database, tx: Transaction, org: string): PositionStore {
   const positions = db.collection('workforceSeats'),
@@ -37,22 +37,21 @@ export function positionStore(db: Database, tx: Transaction, org: string): Posit
   }
   return {
     async catalog() {
-      return (await tx.get(catalog.where('org', '==', org))).docs
-        .map((d) => {
-          const v: unknown = d.data()
-          if (
-            !entry(v) ||
-            v.org !== org ||
-            d.id !== ref(v.code) ||
-            !v.name.trim() ||
-            !Number.isSafeInteger(v.revision) ||
-            v.revision < 1 ||
-            !validEntry(v.code, v.maxGrade)
-          )
-            throw Error('Invalid catalog')
-          return v
-        })
-        .sort((a, b) => a.code.localeCompare(b.code))
+      const entries = (await tx.get(catalog.where('org', '==', org))).docs.map((d) => {
+        const v: unknown = d.data()
+        if (
+          !entry(v) ||
+          v.org !== org ||
+          d.id !== ref(v.code) ||
+          !v.name.trim() ||
+          !Number.isSafeInteger(v.revision) ||
+          v.revision < 1 ||
+          !validEntry(v.code, v.maxGrade)
+        )
+          throw Error('Invalid catalog')
+        return v
+      })
+      return expandCatalog(entries)
     },
     saveEntry(item, key, signature) {
       tx.set(catalog.doc(ref(item.code)), item)

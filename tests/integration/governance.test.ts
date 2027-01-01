@@ -35,7 +35,9 @@ test('transactional membership and account lifecycle', async () => {
       action: 'proposePolicy',
       organizationId: org,
       previous: '',
-      bases: [{ family: 'ENG', base: 40000 }],
+      bases: [
+        { family: 'ENG', base: 40000, overrides: [{ code: 'ENG32', formula: '=ENG31 * 1.08' }] },
+      ],
       positionBps: 2500,
       gradeBps: 500,
     }
@@ -69,7 +71,9 @@ test('transactional membership and account lifecycle', async () => {
       members: [{ id: a.userId, label: a.userId }],
       pendingPolicies: [],
       pay: [],
-      catalog: [{ code: 'ENG' }, { code: 'ENG3' }, { code: 'ENG4' }],
+      catalog: ['ENG', ...Array.from({ length: 9 }, (_, i) => 'ENG' + (i + 1))].map((code) => ({
+        code,
+      })),
     })
     await expect(
       workforceOperation(b.token, { action: 'view', organizationId: org }),
@@ -122,6 +126,13 @@ test('transactional membership and account lifecycle', async () => {
       }
     expect((await view()).pendingPolicies).toHaveLength(2)
     await workforceOperation(b.token, decision)
+    await expect(
+      workforceOperation(a.token, { action: 'view', organizationId: org }),
+    ).resolves.toMatchObject({
+      policy: {
+        rates: expect.arrayContaining([expect.objectContaining({ jobCode: 'ENG32', rate: 67500 })]),
+      },
+    })
     await expect(workforceOperation(b.token, { ...decision, id: stale })).rejects.toThrow('Stale')
     await expect(workforceOperation(b.token, decision)).rejects.toThrow()
     const position = (action: string, revision: number, extra: object) => ({

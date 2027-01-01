@@ -2,7 +2,7 @@ import { availablePositions, parseJob } from '../../../shared/kernel/job-code'
 import type { CatalogEntry } from '../../../shared/kernel/job-code'
 import type { CompensationStore } from '../ports/compensation-record.ports'
 import type { CompensationRatePort } from '../ports/compensation-rate.ports'
-import { hourlyRate } from '../domain/compensation-policy.aggregates'
+import { hourlyRate, ratesFor } from '../domain/compensation-policy.aggregates'
 import type { Policy } from '../domain/compensation-policy.aggregates'
 
 export function activePolicy(policies: ReadonlyArray<Policy>) {
@@ -93,13 +93,15 @@ export function compensationRatePort(
   }
 }
 export function matrix(policy: Policy, catalog: ReadonlyArray<CatalogEntry>) {
-  const families = new Set(policy.bases.map((b) => b.family))
+  const families = new Map(policy.bases.map((b) => [b.family, ratesFor(policy, b.family)]))
   return availablePositions(catalog, '')
     .filter((r) => families.has(parseJob(r.code + '1').family))
     .flatMap((r) =>
       Array.from({ length: r.maxGrade }, (_, i) => {
         const jobCode = r.code + (i + 1)
-        return { jobCode, rate: hourlyRate(policy, jobCode) }
+        const rate = families.get(parseJob(jobCode).family)?.(jobCode)
+        if (!rate) throw Error('Missing rate')
+        return { jobCode, rate }
       }),
     )
 }

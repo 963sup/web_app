@@ -35,9 +35,10 @@ import {
 
 import { Checkbox } from '@/interfaces/shadcn/checkbox'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
-import { NewRow, SeatRow, seatOptions, useDirtyRows } from './workforce-inline.components'
+import { SeatRow, seatOptions, useDirtyRows } from './workforce-inline.components'
 import type { EditProps, Seat } from './workforce-inline.components'
-import { CatalogSheet, SortHead } from './workforce-catalog.components'
+import type { MatrixSlot } from './workforce-catalog.components'
+import { Matrix, SortHead } from './workforce-catalog.components'
 import { History, SeatActions } from './workforce-assignment.components'
 import type { ReviewPay } from './workforce-assignment.components'
 
@@ -88,7 +89,7 @@ const seatColumns = helper.columns([
   helper.accessor('status', {
     header: '狀態',
     filterFn: (row, id, value) =>
-      value === '已任職' ? row.original.occupied : row.getValue(id) === value,
+      value === '已任職' ? !!row.original.holder : row.getValue(id) === value,
   }),
 ])
 const ownerColumns = helper.columns([
@@ -114,9 +115,9 @@ function seatRows(view: Roster): Array<Seat> {
   }))
 }
 
-type PanelProps = RosterProps & { matrix?: ReactNode; reviewPay: ReviewPay }
+type PanelProps = RosterProps & { matrix: MatrixSlot; reviewPay: ReviewPay }
 function Seats({ org, view, submit, reviewPay, matrix, save }: PanelProps & EditProps) {
-  const [adding, add] = useState(false)
+  const [focus, setFocus] = useState('')
   const { dirty, track } = useDirtyRows()
   const data = useMemo(() => seatRows(view), [view])
   const options = useMemo(() => seatOptions(view), [view])
@@ -129,7 +130,7 @@ function Seats({ org, view, submit, reviewPay, matrix, save }: PanelProps & Edit
     autoResetExpanded: false,
     globalFilterFn: 'includesString',
   })
-  const filtered = table.getRowModel().rows
+  const filtered = table.getRowModel().rows.filter((r) => !focus || r.original.jobCode === focus)
   // A concurrent update can move a failed draft outside the active filters.
   const rows = dirty.size
     ? filtered.concat(
@@ -145,7 +146,7 @@ function Seats({ org, view, submit, reviewPay, matrix, save }: PanelProps & Edit
     .map((c) => c.id)
     .filter((id) => id !== 'code')
   const span = visible.length + 1 + Number(view.owner)
-  const locked = adding || dirty.size > 0
+  const locked = dirty.size > 0
   function filter(id: 'familyName' | 'teamLabel' | 'status', label: string) {
     const column = table.getColumn(id)
     const current = column?.getFilterValue()
@@ -170,29 +171,33 @@ function Seats({ org, view, submit, reviewPay, matrix, save }: PanelProps & Edit
   }
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <Matrix
+        org={org}
+        view={view}
+        save={save}
+        matrix={matrix}
+        locked={locked}
+        focus={focus}
+        onFocus={(code) => {
+          table.resetColumnFilters()
+          table.resetGlobalFilter()
+          setFocus(code)
+        }}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">{focus || '全部'} · 編制名冊</h2>
+        {focus && (
+          <Button variant="outline" size="sm" disabled={locked} onClick={() => setFocus('')}>
+            全部編制
+          </Button>
+        )}
         <p className="text-sm text-muted-foreground">
-          共 {view.rows.length} 個編制 · 已任職 {view.rows.filter((r) => r.holder).length} ·
-          開放空缺{' '}
-          {view.rows.filter((r) => !r.occupied && r.state === 'active' && r.teamValid).length}
+          共 {rows.length} 個編制 · 已任職 {rows.filter((r) => r.original.holder).length} · 開放空缺{' '}
+          {
+            rows.filter(({ original: r }) => !r.occupied && r.state === 'active' && r.teamValid)
+              .length
+          }
         </p>
-
-        <div className="flex flex-wrap gap-2">
-          <CatalogSheet org={org} view={view} save={save} disabled={locked} />
-          {view.owner && matrix}
-          {view.owner && (
-            <Button
-              disabled={locked}
-              onClick={() => {
-                table.resetColumnFilters()
-                table.resetGlobalFilter()
-                add(true)
-              }}
-            >
-              新增編制
-            </Button>
-          )}
-        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Input
@@ -239,16 +244,6 @@ function Seats({ org, view, submit, reviewPay, matrix, save }: PanelProps & Edit
             ))}
           </TableHeader>
           <TableBody>
-            {adding && view.owner && (
-              <NewRow
-                kind="seat"
-                org={org}
-                view={view}
-                save={save}
-                span={span}
-                close={() => add(false)}
-              />
-            )}
             {rows.map((row) => (
               <Fragment key={row.id}>
                 <SeatRow
@@ -291,7 +286,7 @@ function Seats({ org, view, submit, reviewPay, matrix, save }: PanelProps & Edit
                 )}
               </Fragment>
             ))}
-            {!rows.length && !adding && (
+            {!rows.length && (
               <TableRow>
                 <TableCell colSpan={span} className="py-8 text-center text-muted-foreground">
                   {data.length ? '沒有符合的資料' : '尚無編制'}

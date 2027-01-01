@@ -123,6 +123,7 @@ async function roster(
 ) {
   const catalog = await store.catalog()
   const names = new Map(catalog.map((e) => [e.code, e.name]))
+  const pendingClosure = new Set<string>()
   const rows = await Promise.all(
     (await store.all())
       .filter((p) => owner || p.state !== 'closed')
@@ -135,6 +136,7 @@ async function roster(
           a.start <= now &&
           (await access.membership(org, a.user)) === a.membership &&
           (await eligible(a.user))
+        if (a && !valid) pendingClosure.add(a.user)
         const parts = parseJob(p.jobCode)
         return {
           jobCode: p.jobCode,
@@ -154,7 +156,9 @@ async function roster(
   const options = owner ? await access.staffing?.(org) : null
   const people = await Promise.all(
     (options?.users ?? []).map(async (id) =>
-      (await eligible(id)) ? { id, label: await directory.displayUser(id) } : null,
+      !pendingClosure.has(id) && (await eligible(id))
+        ? { id, label: await directory.displayUser(id) }
+        : null,
     ),
   )
   return {

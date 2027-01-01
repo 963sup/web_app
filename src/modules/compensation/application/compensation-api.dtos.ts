@@ -1,9 +1,26 @@
-import { endpoint, list, numeric, one, shape, text } from '../../../shared/primitives/schema'
+import {
+  endpoint,
+  list,
+  numeric,
+  one,
+  optional,
+  shape,
+  text,
+} from '../../../shared/primitives/schema'
 import type { Commands, Value } from '../../../shared/primitives/schema'
 import type { CatalogEntry } from '../../../shared/kernel/job-code'
 
 const rules = {
-  bases: list(shape({ family: text, base: numeric }, true)),
+  bases: list(
+    shape(
+      {
+        family: text,
+        base: numeric,
+        overrides: optional(list(shape({ code: text, formula: text }, true))),
+      },
+      true,
+    ),
+  ),
   positionBps: numeric,
   gradeBps: numeric,
 }

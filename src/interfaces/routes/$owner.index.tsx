@@ -227,16 +227,19 @@ function OwnerPage() {
                   key={data.org}
                   org={data.org}
                   submit={callWorkspace}
-                  matrix={
+                  matrix={(grid) =>
                     data.canAdmin ? (
                       <CompensationPanel
                         mode="matrix"
+                        grid={grid}
                         canAdmin={data.canAdmin}
                         organizationId={data.org}
                         loadView={loadWorkforce}
                         submitAction={sendWorkforce}
                       />
-                    ) : null
+                    ) : (
+                      grid.render()
+                    )
                   }
                 />
               )}

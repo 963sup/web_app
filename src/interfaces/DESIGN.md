@@ -26,8 +26,8 @@ LINE 與 Telegram 各自處理 Webhook 證明及回覆格式。共用 messaging 
 
 ## 編制
 
-組織 positions 入口由 Workforce 驗證成員資格。只有 Owner 可管理職務目錄、編制及檢視薪資政策。
+組織 positions 入口由 Workforce 驗證成員資格。矩陣的每格代表一個職務代碼，多個獨立名額可以共用同一格。
 
-編制以 TanStack Table 排序、Form 管理新增列、Query 依組織重讀與同步。shadcn 輸入欄使用原生鍵盤行為，避免攔截中文組字。修改及稽核由 Workforce 執行，入口只組裝授權後的資料。
+編制名冊以 TanStack Table 排序，Query 依組織重讀與同步。shadcn 輸入欄使用原生鍵盤行為，避免攔截中文組字。修改及稽核由 Workforce 執行，入口只組裝授權後的資料。
 
 組織路由將薪資矩陣注入編制頁。另一名 Owner 核准後同步編制與薪酬。

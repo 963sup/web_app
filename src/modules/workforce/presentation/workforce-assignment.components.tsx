@@ -232,7 +232,7 @@ function ActionForm({
         <Input
           name="reason"
           aria-label={intent === 'transfer' ? '異動原因' : '結束原因'}
-          placeholder="結束原因"
+          placeholder={intent === 'transfer' ? '異動原因' : '結束原因'}
           maxLength={160}
           required
         />
