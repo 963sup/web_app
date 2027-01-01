@@ -1,5 +1,9 @@
 name: Verification
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 env:
   AI_ALLOW_EXTERNAL_CALLS: 'false'
   WEB_APP_OPENAI_API_KEY: ''
