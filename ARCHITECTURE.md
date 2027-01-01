@@ -122,7 +122,7 @@ flowchart TD
 
 ## 責任樹與演進方式
 
-固定目錄以 `AGENTS.md` 保存局部規範。尖括號 `<...>` 代表按需求建立的名稱，方括號 `[...]` 代表可省略的分組。自動生成檔案由建置工具維護。以下列出責任位置，精確白名單由 `architecture.config.mjs` 決定。
+各區域共用上層 `AGENTS.md`。尖括號 `<...>` 代表按需求建立的名稱，方括號 `[...]` 代表可省略的分組。自動生成檔案由建置工具維護。以下列出責任位置，精確白名單由 `architecture.config.mjs` 決定。
 
 ```text
 src/
@@ -130,7 +130,6 @@ src/
   routeTree.gen.ts                 # 自動生成，禁止手改
   modules/
     <module>/                      # 模組清單由 architecture.config.mjs 的 contexts 定義
-      AGENTS.md
       domain/                      # 扁平結構，<module>-<name>.{aggregates|entities|value-objects|policies|specifications|services|factories|repositories|events|exceptions}.ts
       ports/                       # 扁平結構，六邊形進出埠契約 <module>-<name>.ports.ts
       application/                 # 扁平結構，<module>-<name>.{commands|queries|sagas|event-handlers|dtos|mappers|services|validators}.ts
@@ -223,7 +222,7 @@ tooling/
 | `platform` 各能力 | 本區、`shared`、及 `architecture.config.mjs` 登錄允許的其他能力契約；不得依賴外部套件、業務模組或技術實作 |
 
 - 契約不引用 Port 或實作；Port 不引用實作。
-- 新增平台能力須先證明跨入口或跨用例需求，再同步加入相依宣告、局部 `AGENTS.md`、合法案例與拒絕反例。
+- 新增平台能力須先證明跨入口或跨用例需求，再同步加入相依宣告、合法案例與拒絕反例。
 - 設定、日誌、SDK 維持既有 `infrastructure` 位置，避免為每個技術服務複製平台包裝層。
 
 ## 現有執行路徑
@@ -304,11 +303,11 @@ AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage�
 原 `src/modules/operations` 已移除，並依單一決策所有權拆分為四個獨立 Bounded Contexts（保留既有 `operations*` Firestore Collection 名稱、文件 ID、`settlement-${attendanceId}` 交易識別與索引，不進行資料搬移）：
 
 - **Finance (`src/modules/finance`)**：
-  - **擁有事實與集合**：`operationsWallets`、`operationsTransactions`（唯一寫入者：`adapters/finance-wallet.outbound.ts`）。消費：無。對外契約：`finance/transfer.ports`。詳見 `src/modules/finance/SPEC.md`。
+  - **擁有事實與集合**：`operationsWallets`、`operationsTransactions`（唯一寫入者：`adapters/finance-wallet.outbound.ts`）。消費：無。對外契約：`finance/transfer.ports`。
   - **核心規則**：`Contribution` 為單一非負整數最小單位資產；發行（`issue`）僅限可信伺服器入口 `issueContribution` 比對 `WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID`。企業／組織預算採資金保留型配置，所有交易不可變且具 `transactionId` 冪等防重放。
   - **驗證**：`tests/unit/wallet.test.ts`、`tests/oracles/budget.test.ts`、`tests/integration/wallet.test.ts`。
 - **Attendance (`src/modules/attendance`)**：
-  - **擁有事實與集合**：`operationsAttendances`、`operationsActiveAttendances`、`operationsAttendanceLocationPolicies`、`operationsAttendanceLocationEvidence`（唯一寫入者：`adapters/attendance-record.outbound.ts`）。消費：無。對外契約：`attendance/settlement-source.ports`。詳見 `src/modules/attendance/SPEC.md`。
+  - **擁有事實與集合**：`operationsAttendances`、`operationsActiveAttendances`、`operationsAttendanceLocationPolicies`、`operationsAttendanceLocationEvidence`（唯一寫入者：`adapters/attendance-record.outbound.ts`）。消費：無。對外契約：`attendance/settlement-source.ports`。
   - **核心規則**：每個帳號同時至多一筆進行中出勤，保存連續儲存庫工時段並綁定 `membershipRevision`；支援 `unrestricted`、`location_required`、`geofence_required` 定位驗證與證據紀錄。
   - **驗證**：`tests/unit/attendance-location.test.ts`、`tests/integration/attendance.test.ts`。
 - **Compensation (`src/modules/compensation`)**：
@@ -316,11 +315,11 @@ AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage�
   - **核心規則**：另一位 Owner 核准政策。職系基薪與兩組增幅決定時薪，降薪須有同意紀錄參照。歷史費率不可覆寫。
   - **驗證**：tests/unit/pay-policy.test.ts、tests/unit/compensation.test.ts、tests/oracles/workforce.test.ts。
 - **Payroll (`src/modules/payroll`)**：
-  - **擁有事實與集合**：`operationsSettlements`（唯一寫入者：`adapters/payroll-settlement.outbound.ts`）。消費：`attendance/settlement-source.ports`、`compensation/rate.ports`、`finance/transfer.ports`。詳見 `src/modules/payroll/SPEC.md`。
+  - **擁有事實與集合**：`operationsSettlements`（唯一寫入者：`adapters/payroll-settlement.outbound.ts`）。消費：`attendance/settlement-source.ports`、`compensation/rate.ports`、`finance/transfer.ports`。
   - **核心規則**：僅接受已完成出勤且區間內具單一核准薪酬，以 `BigInt` 向下取整計算應付金額；經獨立核准後於同一 Firestore 交易透過 `FinanceTransferPort` 以 `settlement-${attendanceId}` 執行轉帳與結算付款更新。
   - **驗證**：`tests/unit/settlement-flow.test.ts`、`tests/unit/compensation.test.ts`、`tests/e2e/workforce.spec.ts`。
 - **Documents (`src/modules/documents`)**：
-  - **擁有事實與集合**：`documents`、`documentRevisions`（唯一寫入者：`adapters/documents-document.outbound.ts`）。消費：`organization/access.ports`、`identity/directory.ports`。詳見 `src/modules/documents/SPEC.md`。
+  - **擁有事實與集合**：`documents`、`documentRevisions`（唯一寫入者：`adapters/documents-document.outbound.ts`）。消費：`organization/access.ports`、`identity/directory.ports`。
   - **核心規則**：僅支援 `Organization` 歸屬範圍；建立文件原子建立主文件與不可變 `v1` 修訂；修改須提供 `expectedVersion`，衝突回傳結構化 `{ kind: 'conflict', currentVersion }` 且不寫入；每次成功更新建立新版本（`<documentId>_<version>`，嚴格 create-only）並同步快照標題與 Markdown 內文；寫入成功同步記錄 `document.create` / `document.update` 組織稽核紀錄。所有讀寫（含歷史版本查詢）於交易內重驗組織權限與跨組織隔離。
   - **驗證**：`tests/unit/documents.test.ts`、`tests/contracts/documents.test.ts`、`tests/integration/documents.test.ts`。
 
@@ -368,7 +367,7 @@ Workforce 管理 workforceCatalog、workforceSeats、任職及主職鎖。編制
 
 ### 新增 Context 流程
 
-1. 在 `architecture.config.mjs` 的 `contexts` 以 kebab-case 登錄 `purpose`、`owns`、`decides`、`consumes`，並於同一變更提供首個實際用例與 `src/modules/<module>/AGENTS.md`。
+1. 在 `architecture.config.mjs` 的 `contexts` 以 kebab-case 登錄 `purpose`、`owns`、`decides`、`consumes`，並於同一變更提供首個實際用例。
 2. `owns`（權威事實）與 `decides`（可拒絕命令）皆全庫唯一；所有模組的 `domain/`、`ports/`、`application/`、`adapters/`、`presentation/`、`infrastructure/`、`tests/` 維持扁平結構（不可建子目錄）並以 `<module>-` 為檔名前綴。
 3. `consumes` 僅能直接引用提供方的 `ports/<provider>-<name>.ports.ts` 或 `domain/<provider>-<name>.events.ts`（禁止跨模組引用 `*.dtos.ts`）。契約依賴圖必須無環。
 4. `decides` 登錄的 `<slug>` 對應 `application/<module>-<slug>.commands.ts` 與 `domain/<module>-<slug>.policies.ts`（各自至多一份）。登錄不授予資料庫權限，命令執行時須重新驗證資格。
@@ -392,11 +391,11 @@ orders: {
 | `config` | 環境設定與驗證（入口 `env.server.ts`、`identity.server.ts`） | server-only（已實作） |
 | `firebase` | Firebase Admin / Web 連線、`runtime.server.ts`、`identity.server.ts`、Session、序號、Bot、Audit / Idempotency / Outbox / RateLimit / Storage 儲存 | server / client（已實作；uses `config`、`observability`；禁止 `admin.client.ts`） |
 | `observability` | 結構化日誌（入口 `logging.server.ts`，目前僅記錄啟動事件） | server / client（已實作） |
-| `redis` | 快取與限流連線 | server-only（預留，僅 `AGENTS.md`，尚無 `.ts` 實作） |
+| `redis` | 快取與限流連線 | server-only（預留，尚無 `.ts` 實作） |
 | `line` | LINE Bot、推播與 LIFF | server / client（已實作；uses `http`） |
 | `telegram` | Telegram Bot、推播與 Mini App 橋接 | server / client（已實作；uses `http`） |
-| `http` | 通用傳輸、逾時與取消 | server / client（預留，僅 `AGENTS.md`，尚無 `.ts` 實作） |
-| `messaging` | 佇列傳遞與重試機制 | server-only（預留，僅 `AGENTS.md`，尚無 `.ts` 實作；uses `http`） |
+| `http` | 通用傳輸、逾時與取消 | server / client（預留，尚無 `.ts` 實作） |
+| `messaging` | 佇列傳遞與重試機制 | server-only（預留，尚無 `.ts` 實作；uses `http`） |
 
 ### 前端、間接相依與動態載入限制
 

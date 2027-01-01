@@ -18,7 +18,6 @@ import {
   allowed,
   compositionRouteRule,
   contexts,
-  draftContexts,
   guidance,
   routeUiRule,
   shadcnControlRule,
@@ -134,6 +133,7 @@ await test('paths and ownership fail closed', () => {
     'tests/contracts/missing.test.mjs',
     'tests/e2e/home.test.ts',
     'tests/oracles/tmp/AGENTS.md',
+    'src/modules/orders/AGENTS.md',
     'src/interfaces/features/cart/view.tsx',
     'src/interfaces/features/cart/components/row.tsx',
     'src/interfaces/features/cart/hooks/use-items.ts',
@@ -192,7 +192,7 @@ await test('paths and ownership fail closed', () => {
     'tests/oracles/order.test.ts',
     'tests/e2e/cart/checkout.spec.ts',
     'tests/unit/orders/place.test.ts',
-    'src/modules/orders/AGENTS.md',
+    'src/modules/AGENTS.md',
     'src/interfaces/routes/-shell.tsx',
     'src/interfaces/shadcn/button.tsx',
     'src/interfaces/shadcn/utils.ts',
@@ -1045,20 +1045,14 @@ await test('Collaboration consumes public Organization and Enterprise queries', 
 })
 
 await test('finance, attendance, compensation, and payroll are separate activated contexts', () => {
-  for (const id of ['finance', 'attendance', 'compensation', 'payroll']) {
-    assert.equal(allowed('src/modules/' + id + '/AGENTS.md'), true, id)
-    assert.equal(allowed('src/modules/' + id + '/SPEC.md'), true, id)
-  }
   assert.equal(allowed('src/modules/finance/domain/finance-wallet.aggregates.ts'), true)
   assert.equal(allowed('src/modules/attendance/domain/attendance-record.aggregates.ts'), true)
   assert.equal(allowed('src/modules/compensation/domain/compensation-policy.aggregates.ts'), true)
   assert.equal(allowed('src/modules/payroll/domain/payroll-settlement.aggregates.ts'), true)
-  assert.equal(allowed('src/modules/documents/AGENTS.md'), true)
-  assert.equal(allowed('src/modules/documents/SPEC.md'), true)
   assert.equal(allowed('src/modules/documents/domain/documents-document.aggregates.ts'), true)
   for (const id of ['operations', 'information', 'knowledge', 'ledger']) {
     assert.equal(allowed('src/modules/' + id + '/AGENTS.md'), false, id)
-    assert.equal(allowed('src/modules/' + id + '/SPEC.md'), false, id)
+    assert.equal(allowed('src/modules/' + id + '/domain/' + id + '-model.aggregates.ts'), false, id)
   }
 })
 
@@ -1072,7 +1066,6 @@ await test('workforce has only registered organization and identity dependencies
     'organization/access.ports',
     'identity/directory.ports',
   ])
-  assert.ok(!draftContexts.includes('workforce'))
   assert.equal(allowed('src/modules/workforce/README.md'), false)
 })
 await test('registered context files stay flat', () => {
@@ -1091,16 +1084,11 @@ await test('registered context files stay flat', () => {
   }
 })
 
-await test('split and documents modules allow specification and flat implementation', () => {
+await test('business modules inherit guidance and keep flat implementation paths', () => {
   assert.ok(guidance.has('src/modules/AGENTS.md'))
-  for (const id of ['finance', 'attendance', 'compensation', 'payroll', 'documents', 'workforce']) {
+  for (const id of Object.keys(contexts)) {
     const root = 'src/modules/' + id + '/'
-    const local = !['workforce', 'compensation'].includes(id)
-    assert.equal(guidance.has(root + 'AGENTS.md'), local, id)
-    for (const file of ['AGENTS.md', 'SPEC.md']) {
-      assert.equal(allowed(root + file), true, root + file)
-      if (local) assert.ok(readFileSync(root + file, 'utf8').trim(), root + file)
-    }
+    assert.equal(allowed(root + 'AGENTS.md'), false, id)
     assert.equal(allowed(root + 'domain/' + id + '-model.aggregates.ts'), true, id)
     assert.equal(allowed(root + 'README.md'), false, id)
   }
@@ -1123,24 +1111,6 @@ await test('shadcn control policy rejects native controls but allows semantic la
     assert.equal(scan('const View = () => <' + tag + '/>').status, 1, tag)
   }
   assert.equal(scan('const View = () => <button>Save</button>').status, 1)
-})
-
-void test('design and spec documents are limited to registered roots', () => {
-  for (const root of [...Object.keys(contexts), ...draftContexts])
-    for (const f of ['SPEC', 'DESIGN']) {
-      const path = 'src/modules/' + root + '/' + f + '.md'
-      assert.ok(allowed(path), path)
-      const source = guidance.has('src/modules/' + root + '/AGENTS.md') ? path : f + '.md'
-      assert.ok(readFileSync(source, 'utf8').trim(), source)
-      assert.equal(allowed('src/modules/' + root + '/domain/' + f + '.md'), false)
-    }
-  for (const f of [
-    'unregistered/DESIGN.md',
-    'workforce/OTHER.md',
-    'automation/domain/DESIGN.md',
-    'automation/OTHER.md',
-  ])
-    assert.equal(allowed('src/modules/' + f), false)
 })
 
 await test('Home, Owner and Explore compose module views without owning forms, writes or state', (t) => {
@@ -1214,25 +1184,12 @@ await test('all business routes and route helpers delegate forms, feature state,
   assert.equal(result.status, 0, result.stdout + result.stderr)
 })
 
-void test('all registered AGENTS.md files declare the exact 8 sections and valid references', () => {
-  const required = [
-    '## Purpose',
-    '## Owns',
-    '## Decides',
-    '## Consumes',
-    '## Invariants',
-    '## Rejected Transitions',
-    '## Failure Semantics',
-    '## Verification',
-  ]
+void test('area guides use valid scripts and paths', () => {
   const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
   const scripts = new Set(Object.keys(pkg.scripts ?? {}))
   const builtins = new Set(['install', 'exec', 'dlx', 'run', 'add', 'remove'])
   for (const path of guidance) {
     const content = readFileSync(path, 'utf8')
-    for (const heading of required) {
-      assert.equal(content.includes(heading), true, path + ' missing ' + heading)
-    }
     for (const match of content.matchAll(/`pnpm ([a-z][a-z0-9:_-]*)(?:\s|`|')/g)) {
       if (!builtins.has(match[1])) {
         assert.equal(
@@ -1333,30 +1290,13 @@ await test('source policy rejects suppression and unvalidated Oracle DSL adoptio
   assert.doesNotThrow(() => checkSource(file, "import {test} from 'vitest'"))
 })
 
-await test('product and system documents exist only at approved contract paths', () => {
+await test('retired document paths and unregistered child guides stay excluded', () => {
   for (const dir of [
     '',
-    'src/interfaces/',
-    'src/platform/',
-    'src/infrastructure/',
-    'src/shared/',
-    'tests/',
-    'tooling/',
+    ...Array.from(guidance, (path) => path.slice(0, -'AGENTS.md'.length)),
+    ...Object.keys(contexts).map((id) => 'src/modules/' + id + '/'),
   ]) {
-    for (const file of ['SPEC.md', 'DESIGN.md']) {
-      const path = dir + file
-      const required = file === 'DESIGN.md' || !['src/shared/', 'tooling/'].includes(dir)
-      assert.equal(allowed(path), required, path)
-      if (required) assert.match(readFileSync(path, 'utf8'), /^# .+\n[\s\S]+\n## /, path)
-    }
+    for (const name of ['SPEC.md', 'DESIGN.md', 'nested/AGENTS.md'])
+      assert.equal(allowed(dir + name), false, dir + name)
   }
-  for (const path of [
-    'src/DESIGN.md',
-    'src/interfaces/web/SPEC.md',
-    'src/platform/session/DESIGN.md',
-    'src/infrastructure/redis/SPEC.md',
-    'tests/unit/SPEC.md',
-    'tooling/sub/DESIGN.md',
-  ])
-    assert.equal(allowed(path), false, path)
 })

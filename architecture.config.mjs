@@ -1,5 +1,4 @@
 // Draft contexts permit documentation only; activation requires an explicit registry entry.
-export const draftContexts = []
 
 // Only activated business contexts belong here. See ARCHITECTURE.md.
 export const contexts = {
@@ -218,27 +217,17 @@ const testFiles = new RegExp(
     ) +
     '$',
 )
-const areas = {
-  'src/modules': Object.keys(contexts).filter((id) => !['workforce', 'compensation'].includes(id)),
-  'src/platform': Object.keys(platform),
-  'src/shared': sharedAreas,
-  'src/interfaces': Object.keys(interfaces),
-  'src/infrastructure': Object.keys(infrastructure),
-  tests: Object.keys(suites),
-}
 export const guidance = new Set([
   'AGENTS.md',
-  ...draftContexts.map((id) => 'src/modules/' + id + '/AGENTS.md'),
-  ...[
-    'scripts',
-    'tooling',
-    '.github/workflows',
-    'src',
-    ...Object.entries(areas).flatMap(([dir, children]) => [
-      dir,
-      ...children.map((child) => dir + '/' + child),
-    ]),
-  ].map((dir) => dir + '/AGENTS.md'),
+  'src/modules/AGENTS.md',
+  'src/interfaces/AGENTS.md',
+  'src/infrastructure/AGENTS.md',
+  'src/platform/AGENTS.md',
+  'src/shared/AGENTS.md',
+  'tests/AGENTS.md',
+  'scripts/AGENTS.md',
+  'tooling/AGENTS.md',
+  '.github/workflows/AGENTS.md',
 ])
 
 const domainRoles =
@@ -839,41 +828,11 @@ const moduleScopedPatterns = {
   infrastructure: '[.](?:' + moduleInfraRoles + ')[.]ts$',
 }
 
-const areaDocuments = new Set([
-  'SPEC.md',
-  'DESIGN.md',
-  'src/platform/SPEC.md',
-  'src/platform/DESIGN.md',
-  'src/interfaces/SPEC.md',
-  'src/interfaces/DESIGN.md',
-  'src/infrastructure/SPEC.md',
-  'src/infrastructure/DESIGN.md',
-  'src/shared/DESIGN.md',
-  'tests/SPEC.md',
-  'tests/DESIGN.md',
-  'tooling/DESIGN.md',
-])
-
 export function allowed(path, registry = contexts) {
   if (path === 'src/infrastructure/firebase/admin.client.ts') return false
-  if (
-    draftContexts.some((id) =>
-      ['AGENTS.md', 'SPEC.md', 'DESIGN.md'].some(
-        (file) => path === 'src/modules/' + id + '/' + file,
-      ),
-    )
-  )
-    return true
+  if (guidance.has(path)) return true
   const [top, area, id] = path.split('/')
-  if (
-    top === 'src' &&
-    area === 'modules' &&
-    id &&
-    id !== 'AGENTS.md' &&
-    !Object.hasOwn(registry, id)
-  )
-    return false
-  if (areaDocuments.has(path) || guidance.has(path)) return true
+  if (top === 'src' && area === 'modules' && id && !Object.hasOwn(registry, id)) return false
   if (top === 'tests')
     return (
       testFiles.test(path) ||
@@ -882,7 +841,6 @@ export function allowed(path, registry = contexts) {
   if (frameworkFiles.includes(path)) return true
   if (top === 'src' && area === 'modules') {
     const parts = path.split('/')
-    if (parts.length === 4 && ['AGENTS.md', 'SPEC.md', 'DESIGN.md'].includes(parts[3])) return true
     if (parts[3] === 'tests') {
       return (
         parts.length === 5 &&

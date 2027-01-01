@@ -1,29 +1,5 @@
-# Context: Platform (`src/platform`)
+# Platform
 
-## Purpose
-Provider-independent runtime mechanisms shared across entry points (`request`, `session`, `authorization`, `execution`, `audit`).
+Keep contracts provider-neutral. Modules import contract types only. Ports and implementations stay behind trusted wiring.
 
-## Owns
-- Cross-entry runtime contracts (`*.contract.ts`), infrastructure port interfaces (`*.port.ts`), and private runtime helpers (`*.server.ts`).
-
-## Decides
-- Unidirectional internal layering and whether a mechanism qualifies as a cross-entry platform capability.
-
-## Consumes
-- Only `src/shared/` and peer `platform/` contracts declared in `architecture.config.mjs`.
-
-## Invariants
-- Strict internal dependency direction: `*.contract.ts` → registered peer contracts only; `*.port.ts` → contracts only; `*.server.ts` → contracts and ports.
-- New capabilities require a concrete cross-entry consumer, peer dependency declaration in `architecture.config.mjs`, and accepted + rejected tests.
-
-## Rejected Transitions
-- Importing external npm packages, `infrastructure/`, `modules/`, or `interfaces/`.
-- Placing business decisions or stored domain facts inside `platform/`.
-- Exposing SDKs, global mutable request state, service registries, or cross-context data access.
-
-## Failure Semantics
-- Platform mechanisms fail closed on invalid contracts, missing principals, or boundary violations without inventing business defaults.
-
-## Verification
-- `pnpm check:architecture`
-- `pnpm test` (`tests/unit/platform.test.ts`)
+Create a fresh immutable request context per request. Require explicit authorization. Validate sessions in epoch milliseconds over [issuedAt, expiresAt). Append immutable audit entries in the same transaction as the change. Keep domain decisions with their owner.

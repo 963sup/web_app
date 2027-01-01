@@ -6,20 +6,7 @@
 
 Workforce 組織職位與主職已接入組織的編制與成員分頁。Owner 新增職系後即可在 9 × 9 矩陣修改職稱、試算薪資或新增名額。任免須確認，薪資提案須由另一位 Owner 核准。企業職位、代理與匯報關係另行規劃。
 
-## 規格與設計導覽
-
-[產品規格](SPEC.md) · [產品設計](DESIGN.md) · [七層功能分配](ARCHITECTURE.md#seven-scopes)
-
-| 範圍 | 規格 | 設計 |
-| --- | --- | --- |
-| 入口與導覽 | [SPEC](src/interfaces/SPEC.md) | [DESIGN](src/interfaces/DESIGN.md) |
-| 平台機制 | [SPEC](src/platform/SPEC.md) | [DESIGN](src/platform/DESIGN.md) |
-| 技術服務 | [SPEC](src/infrastructure/SPEC.md) | [DESIGN](src/infrastructure/DESIGN.md) |
-| 共用值 | — | [DESIGN](src/shared/DESIGN.md) |
-| 驗收 | [SPEC](tests/SPEC.md) | [DESIGN](tests/DESIGN.md) |
-| 工具鏈 | — | [DESIGN](tooling/DESIGN.md) |
-
-[業務模組](src/modules/)若有獨立文件，SPEC.md 定義行為，DESIGN.md 說明決策與取捨。草案不代表已啟用。
+[七層功能分配](ARCHITECTURE.md#seven-scopes) · [驗收測試](tests/)
 
 ## 環境需求與初次使用
 
@@ -69,7 +56,7 @@ pnpm firebase:exec 'pnpm dev'
 
 ## 架構與相依治理
 
-- 新增或修改任何模組前，先讀 [`ARCHITECTURE.md`](ARCHITECTURE.md) 與目標目錄及其上層適用的 `AGENTS.md`。
+- 修改前只讀根目錄與所屬區域的 `AGENTS.md`，需要確認跨模組權責時再查 [架構](ARCHITECTURE.md)。
 - [`architecture.config.mjs`](architecture.config.mjs) 統一管理合法路徑、9 個已啟用 Context 的所有權與跨區相依。
 - 套件已安裝不代表所有區域可匯入；新服務須明確宣告技術區與執行環境，新增業務時 `domain/` 與 `application/` 維持扁平。
 
@@ -131,11 +118,11 @@ Bot 權限一律依發言者已綁定的個人帳號即時驗證。於 LINE 或 
 
 原 `operations` 已依單一決策所有權拆分為四個獨立 Bounded Contexts，保留既有 `operations*` Firestore Collection 與 `settlement-${attendanceId}` 交易識別相容性：
 
-- **Finance**（[`src/modules/finance/SPEC.md`](src/modules/finance/SPEC.md)）：唯一擁有平台／企業／組織／帳號錢包（`operationsWallets`）、不可變交易紀錄（`operationsTransactions`）與保留型預算配置；貢獻值發行限受信任伺服器入口並依 `WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID` 驗證。
-- **Attendance**（[`src/modules/attendance/SPEC.md`](src/modules/attendance/SPEC.md)）：有效成員於具寫入或管理權的組織儲存庫打卡（`clockIn`）、跨儲存庫切換工時段（`transferAttendance`）與簽退（`clockOut`）。組織 Owner 可依儲存庫設定定位政策（`unrestricted`、`location_required`、`geofence_required`），每次出勤紀錄對應定位驗證證據。
+- **Finance**：唯一擁有平台／企業／組織／帳號錢包（`operationsWallets`）、不可變交易紀錄（`operationsTransactions`）與保留型預算配置；貢獻值發行限受信任伺服器入口並依 `WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID` 驗證。
+- **Attendance**：有效成員於具寫入或管理權的組織儲存庫打卡（`clockIn`）、跨儲存庫切換工時段（`transferAttendance`）與簽退（`clockOut`）。組織 Owner 可依儲存庫設定定位政策（`unrestricted`、`location_required`、`geofence_required`），每次出勤紀錄對應定位驗證證據。
 - **Compensation** 依組織核准的職系基薪與職位、職等增幅自動定薪。降薪先確認並保存紀錄編號。
-- **Payroll**（[`src/modules/payroll/SPEC.md`](src/modules/payroll/SPEC.md)）：透過公開 Ports 讀取已完成出勤與區間薪酬提案結算，經另一名獨立組織 Owner 核准後於同一交易內經由 Finance 轉帳給付至成員個人錢包。
-- **Documents**（[`src/modules/documents/SPEC.md`](src/modules/documents/SPEC.md)）：於組織頁 `文件` 分區（`/$owner?section=documents`）管理組織範圍的 Markdown 文件與不可變單調整數版本（`v1, v2, ...`）；組織 Owner 建立與修改（樂觀版號衝突保留草稿），有效組織成員可唯讀檢視與查閱歷史版本。
+- **Payroll**：透過公開 Ports 讀取已完成出勤與區間薪酬提案結算，經另一名獨立組織 Owner 核准後於同一交易內經由 Finance 轉帳給付至成員個人錢包。
+- **Documents**：於組織頁 `文件` 分區（`/$owner?section=documents`）管理組織範圍的 Markdown 文件與不可變單調整數版本（`v1, v2, ...`）；組織 Owner 建立與修改（樂觀版號衝突保留草稿），有效組織成員可唯讀檢視與查閱歷史版本。
 
 ### AI 助手（/ai）
 
@@ -158,6 +145,6 @@ Bot 權限一律依發言者已綁定的個人帳號即時驗證。於 LINE 或 
 
 ## 如何判讀文件
 
-先讀 [產品行為](SPEC.md)，再查 [設計理由](DESIGN.md)、[權責](ARCHITECTURE.md) 與模組規格。Implemented 表示已有實作，Partial 表示只有部分能力，Proposed 是草案，Deferred 是延後，Deprecated 僅供遷移。階段編號本身不代表交付狀態。
+Implemented 表示已有實作，Partial 表示只有部分能力，Proposed 是草案，Deferred 是延後，Deprecated 僅供遷移。階段編號本身不代表交付狀態。
 
-驗證另計。Verified 限於已通過測試實際斷言的情境，Unverified 表示證據不足，Not Applicable 用於尚未實作的草案。參見[驗證索引](tests/DESIGN.md)。
+驗證另計。Verified 限於已通過測試實際斷言的情境，Unverified 表示證據不足，Not Applicable 用於尚未實作的草案。
