@@ -683,7 +683,7 @@ test('members can see colleagues sharing a grade but cannot appoint or see pay',
   await expect(page.getByRole('button', { name: '任職管理' })).toHaveCount(0)
 })
 
-test('team schedule, leave review and mobile timesheet prefill', async ({ page }) => {
+test('team schedule, leave review and automatic mobile time records', async ({ page }) => {
   const calls: Array<Record<string, unknown>> = []
   const window = { startAt: 1719907200123, endAt: 1719910800123 }
   await page.route('**/api/identity', async (route) => {
@@ -721,12 +721,34 @@ test('team schedule, leave review and mobile timesheet prefill', async ({ page }
                     detail: '特休 · 有薪',
                     status: 'pending',
                     canCancel: false,
+                    canCorrect: false,
                     canDecide: true,
                   },
                 ]
-              : [],
-          suggestions:
-            operation.section === 'timesheet' ? [{ ...window, label: '出勤', leaveId: '' }] : [],
+              : operation.section === 'timesheet'
+                ? [
+                    {
+                      ...window,
+                      id: 'work',
+                      label: '本人',
+                      detail: '出勤',
+                      status: 'approved',
+                      canCancel: false,
+                      canCorrect: false,
+                      canDecide: false,
+                    },
+                    {
+                      ...window,
+                      id: 'miss',
+                      label: '本人',
+                      detail: '缺少打卡',
+                      status: 'missing',
+                      canCancel: false,
+                      canCorrect: true,
+                      canDecide: false,
+                    },
+                  ]
+                : [],
         },
       })
     calls.push(operation)
@@ -746,9 +768,18 @@ test('team schedule, leave review and mobile timesheet prefill', async ({ page }
   expect(calls.pop()).toMatchObject({ action: 'decideLeave', status: 'approved', id: 'l' })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/studio?section=timesheet')
-  await page.getByRole('button', { name: /出勤 ·/ }).press('Enter')
-  await page.getByRole('button', { name: '送出工時' }).click()
+  await expect(page.getByText('本人 · 出勤')).toBeVisible()
+  await expect(page.getByText('已核准', { exact: true })).toBeVisible()
+  await expect(page.locator('input[type=datetime-local]')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '送出工時' })).toHaveCount(0)
+  await page.getByLabel('補登理由').fill('忘記打卡')
+  await page.getByRole('button', { name: '申請補登整班' }).press('Enter')
   await expect(page.getByText('已更新', { exact: true })).toBeVisible()
-  expect(calls.pop()).toMatchObject({ action: 'submitTime', ...window, organizationId: 'studio' })
+  expect(calls.pop()).toEqual({
+    action: 'requestCorrection',
+    id: 'miss',
+    reason: '忘記打卡',
+    organizationId: 'studio',
+  })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })

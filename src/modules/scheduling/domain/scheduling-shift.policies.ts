@@ -11,7 +11,7 @@ export function planShift(
 ) {
   validatePeriod(p)
   if (
-    p.endAt <= now ||
+    p.startAt < now ||
     shifts.some((s) => !s.cancelled && overlaps(p, s)) ||
     leave.some((s) => overlaps(p, s))
   )

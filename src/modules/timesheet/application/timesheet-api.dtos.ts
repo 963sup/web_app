@@ -17,12 +17,21 @@ const view = shape({
       id: text,
       label: text,
       detail: text,
-      status: one('planned', 'away', 'pending', 'approved', 'rejected'),
+      status: one(
+        'missing',
+        'blocked',
+        'unpaid',
+        'planned',
+        'away',
+        'pending',
+        'approved',
+        'rejected',
+      ),
       canDecide: flag,
       canCancel: flag,
+      canCorrect: flag,
     }),
   ),
-  suggestions: list(shape({ ...interval, leaveId: text, label: text })),
 })
 const changed = shape({ id: text })
 export const timeEndpoints = {
@@ -34,7 +43,7 @@ export const timeEndpoints = {
   ),
   decideLeave: endpoint(decision, changed),
   timeView: endpoint({ organizationId: text, section }, view),
-  submitTime: endpoint({ organizationId: text, ...interval, leaveId: text, note: text }, changed),
+  requestCorrection: endpoint({ organizationId: text, id: text, reason: text }, changed),
   decideTime: endpoint(decision, changed),
 }
 export type TimeView = Value<typeof view>

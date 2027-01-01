@@ -284,7 +284,7 @@ export const sectionTitles = {
   following: '追蹤中',
   scheduling: '排班',
   leave: '請假',
-  timesheet: '工時填報',
+  timesheet: '工時紀錄',
   attendance: '出勤',
   compensation: '薪酬',
   settlement: '結算',

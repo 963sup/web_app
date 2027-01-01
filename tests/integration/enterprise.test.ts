@@ -178,7 +178,9 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
           organizationId: org,
           section: 'timesheet',
         }),
-      ).resolves.toMatchObject({ suggestions: [{ label: '出勤' }] })
+      ).resolves.toMatchObject({
+        rows: [{ detail: '未排班出勤', status: 'pending', canDecide: false }],
+      })
       await expect(
         workforceOperation(a.token, {
           action: 'proposeSettlement',

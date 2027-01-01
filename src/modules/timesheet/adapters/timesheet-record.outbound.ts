@@ -3,18 +3,18 @@ import type { Database, Transaction } from '../../../infrastructure/firebase/adm
 import { reviewed, validatePeriod, validateReview } from '../../../shared/kernel/work-period'
 import { shape, text } from '../../../shared/primitives/schema'
 
-const read = shape({ ...reviewed, leaveId: text, note: text }, true)
-export function timesheets(db: Database, tx: Transaction, org: string) {
+const read = shape({ ...reviewed, note: text }, true)
+export function exceptions(db: Database, tx: Transaction, org: string) {
   return scopedRecords(
-    db.collection('organizations').doc(org).collection('workTimesheets'),
+    db.collection('organizations').doc(org).collection('timeExceptions'),
     tx,
     org,
     read,
     (row) => {
       validatePeriod(row)
       validateReview(row)
-      if (row.endAt > row.approval.requestedAt || row.note.length > 160)
-        throw Error('Invalid timesheet')
+      if (row.endAt > row.approval.requestedAt || row.note.length > 200)
+        throw Error('Invalid exception')
     },
   )
 }

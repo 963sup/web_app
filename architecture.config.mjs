@@ -26,7 +26,7 @@ export const contexts = {
     consumes: [],
   },
   timesheet: {
-    purpose: 'Confirm payable intervals from work and paid leave',
+    purpose: 'Derive payable time and record only exceptions',
     owns: ['timesheet'],
     decides: ['timesheet'],
     consumes: [],
@@ -607,7 +607,7 @@ protect('src/modules/scheduling/adapters/scheduling-shift.outbound.ts', 'planned
 protect('src/modules/leave/adapters/leave-absence.outbound.ts', 'leaveRequests')
 protect(
   'src/modules/timesheet/adapters/timesheet-record.outbound.ts',
-  'workTimesheets',
+  'timeExceptions',
   'calendarVersions',
 )
 protect('src/modules/payroll/adapters/payroll-settlement.outbound.ts', 'operationsSettlements')

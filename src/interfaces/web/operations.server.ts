@@ -1,5 +1,5 @@
-import { timeOperation } from './time.server'
-import { approvedTime, timesheets } from '../../modules/timesheet/server'
+import { timeOperation, timeRecords } from './time.server'
+
 import { repositoryAccess } from './workspace-access.server'
 import { jobReader } from '../../modules/workforce/server'
 import { attendanceLocations, attendances, recordAttendance } from '../../modules/attendance/server'
@@ -125,7 +125,7 @@ export async function workforceOperation(token: string, input: unknown) {
         case 'planShift':
         case 'cancelShift':
         case 'requestLeave':
-        case 'submitTime':
+        case 'requestCorrection':
         case 'decideTime':
         case 'decideLeave': {
           const result = await timeOperation([db, tx], context, actor, row, now)
@@ -138,16 +138,15 @@ export async function workforceOperation(token: string, input: unknown) {
           if (!(await canManageOrganization(access, org, actor))) throw Error('Denied')
           const rows = await settlementChoices(db, tx, org, actor)
           const settled = new Set(rows.map((r) => r.timesheetId))
-          const sheets = (await timesheets(db, tx, org).list()).filter(
-            (s) => !settled.has(s.id) && s.approval.status === 'approved',
+          const sheets = (await timeRecords([db, tx], org, now)).filter(
+            (s) => !settled.has(s.id) && s.status === 'approved',
           )
           const labels = new Map<string, string>()
-          const revisions = new Map<string, string | null>()
+
           await Promise.all(
             [...new Set([...rows, ...sheets].map((r) => r.accountId))].map(async (user) => {
               const account = await loadCurrentAccountView(accounts, user)
               labels.set(user, account?.handle ? '@' + account.handle : '未設定名稱')
-              revisions.set(user, account ? await access.membership(org, user) : null)
             }),
           )
           return {
@@ -156,7 +155,7 @@ export async function workforceOperation(token: string, input: unknown) {
               label: labels.get(accountId)!,
             })),
             approvedTimesheets: sheets
-              .filter((s) => s.membershipRevision === revisions.get(s.accountId))
+
               .map(({ id, startAt, endAt, accountId }) => ({
                 id,
                 startAt,
@@ -296,8 +295,10 @@ export async function workforceOperation(token: string, input: unknown) {
               approved: async (id) => {
                 const org = access.scope(row.organizationId)
                 if (!(await canManageOrganization(access, org, actor))) throw Error('Denied')
-                return approvedTime(await timesheets(db, tx, org).get(id), async (user) =>
-                  (await eligible(user)) ? access.membership(org, user) : null,
+                return (
+                  (await timeRecords([db, tx], org, now)).find(
+                    (s) => s.id === id && s.status === 'approved',
+                  ) ?? null
                 )
               },
             },

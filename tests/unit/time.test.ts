@@ -1,53 +1,90 @@
 import { expect, it } from 'vitest'
-import { requestLeave } from '../../src/modules/leave/domain/leave-absence.policies'
-import { planShift } from '../../src/modules/scheduling/domain/scheduling-shift.policies'
 import {
-  approvedTime,
-  submitTime,
+  deriveTime,
+  reviewException,
 } from '../../src/modules/timesheet/domain/timesheet-timesheet.policies'
+import { proposeSettlement } from '../../src/modules/payroll/domain/payroll-settlement.aggregates'
+import { planShift } from '../../src/modules/scheduling/domain/scheduling-shift.policies'
+import { requestLeave } from '../../src/modules/leave/domain/leave-absence.policies'
 import { decideApproval } from '../../src/shared/kernel/approval'
 
 const p = {
-  id: 'entry',
-  organizationId: 'alpha',
-  membershipRevision: 'm1',
+  id: 'a',
+  organizationId: 'org',
+  membershipRevision: 'v1',
   accountId: 'member',
-  startAt: 10,
-  endAt: 20,
+  startAt: 3600000,
+  endAt: 7200000,
 }
-it('allows adjacent shifts, rejects overlapping shifts and invalid work intervals', () => {
-  const first = planShift(p, 'eng', 'manager', [], [], 1)
-  expect(() => planShift({ ...p, startAt: 19 }, 'eng', 'manager', [first], [], 1)).toThrow()
-  expect(
-    planShift({ ...p, startAt: 20, endAt: 30 }, 'eng', 'manager', [first], [], 1).startAt,
-  ).toBe(20)
-  for (const endAt of [0, 10, 10.2, 21, Infinity])
-    expect(() => submitTime({ ...p, endAt }, '', '', [], [], 20)).toThrow()
-  expect(() => requestLeave(p, 'annual', true, [p], 1)).toThrow()
+const shift = planShift(p, 'eng', 'owner', [], [], 1)
+const work = {
+  ...p,
+  segments: [
+    { startedAt: p.startAt, endedAt: 5000000, repositoryId: 'r1' },
+    { startedAt: 5000000, endedAt: p.endAt, repositoryId: 'r2' },
+  ],
+}
+const requested = requestLeave(p, 'holiday', true, [], 1)
+const paid = {
+  ...requested,
+  approval: decideApproval(requested.approval, 'approved', 'owner', 2, 'ok'),
+}
+const at = 9000000
+const rate = { ...p, id: 'rate', effectiveFrom: 1, rate: 300 }
+const decision = { action: 'decideTime', reason: 'ok', status: 'approved' } as const
+it('prices one continuous shift across repository transfers and never rounds actual time up', () => {
+  const [line] = deriveTime('org', at, [work], [shift], [], [])
+  expect(line.status).toBe('approved')
+  expect(proposeSettlement(line.id, line, rate, 'finance', at).amount).toBe(300)
+  expect(() => reviewException(line, 'owner', at, decision)).toThrow()
+  const [late] = deriveTime('org', at, [{ ...work, startAt: p.startAt + 30000 }], [shift], [], [])
+  expect(late.status).toBe('approved')
+  expect(proposeSettlement(late.id, late, rate, 'finance', at).durationMs).toBe(3570000)
+  expect(() => planShift(p, 'eng', 'owner', [shift], [], 1)).toThrow()
+  expect(() => requestLeave(p, 'x', true, [p], 1)).toThrow()
 })
-it('only the exact approved paid absence can be claimed, once, in its own membership', async () => {
-  const request = requestLeave(p, 'annual', true, [], 1)
-  const leave = {
-    ...request,
-    approval: decideApproval(request.approval, 'approved', 'owner', 2, 'ok'),
-  }
-  for (const change of [
-    { paid: false },
-    { accountId: 'other' },
-    { organizationId: 'beta' },
-    { membershipRevision: 'm2' },
-    { startAt: 11 },
-    { endAt: 19 },
-    { id: 'other' },
+it('never pays a plan or open attendance and requires an independent correction', () => {
+  expect(deriveTime('org', at, [{ ...work, endAt: at + 1 }], [shift], [], [])).toEqual([])
+  const [missing] = deriveTime('org', at, [], [shift], [], [])
+  expect(missing.status).toBe('missing')
+  expect(() => reviewException(missing, 'owner', at, decision)).toThrow()
+  const claim = reviewException(missing, 'member', at, {
+    action: 'requestCorrection',
+    reason: 'missed',
+  })
+  const [pending] = deriveTime('org', at, [], [shift], [], [claim])
+  expect(() => reviewException(pending, 'member', at, decision)).toThrow()
+  const review = reviewException(pending, 'owner', at, decision)
+  expect(deriveTime('org', at, [], [shift], [], [review])[0].status).toBe('approved')
+})
+it('isolates scope and revision, flags unscheduled, early and overtime windows', () => {
+  expect(deriveTime('other', at, [work], [shift], [paid], [])).toEqual([])
+  for (const plan of [
+    { ...shift, accountId: 'other' },
+    { ...shift, membershipRevision: 'v2' },
+    { ...shift, organizationId: 'beta' },
+    { ...shift, cancelled: true },
+    { ...shift, endAt: p.endAt + 60000 },
+    { ...shift, endAt: p.endAt - 60000 },
   ]) {
-    expect(() => submitTime(p, p.id, '', [], [{ ...leave, ...change }], 20)).toThrow()
+    const [line] = deriveTime('org', at, [work], [plan], [], [])
+    expect(line.status).toBe('pending')
+    const review = reviewException(line, 'owner', at, decision)
+    expect(deriveTime('org', at, [work], [plan], [], [review])[0].status).toBe('approved')
   }
-  const sheet = submitTime(p, p.id, '', [], [leave], 20)
-  expect(() => submitTime(p, p.id, '', [sheet], [leave], 20)).toThrow()
-  const approved = {
-    ...sheet,
-    approval: decideApproval(sheet.approval, 'approved', 'owner', 21, 'ok'),
-  }
-  expect(await approvedTime(approved, () => Promise.resolve('m2'))).toBeNull()
-  expect(await approvedTime(approved, () => Promise.resolve('m1'))).toEqual(approved)
+})
+it('keeps pending and unpaid leave out of payroll and subtracts overlapping paid leave', () => {
+  expect(deriveTime('org', at, [work], [shift], [requested], [])[0].status).toBe('blocked')
+  expect(deriveTime('org', at, [], [], [{ ...paid, paid: false }], [])[0].status).toBe('unpaid')
+  expect(deriveTime('org', 1, [], [], [paid], [])).toEqual([])
+  const parts = deriveTime(
+    'org',
+    at,
+    [work],
+    [shift],
+    [{ ...paid, startAt: 4500000, endAt: 6300000 }],
+    [],
+  )
+  expect(parts.map((s) => s.status)).toEqual(['approved', 'pending', 'pending'])
+  expect(parts.reduce((total, r) => total + r.endAt - r.startAt, 0)).toBe(3600000)
 })

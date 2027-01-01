@@ -7,7 +7,12 @@ function restore(id: string, row: Settlement | undefined) {
   if (!row) return null
   if (
     row.timesheetId !== id ||
-    !row.id ||
+    row.id !== id ||
+    !row.membershipRevision ||
+    !Number.isSafeInteger(row.startAt) ||
+    !Number.isSafeInteger(row.endAt) ||
+    row.endAt - row.startAt !== row.durationMs ||
+    row.durationMs <= 0 ||
     !row.organizationId ||
     !row.accountId ||
     !row.compensationId ||

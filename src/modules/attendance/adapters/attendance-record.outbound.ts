@@ -107,24 +107,20 @@ function restore(row: unknown, id: string, accountId: string, completed = false)
     throw Error('Invalid attendance segments')
   return result
 }
-export async function completedSegments(
-  db: Database,
-  tx: Transaction,
-  org: string,
-  user: string,
-  revision: string,
-) {
-  const rows = await tx.get(
-    db
-      .collection('operationsAttendances')
-      .where('organizationId', '==', org)
-      .where('accountId', '==', user),
-  )
-  return rows.docs.flatMap((doc) => {
+export async function attendanceWindows(db: Database, tx: Transaction, org: string, user?: string) {
+  const query = db.collection('operationsAttendances').where('organizationId', '==', org)
+  const rows = await tx.get(user ? query.where('accountId', '==', user) : query)
+  return rows.docs.map((doc) => {
     const data = doc.data() as Attendance
-    if (data.clockOutAt === undefined || data.membershipRevision !== revision) return []
-    return restore(data, doc.id, user, true).segments.flatMap((s) =>
-      s.endedAt && s.endedAt > s.startedAt ? [{ startAt: s.startedAt, endAt: s.endedAt }] : [],
-    )
+    const a = restore(data, doc.id, user ?? data.accountId, data.clockOutAt !== undefined)
+    return {
+      id: a.id,
+      organizationId: a.organizationId,
+      accountId: a.accountId,
+      membershipRevision: a.membershipRevision,
+      startAt: a.clockInAt,
+      endAt: a.clockOutAt ?? Number.MAX_SAFE_INTEGER,
+      segments: a.segments,
+    }
   })
 }

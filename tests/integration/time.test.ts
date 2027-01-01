@@ -27,6 +27,8 @@ test('time isolation, overlap races, independent approval and settlement', async
   const rate = db.collection('operationsCompensations').doc()
   const ledger = db.collection('operationsSettlements')
   let paid = ''
+  const attendance = db.collection('operationsAttendances').doc()
+  let worked = ''
   try {
     for (const name of [org, other]) await manage(a.token, { op: 'create', org: name, name: 'A' })
     const join = async () => {
@@ -65,19 +67,17 @@ test('time isolation, overlap races, independent approval and settlement', async
     const input = { ...p, leaveId: absence.id, note: '' }
     await expect(run(b.token, 'submitTime', input)).rejects.toThrow()
     await run(a.token, 'decideLeave', decide)
-    await expect(run(b.token, 'timeView', { section: 'timesheet' })).resolves.toMatchObject({
-      suggestions: [{ leaveId: absence.id }],
-    })
-    await expect(run(b.token, 'submitTime', { ...input, leaveId: '' })).rejects.toThrow()
-    const sheet = (await run(b.token, 'submitTime', input)) as { id: string }
+    const read = async () =>
+      (await run(b.token, 'timeView', { section: 'timesheet' })) as {
+        rows: Array<{ id: string; status: string }>
+      }
+    const {
+      rows: [sheet],
+    } = await read()
+    expect(sheet).toMatchObject({ status: 'approved', detail: '有薪假', canDecide: false })
     paid = sheet.id
     const proposal = { timesheetId: sheet.id }
-    await expect(run(a.token, 'proposeSettlement', proposal)).rejects.toThrow('Denied')
-    const approval = { ...decide, id: sheet.id }
-    await expect(run(b.token, 'decideTime', approval)).rejects.toThrow()
-    await expect(run(a.token, 'decideTime', approval, other)).rejects.toThrow()
-    await run(a.token, 'decideTime', approval)
-    await expect(run(a.token, 'decideTime', approval)).rejects.toThrow()
+    await expect(run(a.token, 'decideTime', { ...decide, id: sheet.id })).rejects.toThrow()
     await expect(run(a.token, 'proposeSettlement', proposal, other)).rejects.toThrow()
     await expect(run(b.token, 'proposeSettlement', proposal)).rejects.toThrow()
     await expect(run(b.token, 'payrollView')).rejects.toThrow()
@@ -104,38 +104,103 @@ test('time isolation, overlap races, independent approval and settlement', async
       effectiveFrom: 1,
       rate: 250,
     })
-    await expect(run(a.token, 'proposeSettlement', proposal)).resolves.toMatchObject({
-      amount: 250,
+    const root = db.collection('organizations').doc(org)
+    expect((await root.collection('timeExceptions').get()).empty).toBe(true)
+    const id = crypto.randomUUID()
+    await root
+      .collection('plannedShifts')
+      .doc(id)
+      .create({
+        id,
+        organizationId: org,
+        accountId: b.userId,
+        membershipRevision: membership.get('revision'),
+        team: 'eng',
+        startAt: p.endAt,
+        endAt: p.endAt + 3600000,
+        createdBy: a.userId,
+        cancelled: false,
+      })
+    const normal = {
+      organizationId: org,
+      accountId: b.userId,
+      membershipRevision: membership.get('revision'),
+    }
+    const startAt = p.endAt + 3600000,
+      endAt = startAt + 3600000
+    const planned = root.collection('plannedShifts').doc()
+    await planned.create({
+      ...normal,
+      id: planned.id,
+      team: 'eng',
+      startAt,
+      endAt,
+      createdBy: a.userId,
+      cancelled: false,
     })
-    await expect(run(a.token, 'proposeSettlement', proposal)).rejects.toThrow()
+    const split = startAt + 1250000
+    await attendance.create({
+      ...normal,
+      id: attendance.id,
+      clockInAt: startAt,
+      clockOutAt: endAt,
+      segments: [
+        { id: 'one', repositoryId: 'r1', startedAt: startAt, endedAt: split },
+        { id: 'two', repositoryId: 'r2', startedAt: split, endedAt: endAt },
+      ],
+    })
+    const { rows } = await read()
+    const missing = rows[1]
+    expect(rows[2]).toMatchObject({ status: 'approved', canDecide: false, canCorrect: false })
+    worked = rows[2].id
+    expect((await root.collection('timeExceptions').get()).empty).toBe(true)
+    await expect(
+      run(a.token, 'proposeSettlement', { timesheetId: worked }, other),
+    ).rejects.toThrow()
+    await expect(run(a.token, 'proposeSettlement', { timesheetId: worked })).resolves.toMatchObject(
+      { amount: 250, durationMs: 3600000, startAt, endAt },
+    )
+    await expect(run(b.token, 'requestLeave', { ...request, startAt, endAt })).rejects.toThrow()
+
+    expect(missing).toMatchObject({ status: 'missing', canCorrect: true })
+    const correction = { id: missing.id, reason: '忘記打卡' }
+    await expect(run(a.token, 'requestCorrection', correction)).rejects.toThrow()
+    await expect(run(b.token, 'requestCorrection', { ...correction, ...p })).rejects.toThrow()
+    const requests = await Promise.allSettled(
+      [1, 2].map(() => run(b.token, 'requestCorrection', correction)),
+    )
+    expect(requests.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const approval = { ...decide, id: missing.id }
+    await expect(run(b.token, 'decideTime', approval)).rejects.toThrow()
+    await expect(run(a.token, 'decideTime', approval, other)).rejects.toThrow()
+    await expect(run(a.token, 'proposeSettlement', { timesheetId: missing.id })).rejects.toThrow()
+    await run(a.token, 'decideTime', { ...approval, status: 'rejected' })
+    await expect(run(a.token, 'decideTime', approval)).rejects.toThrow()
+    await expect(run(a.token, 'proposeSettlement', { timesheetId: missing.id })).rejects.toThrow()
+    await manage(a.token, { op: 'remove', org, target: b.userId })
+    await expect(read()).rejects.toThrow()
+    await join()
+    expect((await read()).rows).toEqual([])
+    const race = await Promise.allSettled(
+      [1, 2].map(() => run(a.token, 'proposeSettlement', proposal)),
+    )
+    expect(race.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    expect((await ledger.doc(paid).get()).data()).toMatchObject({
+      ...p,
+      amount: 250,
+      membershipRevision: membership.get('revision'),
+    })
     await expect(run(a.token, 'payrollView')).resolves.toMatchObject({
       approvedTimesheets: [],
-      settlementRows: [{ timesheetId: sheet.id, amount: 250 }],
+      settlementRows: expect.arrayContaining([
+        expect.objectContaining({ timesheetId: sheet.id, amount: 250 }),
+        expect.objectContaining({ timesheetId: worked, amount: 250 }),
+      ]),
     })
-    const manual = { startAt: p.endAt, endAt: p.endAt + 3600000, leaveId: '', note: 'work' }
-    const race = await Promise.allSettled([
-      run(b.token, 'submitTime', manual),
-      run(b.token, 'submitTime', manual),
-    ])
-    expect(race.filter((v) => v.status === 'fulfilled')).toHaveLength(1)
-    const mine = (await run(a.token, 'submitTime', manual)) as { id: string }
-    await expect(run(a.token, 'decideTime', { ...approval, id: mine.id })).rejects.toThrow()
-    await expect(run(b.token, 'timeView', { section: 'timesheet' })).resolves.toMatchObject({
-      rows: [{ status: 'approved' }, { status: 'pending' }],
-    })
-    await manage(a.token, { op: 'remove', org, target: b.userId })
-    await expect(run(b.token, 'timeView', { section: 'timesheet' })).rejects.toThrow()
-    await join()
-    await expect(run(b.token, 'timeView', { section: 'timesheet' })).resolves.toMatchObject({
-      rows: [],
-      suggestions: [],
-    })
-    const pending = race.find((v) => v.status === 'fulfilled')
-    await expect(
-      run(a.token, 'decideTime', { ...approval, id: (pending!.value as { id: string }).id }),
-    ).rejects.toThrow()
   } finally {
     if (paid) await ledger.doc(paid).delete()
+    if (worked) await ledger.doc(worked).delete()
+    await attendance.delete()
     await rate.delete()
     for (const userId of [a.userId, b.userId]) {
       for (const col of ['sessions', 'identities', 'proofs', 'memberships']) {

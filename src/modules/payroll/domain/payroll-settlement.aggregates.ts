@@ -21,6 +21,9 @@ export type Settlement = Readonly<{
   accountId: string
   timesheetId: string
   compensationId: string
+  startAt: number
+  endAt: number
+  membershipRevision: string
   durationMs: number
   rate: number
   amount: number
@@ -55,6 +58,9 @@ export function proposeSettlement(
     accountId: sheet.accountId,
     timesheetId: sheet.id,
     compensationId: compensation.id,
+    startAt: sheet.startAt,
+    endAt: sheet.endAt,
+    membershipRevision: sheet.membershipRevision,
     durationMs,
     rate,
     amount,

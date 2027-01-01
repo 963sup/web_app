@@ -7,13 +7,16 @@ import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-sel
 import type { Section, TimeCommand, TimeView } from '../application/timesheet-api.dtos'
 
 const states = {
+  missing: '缺卡',
+  blocked: '時段衝突',
+  unpaid: '不計薪',
   planned: '已排班',
   away: '與核准假期重疊',
   pending: '待審',
   approved: '已核准',
   rejected: '已駁回',
 }
-const actions = { scheduling: '新增排班', leave: '送出請假', timesheet: '送出工時' }
+const actions = { scheduling: '新增排班', leave: '送出請假' }
 function range(p: { startAt: number; endAt: number }) {
   return (
     new Intl.DateTimeFormat('zh-TW', {
@@ -33,9 +36,6 @@ function field(form: FormData, name: string) {
   const v = form.get(name)
   return typeof v === 'string' ? v : ''
 }
-function local(t: number) {
-  return new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, -1)
-}
 export function TimePanel({
   organizationId,
   section,
@@ -53,7 +53,6 @@ export function TimePanel({
     queryFn: load,
     enabled: typeof window !== 'undefined',
   })
-  const [draft, setDraft] = useState<TimeView['suggestions'][number]>()
   const [version, reset] = useState(0)
   const [error, warn] = useState('')
   const [team, filter] = useState('')
@@ -62,7 +61,6 @@ export function TimePanel({
     retry: false,
     onSuccess: async (_, command) => {
       if ('startAt' in command) {
-        setDraft(undefined)
         reset((v) => v + 1)
       }
       await Promise.all(
@@ -79,31 +77,17 @@ export function TimePanel({
       </p>
     )
   if (!query.data) return <p role="status">載入中…</p>
-  const { members, rows, suggestions } = query.data
+  const { members, rows } = query.data
   const planning = section === 'scheduling'
   const visible = team ? rows.filter((r) => r.detail === team) : rows
   return (
     <section className="grid min-w-0 gap-5">
-      {suggestions.length > 0 && (
-        <div className="grid gap-2">
-          <h3 className="font-semibold">帶入時段</h3>
-          {suggestions.map((s) => (
-            <Button
-              className="h-auto justify-start whitespace-normal text-left"
-              variant="outline"
-              key={s.startAt}
-              onClick={() => {
-                setDraft(s)
-                reset((v) => v + 1)
-                warn('')
-              }}
-            >
-              {s.label} · {range(s)}
-            </Button>
-          ))}
-        </div>
+      {section === 'timesheet' && (
+        <p className="text-muted-foreground text-sm">
+          已下班的出勤和已結束的核准假期會自動列入紀錄。無薪假不計薪，只有異常需要處理。
+        </p>
       )}
-      {(!planning || members.length > 0) && (
+      {(planning ? members.length > 0 : section === 'leave') && (
         <form
           key={version}
           className="grid min-w-0 gap-4 rounded-xl border p-4"
@@ -116,7 +100,7 @@ export function TimePanel({
               endAt = Date.parse(value('end'))
             warn('')
             if (!(endAt > startAt)) return warn('結束時間須晚於開始時間。')
-            if (section === 'timesheet' && endAt > Date.now()) return warn('時段結束後才能填報。')
+
             const p = { organizationId, startAt, endAt }
             if (planning) {
               const person = members.find((u) => u.team + ':' + u.accountId === value('person'))
@@ -133,13 +117,6 @@ export function TimePanel({
                 action: 'requestLeave',
                 category: value('category'),
                 paid: value('paid') === 'yes',
-              })
-            else
-              change.mutate({
-                ...p,
-                action: 'submitTime',
-                note: value('note'),
-                leaveId: draft?.leaveId ?? '',
               })
           }}
         >
@@ -179,8 +156,7 @@ export function TimePanel({
                 type="datetime-local"
                 step="any"
                 name="start"
-                readOnly={!!draft?.leaveId}
-                defaultValue={draft ? local(draft.startAt) : ''}
+
                 required
               />
             </Label>
@@ -190,34 +166,15 @@ export function TimePanel({
                 type="datetime-local"
                 step="any"
                 name="end"
-                readOnly={!!draft?.leaveId}
-                defaultValue={draft ? local(draft.endAt) : ''}
+
                 required
               />
             </Label>
           </div>
-          {section === 'timesheet' && (
-            <Label className="grid">
-              工作說明
-              <Input name="note" maxLength={160} placeholder="選填，例如專案或工作內容" />
-            </Label>
-          )}
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" disabled={change.isPending}>
-              {actions[section]}
+              {planning ? actions.scheduling : actions.leave}
             </Button>
-            {draft && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setDraft(undefined)
-                  reset((v) => v + 1)
-                }}
-              >
-                清除帶入
-              </Button>
-            )}
             <span className="text-muted-foreground text-xs">
               {Intl.DateTimeFormat().resolvedOptions().timeZone}
             </span>
@@ -266,6 +223,32 @@ export function TimePanel({
               >
                 取消排班
               </Button>
+            )}
+            {r.canCorrect && (
+              <form
+                className="flex flex-wrap gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  change.mutate({
+                    action: 'requestCorrection',
+                    id: r.id,
+                    organizationId,
+                    reason: field(new FormData(e.currentTarget), 'reason'),
+                  })
+                }}
+              >
+                <Input
+                  className="min-w-32 flex-1"
+                  name="reason"
+                  aria-label="補登理由"
+                  required
+                  maxLength={200}
+                  placeholder="確認整班出勤並說明缺卡原因"
+                />
+                <Button type="submit" disabled={change.isPending}>
+                  申請補登整班
+                </Button>
+              </form>
             )}
             {r.canDecide && (
               <form

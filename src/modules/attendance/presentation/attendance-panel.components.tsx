@@ -83,6 +83,7 @@ export function AttendancePanel({
     queryFn: loadView,
     enabled: typeof window !== 'undefined',
   })
+  const queries = useQueryClient()
   const onReload = () => void refetch()
   const [choice, setAction] = useState<ActionKey | ''>('')
   const available = availableActions(view, organizationId)
@@ -117,6 +118,8 @@ export function AttendancePanel({
     },
     onSuccess: () => {
       setAction('')
+      for (const key of ['time', 'payroll'])
+        void queries.invalidateQueries({ queryKey: ['workspace', key, organizationId] })
       onReload()
     },
   })
