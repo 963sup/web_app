@@ -1,8 +1,9 @@
+import { activeAffiliation } from '../../membership/policy'
+import { canManageOrganization } from '../../authorization/policy'
 import type { UserDirectoryPort } from '../../identity/contracts'
 import type { MembershipReader } from '../../membership/contracts'
 import { enterprise } from '../application/enterprise-enterprise.commands'
 import type { EnterpriseInput } from '../application/enterprise-enterprise.commands'
-import { canManageEnterprise } from '../application/enterprise-scope.queries'
 
 async function resolveOptionalHandle(directory: UserDirectoryPort, raw?: string) {
   if (typeof raw !== 'string') return raw
@@ -26,7 +27,8 @@ export async function handleEnterpriseGovernance(
     return (
       await Promise.all(
         orgs.map(async (org) =>
-          (await deps.access.role(org, actor)) === 'owner' && !(await deps.enterprises.link(org))
+          (await canManageOrganization(deps.access, org, actor)) &&
+          !(await deps.enterprises.link(org))
             ? org
             : null,
         ),
@@ -36,15 +38,8 @@ export async function handleEnterpriseGovernance(
   if (input.action === 'teamCandidates') {
     const key = input.enterprise ?? ''
     const org = deps.access.scope(input.org ?? '')
-    const isOwner = await canManageEnterprise(deps.enterprises, actor, key)
     const link = await deps.enterprises.link(org)
-    if (
-      !isOwner ||
-      !link?.active ||
-      link.enterprise !== key ||
-      !(await deps.enterprises.team(key, input.team ?? ''))
-    )
-      throw Error('Denied')
+    if (!activeAffiliation(link, key)) throw Error('Denied')
     const roster = (await enterprise(
       deps.enterprises,
       deps.access,
@@ -56,12 +51,7 @@ export async function handleEnterpriseGovernance(
     return (
       await Promise.all(
         members.map(async (user) => {
-          if (
-            roster.some((seat) => seat.user === user) ||
-            !(await deps.eligible(user)) ||
-            !(await deps.access.membership(org, user))
-          )
-            return null
+          if (roster.some((seat) => seat.user === user) || !(await deps.eligible(user))) return null
           return { user, label: await deps.directory.displayUser(user) }
         }),
       )

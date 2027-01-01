@@ -17,8 +17,8 @@ export type Staffing = {
 export async function positions(staff: Staffing, actor: string, input: PositionInput, now: number) {
   const { access, eligible, store, directory, audit } = staff
   const org = access.scope(input.org)
-  const { role, canAdmin: owner } = await organizationAuthority(access, org, actor)
-  if (!role || !(await eligible(actor)) || (!owner && input.action !== 'list'))
+  const { canRead, canAdmin: owner } = await organizationAuthority(access, org, actor)
+  if (!canRead || !(await eligible(actor)) || (!owner && input.action !== 'list'))
     throw Error('Denied')
   if (input.action === 'list') return roster(staff, org, owner, now)
   if (input.action === 'history')

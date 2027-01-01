@@ -40,17 +40,6 @@ export async function handleOrganizationGovernance(
       ),
     }
   }
-  if (input.op === 'team' && input.action === 'candidates') {
-    const candidates = (await govern(deps.organizations, actor, input, deps.eligible)) as Array<{
-      userId: string
-    }>
-    return Promise.all(
-      candidates.map(async (member) => ({
-        ...member,
-        label: await deps.directory.displayUser(member.userId),
-      })),
-    )
-  }
   if (input.op === 'discussionSource')
     return govern(deps.organizations, actor, input, deps.eligible, deps.discussionSource)
   const target = await resolveOptionalHandle(deps.directory, input.target)

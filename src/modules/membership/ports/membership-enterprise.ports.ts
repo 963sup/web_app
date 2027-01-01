@@ -1,5 +1,9 @@
-import type { EnterprisePolicy } from '../domain/enterprise-enterprise.aggregates'
-
+export type BasePermissionLevel = 'none' | 'read' | 'write'
+export type EnterprisePolicy = Readonly<{
+  allowInternalRepositories: boolean
+  allowOutsideCollaborators: boolean
+  maxBasePermission: BasePermissionLevel
+}>
 export type EnterpriseScope = {
   peers: (organizations: ReadonlyArray<string>) => Promise<Array<string>>
   resolve: (

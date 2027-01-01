@@ -1,9 +1,6 @@
 import { expect, test } from 'vitest'
-import {
-  ancestry,
-  effective,
-  permits,
-} from '../../src/modules/team/domain/team-organization.aggregates'
+import { ancestry, effective } from '../../src/modules/membership/policy'
+import { permits } from '../../src/modules/authorization/policy'
 
 const tree = new Map([
   ['root', ''],

@@ -1,4 +1,4 @@
-import { isLevel } from '../../authorization/policy'
+import { isLevel, isOwner } from '../../authorization/policy'
 import type { ReserveOrganizationHandle } from '../../identity/contracts'
 import type { Organization } from '../domain/organization-organization.aggregates'
 import { uuidV4 } from '../../../shared/primitives/values'
@@ -10,7 +10,7 @@ import {
   setBasePermission,
 } from '../domain/organization-organization.aggregates'
 import { login, teamSlug } from '../domain/organization-login.value-objects'
-import { otherActiveOwner, transition } from '../../membership/policy'
+import { organizationUsers, otherActiveOwner, transition } from '../../membership/policy'
 import { respond } from '../domain/organization-invitation.aggregates'
 import type { Registry } from '../domain/organization-organization.repositories'
 
@@ -84,7 +84,7 @@ export async function govern(
       })
     return result
   }
-  if (self.role !== 'owner') throw Error('Denied')
+  if (!isOwner(self.role)) throw Error('Denied')
   if (op === 'discussionSource') {
     if (typeof input.target !== 'string' || !discussionSource)
       throw Error('Invalid discussion source')
@@ -116,7 +116,7 @@ export async function govern(
   if (!member || (op !== 'owner' && op !== 'member' && op !== 'remove')) throw Error('Denied')
   if (op === 'owner' && !(await eligible(target))) throw Error('Denied')
   const owners = transition(self.role, member.role, op, record.owners)
-  if (member.role === 'owner' && (op === 'member' || op === 'remove')) {
+  if (isOwner(member.role) && (op === 'member' || op === 'remove')) {
     const hasOtherActiveOwner = await otherActiveOwner(repo, org, target, eligible)
     if (!hasOtherActiveOwner) throw Error('Last owner')
   }
@@ -145,12 +145,8 @@ async function roleSettings(
   const revision = record.governanceRevision ?? 0,
     grants = record.allocations ?? []
   const members: Array<string> = []
-  let after = ''
-  do {
-    const page = await repo.list('org', org, after)
-    for (const m of page) if (await eligible(m.userId)) members.push(m.userId)
-    after = page.length === 25 ? org + '_' + page[24].userId : ''
-  } while (after)
+  for (const user of await organizationUsers(repo, org))
+    if (await eligible(user)) members.push(user)
   return {
     revision,
     grants,

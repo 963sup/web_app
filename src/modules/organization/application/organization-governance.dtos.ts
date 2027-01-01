@@ -30,7 +30,6 @@ export const organizationGovernance = shape(
         'create',
         'move',
         'delete',
-        'candidates',
         'add',
         'drop',
         'promote',

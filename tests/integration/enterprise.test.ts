@@ -419,6 +419,11 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     expect(await repo(b.token, 'list')).toEqual([])
     await expect(ent(a.token, 'removeOwner', org, '', a.userId)).rejects.toThrow('Last owner')
     await ent(a.token, 'addOwner', org, '', b.userId)
+    await expect(details(a.token)).resolves.toMatchObject({
+      owners: expect.arrayContaining([
+        expect.objectContaining({ user: b.userId, canRemove: true }),
+      ]),
+    })
     await expect(ent(a.token, 'addOwner', org, '', b.userId)).rejects.toThrow('Already owner')
     await expect(
       workspace(b.token, { op: 'audit', scopeKind: 'enterprise', scopeId: group }),
@@ -441,6 +446,11 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
       workspace(c.token, { op: 'audit', scopeKind: 'organization', scopeId: org }),
     ).rejects.toThrow('Denied')
     await ent(b.token, 'removeOwner', org, '', a.userId)
+    await expect(details(b.token)).resolves.toMatchObject({
+      owners: expect.arrayContaining([
+        expect.objectContaining({ user: b.userId, canRemove: false }),
+      ]),
+    })
     await expect(ent(a.token, 'createTeam')).rejects.toThrow('Denied')
     await expect(ent(b.token, 'removeOwner', org, '', b.userId)).rejects.toThrow('Last owner')
   } finally {

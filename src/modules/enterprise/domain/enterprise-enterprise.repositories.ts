@@ -1,9 +1,6 @@
+import type { EnterprisePolicy } from '../../membership/contracts'
 import type { EnterpriseTeams } from '../../team/contracts'
-import type {
-  Enterprise,
-  EnterprisePolicy,
-  OrganizationAffiliation,
-} from './enterprise-enterprise.aggregates'
+import type { Enterprise, OrganizationAffiliation } from './enterprise-enterprise.aggregates'
 
 export type GroupStore = EnterpriseTeams & {
   get: (slug: string) => Promise<Enterprise | undefined>

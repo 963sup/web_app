@@ -1,7 +1,7 @@
 import { login } from '../../../shared/kernel/organization-id'
 import type { OrganizationId } from '../../../shared/kernel/organization-id'
 import { canonicalSlug as teamSlug } from '../../../shared/primitives/values'
-import type { TeamDirectory } from '../../team/contracts'
+import { effective } from '../domain/membership-team.services'
 import type { MembershipReader, OrganizationSettings } from '../ports/membership-reader.ports'
 import type { MembershipStore } from '../ports/membership-store.ports'
 import {
@@ -10,9 +10,15 @@ import {
   organizationUsers,
 } from '../domain/membership-directory.services'
 
-type Source = TeamDirectory &
-  MembershipStore & { load: (org: OrganizationId) => Promise<OrganizationSettings | undefined> }
+type Source = {
+  teams: (org: string) => {
+    find: (id: string) => Promise<{ team: string; parent: string } | undefined>
+    all: () => Promise<Array<{ team: string }>>
+    assignments: (user: string) => Promise<Array<{ team: string; role: 'member' | 'maintainer' }>>
+  }
+} & MembershipStore & { load: (org: OrganizationId) => Promise<OrganizationSettings | undefined> }
 export function membershipReader(repo: Source): MembershipReader {
+  const byUser = new Map<string, Promise<Array<string>>>()
   const inherited = new Map<string, Promise<Array<string>>>()
   return {
     scope: login,
@@ -20,8 +26,13 @@ export function membershipReader(repo: Source): MembershipReader {
     async membership(org, user) {
       return (await repo.member(org, user))?.revision ?? null
     },
-    async organizations(user) {
-      return (await memberships(repo, user)).map((m) => m.org)
+    organizations(user) {
+      let orgs = byUser.get(user)
+      if (!orgs) {
+        orgs = memberships(repo, user).then((rows) => rows.map((m) => m.org))
+        byUser.set(user, orgs)
+      }
+      return orgs
     },
     async role(org, user) {
       return (await repo.member(org, user))?.role ?? null
@@ -55,7 +66,7 @@ export function membershipReader(repo: Source): MembershipReader {
       if (node) parents.set(id, node.parent)
       return node?.parent
     }
-    const roles = await repo.effective(parent, await store.assignments(user))
+    const roles = await effective(parent, await store.assignments(user))
     return [...roles.keys()]
   }
 }

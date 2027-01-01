@@ -17,7 +17,7 @@ export const readEnterpriseDetailView = shape({
     shape({ org: text, active: flag, canApprove: flag, canDetach: flag, id: either(nil, text) }),
   ),
   teams: list(text),
-  owners: optional(list(shape({ user: text, label: text }))),
+  owners: optional(list(shape({ user: text, label: text, canRemove: flag }))),
   internalRepos: optional(list(shape({ owner: text, name: text, description: text }))),
   policy: optional(
     shape({

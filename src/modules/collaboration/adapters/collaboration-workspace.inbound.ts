@@ -1,6 +1,5 @@
-import type { EnterpriseScope } from '../../enterprise/contracts'
+import type { EnterpriseScope, MembershipReader } from '../../membership/contracts'
 import type { UserDirectoryPort } from '../../identity/contracts'
-import type { MembershipReader } from '../../membership/contracts'
 import type { Requests } from '../../../shared/primitives/schema'
 import type { collaborationApi } from '../application/collaboration-api.dtos'
 import type { RepoDetailView } from '../application/collaboration-workspace.dtos'

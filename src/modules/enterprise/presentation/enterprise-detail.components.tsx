@@ -331,7 +331,7 @@ export function EnterpriseDetail({
                         type="button"
                         size="sm"
                         variant="outline"
-                        disabled={owners.length <= 1}
+                        disabled={!owner.canRemove}
                         onClick={() => act({ action: 'removeOwner', target: owner.user })}
                       >
                         移除
@@ -342,10 +342,8 @@ export function EnterpriseDetail({
               ) : (
                 <p className="text-sm text-muted-foreground">尚無擁有者資料。</p>
               )}
-              {owners.length <= 1 && (
-                <p className="text-xs text-muted-foreground">
-                  企業至少須保留一名擁有者，新增其他擁有者後才能移除目前擁有者。
-                </p>
+              {owners.some((owner) => !owner.canRemove) && (
+                <p className="text-xs text-muted-foreground">企業至少須保留一名有效擁有者。</p>
               )}
             </>
           ) : (

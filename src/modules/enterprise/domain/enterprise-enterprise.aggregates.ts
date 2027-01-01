@@ -1,4 +1,5 @@
-import type { EnterpriseTeamMembership } from '../../team/contracts'
+import { DEFAULT_ENTERPRISE_POLICY } from '../../authorization/policy'
+import type { BasePermissionLevel, EnterprisePolicy } from '../../membership/contracts'
 import { canonicalSlug } from '../../../shared/primitives/values'
 
 export type EnterpriseId = string & { readonly enterprise: unique symbol }
@@ -8,22 +9,6 @@ export function slug(value: string): EnterpriseId {
 export type EnterpriseTeamId = string & { readonly enterpriseTeam: unique symbol }
 export function teamId(value: string): EnterpriseTeamId {
   return canonicalSlug(value) as EnterpriseTeamId
-}
-export type BasePermissionLevel = 'none' | 'read' | 'write'
-export type EnterprisePolicy = Readonly<{
-  allowInternalRepositories: boolean
-  allowOutsideCollaborators: boolean
-  maxBasePermission: BasePermissionLevel
-}>
-export const DEFAULT_ENTERPRISE_POLICY: EnterprisePolicy = Object.freeze({
-  allowInternalRepositories: true,
-  allowOutsideCollaborators: true,
-  maxBasePermission: 'write',
-})
-const permissionRank: Readonly<Record<BasePermissionLevel, number>> = {
-  none: 0,
-  read: 1,
-  write: 2,
 }
 export function isBasePermissionLevel(value: unknown): value is BasePermissionLevel {
   return value === 'none' || value === 'read' || value === 'write'
@@ -45,12 +30,6 @@ export function normalizeEnterprisePolicy(raw: unknown): EnterprisePolicy {
       : DEFAULT_ENTERPRISE_POLICY.maxBasePermission,
   })
 }
-export function capBasePermission(
-  base: BasePermissionLevel,
-  max: BasePermissionLevel,
-): BasePermissionLevel {
-  return permissionRank[base] <= permissionRank[max] ? base : max
-}
 export type Enterprise = {
   slug: EnterpriseId
   name: string
@@ -64,9 +43,6 @@ export type OrganizationAffiliation = {
   requester: string
   membership?: string
   active: boolean
-}
-export function isEnterpriseOwner(group: Pick<Enterprise, 'owners'>, actor: string): boolean {
-  return group.owners.includes(actor)
 }
 export function addEnterpriseOwner(
   owners: ReadonlyArray<string>,
@@ -91,10 +67,15 @@ export function approve(
   if (!admin || !requesterOwns || link.active || link.id !== id) throw Error('Denied')
   return { ...link, active: true }
 }
-export function validSeat(
-  seat: Pick<EnterpriseTeamMembership, 'link' | 'membership'>,
-  link: string,
-  membership: string | null,
+
+export async function removableOwners(
+  owners: ReadonlyArray<string>,
+  eligible: (id: string) => Promise<boolean>,
 ) {
-  return seat.link === link && seat.membership === membership
+  const active = new Set(
+    (await Promise.all(owners.map(async (id) => ((await eligible(id)) ? id : null)))).filter(
+      (id) => id !== null,
+    ),
+  )
+  return new Set(owners.filter((id) => active.size > Number(active.has(id))))
 }

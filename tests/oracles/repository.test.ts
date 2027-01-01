@@ -19,7 +19,7 @@ import type {
 import { repository } from '../../src/modules/collaboration/application/collaboration-repository.commands'
 import type { Catalog } from '../../src/modules/collaboration/domain/collaboration-repository.repositories'
 import { visibility } from '../../src/modules/collaboration/domain/collaboration-visibility.value-objects'
-import type { EnterpriseScope } from '../../src/modules/enterprise/ports/enterprise-scope.ports'
+import type { EnterpriseScope } from '../../src/modules/membership/contracts'
 
 test('owner namespace normalizes names and rejects path ambiguity', () => {
   expect(repositoryName('Plan_1.X')).toBe('plan_1.x')

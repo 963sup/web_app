@@ -1,6 +1,6 @@
 import { restoreAccount } from '../domain/identity-account.aggregates'
 import { accountId } from '../domain/identity-account-id.value-objects'
-import { readSnapshot } from '../../../shared/primitives/snapshot'
+import { snapshotReader } from '../../../shared/primitives/snapshot'
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
 import type { Account } from '../domain/identity-account.aggregates'
 import type { AccountRepository } from '../domain/identity-account.repositories'
@@ -11,8 +11,13 @@ export function accounts(db: Database, tx: Transaction) {
   const records = db.collection('accounts')
   const index = db.collection('identities')
   const handles = db.collection('handles')
+  const users = snapshotReader((id) => tx.get(records.doc(id)), restoreAccount)
   async function load(id: ReturnType<typeof accountId>) {
-    return readSnapshot(await tx.get(records.doc(id)), restoreAccount) ?? null
+    return (await users.get(id)) ?? null
+  }
+  function save(account: Account) {
+    users.set(account.id, account)
+    tx.set(records.doc(account.id), account)
   }
   async function ownerOf(key: string) {
     const snapshot = await tx.get(index.doc(key))
@@ -32,9 +37,7 @@ export function accounts(db: Database, tx: Transaction) {
   }
   return {
     load,
-    save(account: Account) {
-      tx.set(records.doc(account.id), account)
-    },
+    save,
     release(key: string) {
       tx.delete(index.doc(key))
     },
@@ -57,7 +60,7 @@ export function accounts(db: Database, tx: Transaction) {
         load,
         save(account) {
           if (!owner) tx.create(index.doc(key), { userId: account.id })
-          tx.set(records.doc(account.id), account)
+          save(account)
         },
       }
     },

@@ -1,61 +1,53 @@
+import { organizationUsers } from '../../membership/policy'
+import { canonicalSlug } from '../../../shared/primitives/values'
 import type { UserDirectoryPort } from '../../identity/contracts'
 import type { Requests } from '../../../shared/primitives/schema'
 import type { TeamView, teamApi } from '../../team/contracts'
 import type { MembershipReader } from '../../membership/contracts'
 import { teamAuthority } from '../application/organization-access.queries'
-import { govern } from '../application/organization-govern.commands'
 
 type OrganizationTeamWorkspaceInput = Extract<Requests<typeof teamApi>, { op: 'team' }>
 
 export async function handleOrganizationTeamWorkspace(
   deps: {
-    organizations: Parameters<typeof govern>[0]
+    organizations: Parameters<typeof teamAuthority>[0]
     access: MembershipReader
-    eligible: Parameters<typeof govern>[3]
+    eligible: (user: string) => Promise<boolean>
     directory: UserDirectoryPort
   },
   actor: string,
   input: OrganizationTeamWorkspaceInput,
 ) {
   const { organizations, access, eligible, directory } = deps
-  const roster: Array<{ team: string; userId: string; role: 'member' | 'maintainer' }> = []
-  let cursor = ''
-  do {
-    const page = (await govern(
-      organizations,
-      actor,
-      { op: 'team', org: input.org, team: input.team, action: 'roster', cursor },
-      eligible,
-    )) as typeof roster
-    roster.push(...page)
-    cursor = page.length === 25 ? page[page.length - 1].userId : ''
-  } while (cursor)
-  const orgScope = access.scope(input.org)
+  const org = access.scope(input.org)
+  const team = canonicalSlug(input.team)
   const { canDelete, memberActions, canManage } = await teamAuthority(
     organizations,
     access,
-    orgScope,
-    input.team,
+    org,
+    team,
     actor,
   )
+  const store = organizations.teams(org)
+  const roster = []
+  let cursor = ''
+  do {
+    const page = await store.roster(team, cursor)
+    roster.push(...page)
+    cursor = page.length === 25 ? page[page.length - 1].userId : ''
+  } while (cursor)
+  const candidates = []
+  if (canManage) {
+    const assigned = new Set(roster.map((m) => m.userId))
+    for (const userId of await organizationUsers(organizations, org)) {
+      if (!assigned.has(userId) && (await eligible(userId)))
+        candidates.push({ userId, label: await directory.displayUser(userId) })
+    }
+  }
   return {
     canDelete: await canDelete(!roster.length),
     canManage,
-    candidates: canManage
-      ? await Promise.all(
-          (
-            (await govern(
-              organizations,
-              actor,
-              { op: 'team', org: input.org, team: input.team, action: 'candidates' },
-              eligible,
-            )) as Array<{ userId: string }>
-          ).map(async (member) => ({
-            ...member,
-            label: await directory.displayUser(member.userId),
-          })),
-        )
-      : [],
+    candidates,
     roster: await Promise.all(
       roster.map(async (m) => ({
         ...m,

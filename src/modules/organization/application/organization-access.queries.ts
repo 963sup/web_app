@@ -1,4 +1,4 @@
-import { canManageOrganization, organizationAuthority } from '../../authorization/policy'
+import { canManageOrganization, organizationAuthority, permits } from '../../authorization/policy'
 import { login, teamSlug } from '../domain/organization-login.value-objects'
 
 import type { Registry } from '../domain/organization-organization.repositories'
@@ -13,19 +13,22 @@ export async function teamAuthority(
 ) {
   const { role, canAdmin: isOwner } = await organizationAuthority(access, org, actor)
   if (!role) throw Error('Denied')
-  const direct = isOwner ? undefined : await repo.teams(org).direct(team, actor)
+  const teams = repo.teams(org)
+  const node = await teams.find(team)
+  if (!node || !(await repo.load(login(org)))) throw Error('Not found')
+  const direct = isOwner ? undefined : await teams.direct(team, actor)
   return {
-    canManage: repo.permits(role, direct?.role, 'add'),
+    canManage: permits(role, direct?.role, 'add'),
     canDelete: async (empty: boolean) =>
       empty &&
-      !(await repo.teams(org).find(team))?.staffing &&
-      repo.permits(role, direct?.role, 'delete') &&
-      !(await repo.teams(org).hasChildren(team)),
+      !node.staffing &&
+      permits(role, direct?.role, 'delete') &&
+      !(await teams.hasChildren(team)),
     memberActions(this: void, previous: 'member' | 'maintainer') {
       const op: 'promote' | 'demote' = previous === 'maintainer' ? 'demote' : 'promote'
       return {
-        canDrop: repo.permits(role, direct?.role, 'drop', previous),
-        roleAction: repo.permits(role, direct?.role, op, previous) ? op : null,
+        canDrop: permits(role, direct?.role, 'drop', previous),
+        roleAction: permits(role, direct?.role, op, previous) ? op : null,
       }
     },
   }
@@ -45,7 +48,6 @@ export async function requireManagedOrganization(
     return { org }
   }
   const team = teamSlug(rawTeam)
-  if (!(await repo.teams(org).find(team))) throw Error('Not found')
   if (!(await teamAuthority(repo, access, org, team, actor)).canManage)
     throw Error('ADMIN_REQUIRED')
   return { org, team }

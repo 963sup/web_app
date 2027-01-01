@@ -1,15 +1,20 @@
-import type { MembershipReader } from '../../membership/contracts'
+import { activeAffiliation, liveEnterpriseTeam } from '../../membership/policy'
 import {
   DEFAULT_ENTERPRISE_POLICY,
+  canManageOrganization,
+  isEnterpriseOwner,
+} from '../../authorization/policy'
+import type { MembershipReader } from '../../membership/contracts'
+import {
   addEnterpriseOwner,
   approve,
   isBasePermissionLevel,
-  isEnterpriseOwner,
   normalizeEnterprisePolicy,
+  removableOwners,
   removeEnterpriseOwner,
   slug,
 } from '../domain/enterprise-enterprise.aggregates'
-import { affiliations, enterpriseDetails, live, requesterOwns } from './enterprise-scope.queries'
+import { affiliations, enterpriseDetails, requesterOwns } from './enterprise-scope.queries'
 import type { GroupStore } from '../domain/enterprise-enterprise.repositories'
 
 export type EnterpriseInput = {
@@ -56,7 +61,7 @@ export async function enterprise(
   const changeAffiliation = async () => {
     if (!org) throw Error('Missing organization')
     const link = await repo.link(org)
-    const owner = (await access.role(org, actor)) === 'owner'
+    const owner = await canManageOrganization(access, org, actor)
     if (action === 'request') {
       if (!owner || link) throw Error('Denied')
       const membership = await access.membership(org, actor)
@@ -118,14 +123,7 @@ export async function enterprise(
       return { owners: next }
     }
     const next = removeEnterpriseOwner(group.owners, target)
-    let hasActiveOwner = false
-    for (const owner of next) {
-      if (await eligible(owner)) {
-        hasActiveOwner = true
-        break
-      }
-    }
-    if (!hasActiveOwner) throw Error('Last owner')
+    if (!(await removableOwners(group.owners, eligible)).has(target)) throw Error('Last owner')
     repo.updateOwners(key, next)
     return { owners: next }
   }
@@ -136,11 +134,11 @@ export async function enterprise(
     action,
     target,
     org,
-    (seat) => live(repo, access, key, seat),
+    (seat) => liveEnterpriseTeam(repo, access, key, seat),
     async () => {
       const link = await repo.link(org)
       const membership = await access.membership(org, target)
-      if (!link?.active || link.enterprise !== key || !membership || !(await eligible(target)))
+      if (!link || !activeAffiliation(link, key) || !membership || !(await eligible(target)))
         throw Error('Denied')
       return { link: link.id, membership }
     },

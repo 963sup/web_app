@@ -1,7 +1,15 @@
+import { snapshotReader } from '../../src/shared/primitives/snapshot'
 import { expect, test } from 'vitest'
-import { authority, evaluate, requireOwner } from '../../src/modules/authorization/policy'
-import type { MembershipReader } from '../../src/modules/membership/contracts'
-import type { EnterpriseScope } from '../../src/modules/enterprise/contracts'
+import {
+  authority,
+  canGrantAccount,
+  encodeSubject,
+  evaluate,
+  repositoryActions,
+  requireOwner,
+  retainsGrant,
+} from '../../src/modules/authorization/policy'
+import type { EnterpriseScope, MembershipReader } from '../../src/modules/membership/contracts'
 
 const actor = crypto.randomUUID(),
   link = crypto.randomUUID()
@@ -80,4 +88,65 @@ test('reusing grant inputs cannot carry admin privileges across owners', async (
   expect(evaluate(record, await org('beta', null), grants).level).toBe('admin')
   expect(evaluate(record, await org('gamma', null), grants).level).toBe('read')
   expect(grants).toEqual(['read'])
+})
+
+test('grant and transfer reject owners, outsiders under restrictions and obsolete team scopes', async () => {
+  const owner = { kind: 'organization' as const, scope: 'gamma' }
+  const rights = await org('gamma', link)
+  expect(await canGrantAccount(membership, owner, actor, false)).toBe(false)
+  expect(await canGrantAccount(membership, { ...owner, scope: 'alpha' }, actor, false)).toBe(true)
+  expect(await canGrantAccount(membership, { ...owner, scope: 'beta' }, actor, true)).toBe(false)
+  expect(await canGrantAccount(membership, { kind: 'personal', scope: actor }, actor, true)).toBe(
+    false,
+  )
+  for (const id of [link, crypto.randomUUID()]) {
+    const subject = encodeSubject({ kind: 'enterprise', team: 'ops', affiliation: id })
+    expect(await retainsGrant(membership, owner, rights, { subject, level: 'read' })).toBe(
+      id === link,
+    )
+    expect(await retainsGrant(membership, owner, rights, { subject, level: 'admin' })).toBe(false)
+  }
+  for (const subject of [
+    encodeSubject({ kind: 'team', org: 'alpha', team: 'ops' }),
+    encodeSubject({ kind: 'user', account: actor }),
+  ]) {
+    expect(await retainsGrant(membership, owner, rights, { subject, level: 'read' })).toBe(false)
+  }
+})
+test('archiving disables privileged controls in both command decisions and UI', async () => {
+  const rights = await org('beta', link)
+  for (const archived of [true, false]) {
+    const result = evaluate({ visibility: { kind: 'private' }, archived }, rights, [])
+    const actions = repositoryActions('organization', rights, {
+      ...result,
+      archived,
+      affiliated: true,
+      visibility: 'private',
+      allowInternalRepositories: true,
+    })
+    expect(actions.canTransfer).toBe(!archived)
+    expect(actions.canManageAccess).toBe(!archived)
+    expect(result.controls.actions).toBe(!archived)
+    expect(result.controls.outside).toBe(false)
+  }
+})
+
+test('transaction readers coalesce concurrent lookups and isolate tenant and transaction keys', async () => {
+  let calls = 0
+  const reader = () =>
+    snapshotReader(
+      (id) => {
+        calls++
+        return Promise.resolve({ id, data: () => ({}) })
+      },
+      (id) => id,
+    )
+  const first = reader()
+  const results = await Promise.all([first.get('alpha'), first.get('alpha'), first.get('beta')])
+  expect(results).toEqual(['alpha', 'alpha', 'beta'])
+  expect(calls).toBe(2)
+  first.set('alpha', undefined)
+  expect(await first.get('alpha')).toBeUndefined()
+  expect(await reader().get('alpha')).toBe('alpha')
+  expect(calls).toBe(3)
 })

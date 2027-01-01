@@ -1,6 +1,5 @@
-import type { EnterpriseScope } from '../../enterprise/contracts'
+import type { EnterpriseScope, MembershipReader } from '../../membership/contracts'
 import type { UserDirectoryPort } from '../../identity/contracts'
-import type { MembershipReader } from '../../membership/contracts'
 import { repository } from '../application/collaboration-repository.commands'
 import type { RepositoryInput } from '../application/collaboration-repository.commands'
 

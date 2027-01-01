@@ -1,16 +1,16 @@
 import {
+  DEFAULT_ENTERPRISE_POLICY,
   authority,
   capPermission,
   capabilities,
   decodeSubject,
-  defaultPolicy,
   encodeSubject,
   evaluate,
   internalRead,
+  organizationAuthority,
 } from '../../authorization/policy'
 import type { BasePermission, Level } from '../../authorization/policy'
-import type { EnterpriseScope } from '../../enterprise/contracts'
-import type { MembershipReader } from '../../membership/contracts'
+import type { EnterpriseScope, MembershipReader } from '../../membership/contracts'
 import type {
   AccessibleRepositories,
   AccessibleRepository,
@@ -27,20 +27,19 @@ export async function view(
   owner: string,
   name: string,
   rights: Awaited<ReturnType<typeof authority>>,
+  loaded?: Repository,
 ) {
-  const record = await repo.load(owner, name)
+  const record = loaded ?? (await repo.load(owner, name))
   if (!record) throw Error('Denied')
   const paths =
     rights.admin || !rights.subjects.size
       ? []
       : await repo.matching(owner, name, [...rights.subjects])
-  const { level, abilities, internal, internalAllowed } = evaluate(
+  const { level, abilities, internal, internalAllowed, controls } = evaluate(
     record,
     rights,
     paths.map((g) => g.level),
   )
-  const permitted = (key: string) =>
-    !record.archived && abilities.admin && (rights.admin || rights.limits.includes(key))
   if (!level) throw Error('Denied')
   const direct = paths.some((g) => decodeSubject(g.subject).kind === 'user')
   const relationship = rights.admin
@@ -73,19 +72,13 @@ export async function view(
             : []),
           ...(internalAllowed ? [{ kind: 'internal', level: 'read' }] : []),
         ],
-    abilities: { ...abilities, createIssue: abilities.triage || rights.readIssues },
+    abilities,
     revision: record.revision ?? 0,
     sources: rights.admin ? rights.assignments : abilities.admin ? rights.sources : [],
     base: abilities.admin ? rights.basePermission : undefined,
     approvalScope:
       owner + ':' + (record.ownershipRevision ?? 0) + (rights.link ? ':' + rights.link : ''),
-    controls: {
-      transfer: permitted('transfer'),
-      visibility: rights.organization && permitted('visibility'),
-      outside: permitted('outside') && rights.policy.allowOutsideCollaborators,
-      delete: permitted('delete'),
-      actions: permitted('actions'),
-    },
+    controls,
     relationship,
     affiliated: Boolean(rights.link),
     archived: Boolean(record.archived),
@@ -300,7 +293,9 @@ export async function accessGrants(
       .map(async (g) => {
         const s = g.subject
         const outside =
-          s.kind === 'user' && kind === 'organization' && !(await access.role(scope, s.account))
+          s.kind === 'user' &&
+          kind === 'organization' &&
+          !(await organizationAuthority(access, scope, s.account)).canRead
         return {
           type: outside ? 'outside' : s.kind,
           target: s.kind === 'user' ? s.account : s.team,
@@ -381,7 +376,7 @@ export async function permissionReview(
   settings: { readIssues: boolean; base: BasePermission },
 ) {
   const affiliation = await enterprise.resolve(scope, actor)
-  const max = affiliation?.policy?.maxBasePermission ?? defaultPolicy.maxBasePermission
+  const max = affiliation?.policy?.maxBasePermission ?? DEFAULT_ENTERPRISE_POLICY.maxBasePermission
   const review = settings.readIssues
     ? []
     : (await repo.owned('organization:' + scope)).map((r) => r.name)

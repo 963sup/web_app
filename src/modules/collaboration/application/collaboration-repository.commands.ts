@@ -1,15 +1,16 @@
-import type { UserDirectoryPort } from '../../identity/contracts'
-import type { EnterpriseScope } from '../../enterprise/contracts'
-import type { MembershipReader } from '../../membership/contracts'
-import type { Repository } from '../domain/collaboration-repository.aggregates'
-import type { RepositoryAuthorization } from '../../authorization/contracts'
 import {
   authority,
+  canGrantAccount,
   decodeSubject,
   encodeSubject,
   grantLevels,
   isLevel,
+  retainsGrant,
 } from '../../authorization/policy'
+import type { UserDirectoryPort } from '../../identity/contracts'
+import type { EnterpriseScope, MembershipReader } from '../../membership/contracts'
+import type { Repository } from '../domain/collaboration-repository.aggregates'
+import type { RepositoryAuthorization } from '../../authorization/contracts'
 import { visibility } from '../domain/collaboration-visibility.value-objects'
 import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
 import {
@@ -63,19 +64,16 @@ export async function repository(
     repo.save(createRepository(owner, name, crypto.randomUUID()))
     return { owner, name }
   }
-  if (action === 'view' || action === 'edit') {
-    const result = await view(repo, owner, name, rights)
-    if (action === 'view') return result
-    const current = await repo.load(owner, name)
-    if (!current) throw Error('Denied')
-    const record = edit(current, result.abilities.maintain, input.description)
-    repo.save(record)
-    return { owner, name, description: record.description }
-  }
-  const detail = await view(repo, owner, name, rights)
-  if (!detail.abilities.admin) throw Error('Denied')
   const record = await repo.load(owner, name)
   if (!record) throw Error('Denied')
+  const detail = await view(repo, owner, name, rights, record)
+  if (action === 'view') return detail
+  if (action === 'edit') {
+    const updated = edit(record, detail.abilities.maintain, input.description)
+    repo.save(updated)
+    return { owner, name, description: updated.description }
+  }
+  if (!detail.abilities.admin) throw Error('Denied')
   if (
     (action === 'transfer' && !detail.controls.transfer) ||
     (action === 'visibility' && !detail.controls.visibility)
@@ -121,12 +119,10 @@ export async function repository(
     } else if (action === 'grant' || action === 'revoke') {
       subject = encodeSubject({ kind: 'user', account: target })
       if (action === 'grant') {
-        const targetOrgRole = kind === 'organization' ? await access.role(scope, target) : null
         if (
           target === actor ||
           !(await eligible(target)) ||
-          targetOrgRole === 'owner' ||
-          (kind === 'organization' && !targetOrgRole && !detail.controls.outside)
+          !(await canGrantAccount(access, identity, target, detail.controls.outside))
         )
           throw Error('Denied')
       }
@@ -250,29 +246,8 @@ async function moveRepository(
   const moved = transferRepository(record, nextIdentity.key, nextVisibility)
   const existingGrants = await repo.grants(owner, name)
   const keep: Array<(typeof existingGrants)[number]> = []
-  for (const g of existingGrants) {
-    const decoded = decodeSubject(g.subject)
-    let compatible = false
-    if (decoded.kind === 'user') {
-      if (nextKind === 'personal') {
-        compatible = decoded.account !== nextIdentity.scope
-      } else {
-        const targetRole = await access.role(nextIdentity.scope, decoded.account)
-        compatible =
-          targetRole !== 'owner' &&
-          (Boolean(targetRole) || nextRights.policy.allowOutsideCollaborators)
-      }
-    } else if (decoded.kind === 'enterprise') {
-      compatible = nextKind === 'organization' && decoded.affiliation === nextRights.link
-    }
-    if (
-      compatible &&
-      (nextKind === 'organization'
-        ? g.level !== 'admin'
-        : g.level === 'read' || g.level === 'write')
-    )
-      keep.push(g)
-  }
+  for (const grant of existingGrants)
+    if (await retainsGrant(access, nextIdentity, nextRights, grant)) keep.push(grant)
   for (const g of existingGrants) repo.revoke(owner, name, g.subject)
   for (const g of keep) {
     repo.grant({ ...g, owner: nextIdentity.key })

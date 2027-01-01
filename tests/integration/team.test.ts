@@ -133,6 +133,10 @@ test('team hierarchy, scoped authority and departure', async () => {
     await expect(team(a.token, 'move', 'root', 'child')).rejects.toThrow()
     const teamView = (token: string, slug: string) =>
       workspace(token, { op: 'team', org, team: slug, action: 'view' })
+    await expect(
+      workspace(b.token, { op: 'team', org: other, team: 'foreign', action: 'view' }),
+    ).rejects.toThrow()
+    await expect(team(a.token, 'candidates', 'child')).rejects.toThrow()
     await expect(teamView(a.token, 'root')).resolves.toMatchObject({ canDelete: false })
     await expect(teamView(a.token, 'child')).resolves.toMatchObject({ canDelete: true })
     await expect(team(a.token, 'delete', 'root')).rejects.toThrow()

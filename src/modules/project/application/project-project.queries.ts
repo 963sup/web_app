@@ -1,4 +1,4 @@
-import { organizationAuthority } from '../../authorization/policy'
+import { accountAuthority } from '../../authorization/policy'
 import type { RepositoryAuthorization } from '../../authorization/contracts'
 import type { IssueLookup } from '../../issues/contracts'
 import type { MembershipReader } from '../../membership/contracts'
@@ -14,9 +14,7 @@ async function projectOwnerRights(
   actor: string,
 ) {
   const ownerScope = kind === 'organization' ? access.scope(ownerId) : ownerId
-  if (kind === 'personal')
-    return { ownerScope, canWrite: ownerScope === actor, canAdmin: ownerScope === actor }
-  const { canRead, canAdmin } = await organizationAuthority(access, ownerScope, actor)
+  const { canRead, canAdmin } = await accountAuthority(access, { kind, scope: ownerScope }, actor)
   return { ownerScope, canWrite: canRead, canAdmin }
 }
 

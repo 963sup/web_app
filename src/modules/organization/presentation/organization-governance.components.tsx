@@ -353,7 +353,7 @@ export function OrganizationMembersPanel({
                                 m.roleAction && confirm({ op: m.roleAction, target: m.userId })
                               }
                             >
-                              {m.role === 'owner' ? '降為成員' : '升為擁有者'}
+                              {m.roleAction === 'member' ? '降為成員' : '升為擁有者'}
                             </Button>
                           )}
                           <Button

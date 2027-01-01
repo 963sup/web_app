@@ -1,3 +1,4 @@
+import { isOwner } from '../../authorization/policy'
 import { otherActiveOwner } from '../../membership/policy'
 import { login } from '../domain/organization-login.value-objects'
 import type { Registry } from '../domain/organization-organization.repositories'
@@ -34,11 +35,11 @@ export async function directory(
   if (!self) throw Error('Denied')
   if (op === 'members') {
     const members = await repo.list('org', org, cursor)
-    const admin = self.role === 'owner'
+    const admin = isOwner(self.role)
     const owners = admin ? ((await repo.load(org))?.owners ?? 0) : 0
     return Promise.all(
       members.map(async (member) => {
-        const owner = member.role === 'owner'
+        const owner = isOwner(member.role)
         const canRemove =
           admin &&
           (!owner ||
@@ -58,6 +59,6 @@ export async function directory(
       }),
     )
   }
-  if (self.role !== 'owner') throw Error('Denied')
+  if (!isOwner(self.role)) throw Error('Denied')
   return invitations('org', org)
 }

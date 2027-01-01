@@ -919,7 +919,7 @@ await test('renaming a foreign policy cannot relocate its decision predicate', a
   assert.equal(findings.length, 2)
 })
 
-await test('Collaboration uses public membership, authorization and enterprise entries', () => {
+await test('Collaboration uses membership and authorization without depending on enterprise', () => {
   const rule = boundaries().find((r) => r.name === 'context-collaboration')
   assert.ok(rule)
   const allowedTarget = new RegExp(rule.to.pathNot)
@@ -929,7 +929,7 @@ await test('Collaboration uses public membership, authorization and enterprise e
     'src/modules/authorization/domain/authorization-access.policies.ts',
     allowedTarget,
   )
-  assert.match('src/modules/enterprise/contracts.ts', allowedTarget)
+  assert.doesNotMatch('src/modules/enterprise/contracts.ts', allowedTarget)
   assert.doesNotMatch(
     'src/modules/enterprise/application/enterprise-scope.queries.ts',
     allowedTarget,
@@ -974,7 +974,9 @@ await test('organization, enterprise and workforce consume team contracts', () =
   assert.deepEqual(contexts.workforce.consumes, ['authorization', 'identity', 'membership', 'team'])
   assert.ok(contexts.enterprise.consumes.includes('team'))
   assert.ok(contexts.organization.consumes.includes('team'))
-  assert.deepEqual(contexts.team.consumes, [])
+  assert.deepEqual(contexts.team.consumes, ['authorization', 'membership'])
+  assert.deepEqual(contexts.membership.consumes, [])
+  assert.deepEqual(contexts.authorization.consumes, ['membership'])
   assert.equal(allowed('src/modules/workforce/README.md'), false)
 })
 await test('public entries are explicit named exports and every module has a consumer surface', () => {

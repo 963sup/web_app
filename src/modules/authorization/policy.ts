@@ -15,9 +15,19 @@ export {
   authority,
   evaluate,
   capPermission,
-  defaultPolicy,
+  DEFAULT_ENTERPRISE_POLICY,
   type BasePermission,
   organizationAuthority,
   canManageOrganization,
   requireOwner,
+} from './domain/authorization-access.policies'
+
+export {
+  accountAuthority,
+  retainsGrant,
+  repositoryActions,
+  canGrantAccount,
+  isEnterpriseOwner,
+  permits,
+  isOwner,
 } from './domain/authorization-access.policies'

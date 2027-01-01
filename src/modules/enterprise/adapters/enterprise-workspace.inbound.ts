@@ -25,7 +25,7 @@ export async function handleEnterpriseWorkspace(
   const { enterprises, access, eligible, directory } = deps
   const { action } = input
   if (action === 'details') {
-    const { detail, internalLinks } = await enterpriseDetails(
+    const { detail, internalLinks, removable } = await enterpriseDetails(
       enterprises,
       access,
       actor,
@@ -34,7 +34,11 @@ export async function handleEnterpriseWorkspace(
     )
     const [owners, groups] = await Promise.all([
       Promise.all(
-        detail.owners.map(async (user) => ({ user, label: await directory.displayUser(user) })),
+        detail.owners.map(async (user) => ({
+          user,
+          label: await directory.displayUser(user),
+          canRemove: removable.has(user),
+        })),
       ),
       Promise.all(internalLinks.map(({ org, id }) => deps.internalRepositories(org, id))),
     ])

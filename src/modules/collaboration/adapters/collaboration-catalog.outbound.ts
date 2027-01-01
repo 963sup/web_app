@@ -1,12 +1,13 @@
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
 import type { WorkspaceCatalog } from '../domain/collaboration-repository.repositories'
 import { restoreGrant, restoreRepository } from './collaboration-catalog-mapper.outbound'
-import { readSnapshot, requiredSnapshot } from '../../../shared/primitives/snapshot'
+import { requiredSnapshot, snapshotReader } from '../../../shared/primitives/snapshot'
 
 export function catalog(db: Database, tx: Transaction): WorkspaceCatalog {
   const stars = db.collection('repositoryStars')
   const star = (actor: string, id: string) => stars.doc(actor + ':' + id)
   const records = db.collection('repositories')
+  const repositories = snapshotReader((key) => tx.get(records.doc(key)), restoreRepository)
   const grants = db.collection('repositoryGrants')
   const id = (owner: string, name: string) => owner + ':' + name
   const grant = (owner: string, name: string, subject: string) =>
@@ -82,9 +83,7 @@ export function catalog(db: Database, tx: Transaction): WorkspaceCatalog {
       }
       return times
     },
-    async load(owner, name) {
-      return readSnapshot(await tx.get(records.doc(id(owner, name))), restoreRepository)
-    },
+    load: (owner, name) => repositories.get(id(owner, name)),
     async internal(link) {
       return (await tx.get(records.where('internal', '==', link))).docs.map((d) =>
         requiredSnapshot(d, restoreRepository),
@@ -96,6 +95,7 @@ export function catalog(db: Database, tx: Transaction): WorkspaceCatalog {
       )
     },
     save(record) {
+      repositories.set(id(record.owner, record.name), record)
       const { visibility, ...data } = record
       tx.set(
         records.doc(id(record.owner, record.name)),
@@ -103,6 +103,7 @@ export function catalog(db: Database, tx: Transaction): WorkspaceCatalog {
       )
     },
     delete(owner, name) {
+      repositories.set(id(owner, name), undefined)
       tx.delete(records.doc(id(owner, name)))
     },
     async matching(owner, name, subjects) {

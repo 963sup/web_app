@@ -1,15 +1,18 @@
+import {
+  DEFAULT_ENTERPRISE_POLICY,
+  capPermission,
+  internalRead,
+  isEnterpriseOwner,
+} from '../../src/modules/authorization/policy'
+import { validSeat } from '../../src/modules/membership/policy'
 import { manageEnterpriseTeam } from '../../src/modules/team/domain/team-enterprise.services'
 import { expect, test } from 'vitest'
 import {
-  DEFAULT_ENTERPRISE_POLICY,
   addEnterpriseOwner,
   approve,
-  capBasePermission,
-  isEnterpriseOwner,
   normalizeEnterprisePolicy,
   removeEnterpriseOwner,
   slug,
-  validSeat,
 } from '../../src/modules/enterprise/domain/enterprise-enterprise.aggregates'
 import { enterprise } from '../../src/modules/enterprise/application/enterprise-enterprise.commands'
 import type { GroupStore } from '../../src/modules/enterprise/domain/enterprise-enterprise.repositories'
@@ -18,7 +21,6 @@ import {
   requesterOwns,
   requireManagedEnterprise,
 } from '../../src/modules/enterprise/application/enterprise-scope.queries'
-import { internalRead } from '../../src/modules/authorization/policy'
 
 test('approval requires exact pending revision, enterprise authority and a still-authorized requester', () => {
   const pending = { org: 'a', enterprise: 'group', id: 'one', requester: 'alice', active: false }
@@ -107,10 +109,10 @@ test('enterprise policy normalization and base permission ceiling enforce strict
     allowOutsideCollaborators: false,
     maxBasePermission: 'write',
   })
-  expect(capBasePermission('write', 'read')).toBe('read')
-  expect(capBasePermission('read', 'none')).toBe('none')
-  expect(capBasePermission('none', 'write')).toBe('none')
-  expect(capBasePermission('read', 'write')).toBe('read')
+  expect(capPermission('write', 'read')).toBe('read')
+  expect(capPermission('read', 'none')).toBe('none')
+  expect(capPermission('none', 'write')).toBe('none')
+  expect(capPermission('read', 'write')).toBe('read')
 })
 
 test('removing an enterprise owner is blocked when all remaining owners are suspended', async () => {

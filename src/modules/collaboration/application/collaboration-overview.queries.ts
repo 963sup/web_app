@@ -1,8 +1,7 @@
-import type { EnterpriseScope } from '../../enterprise/contracts'
-import type { MembershipReader } from '../../membership/contracts'
+import type { EnterpriseScope, MembershipReader } from '../../membership/contracts'
 import { repositoryName } from '../domain/collaboration-repository-name.value-objects'
 import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
-import { authority, grantLevels } from '../../authorization/policy'
+import { authority, repositoryActions } from '../../authorization/policy'
 import type { WorkspaceCatalog } from '../domain/collaboration-repository.repositories'
 
 import { accessGrants, accessibleRepositories, view } from './collaboration-repository.queries'
@@ -26,28 +25,9 @@ export async function repositoryOverview(
     detail.abilities.admin ? accessGrants(repo, access, identity, name, rights.link) : [],
     repo.starSummary(actor, detail.repositoryId),
   ])
-  const canManageAccess = detail.abilities.admin && !detail.archived
-  const canGrantTeam = canManageAccess && owner.kind === 'organization'
   return {
     detail,
-    actions: {
-      grantLevels: canManageAccess ? grantLevels(owner.kind) : [],
-      canGrantTeam,
-      canGrantEnterpriseTeam: canGrantTeam && detail.affiliated,
-      canTransfer: detail.controls.transfer,
-      nextVisibility:
-        detail.controls.visibility && detail.affiliated && detail.allowInternalRepositories
-          ? detail.visibility === 'internal'
-            ? 'private'
-            : 'internal'
-          : null,
-      canManage: detail.abilities.admin || (!detail.archived && detail.abilities.maintain),
-      canManageAccess,
-      canConfigureLocation: owner.kind === 'organization' && rights.admin && !detail.archived,
-      archiveAction: detail.abilities.admin ? (detail.archived ? 'unarchive' : 'archive') : null,
-      canWrite: !detail.archived && detail.abilities.maintain,
-      canAdmin: detail.abilities.admin,
-    } as const,
+    actions: repositoryActions(owner.kind, rights, detail),
     rawGrants: rawGrants.map(
       (g) =>
         ({
@@ -59,7 +39,7 @@ export async function repositoryOverview(
         }) as const,
     ),
     stars,
-    canViewProjects: owner.kind === 'personal' ? actor === owner.targetId : rights.member,
+    canViewProjects: rights.admin || rights.member,
   }
 }
 

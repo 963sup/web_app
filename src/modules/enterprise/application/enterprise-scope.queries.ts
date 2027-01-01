@@ -1,28 +1,22 @@
-import type { MembershipReader } from '../../membership/contracts'
 import {
+  canManageOrganization,
   isEnterpriseOwner,
+  organizationAuthority,
+} from '../../authorization/policy'
+import {
+  activeAffiliation,
+  hasActiveEnterpriseMembership,
+  liveEnterpriseTeam,
+} from '../../membership/policy'
+import type { EnterpriseScope, MembershipReader } from '../../membership/contracts'
+import {
   normalizeEnterprisePolicy,
+  removableOwners,
   slug,
   teamId,
-  validSeat,
 } from '../domain/enterprise-enterprise.aggregates'
-import type { EnterpriseTeamMembership } from '../../team/contracts'
 import type { GroupStore } from '../domain/enterprise-enterprise.repositories'
-import type { EnterpriseScope } from '../ports/enterprise-scope.ports'
 
-export async function live(
-  repo: GroupStore,
-  access: MembershipReader,
-  group: string,
-  seat: EnterpriseTeamMembership,
-) {
-  const source = await repo.link(seat.org)
-  return Boolean(
-    source?.active &&
-    source.enterprise === group &&
-    validSeat(seat, source.id, await access.membership(seat.org, seat.user)),
-  )
-}
 export async function affiliations(repo: GroupStore, access: MembershipReader, user: string) {
   const orgs = await access.organizations(user)
   return Promise.all(orgs.map((org) => repo.link(org)))
@@ -44,14 +38,12 @@ export function scopeQuery(repo: GroupStore, access: MembershipReader): Enterpri
       const group = await repo.get(link.enterprise)
       if (!group) throw Error('Denied')
       const member =
-        Boolean(await access.role(org, actor)) ||
-        (await affiliations(repo, access, actor)).some(
-          (l) => l?.active && l.enterprise === link.enterprise,
-        )
+        (await organizationAuthority(access, org, actor)).canRead ||
+        (await affiliations(repo, access, actor)).some((l) => activeAffiliation(l, link.enterprise))
       const teams: Array<string> = []
       if (member)
         for (const seat of await repo.seats(link.enterprise, 'user', actor)) {
-          if (await live(repo, access, link.enterprise, seat)) teams.push(seat.team)
+          if (await liveEnterpriseTeam(repo, access, link.enterprise, seat)) teams.push(seat.team)
         }
       return {
         link: link.id,
@@ -66,13 +58,6 @@ export function scopeQuery(repo: GroupStore, access: MembershipReader): Enterpri
       return link?.active && (await repo.team(link.enterprise, team)) ? team : null
     },
   }
-}
-
-function hasActiveEnterpriseMembership(
-  links: ReadonlyArray<{ active: boolean; org: string }>,
-  organizations: ReadonlyArray<string>,
-) {
-  return links.some((link) => link.active && organizations.includes(link.org))
 }
 
 export async function canReadEnterprise(
@@ -122,7 +107,7 @@ export async function requesterOwns(
   return (
     !!link.membership &&
     (await access.membership(link.org, link.requester)) === link.membership &&
-    (await access.role(link.org, link.requester)) === 'owner' &&
+    (await canManageOrganization(access, link.org, link.requester)) &&
     (await eligible(link.requester))
   )
 }
@@ -141,7 +126,8 @@ export async function enterpriseDetails(
   const insider = hasActiveEnterpriseMembership(links, mine)
   const visible = []
   for (const l of links) {
-    const owner = admin || (mine.includes(l.org) && (await access.role(l.org, actor)) === 'owner')
+    const owner =
+      admin || (mine.includes(l.org) && (await canManageOrganization(access, l.org, actor)))
     if (owner || (insider && l.active))
       visible.push({
         org: l.org,
@@ -154,6 +140,7 @@ export async function enterpriseDetails(
   if (!admin && !visible.length) throw Error('Denied')
   const policy = normalizeEnterprisePolicy(group.policy)
   return {
+    removable: admin ? await removableOwners(group.owners, eligible) : new Set<string>(),
     detail: {
       name: group.name,
       admin,
@@ -182,13 +169,7 @@ export async function assertEnterpriseOwnerCoverage(
   for (const entSlug of await enterprises.owned(userId)) {
     const group = await enterprises.get(entSlug)
     if (!group) continue
-    let otherActive = false
-    for (const owner of group.owners) {
-      if (owner !== userId && (await eligible(owner))) {
-        otherActive = true
-        break
-      }
-    }
-    if (!otherActive) throw Error('Last active owner')
+    if (!(await removableOwners(group.owners, eligible)).has(userId))
+      throw Error('Last active owner')
   }
 }

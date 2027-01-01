@@ -100,7 +100,7 @@ export function OrganizationTeamDetail({
                       disabled={busy}
                       onClick={() => m.roleAction && act([m.roleAction, m.userId])}
                     >
-                      {m.role === 'maintainer' ? '降為成員' : '升為維護者'}
+                      {m.roleAction === 'demote' ? '降為成員' : '升為維護者'}
                     </Button>
                   )}
                   <Button

@@ -139,9 +139,7 @@ export async function dispatchOverview(
       resolved.kind,
       resolved.targetId,
     )
-    const self = await organizations.member(orgRecord.org, actor)
-    if (!self) throw Error('Denied')
-    const teams = (await listTeams(organizations, self)).map(
+    const teams = (await listTeams(organizations, { org: orgRecord.org, userId: actor, role })).map(
       ({ team, parent, role: teamRole, owner, staffing }) => ({
         ...(staffing ? { code: staffing.code, name: staffing.name } : {}),
         team,

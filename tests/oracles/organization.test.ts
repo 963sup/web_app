@@ -1,4 +1,3 @@
-import { effective, permits } from '../../src/modules/team/domain/team-organization.aggregates'
 import { manageTeam } from '../../src/modules/team/domain/team-organization.services'
 import { expect, test } from 'vitest'
 import { login } from '../../src/modules/organization/domain/organization-login.value-objects'
@@ -49,8 +48,6 @@ test('organization blocks removing the sole active owner when co-owner is suspen
     { org, userId: bob, revision: 'r2', role: 'owner' as const },
   ]
   const repo: Registry = {
-    effective,
-    permits,
     manageTeam,
     load: () => Promise.resolve(record),
     save: () => {},

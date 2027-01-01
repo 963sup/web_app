@@ -1,12 +1,13 @@
+import type { MembershipStore } from '../../membership/contracts'
 import { canonicalSlug as teamSlug } from '../../../shared/primitives/values'
-import { ancestry, effective, permits } from './team-organization.aggregates'
+import { ancestry, effective } from '../../membership/policy'
+import { isOwner, permits } from '../../authorization/policy'
 import type { Teams } from './team-organization.repositories'
 
 type Membership = { org: string; userId: string; role: 'owner' | 'member' }
 type Registry = {
   teams: (org: string) => Teams
-  member: (org: string, user: string) => Promise<unknown>
-  list: (field: 'org', org: string, cursor: string) => Promise<Array<{ userId: string }>>
+  member: MembershipStore['member']
 }
 export type TeamInput = {
   team?: string
@@ -28,7 +29,7 @@ export async function listTeams(repo: Registry, self: Membership) {
   return nodes.map((node) => ({
     ...node,
     role: roles.get(node.team) ?? null,
-    owner: role === 'owner',
+    owner: isOwner(role),
   }))
 }
 export async function manageTeam(
@@ -67,21 +68,6 @@ export async function manageTeam(
   }
   if (action === 'create' || action === 'move' || action === 'delete') return changeTree(action)
   if (!existing) throw Error('Missing team')
-  if (action === 'candidates') {
-    const manager = role === 'owner' ? undefined : await teams.direct(team, userId)
-    if (!permits(role, manager?.role, 'add')) throw Error('Denied')
-    const candidates: Array<{ userId: string }> = []
-    let after = ''
-    do {
-      const page = await repo.list('org', org, after)
-      for (const member of page) {
-        if (!(await teams.direct(team, member.userId)) && (await eligible(member.userId)))
-          candidates.push({ userId: member.userId })
-      }
-      after = page.length === 25 ? org + '_' + page[page.length - 1].userId : ''
-    } while (after)
-    return candidates
-  }
   if (action === 'roster') {
     if (cursor !== '' && (typeof cursor !== 'string' || !/^[-a-f0-9]{36}$/.test(cursor)))
       throw Error('Invalid cursor')
@@ -90,7 +76,7 @@ export async function manageTeam(
   if (action !== 'add' && action !== 'drop' && action !== 'promote' && action !== 'demote')
     throw Error('Unknown action')
   if (typeof target !== 'string' || !/^[-a-f0-9]{36}$/.test(target)) throw Error('Invalid account')
-  const manager = role === 'owner' ? undefined : await teams.direct(team, userId)
+  const manager = isOwner(role) ? undefined : await teams.direct(team, userId)
   const previous = await teams.direct(team, target)
   if (!permits(role, manager?.role, action, previous?.role) || !(await repo.member(org, target)))
     throw Error('Denied')
