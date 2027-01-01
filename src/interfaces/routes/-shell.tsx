@@ -1,3 +1,4 @@
+import { cn } from '@/interfaces/shadcn/utils'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { Link, useParams, useRouter } from '@tanstack/react-router'
@@ -39,9 +40,7 @@ export function WorkspacePicker({
         render={
           <Button
             variant="ghost"
-            aria-label={
-              personal ? personal.label + ' 切換空間' : mobile ? '切換工作空間' : undefined
-            }
+            aria-label={personal ? personal.label + ' 切換空間' : mobile ? '空間，切換工作空間' : undefined}
             className={
               personal
                 ? 'min-h-11 w-fit max-w-full px-0 text-xl font-semibold'
@@ -188,12 +187,16 @@ const destinations = [
   { to: '/profile', label: '我的', icon: 'user' },
 ] as const
 
-function Navigation({ mobile, userId }: { mobile: boolean; userId: string }) {
+function Navigation({ mobile, userId, refresh }: {
+  mobile: boolean
+  userId: string
+  refresh?: () => void
+}) {
   const picker = <WorkspacePicker key={userId} mobile={mobile} userId={userId} />
   return (
     <nav
       aria-label={mobile ? '行動主導航' : '桌面主導航'}
-      className={mobile ? 'grid grid-cols-5 gap-0.5' : 'grid gap-1.5'}
+      className={mobile ? 'grid grid-cols-6 gap-0.5' : 'grid gap-1.5'}
     >
       {!mobile && picker}
       {destinations.map(({ to, label, icon }) => (
@@ -211,7 +214,7 @@ function Navigation({ mobile, userId }: { mobile: boolean; userId: string }) {
           <span
             className={
               mobile
-                ? 'inline-flex h-7 w-14 items-center justify-center rounded-full group-data-[status=active]:bg-primary/18 group-data-[status=active]:text-primary'
+                ? 'inline-flex h-7 w-11 items-center justify-center rounded-full group-data-[status=active]:bg-primary/18 group-data-[status=active]:text-primary'
                 : undefined
             }
           >
@@ -221,6 +224,18 @@ function Navigation({ mobile, userId }: { mobile: boolean; userId: string }) {
         </Link>
       ))}
       {mobile && picker}
+      <Button
+        variant="ghost"
+        aria-disabled={!refresh}
+        onClick={refresh}
+        className={cn('aria-disabled:opacity-50', mobile
+          ? 'h-13 flex-col gap-0.5 px-0 text-xs'
+          : 'h-10 justify-start gap-2.5',
+        )}
+      >
+        <Icon name="refresh-cw" className={mobile ? 'h-7 w-4.5' : undefined} />
+        更新
+      </Button>
     </nav>
   )
 }
@@ -242,35 +257,41 @@ export function AppShell({
   desktop: boolean
   children: ReactNode
 }) {
-  const authenticated = Boolean(userId)
-
   const client = useQueryClient()
   const online = useSyncExternalStore(
     watchNetwork,
     () => navigator.onLine,
     () => true,
   )
-  const start = useRef<{ x: number; y: number } | null>(null)
+  const start = useRef<React.Touch | null>(null)
   const [pull, setPull] = useState(0)
   const [status, setStatus] = useState('')
+  const canRefresh = online && status !== '更新中…'
+  function distance(t: React.Touch) {
+    const s = start.current
+    return s && window.scrollY <= 0 && Math.abs(t.clientX - s.clientX) <= 35 ? t.clientY - s.clientY : -1
+  }
+  function resetPull() {
+    start.current = null
+    setPull(0)
+  }
   async function refresh() {
-    if (!online || status === '更新中…') return
+    if (!canRefresh) return
     setStatus('更新中…')
     try {
       await client.refetchQueries({ type: 'active' }, { throwOnError: true })
-      setStatus('')
+      setStatus('已更新')
     } catch {
       setStatus('更新失敗，請重試')
     }
   }
+  const navigation = userId && (
+    <Navigation mobile={!desktop} userId={userId} refresh={canRefresh ? refresh : undefined} />
+  )
   return (
-    <div
-      className={
-        authenticated
-          ? 'min-h-dvh bg-background text-foreground md:grid md:grid-cols-[15rem_minmax(0,1fr)]'
-          : 'min-h-dvh bg-background text-foreground'
-      }
-    >
+    <div className={cn('min-h-dvh bg-background text-foreground',
+      userId && 'md:grid md:grid-cols-[15rem_minmax(0,1fr)]',
+    )}>
       <a
         href="#main-content"
         className="fixed top-2 left-2 z-50 -translate-y-[150%] rounded-lg bg-primary px-4 py-3 font-semibold text-primary-foreground focus:translate-y-0"
@@ -279,73 +300,43 @@ export function AppShell({
       </a>
       {userId && desktop && (
         <aside className="sticky top-0 hidden h-dvh overflow-y-auto border-r border-border bg-sidebar p-4 text-sidebar-foreground md:block">
-          <Navigation userId={userId} mobile={false} />
+          {navigation}
         </aside>
       )}
-      <div
-        className={
-          authenticated
-            ? 'min-w-0 pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] md:pb-0'
-            : 'min-w-0'
-        }
-      >
+      <div className={cn('min-w-0', userId && 'pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] md:pb-0')}>
         {!online && (
           <p role="status" className="bg-amber-500/15 p-2 text-center text-sm">
             離線中，可閱讀本次已載入的內容。連線後再更新。
           </p>
         )}
-        {pull > 0 && (
-          <p
-            role="status"
-            className="fixed top-3 left-1/2 z-50 -translate-x-1/2 rounded-full border bg-card px-4 py-2 text-sm shadow"
-          >
-            {pull > 85 ? '放開更新' : '下拉更新'}
-          </p>
-        )}
-        {status && (
-          <div role="status" className="p-2 text-center text-sm">
-            {status}
-            {status.includes('失敗') && <Button onClick={() => void refresh()}>重試</Button>}
-          </div>
-        )}
+        <div
+          role="status"
+          className={pull
+            ? 'fixed top-3 left-1/2 z-50 -translate-x-1/2 rounded-full bg-card p-2 shadow'
+            : status && status !== '已更新' ? 'p-2 text-center text-sm' : 'sr-only'}
+        >
+          {pull ? (pull > 85 ? '放開更新' : '下拉更新') : status}
+          {online && !pull && status.includes('失敗') && <Button onClick={refresh}>重試</Button>}
+        </div>
         <main
           id="main-content"
           tabIndex={-1}
           className="min-w-0"
           onTouchStart={(e) => {
-            const t = e.touches[0]
             start.current =
-              authenticated && window.scrollY <= 0 && e.touches.length === 1
-                ? { x: t.clientX, y: t.clientY }
+              canRefresh && userId && window.scrollY <= 0 && e.touches.length === 1
+                ? e.touches[0]
                 : null
           }}
           onTouchMove={(e) => {
-            const t = e.touches[0],
-              s = start.current
-            if (!s) return
-            if (
-              e.touches.length > 1 ||
-              Math.abs(t.clientX - s.x) > 35 ||
-              window.scrollY > 0 ||
-              t.clientY < s.y
-            ) {
-              start.current = null
-              setPull(0)
-              return
-            }
-            setPull(Math.max(0, t.clientY - s.y))
+            const dy = e.touches.length === 1 ? distance(e.touches[0]) : -1
+            if (dy < 0) return resetPull()
+            setPull(dy)
           }}
-          onTouchCancel={() => {
-            setPull(0)
-            start.current = null
-          }}
+          onTouchCancel={resetPull}
           onTouchEnd={(e) => {
-            setPull(0)
-            const t = e.changedTouches[0],
-              s = start.current
-            start.current = null
-            if (s && window.scrollY <= 0 && t.clientY - s.y > 85 && Math.abs(t.clientX - s.x) < 35)
-              void refresh()
+            if (distance(e.changedTouches[0]) > 85) void refresh()
+            resetPull()
           }}
         >
           {children}
@@ -353,7 +344,7 @@ export function AppShell({
       </div>
       {userId && !desktop && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 px-2 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md md:hidden">
-          <Navigation mobile userId={userId} />
+          {navigation}
         </div>
       )}
     </div>
@@ -423,7 +414,7 @@ export function PageLayout({
             {crumbs.map((c, i) => {
               const safeHref = c.to && c.to.startsWith('/') && !c.to.startsWith('//') ? c.to : null
               return (
-                <span key={c.label + i} className="flex items-center gap-2">
+                <span key={c.label + i} className="flex items-center gap-2" aria-current={i === crumbs.length - 1 ? 'page' : undefined}>
                   <span aria-hidden="true" className="text-muted-foreground/60">
                     /
                   </span>
