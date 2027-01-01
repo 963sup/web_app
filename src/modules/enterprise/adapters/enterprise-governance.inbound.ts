@@ -1,5 +1,5 @@
 import type { UserDirectoryPort } from '../../identity/contracts'
-import type { OrganizationAccess } from '../../organization/contracts'
+import type { MembershipReader } from '../../membership/contracts'
 import { enterprise } from '../application/enterprise-enterprise.commands'
 import type { EnterpriseInput } from '../application/enterprise-enterprise.commands'
 import { canManageEnterprise } from '../application/enterprise-scope.queries'
@@ -12,7 +12,7 @@ async function resolveOptionalHandle(directory: UserDirectoryPort, raw?: string)
 export async function handleEnterpriseGovernance(
   deps: {
     enterprises: Parameters<typeof enterprise>[0]
-    access: OrganizationAccess
+    access: MembershipReader
     eligible: Parameters<typeof enterprise>[4]
     directory: UserDirectoryPort
     detachRepositories: (org: string) => Promise<void>

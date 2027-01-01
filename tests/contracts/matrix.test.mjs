@@ -36,7 +36,7 @@ const forms = {
 }
 const pathFor = (layer, name) => 'src/' + sample[layer].replace('NAME', name) + '.ts'
 // Fixed entry filenames cannot be used as per-form source fixtures.
-const entries = ['ui', 'contracts', 'server']
+const entries = ['ui', 'contracts', 'policy', 'server']
 const ids = Object.keys(layers).filter((id) => !entries.includes(id))
 
 await test('all layer pairs and import forms match the graph policy', (t) => {

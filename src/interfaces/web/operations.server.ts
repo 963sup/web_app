@@ -1,4 +1,6 @@
-import { enterpriseTeams, teamDirectory } from '../../modules/team/server'
+import { organizationRegistry } from './workspace-access.server'
+import { membershipReader } from '../../modules/membership/server'
+import { enterpriseTeams } from '../../modules/team/server'
 import { jobReader } from '../../modules/workforce/server'
 import {
   attendanceLocations,
@@ -7,7 +9,7 @@ import {
   completedAttendanceChoices,
   recordAttendance,
 } from '../../modules/attendance/server'
-import { anyRepositoryAccess, catalog } from '../../modules/collaboration/server'
+import { authorizeRepository, catalog } from '../../modules/collaboration/server'
 import {
   compensationRatePort,
   compensations,
@@ -26,12 +28,7 @@ import {
   isEligibleAccount,
   loadCurrentAccountView,
 } from '../../modules/identity/server'
-import {
-  accessQuery,
-  canManageOrganization,
-  organizationAuthority,
-  registry,
-} from '../../modules/organization/server'
+import { canManageOrganization, organizationAuthority } from '../../modules/authorization/server'
 import { executePayroll, settlementChoices, settlements } from '../../modules/payroll/server'
 import { recordAudit, safeAuditId, scopeFromOrg } from '../../platform/audit/record.server'
 import type { AuditSummaryValue } from '../../platform/audit/sink.contract'
@@ -123,8 +120,15 @@ export async function workforceOperation(token: string, input: unknown) {
         now,
       )
     }
-    const organizations = registry(db, tx, teamDirectory(db, tx))
-    const access = accessQuery(organizations)
+    const organizations = organizationRegistry(db, tx)
+    const access = membershipReader(organizations)
+    const repoAccess = authorizeRepository(
+      catalog(db, tx),
+      access,
+      actor,
+      scopeQuery(groups(db, tx, enterpriseTeams(db, tx)), access),
+    )
+
     const compensationStore = {
       ...compensations(db, tx),
       ...jobReader(db, tx, organizations.teams),
@@ -205,12 +209,6 @@ export async function workforceOperation(token: string, input: unknown) {
         case 'locationPolicy':
         case 'configureLocationPolicy': {
           const org = access.scope(str(row.organizationId))
-          const repoAccess = anyRepositoryAccess(
-            catalog(db, tx),
-            access,
-            actor,
-            scopeQuery(groups(db, tx, enterpriseTeams(db, tx)), access),
-          )
           const target = await repoAccess('organization', org, str(row.repositoryName))
           if (!target.abilities.write || target.archived || !(await access.membership(org, actor)))
             throw Error('Denied')
@@ -229,12 +227,6 @@ export async function workforceOperation(token: string, input: unknown) {
           const current = row.action === 'clockIn' ? null : await store.active(actor)
           const org = access.scope(str(row.organizationId))
           if (current && current.organizationId !== org) throw Error('Denied')
-          const repoAccess = anyRepositoryAccess(
-            catalog(db, tx),
-            access,
-            actor,
-            scopeQuery(groups(db, tx, enterpriseTeams(db, tx)), access),
-          )
           const target =
             row.action === 'clockOut'
               ? null

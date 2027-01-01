@@ -1,5 +1,5 @@
 import type { UserDirectoryPort } from '../../identity/contracts'
-import type { OrganizationAccess } from '../../organization/contracts'
+import type { MembershipReader } from '../../membership/contracts'
 import type { Requests } from '../../../shared/primitives/schema'
 import type { documentsApi } from '../application/documents-api.dtos'
 import {
@@ -21,7 +21,7 @@ type RevisionRecord = NonNullable<Awaited<ReturnType<DocumentStore['loadRevision
 export async function handleDocumentsWorkspace(
   deps: {
     store: DocumentStore
-    access: OrganizationAccess
+    access: MembershipReader
     directory: UserDirectoryPort
     writeAudit: (
       action: 'document.create' | 'document.update',

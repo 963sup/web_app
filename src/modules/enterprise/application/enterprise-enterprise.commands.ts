@@ -1,4 +1,4 @@
-import type { OrganizationAccess } from '../../organization/contracts'
+import type { MembershipReader } from '../../membership/contracts'
 import {
   DEFAULT_ENTERPRISE_POLICY,
   addEnterpriseOwner,
@@ -24,7 +24,7 @@ export type EnterpriseInput = {
   allowOutsideCollaborators?: boolean
   maxBasePermission?: string
 }
-export async function myEnterprises(repo: GroupStore, access: OrganizationAccess, actor: string) {
+export async function myEnterprises(repo: GroupStore, access: MembershipReader, actor: string) {
   const result = new Set(await repo.owned(actor))
   for (const link of await affiliations(repo, access, actor))
     if (link?.active || link?.requester === actor) result.add(link.enterprise)
@@ -32,7 +32,7 @@ export async function myEnterprises(repo: GroupStore, access: OrganizationAccess
 }
 export async function enterprise(
   repo: GroupStore,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   input: EnterpriseInput,
   eligible: (user: string) => Promise<boolean>,

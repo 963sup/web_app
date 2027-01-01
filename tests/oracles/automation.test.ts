@@ -33,7 +33,7 @@ import type {
 } from '../../src/modules/automation/domain/automation-workflow.aggregates'
 import type { WorkflowStore } from '../../src/modules/automation/domain/automation-workflow.repositories'
 import { repositoryId } from '../../src/shared/kernel/repository-id'
-import { capabilities } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
+import { capabilities } from '../../src/modules/authorization/policy'
 
 function createMemoryStore() {
   const flows = new Map<string, Workflow>()

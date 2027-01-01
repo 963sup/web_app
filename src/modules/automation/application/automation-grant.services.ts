@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { RepositoryAuthorization } from '../../authorization/contracts'
 import { checkGrant } from '../domain/automation-grant.aggregates'
 import type { Grant } from '../domain/automation-grant.aggregates'
 import { checkWorkflow } from '../domain/automation-workflow.aggregates'
@@ -20,7 +20,7 @@ type ManageGrantInput = {
  */
 export async function manageGrant(
   store: WorkflowStore,
-  repo: Awaited<ReturnType<AnyRepositoryAccess>>,
+  repo: Awaited<ReturnType<RepositoryAuthorization>>,
   actor: string,
   input: ManageGrantInput,
   now: number,

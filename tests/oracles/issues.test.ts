@@ -1,9 +1,9 @@
-import { capabilities } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
+import { capabilities } from '../../src/modules/authorization/policy'
 import { describe, expect, test } from 'vitest'
 import type {
-  AnyRepositoryAccess,
   RepositoryAssigneeEligibility,
-} from '../../src/modules/collaboration/ports/collaboration-repository-access.ports'
+  RepositoryAuthorization,
+} from '../../src/modules/authorization/contracts'
 import {
   claimHandle,
   register,
@@ -170,7 +170,7 @@ describe('unified handle & repository-scoped issues oracle', () => {
   test('issues receive monotonic #1, #2, #3 per repository and enforce read vs write access', async () => {
     const store = memoryIssues()
     const seq = memorySequence()
-    const writeAccess: AnyRepositoryAccess = (_kind, owner, name) =>
+    const writeAccess: RepositoryAuthorization = (_kind, owner, name) =>
       Promise.resolve({
         repositoryId: name === 'alpha' ? repoA : repoB,
         owner,
@@ -178,7 +178,7 @@ describe('unified handle & repository-scoped issues oracle', () => {
         abilities: { ...capabilities(['write']), createIssue: true },
         permission: 'write',
       })
-    const readAccess: AnyRepositoryAccess = (_kind, owner, name) =>
+    const readAccess: RepositoryAuthorization = (_kind, owner, name) =>
       name !== 'alpha'
         ? Promise.reject(Error('Denied'))
         : Promise.resolve({
@@ -364,7 +364,7 @@ describe('unified handle & repository-scoped issues oracle', () => {
     const store = memoryIssues()
     const seq = memorySequence()
     const events: Array<IssueActivityEvent> = []
-    const writeAccess: AnyRepositoryAccess = (_kind, owner, name) =>
+    const writeAccess: RepositoryAuthorization = (_kind, owner, name) =>
       Promise.resolve({
         repositoryId: repoA,
         owner,
@@ -372,7 +372,7 @@ describe('unified handle & repository-scoped issues oracle', () => {
         abilities: { ...capabilities(['write']), createIssue: true },
         permission: 'write',
       })
-    const readAccess: AnyRepositoryAccess = (_kind, owner, name) =>
+    const readAccess: RepositoryAuthorization = (_kind, owner, name) =>
       Promise.resolve({
         repositoryId: repoA,
         owner,
@@ -528,7 +528,7 @@ describe('unified handle & repository-scoped issues oracle', () => {
   test('phase 3: sub-issue tree invariants, DAG cycle rejection, and cross-repo redaction', async () => {
     const store = memoryIssues()
     const seq = memorySequence()
-    const fullAccess: AnyRepositoryAccess = (_kind, owner, name) =>
+    const fullAccess: RepositoryAuthorization = (_kind, owner, name) =>
       Promise.resolve({
         repositoryId: name === 'alpha' ? repoA : repoB,
         owner,
@@ -536,7 +536,7 @@ describe('unified handle & repository-scoped issues oracle', () => {
         abilities: { ...capabilities(['write']), createIssue: true },
         permission: 'write',
       })
-    const alphaOnlyAccess: AnyRepositoryAccess = (_kind, owner, name) =>
+    const alphaOnlyAccess: RepositoryAuthorization = (_kind, owner, name) =>
       name === 'alpha'
         ? Promise.resolve({
             repositoryId: repoA,
@@ -732,7 +732,7 @@ test('resolved issue entry preserves repository authorization and shared command
   const issues = memoryIssues()
   const sequence = memorySequence()
   const target = { kind: 'organization', ownerId: 'acme', name: 'app' } as const
-  const repoAccess: AnyRepositoryAccess = (kind, owner, name) => {
+  const repoAccess: RepositoryAuthorization = (kind, owner, name) => {
     expect([kind, owner, name]).toEqual(['organization', 'acme', 'app'])
     return Promise.resolve({
       repositoryId: repoA,

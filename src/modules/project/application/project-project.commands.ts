@@ -1,5 +1,5 @@
 import type { IssueLookup } from '../../issues/contracts'
-import type { OrganizationAccess } from '../../organization/contracts'
+import type { MembershipReader } from '../../membership/contracts'
 import { authorizeProjectOwner, listProjects, projectView } from './project-project.queries'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import {
@@ -37,7 +37,7 @@ export type ProjectInput = {
 export async function project(
   store: ProjectStore,
   sequence: SequenceStore,
-  access: OrganizationAccess,
+  access: MembershipReader,
   issues: IssueLookup,
   actor: string,
   input: ProjectInput,

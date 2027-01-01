@@ -1,7 +1,7 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { RepositoryAuthorization } from '../../authorization/contracts'
 import type { UserDirectoryPort } from '../../identity/contracts'
 import type { IssueLookup } from '../../issues/contracts'
-import type { OrganizationAccess } from '../../organization/contracts'
+import type { MembershipReader } from '../../membership/contracts'
 import type { Requests } from '../../../shared/primitives/schema'
 import type { projectApi } from '../application/project-api.dtos'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
@@ -15,8 +15,8 @@ export async function handleProjectWorkspace(
   deps: {
     projects: Parameters<typeof project>[0]
     sequence: SequenceStore
-    access: OrganizationAccess
-    repoAccess: AnyRepositoryAccess
+    access: MembershipReader
+    repoAccess: RepositoryAuthorization
     lookupIssue: IssueLookup
     directory: UserDirectoryPort
   },

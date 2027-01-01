@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { RepositoryAuthorization } from '../../authorization/contracts'
 import type { UserDirectoryPort } from '../../identity/contracts'
 import type { Requests } from '../../../shared/primitives/schema'
 import type { issuesApi } from '../application/issues-api.dtos'
@@ -14,7 +14,7 @@ export async function handleIssuesWorkspace(
   deps: {
     issues: Parameters<typeof issue>[0]
     sequence: SequenceStore
-    repoAccess: AnyRepositoryAccess
+    repoAccess: RepositoryAuthorization
     directory: UserDirectoryPort
     assigneeEligible: NonNullable<Parameters<typeof issue>[6]>['assigneeEligible']
     onClose?: Parameters<typeof milestone>[5]

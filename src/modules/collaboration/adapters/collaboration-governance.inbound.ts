@@ -1,13 +1,13 @@
 import type { EnterpriseScope } from '../../enterprise/contracts'
 import type { UserDirectoryPort } from '../../identity/contracts'
-import type { OrganizationAccess } from '../../organization/contracts'
+import type { MembershipReader } from '../../membership/contracts'
 import { repository } from '../application/collaboration-repository.commands'
 import type { RepositoryInput } from '../application/collaboration-repository.commands'
 
 export async function handleCollaborationGovernance(
   deps: {
     repositories: Parameters<typeof repository>[0]
-    access: OrganizationAccess
+    access: MembershipReader
     enterpriseScope: EnterpriseScope
     eligible: Parameters<typeof repository>[4]
     directory: UserDirectoryPort

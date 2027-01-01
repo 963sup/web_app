@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { RepositoryAuthorization } from '../../authorization/contracts'
 import { threadSubscriptionKey } from '../domain/notifications-subscription.aggregates'
 import { uuidV4 } from '../../../shared/primitives/values'
 import type { Notification } from '../domain/notifications-notification.aggregates'
@@ -36,7 +36,7 @@ function parseLimit(raw?: number): number {
 
 export async function filterAccessibleNotifications(
   items: ReadonlyArray<Notification>,
-  repoAccess: AnyRepositoryAccess,
+  repoAccess: RepositoryAuthorization,
   accessCache = new Map<string, Promise<boolean>>(),
 ): Promise<Array<Notification>> {
   const visible: Array<Notification> = []
@@ -57,7 +57,7 @@ export async function filterAccessibleNotifications(
 
 export async function unreadNotifications(
   store: NotificationStore,
-  repoAccess: AnyRepositoryAccess,
+  repoAccess: RepositoryAuthorization,
   actor: string,
 ) {
   const actorId = uuidV4(actor)
@@ -81,7 +81,7 @@ export async function repositorySubscriptions(
 
 export async function inboxList(
   store: Pick<NotificationStore, 'scan' | 'unreadForRecipient' | 'listSubscriptionsByAccount'>,
-  repoAccess: AnyRepositoryAccess,
+  repoAccess: RepositoryAuthorization,
   actorId: ReturnType<typeof uuidV4>,
   input: NotificationInput,
   now: number,

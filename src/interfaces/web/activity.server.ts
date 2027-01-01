@@ -1,4 +1,6 @@
-import { enterpriseTeams, teamDirectory } from '../../modules/team/server'
+import { organizationRegistry } from './workspace-access.server'
+import { membershipReader } from '../../modules/membership/server'
+import { enterpriseTeams } from '../../modules/team/server'
 import { achievementStore, fanoutAchievementActivity } from '../../modules/achievements/server'
 import {
   accounts as accountStore,
@@ -12,7 +14,6 @@ import {
 import type { DiscussionActivityEvent } from '../../modules/discussions/contracts'
 import { groups, scopeQuery } from '../../modules/enterprise/server'
 import type { IssueActivityEvent } from '../../modules/issues/contracts'
-import { accessQuery, registry } from '../../modules/organization/server'
 import { catalog, repositoryAssigneeEligibility } from '../../modules/collaboration/server'
 import { outboxWriter as createOutboxWriter } from '../../infrastructure/firebase/outbox.server'
 import { firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
@@ -26,7 +27,7 @@ const ACTIVITY_DISCUSSION_NOTIFY_TYPE = 'activity.discussion.notify'
 async function withNotificationFanoutStores<T>(
   run: (
     repository: ReturnType<typeof accountStore>,
-    organizations: ReturnType<typeof registry>,
+    organizations: ReturnType<typeof organizationRegistry>,
     repositories: ReturnType<typeof catalog>,
     enterprises: ReturnType<typeof groups>,
     notifications: ReturnType<typeof notificationRepository>,
@@ -36,7 +37,7 @@ async function withNotificationFanoutStores<T>(
   return firebaseTransaction((db, tx) =>
     run(
       accountStore(db, tx),
-      registry(db, tx, teamDirectory(db, tx)),
+      organizationRegistry(db, tx),
       catalog(db, tx),
       groups(db, tx, enterpriseTeams(db, tx)),
       notificationRepository(db, tx),
@@ -243,7 +244,7 @@ async function runNotificationFanout(
   await withNotificationFanoutStores(
     async (accounts, organizations, repositories, enterprises, notifications, outbox) => {
       const eligible = (id: string) => isEligibleAccount(accounts, id)
-      const access = accessQuery(organizations)
+      const access = membershipReader(organizations)
       const enterpriseScope = scopeQuery(enterprises, access)
       const canReadRepository = repositoryAssigneeEligibility(
         repositories,

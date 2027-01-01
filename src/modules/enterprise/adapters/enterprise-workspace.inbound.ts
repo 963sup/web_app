@@ -1,5 +1,5 @@
 import type { UserDirectoryPort } from '../../identity/contracts'
-import type { OrganizationAccess } from '../../organization/contracts'
+import type { MembershipReader } from '../../membership/contracts'
 import type { Requests } from '../../../shared/primitives/schema'
 import type { enterpriseApi } from '../application/enterprise-api.dtos'
 import type { EnterpriseDetailView } from '../application/enterprise-workspace.dtos'
@@ -11,7 +11,7 @@ type EnterpriseWorkspaceInput = Requests<typeof enterpriseApi>
 export async function handleEnterpriseWorkspace(
   deps: {
     enterprises: Parameters<typeof enterprise>[0]
-    access: OrganizationAccess
+    access: MembershipReader
     eligible: Parameters<typeof enterprise>[4]
     directory: UserDirectoryPort
     internalRepositories: (

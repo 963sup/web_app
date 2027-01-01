@@ -1,6 +1,6 @@
 import { canonicalSlug, uuidV4 } from '../../../shared/primitives/values'
 
-export type GrantSubject = Readonly<
+type GrantSubject = Readonly<
   | { kind: 'user'; account: string }
   | { kind: 'team'; org: string; team: string }
   | { kind: 'enterprise'; affiliation: string; team: string }

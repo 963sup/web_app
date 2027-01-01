@@ -1,4 +1,4 @@
-import type { AccessibleRepositories, AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { AccessibleRepositories, RepositoryAuthorization } from '../../authorization/contracts'
 import type { UserDirectoryPort } from '../../identity/contracts'
 import type { Requests } from '../../../shared/primitives/schema'
 import type { notificationsApi } from '../application/notifications-api.dtos'
@@ -10,7 +10,7 @@ type NotificationsWorkspaceInput = Requests<typeof notificationsApi>
 export async function handleNotificationsWorkspace(
   deps: {
     notifications: Parameters<typeof notification>[0]
-    repoAccess: AnyRepositoryAccess
+    repoAccess: RepositoryAuthorization
     accessible: AccessibleRepositories
     directory: UserDirectoryPort
   },

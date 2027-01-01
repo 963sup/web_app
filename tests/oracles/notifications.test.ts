@@ -1,9 +1,9 @@
-import { capabilities } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
+import { capabilities } from '../../src/modules/authorization/policy'
 import { describe, expect, test } from 'vitest'
 import type {
-  AnyRepositoryAccess,
   RepositoryAssigneeEligibility,
-} from '../../src/modules/collaboration/ports/collaboration-repository-access.ports'
+  RepositoryAuthorization,
+} from '../../src/modules/authorization/contracts'
 import type { DiscussionActivityEvent } from '../../src/modules/discussions/domain/discussions-discussion-activity.events'
 import type {
   AccountChannelInfo,
@@ -144,7 +144,7 @@ describe('Notifications oracle', () => {
 
     const authorizedSet = new Set<string>([actor, assignee, watcher, ignoredUser])
     const accessFor =
-      (uid: string): AnyRepositoryAccess =>
+      (uid: string): RepositoryAuthorization =>
       (kind, ownerId, name) => {
         if (!authorizedSet.has(uid)) return Promise.reject(Error('Denied'))
         return Promise.resolve({
@@ -384,7 +384,7 @@ describe('Notifications oracle', () => {
     const recipient = crypto.randomUUID()
     const otherUser = crypto.randomUUID()
 
-    const access: AnyRepositoryAccess = (kind, ownerId, name) =>
+    const access: RepositoryAuthorization = (kind, ownerId, name) =>
       Promise.resolve({
         repositoryId: repoId,
         owner: kind + ':' + ownerId,
@@ -672,7 +672,7 @@ test('repository watch preferences respect direct participation and thread overr
   expect(resolveNotificationReason({ ...mute, isMentioned: true })).toBeNull()
   expect(resolveNotificationReason({ ...mute, threadSubscription: 'watching' })).toBe('subscribed')
   const store = memoryNotifications()
-  const access: AnyRepositoryAccess = () =>
+  const access: RepositoryAuthorization = () =>
     Promise.resolve({
       repositoryId: repo,
       owner: 'dev',

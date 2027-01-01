@@ -1,3 +1,4 @@
+import { membershipStore } from '../../src/modules/membership/server'
 import { enterpriseTeams, teamDirectory } from '../../src/modules/team/server'
 import { accounts } from '../../src/modules/identity/adapters/identity-account.outbound'
 import { registry } from '../../src/modules/organization/adapters/organization-organization.outbound'
@@ -22,12 +23,18 @@ test('malformed snapshots are rejected before use in four contexts', async () =>
     [
       'memberships/' + org + '_' + user,
       { org, userId: crypto.randomUUID(), role: 'owner', revision: crypto.randomUUID() },
-      () => db.runTransaction((tx) => registry(db, tx, teamDirectory(db, tx)).member(org, user)),
+      () =>
+        db.runTransaction((tx) =>
+          registry(db, tx, teamDirectory(db, tx), membershipStore(db, tx)).member(org, user),
+        ),
     ],
     [
       'memberships/' + org + '_' + user,
       { org, userId: user, role: 'owner' },
-      () => db.runTransaction((tx) => registry(db, tx, teamDirectory(db, tx)).member(org, user)),
+      () =>
+        db.runTransaction((tx) =>
+          registry(db, tx, teamDirectory(db, tx), membershipStore(db, tx)).member(org, user),
+        ),
     ],
     [
       'affiliations/' + org,
@@ -49,4 +56,22 @@ test('malformed snapshots are rejected before use in four contexts', async () =>
       await ref.delete()
     }
   }
+})
+
+test('transaction membership reads are scoped by organization and invalidated on removal', async () => {
+  const db = connectFirebase('demo-web-app').firestore
+  const userId = crypto.randomUUID(),
+    org = 'org' + userId.slice(0, 8)
+  await db.runTransaction(async (tx) => {
+    const store = membershipStore(db, tx)
+    const read = store.member(org, userId)
+    expect(store.member(org, userId)).toBe(read)
+    expect(await store.member(org + 'b', userId)).toBeUndefined()
+    expect(await read).toBeUndefined()
+    store.join({ org, userId, role: 'owner', revision: crypto.randomUUID() })
+    expect((await store.member(org, userId))?.role).toBe('owner')
+    expect(await store.member(org + 'b', userId)).toBeUndefined()
+    store.remove(org, userId)
+    expect(await store.member(org, userId)).toBeUndefined()
+  })
 })

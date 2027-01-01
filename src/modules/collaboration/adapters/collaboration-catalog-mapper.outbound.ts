@@ -2,9 +2,8 @@ import { repositoryId } from '../../../shared/kernel/repository-id'
 import { invariant } from '../../../shared/primitives/values'
 import { repositoryName } from '../domain/collaboration-repository-name.value-objects'
 import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
-import { decodeSubject, encodeSubject } from '../domain/collaboration-grant-subject.value-objects'
+import { decodeSubject, encodeSubject, isLevel } from '../../authorization/policy'
 import { visibility } from '../domain/collaboration-visibility.value-objects'
-import { isLevel } from '../domain/collaboration-repository.aggregates'
 import type { Grant, Repository } from '../domain/collaboration-repository.aggregates'
 
 function identity(row: Record<string, unknown>) {

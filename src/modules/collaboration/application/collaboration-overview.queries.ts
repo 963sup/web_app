@@ -1,20 +1,15 @@
 import type { EnterpriseScope } from '../../enterprise/contracts'
-import type { OrganizationAccess } from '../../organization/contracts'
+import type { MembershipReader } from '../../membership/contracts'
 import { repositoryName } from '../domain/collaboration-repository-name.value-objects'
 import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
-import { grantLevels } from '../domain/collaboration-repository.aggregates'
+import { authority, grantLevels } from '../../authorization/policy'
 import type { WorkspaceCatalog } from '../domain/collaboration-repository.repositories'
 
-import {
-  accessGrants,
-  accessibleRepositories,
-  authority,
-  view,
-} from './collaboration-repository.queries'
+import { accessGrants, accessibleRepositories, view } from './collaboration-repository.queries'
 
 export async function repositoryOverview(
   repo: WorkspaceCatalog,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   enterprise: EnterpriseScope,
   owner: { kind: 'personal' | 'organization'; targetId: string },
@@ -70,7 +65,7 @@ export async function repositoryOverview(
 
 export async function repositoryDiscovery(
   repositories: WorkspaceCatalog,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   enterpriseScope: EnterpriseScope,
   op: 'stars' | 'weeklyTrending' | 'recommendedRepos',

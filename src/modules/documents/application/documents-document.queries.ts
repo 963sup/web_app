@@ -1,12 +1,13 @@
-import type { OrganizationAccess } from '../../organization/contracts'
+import { organizationAuthority } from '../../authorization/policy'
+import type { MembershipReader } from '../../membership/contracts'
 import { validateRevisionVersion } from '../domain/documents-document.aggregates'
 import type { DocumentStore } from '../ports/documents-document.ports'
 
-async function requireReadAuthority(access: OrganizationAccess, rawOrg: string, actor: string) {
+async function requireReadAuthority(access: MembershipReader, rawOrg: string, actor: string) {
   const organizationId = access.scope(rawOrg)
-  const role = await access.role(organizationId, actor)
-  if (!role) throw Error('Denied')
-  return { organizationId, canEdit: role === 'owner' }
+  const { canRead, canAdmin } = await organizationAuthority(access, organizationId, actor)
+  if (!canRead) throw Error('Denied')
+  return { organizationId, canEdit: canAdmin }
 }
 
 async function loadDocument(store: DocumentStore, organizationId: string, documentId: string) {
@@ -21,7 +22,7 @@ async function loadDocument(store: DocumentStore, organizationId: string, docume
  */
 export async function listOrganizationDocuments(
   store: DocumentStore,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   rawOrg: string,
 ) {
@@ -38,7 +39,7 @@ export async function listOrganizationDocuments(
  */
 export async function viewOrganizationDocument(
   store: DocumentStore,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   rawOrg: string,
   documentId: string,
@@ -57,7 +58,7 @@ export async function viewOrganizationDocument(
  */
 export async function listDocumentRevisions(
   store: DocumentStore,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   rawOrg: string,
   documentId: string,
@@ -81,7 +82,7 @@ export async function listDocumentRevisions(
  */
 export async function viewDocumentRevision(
   store: DocumentStore,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   rawOrg: string,
   documentId: string,

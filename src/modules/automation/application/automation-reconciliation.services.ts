@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { RepositoryAuthorization } from '../../authorization/contracts'
 import type { Run } from '../domain/automation-run.aggregates'
 import type { WorkflowStore } from '../domain/automation-workflow.repositories'
 import { uuidV4 } from '../../../shared/primitives/values'
@@ -20,7 +20,7 @@ type ReconcileRunInput = {
  */
 export async function reconcileRun(
   store: WorkflowStore,
-  repo: Awaited<ReturnType<AnyRepositoryAccess>>,
+  repo: Awaited<ReturnType<RepositoryAuthorization>>,
   actor: string,
   input: ReconcileRunInput,
   now: number,

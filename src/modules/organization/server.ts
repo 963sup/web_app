@@ -2,16 +2,7 @@ export { handleOrganizationGovernance } from './adapters/organization-governance
 export { registry } from './adapters/organization-organization.outbound'
 export { handleOrganizationTeamWorkspace } from './adapters/organization-workspace.inbound'
 export {
-  accessQuery,
-  assertOrganizationOwnerCoverage,
-  canManageOrganization,
-  grantCandidates,
-  memberCount,
-  memberships,
-  organizationAuthority,
-  organizationUsers,
   requireManagedOrganization,
-  searchDirectory,
   teamAuthority,
   teamNames,
 } from './application/organization-access.queries'

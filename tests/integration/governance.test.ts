@@ -1,3 +1,4 @@
+import { membershipStore } from '../../src/modules/membership/server'
 import { teamDirectory } from '../../src/modules/team/server'
 import { expect, test } from 'vitest'
 import { workspace } from '../../src/interfaces/web/workspace.server'
@@ -303,7 +304,7 @@ test('canonical user and organization claims compete; aborted creation leaves al
     await expect(
       db.runTransaction(async (tx) => {
         await createOrganization(
-          registry(db, tx, teamDirectory(db, tx)),
+          registry(db, tx, teamDirectory(db, tx), membershipStore(db, tx)),
           organizationHandles(accounts(db, tx)),
           userId,
           {

@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { RepositoryAuthorization } from '../../authorization/contracts'
 import type { MilestoneTracking } from '../../issues/contracts'
 import { initialSteps } from '../domain/automation-run.aggregates'
 import type { Run } from '../domain/automation-run.aggregates'
@@ -143,7 +143,7 @@ async function advanceExistingManual(
 export async function dispatchManual(
   store: WorkflowStore,
   tracking: MilestoneTracking,
-  repo: Awaited<ReturnType<AnyRepositoryAccess>>,
+  repo: Awaited<ReturnType<RepositoryAuthorization>>,
   actor: string,
   input: ManualRunInput,
   now: number,
@@ -218,7 +218,7 @@ export async function dispatchManual(
 export async function dispatchRerun(
   store: WorkflowStore,
   tracking: MilestoneTracking,
-  repo: Awaited<ReturnType<AnyRepositoryAccess>>,
+  repo: Awaited<ReturnType<RepositoryAuthorization>>,
   actor: string,
   input: RerunInput,
   now: number,

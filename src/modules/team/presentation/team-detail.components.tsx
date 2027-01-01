@@ -180,7 +180,11 @@ export function OrganizationOwnerTeamsSection({
                 </span>
                 {t.role && (
                   <span className="text-xs text-muted-foreground">
-                    {t.role === 'maintainer' ? '維護者' : '成員'}
+                    {t.role === 'maintainer'
+                      ? '維護者'
+                      : t.role === 'inherited'
+                        ? '繼承成員'
+                        : '成員'}
                   </span>
                 )}
               </Link>

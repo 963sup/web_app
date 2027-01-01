@@ -8,7 +8,7 @@ Web、LINE 和 Telegram 共用同一組業務用例。這個模組化單體以�
 | --- | --- |
 | 路由、通道驗證、跨模組畫面或交易組裝 | [interfaces](src/interfaces/) |
 | 業務判斷、用例、資料映射或功能畫面 | [modules](src/modules/) |
-| 跨入口的請求、工作階段、授權、執行與稽核機制 | [platform](src/platform/) |
+| 跨入口的請求、工作階段、執行與稽核機制 | [platform](src/platform/) |
 | 供應商 SDK、憑證、連線或可觀測性 | [infrastructure](src/infrastructure/) |
 | 至少兩個獨立使用者共享、語意與變更原因一致的純值 | [shared](src/shared/) |
 
@@ -16,6 +16,7 @@ Web、LINE 和 Telegram 共用同一組業務用例。這個模組化單體以�
 
 | 入口 | 使用範圍 |
 | --- | --- |
+| `policy.ts` | 跨模組共用的領域規則，僅匯出已登錄的領域函式與型別。 |
 | `contracts.ts` | 介面共用的資料格式與驗證器。其他業務模組僅能以 `import type` 引用已登錄的相依模組。 |
 | `server.ts` | 後端組裝交易與用例。 |
 | `ui.ts` | 路由載入畫面元件與互動邏輯。 |
@@ -28,7 +29,7 @@ Web、LINE 和 Telegram 共用同一組業務用例。這個模組化單體以�
 
 - **帳號、企業、組織、團隊**　以提供者、簽發者和主體識別帳號。企業隸屬、組織會籍與團隊資格各有範圍。退出再加入須重驗版本，職稱不授予管理權。
 - **儲存庫、專案、工作項目**　存取資源前先解析目前擁有者。儲存庫綜合直接授權、團隊繼承和組織政策。撤銷一項授權後重算其餘來源。專案連結、通知、搜尋、統計與 AI 摘要都須按來源讀權過濾。
-- **寫入**　入口驗證工作階段或通道證明，資源模組判定存取權，用例在交易內重驗角色、版本與狀態。缺少可信依據時拒絕操作。跨模組透過已登錄的埠或事件協作。
+- **寫入**　入口驗證工作階段或通道證明，Membership 提供當前資格與版本，Authorization 計算組織與儲存庫權限，用例在交易內重驗角色、版本與狀態。缺少可信依據時拒絕操作。跨模組透過已登錄的埠或事件協作。
 
 ## 交易邊界
 
@@ -69,6 +70,7 @@ flowchart TD
 
 | 責任層 | 可引用的內部層 | 可引用的外部套件或範圍 |
 | --- | --- | --- |
+| policy | domain | 無 |
 | contracts | ports、dtos、domain | 無 |
 | ui | presentation | 無 |
 | server | application、domain、inputAdapter、outputAdapter、moduleInfra、ports、dtos | 無 |

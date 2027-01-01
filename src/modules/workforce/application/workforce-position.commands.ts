@@ -1,4 +1,5 @@
-import type { OrganizationAccess } from '../../organization/contracts'
+import { organizationAuthority } from '../../authorization/policy'
+import type { MembershipReader } from '../../membership/contracts'
 import type { UserDirectoryPort } from '../../identity/contracts'
 import { classification, validEntry } from '../domain/workforce-job.aggregates'
 import { parseJob } from '../../../shared/kernel/job-code'
@@ -7,7 +8,7 @@ import type { PositionInput } from './workforce-api.dtos'
 
 export type Staffing = {
   store: PositionStore
-  access: OrganizationAccess
+  access: MembershipReader
   directory: Pick<UserDirectoryPort, 'displayUser'>
   eligible: (user: string) => Promise<boolean>
   pay: (job: Assignment, quote: PositionInput['quote']) => Promise<void>
@@ -16,8 +17,7 @@ export type Staffing = {
 export async function positions(staff: Staffing, actor: string, input: PositionInput, now: number) {
   const { access, eligible, store, directory, audit } = staff
   const org = access.scope(input.org)
-  const role = await access.role(org, actor),
-    owner = role === 'owner'
+  const { role, canAdmin: owner } = await organizationAuthority(access, org, actor)
   if (!role || !(await eligible(actor)) || (!owner && input.action !== 'list'))
     throw Error('Denied')
   if (input.action === 'list') return roster(staff, org, owner, now)

@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { RepositoryAuthorization } from '../../authorization/contracts'
 import type { MilestoneListView } from './issues-workspace.dtos'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import {
@@ -25,7 +25,7 @@ export type MilestoneInput = {
 export async function milestone(
   store: IssueStore,
   sequence: SequenceStore,
-  repoAccess: AnyRepositoryAccess,
+  repoAccess: RepositoryAuthorization,
   input: MilestoneInput,
   now: number,
   onClose?: (repositoryId: string, milestone: string, transition: number) => Promise<void>,

@@ -61,6 +61,7 @@ test('outside collaborator opens a direct share with read-only controls', async 
           name: 'roadmap',
           description: 'Milestones',
           permission: 'read',
+          accessPaths: [{ kind: 'team', level: 'read' }],
           visibility: 'private',
           affiliated: false,
           grantChoices: { teams: [], enterpriseTeams: [] },
@@ -80,6 +81,8 @@ test('outside collaborator opens a direct share with read-only controls', async 
   await page.getByRole('link', { name: /studio\/roadmap/ }).click()
   await expect(page.getByText('私有')).toBeVisible()
   await expect(page.getByText('權限：讀取')).toBeVisible()
+  await page.getByText('我的權限來源').click()
+  await expect(page.getByText('組織團隊 · 讀取')).toBeVisible()
   await expect(page.getByText('Milestones')).toBeVisible()
   await expect(page.locator('a[href*="section=watchers"]')).toBeVisible()
   await page.setViewportSize({ width: 360, height: 800 })

@@ -1,4 +1,4 @@
-import type { RepositoryAssigneeEligibility } from '../../collaboration/contracts'
+import type { RepositoryAssigneeEligibility } from '../../authorization/contracts'
 import type { DiscussionActivityEvent } from '../../discussions/contracts'
 import type { AccountChannelLookup } from '../../identity/contracts'
 import type { IssueActivityEvent } from '../../issues/contracts'

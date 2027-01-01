@@ -1,4 +1,4 @@
-import type { Level, capabilities } from '../domain/collaboration-repository.aggregates'
+import type { Level, capabilities } from '../domain/authorization-repository-permission.policies'
 import type { RepositoryId } from '../../../shared/kernel/repository-id'
 
 export type AccessibleRepository = {
@@ -14,7 +14,7 @@ export type AccessibleRepository = {
 
 export type AccessibleRepositories = () => Promise<ReadonlyArray<AccessibleRepository>>
 
-export type AnyRepositoryAccess = (
+export type RepositoryAuthorization = (
   kind: 'personal' | 'organization',
   ownerId: string,
   name: string,

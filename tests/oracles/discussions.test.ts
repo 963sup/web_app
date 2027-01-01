@@ -1,6 +1,6 @@
-import { capabilities } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
+import { capabilities } from '../../src/modules/authorization/policy'
 import { describe, expect, test } from 'vitest'
-import type { AnyRepositoryAccess } from '../../src/modules/collaboration/ports/collaboration-repository-access.ports'
+import type { RepositoryAuthorization } from '../../src/modules/authorization/contracts'
 import { discussion } from '../../src/modules/discussions/application/discussions-discussion.commands'
 import type { DiscussionActivityEvent } from '../../src/modules/discussions/domain/discussions-discussion-activity.events'
 import type {
@@ -62,7 +62,7 @@ describe('Discussions oracle', () => {
     const outsider = crypto.randomUUID()
 
     const accessFor =
-      (actor: string): AnyRepositoryAccess =>
+      (actor: string): RepositoryAuthorization =>
       (kind, ownerId, name) => {
         if (actor === outsider) return Promise.reject(Error('Denied'))
         return Promise.resolve({

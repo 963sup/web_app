@@ -1,5 +1,5 @@
 import { accounts as accountStore, isEligibleAccount } from '../../modules/identity/server'
-import { authorizeRequest } from '../../platform/authorization/gate.server'
+import { createRequestContext } from '../../platform/request/context.server'
 import { resolvePrincipal } from '../../platform/session/principal.server'
 import { sessions as sessionStore } from '../../infrastructure/firebase/session.server'
 
@@ -12,7 +12,7 @@ export async function workspaceContext(key: string, now: number, [db, tx]: Works
   const store = sessionStore(db, tx)
   const snapshot = await store.read(key)
   const eligible = (id: string) => isEligibleAccount(accounts, id)
-  const request = await authorizeRequest(
+  const request = await createRequestContext(
     crypto.randomUUID(),
     resolvePrincipal(snapshot, now),
     (p) => eligible(p.userId),

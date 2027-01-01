@@ -4,10 +4,7 @@ import { accountId } from '../../src/modules/identity/domain/identity-account-id
 import { restoreAccount } from '../../src/modules/identity/domain/identity-account.aggregates'
 import { login } from '../../src/modules/organization/domain/organization-login.value-objects'
 import { slug } from '../../src/modules/enterprise/domain/enterprise-enterprise.aggregates'
-import {
-  decodeSubject,
-  encodeSubject,
-} from '../../src/modules/collaboration/domain/collaboration-grant-subject.value-objects'
+import { decodeSubject, encodeSubject } from '../../src/modules/authorization/policy'
 import { visibility } from '../../src/modules/collaboration/domain/collaboration-visibility.value-objects'
 
 type Accepts<TExpected, TActual> = [TActual] extends [TExpected] ? true : false

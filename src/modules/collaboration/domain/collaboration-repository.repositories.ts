@@ -1,4 +1,4 @@
-import type { SubjectKey } from './collaboration-grant-subject.value-objects'
+import type { SubjectKey } from '../../authorization/policy'
 import type { Grant, Repository } from './collaboration-repository.aggregates'
 
 export type Catalog = {

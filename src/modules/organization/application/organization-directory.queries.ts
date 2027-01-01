@@ -1,3 +1,4 @@
+import { otherActiveOwner } from '../../membership/policy'
 import { login } from '../domain/organization-login.value-objects'
 import type { Registry } from '../domain/organization-organization.repositories'
 
@@ -59,26 +60,4 @@ export async function directory(
   }
   if (self.role !== 'owner') throw Error('Denied')
   return invitations('org', org)
-}
-
-export async function otherActiveOwner(
-  repo: Registry,
-  org: string,
-  target: string,
-  eligible: (id: string) => Promise<boolean>,
-) {
-  let hasOtherActiveOwner = false
-  let memberCursor = ''
-  for (;;) {
-    const page = await repo.list('org', org, memberCursor)
-    for (const entry of page) {
-      if (entry.userId !== target && entry.role === 'owner' && (await eligible(entry.userId))) {
-        hasOtherActiveOwner = true
-        break
-      }
-    }
-    if (hasOtherActiveOwner || page.length < 25) break
-    memberCursor = org + '_' + page[24].userId
-  }
-  return hasOtherActiveOwner
 }

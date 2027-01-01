@@ -27,7 +27,8 @@ export function boundaries(registry = contexts) {
     ...Object.entries(registry).map(([id, { consumes }]) =>
       rule('context-' + id, '^src/modules/' + id + '/', {
         path: '^src/modules/',
-        pathNot: '^src/modules/(?:' + id + '/|(?:' + consumes.join('|') + ')/contracts[.]ts$)',
+        pathNot:
+          '^src/modules/(?:' + id + '/|(?:' + consumes.join('|') + ')/(?:contracts|policy)[.]ts$)',
       }),
     ),
     rule('module-contract-types', '^src/modules/([^/]+)/', {
@@ -179,7 +180,7 @@ export function boundaries(registry = contexts) {
       path: '^src/modules/(?!$1/)',
     }),
     rule('private-context', '^src/modules/([^/]+)/', {
-      path: '^src/modules/(?!$1/)[^/]+/(?!contracts[.]ts$)',
+      path: '^src/modules/(?!$1/)[^/]+/(?!(?:contracts|policy)[.]ts$)',
     }),
     rule('domain-value-objects', '^src/modules/[^/]+/domain/.*[.]value-objects[.]ts$', {
       path: '^src/modules/[^/]+/domain/.*[.](?:aggregates|entities|policies|specifications|services|factories|repositories|events)[.]ts$',

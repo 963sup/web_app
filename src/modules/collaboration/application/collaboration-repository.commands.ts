@@ -1,9 +1,15 @@
 import type { UserDirectoryPort } from '../../identity/contracts'
 import type { EnterpriseScope } from '../../enterprise/contracts'
-import type { OrganizationAccess } from '../../organization/contracts'
+import type { MembershipReader } from '../../membership/contracts'
 import type { Repository } from '../domain/collaboration-repository.aggregates'
-import type { AnyRepositoryAccess } from '../ports/collaboration-repository-access.ports'
-import { decodeSubject, encodeSubject } from '../domain/collaboration-grant-subject.value-objects'
+import type { RepositoryAuthorization } from '../../authorization/contracts'
+import {
+  authority,
+  decodeSubject,
+  encodeSubject,
+  grantLevels,
+  isLevel,
+} from '../../authorization/policy'
 import { visibility } from '../domain/collaboration-visibility.value-objects'
 import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
 import {
@@ -11,15 +17,12 @@ import {
   assertNotArchived,
   createRepository,
   edit,
-  grantLevels,
-  isLevel,
   transferRepository,
   unarchiveRepository,
 } from '../domain/collaboration-repository.aggregates'
 import { repositoryName } from '../domain/collaboration-repository-name.value-objects'
 import {
   accessGrants,
-  authority,
   ownerRepositories,
   sharedRepositories,
   view,
@@ -42,7 +45,7 @@ export type RepositoryInput = {
 }
 export async function repository(
   repo: Catalog,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   input: RepositoryInput,
   eligible: (id: string) => Promise<boolean>,
@@ -204,7 +207,7 @@ export async function setRepositoryStar(
   }: {
     repositories: Pick<WorkspaceCatalog, 'setStar'>
     directory: Pick<UserDirectoryPort, 'resolveOwner'>
-    repoAccess: AnyRepositoryAccess
+    repoAccess: RepositoryAuthorization
   },
   actor: string,
   input: { owner: unknown; repo?: string; active: boolean },
@@ -219,7 +222,7 @@ export async function setRepositoryStar(
 
 async function moveRepository(
   repo: Catalog,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   input: RepositoryInput,
   enterprise: EnterpriseScope,

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { IssueLookup } from '../../src/modules/issues/ports/issues-issue-access.ports'
-import type { OrganizationAccess } from '../../src/modules/organization/ports/organization-access.ports'
+import type { MembershipReader } from '../../src/modules/membership/contracts'
 import { project } from '../../src/modules/project/application/project-project.commands'
 import { projectField } from '../../src/modules/project/application/project-project-field.commands'
 import type {
@@ -74,7 +74,7 @@ const alice = '33333333-3333-4333-8333-333333333333'
 const bob = '44444444-4444-4444-8444-444444444444'
 const secretRepo = repositoryId('55555555-5555-4555-8555-555555555555')
 
-const orgAccess: OrganizationAccess = {
+const orgAccess: MembershipReader = {
   scope: (raw) => raw.toLowerCase(),
   role(org, userId) {
     if (org !== 'acme') return Promise.resolve(null)

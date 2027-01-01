@@ -1,6 +1,6 @@
 import type { EnterpriseScope } from '../../enterprise/contracts'
 import type { UserDirectoryPort } from '../../identity/contracts'
-import type { OrganizationAccess } from '../../organization/contracts'
+import type { MembershipReader } from '../../membership/contracts'
 import type { Requests } from '../../../shared/primitives/schema'
 import type { collaborationApi } from '../application/collaboration-api.dtos'
 import type { RepoDetailView } from '../application/collaboration-workspace.dtos'
@@ -23,7 +23,7 @@ export async function handleCollaborationWorkspace(
     openIssues: (id: RepoId) => Promise<number>
     discussionCount: (id: RepoId) => Promise<number>
     projectCount: (kind: 'personal' | 'organization', owner: string) => Promise<number>
-    access: OrganizationAccess
+    access: MembershipReader
     enterpriseScope: EnterpriseScope
     directory: UserDirectoryPort
     organizationTeams: (org: string) => Promise<Array<string>>
@@ -83,6 +83,7 @@ export async function handleCollaborationWorkspace(
     name: detail.name,
     description: detail.description,
     permission: detail.permission,
+    accessPaths: detail.accessPaths,
     affiliated: detail.affiliated,
     archived: detail.archived,
     visibility: detail.visibility,

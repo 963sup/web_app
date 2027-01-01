@@ -1,5 +1,12 @@
+import { organizationRegistry } from './workspace-access.server'
+import {
+  assertOrganizationOwnerCoverage,
+  membershipReader,
+  membershipStore,
+  organizationUsers,
+} from '../../modules/membership/server'
 import { departureGuard } from '../../modules/workforce/server'
-import { enterpriseTeams, teamDirectory } from '../../modules/team/server'
+import { enterpriseTeams } from '../../modules/team/server'
 import {
   catalog,
   detachRepositories,
@@ -24,14 +31,7 @@ import {
   isEligibleAccount,
   organizationHandles,
 } from '../../modules/identity/server'
-import {
-  accessQuery,
-  assertOrganizationOwnerCoverage,
-  handleOrganizationGovernance,
-  organizationUsers,
-  registry,
-  teamNames,
-} from '../../modules/organization/server'
+import { handleOrganizationGovernance, teamNames } from '../../modules/organization/server'
 import { resolveGovernanceAuditAction } from './governance-audit.server'
 import { parseGovernance } from './workspace-contract'
 import { sessionPort } from './session.server'
@@ -43,7 +43,7 @@ import {
 } from '../../platform/audit/record.server'
 import type { AuditScope, AuditSummaryValue } from '../../platform/audit/sink.contract'
 import { digest } from '../../platform/session/session.server'
-import { authorizeRequest } from '../../platform/authorization/gate.server'
+import { createRequestContext } from '../../platform/request/context.server'
 import { resolvePrincipal } from '../../platform/session/principal.server'
 import { auditSink } from '../../infrastructure/firebase/audit.server'
 import { firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
@@ -90,7 +90,7 @@ async function withGovernanceStores<T>(
   run: (
     repository: ReturnType<typeof accountStore>,
     store: ReturnType<typeof sessions>,
-    organizations: ReturnType<typeof registry>,
+    organizations: ReturnType<typeof organizationRegistry>,
     repositories: ReturnType<typeof catalog>,
     enterprises: ReturnType<typeof groups>,
     audit: ReturnType<typeof auditSink>,
@@ -101,7 +101,7 @@ async function withGovernanceStores<T>(
     run(
       accountStore(db, tx),
       sessions(db, tx),
-      registry(db, tx, teamDirectory(db, tx)),
+      organizationRegistry(db, tx),
       catalog(db, tx),
       groups(db, tx, enterpriseTeams(db, tx)),
       auditSink(db, tx),
@@ -118,11 +118,7 @@ export async function changeStatus(userId: string, status: 'active' | 'suspended
     if (status === 'suspended') {
       const eligible = (id: string) => isEligibleAccount(accounts, id)
       await assertEnterpriseOwnerCoverage(groups(db, tx, enterpriseTeams(db, tx)), userId, eligible)
-      await assertOrganizationOwnerCoverage(
-        registry(db, tx, teamDirectory(db, tx)),
-        userId,
-        eligible,
-      )
+      await assertOrganizationOwnerCoverage(membershipStore(db, tx), userId, eligible)
     }
     await changeAccountStatus(accounts, sessionPort(sessions(db, tx)), userId, status, now)
     recordAudit(
@@ -159,7 +155,7 @@ export async function manage(token: string, raw: unknown) {
       const accounts = accountStore(db, tx)
       const store = sessions(db, tx)
       const snapshot = await store.read(key)
-      const request = await authorizeRequest(
+      const request = await createRequestContext(
         crypto.randomUUID(),
         resolvePrincipal(snapshot, now),
         (p) => isEligibleAccount(accounts, p.userId),
@@ -201,14 +197,14 @@ export async function manage(token: string, raw: unknown) {
       const now = Date.now()
       const snapshot = await store.read(key)
       const eligible = (userId: string) => isEligibleAccount(accounts, userId)
-      const request = await authorizeRequest(
+      const request = await createRequestContext(
         crypto.randomUUID(),
         resolvePrincipal(snapshot, now),
         (p) => eligible(p.userId),
       )
       if (!request?.principal) throw Error('Denied')
       const actor = request.principal.userId
-      const access = accessQuery(organizations)
+      const access = membershipReader(organizations)
       const enterpriseScope = scopeQuery(enterprises, access)
 
       const directory = createUserDirectory(accounts)

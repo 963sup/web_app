@@ -18,6 +18,7 @@ export const readRepoDetailView = shape({
   name: text,
   description: text,
   permission: text,
+  accessPaths: optional(list(shape({ kind: text, level: text }))),
   repositoryId: optional(text),
   revision: numeric,
   canTransfer: flag,

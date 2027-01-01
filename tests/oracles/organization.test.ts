@@ -2,7 +2,7 @@ import { ancestry, permits } from '../../src/modules/team/domain/team-organizati
 import { manageTeam } from '../../src/modules/team/domain/team-organization.services'
 import { expect, test } from 'vitest'
 import { login } from '../../src/modules/organization/domain/organization-login.value-objects'
-import { transition } from '../../src/modules/organization/domain/organization-membership.aggregates'
+import { transition } from '../../src/modules/membership/policy'
 import { respond } from '../../src/modules/organization/domain/organization-invitation.aggregates'
 import {
   create as createOrg,

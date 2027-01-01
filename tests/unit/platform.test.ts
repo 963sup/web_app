@@ -1,10 +1,10 @@
 import { expect, test, vi } from 'vitest'
-import { authorizeRequest as authorizePrincipal } from '../../src/platform/authorization/gate.server'
+import { createRequestContext as authorizePrincipal } from '../../src/platform/request/context.server'
 import { resolvePrincipal } from '../../src/platform/session/principal.server'
 import type { VerifiedSession } from '../../src/platform/session/principal.server'
 import type { Principal } from '../../src/platform/request/context.contract'
 
-function authorizeRequest(
+function createRequestContext(
   requestId: string,
   session: VerifiedSession | null,
   now: number,
@@ -23,23 +23,25 @@ test('only active, verified sessions reach the owner decision', async () => {
     { ...session, expiresAtMs: NaN },
     { ...session, issuedAtMs: 101 },
   ]) {
-    expect(await authorizeRequest('r', sample, 100, decide)).toBeNull()
+    expect(await createRequestContext('r', sample, 100, decide)).toBeNull()
   }
   for (const now of [99, 200, 201, NaN])
-    expect(await authorizeRequest('r', session, now, decide)).toBeNull()
+    expect(await createRequestContext('r', session, now, decide)).toBeNull()
   expect(decide).not.toHaveBeenCalled()
-  expect(await authorizeRequest('r', session, 100, decide)).toEqual({
+  expect(await createRequestContext('r', session, 100, decide)).toEqual({
     requestId: 'r',
     principal: { userId: 'u1' },
   })
   expect(decide).toHaveBeenCalledWith({ userId: 'u1' })
-  expect(await authorizeRequest('r', session, 199, () => false)).toBeNull()
-  await expect(authorizeRequest(' ', session, 150, decide)).rejects.toThrow('Missing request ID')
+  expect(await createRequestContext('r', session, 199, () => false)).toBeNull()
+  await expect(createRequestContext(' ', session, 150, decide)).rejects.toThrow(
+    'Missing request ID',
+  )
 })
 test('concurrent requests isolate principals and propagate policy failures', async () => {
   const [a, b] = await Promise.all(
     ['a', 'b'].map((id) =>
-      authorizeRequest(id, { ...session, userId: id }, 150, (p) =>
+      createRequestContext(id, { ...session, userId: id }, 150, (p) =>
         Promise.resolve(p.userId === id),
       ),
     ),
@@ -49,6 +51,6 @@ test('concurrent requests isolate principals and propagate policy failures', asy
   expect(Object.isFrozen(a)).toBe(true)
   expect(Object.isFrozen(a?.principal)).toBe(true)
   await expect(
-    authorizeRequest('r', session, 150, () => Promise.reject(new Error('unavailable'))),
+    createRequestContext('r', session, 150, () => Promise.reject(new Error('unavailable'))),
   ).rejects.toThrow('unavailable')
 })

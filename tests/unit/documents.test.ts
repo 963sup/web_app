@@ -19,7 +19,7 @@ import type {
   DocumentRevision,
 } from '../../src/modules/documents/domain/documents-document.aggregates'
 import type { DocumentStore } from '../../src/modules/documents/ports/documents-document.ports'
-import type { OrganizationAccess } from '../../src/modules/organization/ports/organization-access.ports'
+import type { MembershipReader } from '../../src/modules/membership/contracts'
 
 function createFixture() {
   const docs = new Map<string, Document>()
@@ -51,7 +51,7 @@ function createFixture() {
       revisions.set(key, rev)
     },
   }
-  const access: OrganizationAccess = {
+  const access: MembershipReader = {
     scope: (org) => org.trim().toLowerCase(),
     role: (org, user) => Promise.resolve(roles.get(org + ':' + user) ?? null),
     membership: (org, user) => Promise.resolve(roles.has(org + ':' + user) ? 'rev-1' : null),

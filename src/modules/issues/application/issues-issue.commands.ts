@@ -1,8 +1,8 @@
 import type { UserDirectoryPort } from '../../identity/contracts'
 import type {
-  AnyRepositoryAccess,
   RepositoryAssigneeEligibility,
-} from '../../collaboration/contracts'
+  RepositoryAuthorization,
+} from '../../authorization/contracts'
 import { issueList, issueView } from './issues-issue.queries'
 import { canonicalSlug, uuidV4 } from '../../../shared/primitives/values'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
@@ -83,7 +83,7 @@ async function verifyAssignees(
 export async function issue(
   store: IssueStore,
   sequence: SequenceStore,
-  repoAccess: AnyRepositoryAccess,
+  repoAccess: RepositoryAuthorization,
   actor: string,
   input: IssueInput,
   now: number,

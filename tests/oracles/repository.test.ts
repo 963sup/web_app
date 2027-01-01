@@ -4,13 +4,12 @@ import {
   workflowApproval,
 } from '../../src/modules/collaboration/application/collaboration-repository.queries'
 import { repositoryName } from '../../src/modules/collaboration/domain/collaboration-repository-name.value-objects'
+import { capabilities, encodeSubject, permission } from '../../src/modules/authorization/policy'
 import {
   archiveRepository,
   assertNotArchived,
-  capabilities,
   createRepository,
   edit,
-  permission,
   unarchiveRepository,
 } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
 import type {
@@ -19,7 +18,6 @@ import type {
 } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
 import { repository } from '../../src/modules/collaboration/application/collaboration-repository.commands'
 import type { Catalog } from '../../src/modules/collaboration/domain/collaboration-repository.repositories'
-import { encodeSubject } from '../../src/modules/collaboration/domain/collaboration-grant-subject.value-objects'
 import { visibility } from '../../src/modules/collaboration/domain/collaboration-visibility.value-objects'
 import type { EnterpriseScope } from '../../src/modules/enterprise/ports/enterprise-scope.ports'
 
@@ -113,7 +111,7 @@ test('enterprise policy caps org base permission and blocks internal repos and o
     membership: () => Promise.resolve('m1'),
     team: () => Promise.resolve(null),
     teams: () => Promise.resolve([]),
-    basePermission: () => Promise.resolve('write' as const),
+    settings: () => Promise.resolve({ basePermission: 'write' as const }),
   }
   const enterprise: EnterpriseScope = {
     peers: () => Promise.resolve([]),

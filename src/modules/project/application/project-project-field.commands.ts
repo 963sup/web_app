@@ -1,4 +1,4 @@
-import type { OrganizationAccess } from '../../organization/contracts'
+import type { MembershipReader } from '../../membership/contracts'
 import { authorizeProjectOwner } from './project-project.queries'
 import { projectNumber } from '../domain/project-project.aggregates'
 import type { ProjectOwnerKind } from '../domain/project-project.aggregates'
@@ -35,7 +35,7 @@ export type ProjectFieldInput = {
 
 export async function projectField(
   store: ProjectStore,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   input: ProjectFieldInput,
   now: number,

@@ -9,7 +9,7 @@ import { rateLimitStore } from '../../infrastructure/firebase/rate-limit.server'
 import { checkRateLimit } from '../../platform/execution/rate-limit.server'
 import type { RateLimitPolicy } from '../../platform/execution/rate-limit.contract'
 import { digest } from '../../platform/session/session.server'
-import { authorizeRequest } from '../../platform/authorization/gate.server'
+import { createRequestContext } from '../../platform/request/context.server'
 import { resolvePrincipal } from '../../platform/session/principal.server'
 
 import { sessionPort } from './session.server'
@@ -36,7 +36,7 @@ export async function current(token: string) {
     const session = await store.read(key)
     if (!session) return null
     return loadAuthorizedAccountView(accounts, (decide) =>
-      authorizeRequest(crypto.randomUUID(), resolvePrincipal(session, Date.now()), decide),
+      createRequestContext(crypto.randomUUID(), resolvePrincipal(session, Date.now()), decide),
     )
   })
 }

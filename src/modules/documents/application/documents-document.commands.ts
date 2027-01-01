@@ -1,4 +1,5 @@
-import type { OrganizationAccess } from '../../organization/contracts'
+import { requireOwner } from '../../authorization/policy'
+import type { MembershipReader } from '../../membership/contracts'
 import { createDocument, reviseDocument } from '../domain/documents-document.aggregates'
 import type { DocumentStore } from '../ports/documents-document.ports'
 
@@ -8,7 +9,7 @@ import type { DocumentStore } from '../ports/documents-document.ports'
  */
 export async function createOrganizationDocument(
   store: DocumentStore,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   input: {
     id: string
@@ -19,7 +20,7 @@ export async function createOrganizationDocument(
   at: number,
 ) {
   const organizationId = access.scope(input.org)
-  if ((await access.role(organizationId, actor)) !== 'owner') throw Error('Denied')
+  await requireOwner(access, organizationId, actor)
   if (await store.load(input.id)) throw Error('Document already exists')
   const created = createDocument({
     id: input.id,
@@ -41,7 +42,7 @@ export async function createOrganizationDocument(
  */
 export async function updateOrganizationDocument(
   store: DocumentStore,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   input: {
     org: string
@@ -53,7 +54,7 @@ export async function updateOrganizationDocument(
   at: number,
 ) {
   const organizationId = access.scope(input.org)
-  if ((await access.role(organizationId, actor)) !== 'owner') throw Error('Denied')
+  await requireOwner(access, organizationId, actor)
   const current = await store.load(input.documentId)
   if (!current) throw Error('Document not found')
   if (current.organizationId !== organizationId) throw Error('Denied')

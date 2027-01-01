@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { RepositoryAuthorization } from '../../authorization/contracts'
 import {
   filterAccessibleNotifications,
   inboxList,
@@ -23,7 +23,7 @@ import { canManagePreference } from '../domain/notifications-subscription.polici
 
 export async function notification(
   store: NotificationStore,
-  repoAccess: AnyRepositoryAccess,
+  repoAccess: RepositoryAuthorization,
   actor: string,
   input: NotificationInput,
   now: number,

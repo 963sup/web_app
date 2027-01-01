@@ -12,12 +12,8 @@ import {
   requireManagedEnterprise,
 } from '../../modules/enterprise/server'
 import { hasRepositoryAccess, requireManagedRepository } from '../../modules/collaboration/server'
-import {
-  canManageOrganization,
-  organizationAuthority,
-  requireManagedOrganization,
-  teamAuthority,
-} from '../../modules/organization/server'
+import { canManageOrganization, organizationAuthority } from '../../modules/authorization/server'
+import { requireManagedOrganization, teamAuthority } from '../../modules/organization/server'
 import {
   externalIdentity,
   loadActiveBoundAccount,

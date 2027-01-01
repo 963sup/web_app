@@ -1,5 +1,6 @@
+import { requireOwner } from '../../authorization/policy'
 import type { JobReader } from '../../workforce/contracts'
-import type { OrganizationAccess } from '../../organization/contracts'
+import type { MembershipReader } from '../../membership/contracts'
 import { decideApproval, requestApproval } from '../domain/compensation-approval.value-objects'
 import { hourlyRate, validateRules } from '../domain/compensation-policy.aggregates'
 import type { Policy } from '../domain/compensation-policy.aggregates'
@@ -24,7 +25,7 @@ function project(v: Policy, catalog: ReadonlyArray<CatalogEntry>) {
 async function people(
   store: Store,
   org: string,
-  access: OrganizationAccess,
+  access: MembershipReader,
   eligible: (user: string) => Promise<boolean>,
   now: number,
 ) {
@@ -56,7 +57,7 @@ async function people(
 export async function payView(
   store: Store,
   org: string,
-  access: OrganizationAccess,
+  access: MembershipReader,
   eligible: (user: string) => Promise<boolean>,
   now: number,
   actor: string,
@@ -85,13 +86,13 @@ export async function payView(
 export async function executeCompensation(
   input: PayCommand,
   store: Store,
-  access: OrganizationAccess,
+  access: MembershipReader,
   eligible: (user: string) => Promise<boolean>,
   actor: string,
   now: number,
 ) {
   const org = access.scope(input.organizationId)
-  if ((await access.role(org, actor)) !== 'owner') throw Error('Denied')
+  await requireOwner(access, org, actor)
   const policies = await store.policies(org),
     current = activePolicy(policies)
   const previous = current?.id ?? ''

@@ -1,13 +1,8 @@
 import { enterpriseTeams } from '../../modules/team/server'
 import { achievementStore, listAccountAchievements } from '../../modules/achievements/server'
-import {
-  accessQuery,
-  canManageOrganization,
-  handleOrganizationTeamWorkspace,
-  login,
-  organizationAuthority,
-  searchDirectory,
-} from '../../modules/organization/server'
+import { membershipReader, searchDirectory } from '../../modules/membership/server'
+import { canManageOrganization, organizationAuthority } from '../../modules/authorization/server'
+import { handleOrganizationTeamWorkspace, login } from '../../modules/organization/server'
 import { follow, socialStore } from '../../modules/social/server'
 import {
   canManageEnterprise,
@@ -62,6 +57,7 @@ export async function dispatchDirectory(
     )
   }
   const { accounts, organizations, eligible, lookupOrg, directory } = directoryAccess(transaction)
+  const access = membershipReader(organizations)
 
   if (op === 'claimHandle') {
     return claimUserHandle(accounts, lookupOrg, actor, input.handle)
@@ -75,7 +71,6 @@ export async function dispatchDirectory(
       async (id) => (await loadCurrentAccountView(accounts, id))?.handle,
     )
   if (op === 'followOrganization') {
-    const access = accessQuery(organizations)
     const social = socialStore(...transaction)
 
     const org = login(input.org)
@@ -90,7 +85,7 @@ export async function dispatchDirectory(
   }
   if (op === 'team') {
     return handleOrganizationTeamWorkspace(
-      { organizations, access: accessQuery(organizations), eligible, directory },
+      { organizations, access, eligible, directory },
       actor,
       input,
     )
@@ -115,7 +110,7 @@ export async function dispatchDirectory(
         throw Error('Denied')
       }
     } else {
-      if (!(await canManageOrganization(accessQuery(organizations), scopeId, actor))) {
+      if (!(await canManageOrganization(access, scopeId, actor))) {
         throw Error('Denied')
       }
     }
@@ -141,7 +136,7 @@ export async function dispatchDirectory(
   return handleEnterpriseWorkspace(
     {
       enterprises: groups(...transaction, enterpriseTeams(...transaction)),
-      access: accessQuery(organizations),
+      access,
       eligible,
       directory,
       internalRepositories: (org, id) => internalRepositories(catalog(...transaction), org, id),

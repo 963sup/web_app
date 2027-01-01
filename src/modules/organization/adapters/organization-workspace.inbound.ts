@@ -1,7 +1,7 @@
 import type { UserDirectoryPort } from '../../identity/contracts'
 import type { Requests } from '../../../shared/primitives/schema'
 import type { TeamView, teamApi } from '../../team/contracts'
-import type { OrganizationAccess } from '../ports/organization-access.ports'
+import type { MembershipReader } from '../../membership/contracts'
 import { teamAuthority } from '../application/organization-access.queries'
 import { govern } from '../application/organization-govern.commands'
 
@@ -10,7 +10,7 @@ type OrganizationTeamWorkspaceInput = Extract<Requests<typeof teamApi>, { op: 't
 export async function handleOrganizationTeamWorkspace(
   deps: {
     organizations: Parameters<typeof govern>[0]
-    access: OrganizationAccess
+    access: MembershipReader
     eligible: Parameters<typeof govern>[3]
     directory: UserDirectoryPort
   },

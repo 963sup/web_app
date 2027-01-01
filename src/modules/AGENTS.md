@@ -1,6 +1,6 @@
 # Business modules
 
-Keep layers flat. Domain rules and DTOs stay pure. Application services coordinate ports. Outbound adapters validate stored data. UI state lives in presentation. Import only types from another module’s registered `contracts.ts`. Expose named exports through `contracts.ts`, `server.ts` and `ui.ts` only when consumed. Keep internal imports direct.
+Keep layers flat. Domain rules and DTOs stay pure. Application services coordinate ports. Outbound adapters validate stored data. UI state lives in presentation. Use peer `contracts.ts` for types and `policy.ts` for shared domain rules. Expose named exports through `contracts.ts`, `server.ts` and `ui.ts` only when consumed. Keep internal imports direct.
 
 ## Decisions that span modules
 

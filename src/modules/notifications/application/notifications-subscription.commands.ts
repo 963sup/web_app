@@ -1,4 +1,4 @@
-import type { AccessibleRepositories, AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { AccessibleRepositories, RepositoryAuthorization } from '../../authorization/contracts'
 import { uuidV4 } from '../../../shared/primitives/values'
 import {
   notificationThreadKind,
@@ -25,7 +25,7 @@ export type SubscriptionInput = {
 
 export async function subscription(
   store: NotificationStore,
-  repoAccess: AnyRepositoryAccess,
+  repoAccess: RepositoryAuthorization,
   actor: string,
   input: SubscriptionInput,
   now: number,

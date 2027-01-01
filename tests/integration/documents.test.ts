@@ -10,7 +10,7 @@ import {
   viewDocumentRevision,
 } from '../../src/modules/documents/application/documents-document.queries'
 import { revisionKey } from '../../src/modules/documents/domain/documents-document.aggregates'
-import type { OrganizationAccess } from '../../src/modules/organization/ports/organization-access.ports'
+import type { MembershipReader } from '../../src/modules/membership/contracts'
 
 test('documents create atomically and concurrent updates serialize without losing history', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')
@@ -19,7 +19,7 @@ test('documents create atomically and concurrent updates serialize without losin
   const id = crypto.randomUUID()
   const org = 'doc-org-' + id.slice(0, 8)
   const otherOrg = 'doc-other-' + id.slice(0, 8)
-  const access: OrganizationAccess = {
+  const access: MembershipReader = {
     scope: (value) => value.trim().toLowerCase(),
     role: (scope, user) => {
       if (scope === org && (user === 'owner-1' || user === 'owner-2'))

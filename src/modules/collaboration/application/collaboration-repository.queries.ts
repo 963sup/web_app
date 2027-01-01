@@ -1,74 +1,27 @@
+import {
+  authority,
+  capPermission,
+  capabilities,
+  decodeSubject,
+  defaultPolicy,
+  encodeSubject,
+  evaluate,
+  internalRead,
+} from '../../authorization/policy'
+import type { BasePermission, Level } from '../../authorization/policy'
 import type { EnterpriseScope } from '../../enterprise/contracts'
-import type { OrganizationAccess } from '../../organization/contracts'
-import { decodeSubject, encodeSubject } from '../domain/collaboration-grant-subject.value-objects'
+import type { MembershipReader } from '../../membership/contracts'
 import type {
   AccessibleRepositories,
   AccessibleRepository,
-  AnyRepositoryAccess,
   RepositoryAssigneeEligibility,
-} from '../ports/collaboration-repository-access.ports'
+  RepositoryAuthorization,
+} from '../../authorization/contracts'
 import { repositoryName } from '../domain/collaboration-repository-name.value-objects'
 import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
-import {
-  capabilities,
-  permission as displayPermission,
-  internalRead,
-} from '../domain/collaboration-repository.aggregates'
-import type { Level, Repository } from '../domain/collaboration-repository.aggregates'
+import type { Repository } from '../domain/collaboration-repository.aggregates'
 import type { Catalog } from '../domain/collaboration-repository.repositories'
 
-type BasePermission = 'none' | 'read' | 'triage' | 'moderate' | 'write'
-const defaultPolicy = {
-  allowInternalRepositories: true,
-  allowOutsideCollaborators: true,
-  maxBasePermission: 'write' as const,
-}
-function capPermission(base: BasePermission, max: 'none' | 'read' | 'write'): BasePermission {
-  if (max === 'none' || base === 'none') return 'none'
-  return max === 'read' ? 'read' : base
-}
-export async function authority(
-  access: OrganizationAccess,
-  actor: string,
-  enterprise: EnterpriseScope,
-  owner: ReturnType<typeof repositoryOwner>,
-) {
-  const { kind, scope } = owner
-  const organization = kind === 'organization'
-  const role = organization ? await access.role(scope, actor) : null
-  const admin = organization ? role === 'owner' : scope === actor
-  const affiliation = organization ? await enterprise.resolve(scope, actor) : null
-  const policy = affiliation?.policy ?? defaultPolicy
-  const subjects = new Set<ReturnType<typeof encodeSubject>>()
-  if (role || policy.allowOutsideCollaborators)
-    subjects.add(encodeSubject({ kind: 'user', account: actor }))
-  if (role === 'member')
-    for (const team of await access.teams(scope, actor))
-      subjects.add(encodeSubject({ kind: 'team', org: scope, team }))
-  const governance =
-    organization && access.governance
-      ? await access.governance(scope, actor)
-      : { sources: [], assignments: [], limits: [] as Array<string>, readIssues: false }
-  const rawBase: BasePermission =
-    organization && access.basePermission ? await access.basePermission(scope) : 'none'
-  const basePermission: BasePermission = affiliation
-    ? capPermission(rawBase, policy.maxBasePermission)
-    : rawBase
-  if (affiliation?.member)
-    for (const team of affiliation.teams)
-      subjects.add(encodeSubject({ kind: 'enterprise', affiliation: affiliation.link, team }))
-  return {
-    admin,
-    ...governance,
-    subjects,
-    member: Boolean(role),
-    organization,
-    link: affiliation?.link,
-    insider: affiliation?.member ?? false,
-    basePermission,
-    policy,
-  }
-}
 export async function view(
   repo: Catalog,
   owner: string,
@@ -81,7 +34,7 @@ export async function view(
     rights.admin || !rights.subjects.size
       ? []
       : await repo.matching(owner, name, [...rights.subjects])
-  const { level, abilities, internal } = evaluate(
+  const { level, abilities, internal, internalAllowed } = evaluate(
     record,
     rights,
     paths.map((g) => g.level),
@@ -107,6 +60,19 @@ export async function view(
     description: record.description,
     repositoryId: record.repositoryId,
     permission: level,
+    accessPaths: rights.admin
+      ? [{ kind: 'owner', level: 'admin' }]
+      : [
+          ...paths.map((g) => ({ kind: decodeSubject(g.subject).kind, level: g.level })),
+          ...rights.sources.map((s) => ({
+            kind: s.kind === 'user' ? 'orgUser' : 'orgTeam',
+            level: s.level,
+          })),
+          ...(rights.member && rights.basePermission !== 'none'
+            ? [{ kind: 'base', level: rights.basePermission }]
+            : []),
+          ...(internalAllowed ? [{ kind: 'internal', level: 'read' }] : []),
+        ],
     abilities: { ...abilities, createIssue: abilities.triage || rights.readIssues },
     revision: record.revision ?? 0,
     sources: rights.admin ? rights.assignments : abilities.admin ? rights.sources : [],
@@ -130,25 +96,6 @@ export async function view(
     allowOutsideCollaborators: rights.policy.allowOutsideCollaborators,
   } as const
 }
-function evaluate(
-  record: Repository,
-  rights: Awaited<ReturnType<typeof authority>>,
-  levels: Array<Level>,
-) {
-  const internal =
-    record.visibility.kind === 'internal' ? record.visibility.affiliationId : undefined
-  if (rights.member && rights.basePermission !== 'none') levels.push(rights.basePermission)
-  if (internalRead(internal, rights.link, rights.insider, rights.policy.allowInternalRepositories))
-    levels.push('read')
-  levels.push(...rights.sources.map((s) => s.level))
-  if (rights.admin) levels.push('admin')
-  return {
-    internal,
-    level: displayPermission(rights.admin, levels),
-    abilities: capabilities(levels),
-  }
-}
-
 async function directory(
   repo: Catalog,
   owner: string,
@@ -182,12 +129,12 @@ async function directory(
   })
 }
 
-export function anyRepositoryAccess(
+export function authorizeRepository(
   repo: Catalog,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   enterprise: EnterpriseScope,
-): AnyRepositoryAccess {
+): RepositoryAuthorization {
   return async (kind, ownerId, name) => {
     const owner = repositoryOwner(kind, kind === 'organization' ? access.scope(ownerId) : ownerId)
     const rights = await authority(access, actor, enterprise, owner)
@@ -208,16 +155,16 @@ export function anyRepositoryAccess(
 // Resolve against the current owner and policy in the caller's transaction.
 export function workflowApproval(
   catalog: Catalog,
-  access: OrganizationAccess,
+  access: MembershipReader,
   enterprise: EnterpriseScope,
   eligible: (id: string) => Promise<boolean>,
   target: { kind: 'personal' | 'organization'; ownerId: string; name: string; repository: string },
 ) {
-  return async (by: string, scope: string): Promise<AnyRepositoryAccess | null> => {
+  return async (by: string, scope: string): Promise<RepositoryAuthorization | null> => {
     if (!(await eligible(by))) return null
     try {
       const { kind, ownerId, name, repository } = target
-      const repo = await anyRepositoryAccess(catalog, access, by, enterprise)(kind, ownerId, name)
+      const repo = await authorizeRepository(catalog, access, by, enterprise)(kind, ownerId, name)
       if (
         repo.repositoryId !== repository ||
         repo.approvalScope !== scope ||
@@ -245,7 +192,7 @@ export function workflowApproval(
 
 export function repositoryAssigneeEligibility(
   repo: Catalog,
-  access: OrganizationAccess,
+  access: MembershipReader,
   enterprise: EnterpriseScope,
   eligibleAccount: (accountId: string) => Promise<boolean>,
 ): RepositoryAssigneeEligibility {
@@ -264,7 +211,7 @@ export function repositoryAssigneeEligibility(
 
 export function accessibleRepositories(
   repo: Catalog,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   enterprise: EnterpriseScope,
 ): AccessibleRepositories {
@@ -300,8 +247,8 @@ export function accessibleRepositories(
 }
 
 export async function requireManagedRepository(
-  access: AnyRepositoryAccess,
-  kind: Parameters<AnyRepositoryAccess>[0],
+  access: RepositoryAuthorization,
+  kind: Parameters<RepositoryAuthorization>[0],
   ownerId: string,
   name: string,
 ) {
@@ -311,8 +258,8 @@ export async function requireManagedRepository(
 }
 
 export async function hasRepositoryAccess(
-  access: AnyRepositoryAccess,
-  kind: Parameters<AnyRepositoryAccess>[0],
+  access: RepositoryAuthorization,
+  kind: Parameters<RepositoryAuthorization>[0],
   ownerId: string,
   name: string,
   admin = false,
@@ -338,7 +285,7 @@ export async function internalRepositories(repo: Catalog, org: string, link: str
 
 export async function accessGrants(
   repo: Catalog,
-  access: OrganizationAccess,
+  access: MembershipReader,
   identity: ReturnType<typeof repositoryOwner>,
   name: string,
   link?: string,
@@ -365,7 +312,7 @@ export async function accessGrants(
 
 export async function ownerRepositories(
   repo: Catalog,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   enterprise: EnterpriseScope,
   kind: string | undefined,
@@ -386,7 +333,7 @@ export async function ownerRepositories(
 
 export async function sharedRepositories(
   repo: Catalog,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   enterprise: EnterpriseScope,
 ) {
@@ -405,7 +352,7 @@ export async function sharedRepositories(
 
 export async function homeRepositories(
   repo: Catalog,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   enterprise: EnterpriseScope,
   slug: string,

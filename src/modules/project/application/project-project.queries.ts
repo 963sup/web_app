@@ -1,29 +1,27 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts'
+import { organizationAuthority } from '../../authorization/policy'
+import type { RepositoryAuthorization } from '../../authorization/contracts'
 import type { IssueLookup } from '../../issues/contracts'
-import type { OrganizationAccess } from '../../organization/contracts'
+import type { MembershipReader } from '../../membership/contracts'
 import type { ProjectOwnerKind } from '../domain/project-project.aggregates'
 import type { ProjectStore } from '../domain/project-project.repositories'
 import { projectNumber } from '../domain/project-project.aggregates'
 import type { ProjectView } from './project-workspace.dtos'
 
 async function projectOwnerRights(
-  access: OrganizationAccess,
+  access: MembershipReader,
   kind: ProjectOwnerKind,
   ownerId: string,
   actor: string,
 ) {
   const ownerScope = kind === 'organization' ? access.scope(ownerId) : ownerId
-  const role =
-    kind === 'organization'
-      ? await access.role(ownerScope, actor)
-      : ownerScope === actor
-        ? 'owner'
-        : null
-  return { ownerScope, canWrite: !!role, canAdmin: role === 'owner' }
+  if (kind === 'personal')
+    return { ownerScope, canWrite: ownerScope === actor, canAdmin: ownerScope === actor }
+  const { canRead, canAdmin } = await organizationAuthority(access, ownerScope, actor)
+  return { ownerScope, canWrite: canRead, canAdmin }
 }
 
 export async function canAccessProjectOwner(
-  access: OrganizationAccess,
+  access: MembershipReader,
   kind: ProjectOwnerKind,
   ownerId: string,
   actor: string,
@@ -34,7 +32,7 @@ export async function canAccessProjectOwner(
 }
 
 export async function authorizeProjectOwner(
-  access: OrganizationAccess,
+  access: MembershipReader,
   kind: ProjectOwnerKind,
   ownerId: string,
   actor: string,
@@ -46,7 +44,7 @@ export async function authorizeProjectOwner(
 
 export async function requireManagedProject(
   store: ProjectStore,
-  access: OrganizationAccess,
+  access: MembershipReader,
   kind: ProjectOwnerKind,
   ownerId: string,
   actor: string,
@@ -61,7 +59,7 @@ export async function requireManagedProject(
 
 export async function listProjects(
   store: ProjectStore,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   kind: ProjectOwnerKind,
   id: string,
@@ -158,8 +156,8 @@ export async function projectView(
 
 export async function listRepositoryProjects(
   projects: ProjectStore,
-  access: OrganizationAccess,
-  repoAccess: AnyRepositoryAccess,
+  access: MembershipReader,
+  repoAccess: RepositoryAuthorization,
   actor: string,
   ownerKind: ProjectOwnerKind,
   ownerId: string,

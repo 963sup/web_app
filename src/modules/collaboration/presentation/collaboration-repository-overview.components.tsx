@@ -97,6 +97,7 @@ export function CollaborationRepositoryOverview({
                 {data.visibility === 'internal' ? '企業內可見' : '私有'}
                 {isArchived ? ' · 已封存' : ''}
               </span>
+              <AccessPaths paths={data.accessPaths} />
               {nextVisibility && (
                 <Button
                   type="button"
@@ -356,6 +357,7 @@ export function CollaborationRepositoryOverview({
           )}
           <span aria-hidden="true">·</span>
           <span>權限：{permissionLabels[data.permission] ?? data.permission}</span>
+          <AccessPaths paths={data.accessPaths} />
           <span className="hidden md:inline" aria-hidden="true">
             ·
           </span>
@@ -639,5 +641,35 @@ function RepositoryAccess({
         </form>
       )}
     </section>
+  )
+}
+
+const pathLabels: Record<string, string> = {
+  owner: '擁有者',
+  user: '直接授權',
+  team: '組織團隊',
+  enterprise: '企業團隊',
+  orgUser: '組織全庫授權',
+  orgTeam: '團隊全庫授權',
+  base: '組織基本權限',
+  internal: '企業內可見',
+}
+function AccessPaths({ paths }: { paths?: Array<{ kind: string; level: string }> }) {
+  if (!paths?.length) return null
+  const labels = [
+    ...new Set(
+      paths.map(
+        ({ kind, level }) =>
+          (pathLabels[kind] ?? kind) + ' · ' + (permissionLabels[level] ?? level),
+      ),
+    ),
+  ]
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer">我的權限來源</summary>
+      {labels.map((label) => (
+        <p key={label}>{label}</p>
+      ))}
+    </details>
   )
 }

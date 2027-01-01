@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { RepositoryAuthorization } from '../../authorization/contracts'
 import type { RelationItem } from './issues-workspace.dtos'
 import type { IssueActivityEvent } from '../domain/issues-issue-activity.events'
 import { issueNumber } from '../domain/issues-issue.aggregates'
@@ -29,7 +29,7 @@ export type IssueRelationInput = {
 
 async function resolveVisibleEndpoint(
   store: IssueStore,
-  repoAccess: AnyRepositoryAccess,
+  repoAccess: RepositoryAuthorization,
   ref: IssueEndpointRef,
   remove: 'removeSubIssue' | 'removeBlockedBy' | null = null,
 ): Promise<RelationItem> {
@@ -94,7 +94,7 @@ async function collectReachableBlocking(
 
 export async function issueRelation(
   store: IssueStore,
-  repoAccess: AnyRepositoryAccess,
+  repoAccess: RepositoryAuthorization,
   actor: string,
   input: IssueRelationInput,
   now: number,

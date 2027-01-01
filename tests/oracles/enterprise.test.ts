@@ -18,7 +18,7 @@ import {
   requesterOwns,
   requireManagedEnterprise,
 } from '../../src/modules/enterprise/application/enterprise-scope.queries'
-import { internalRead } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
+import { internalRead } from '../../src/modules/authorization/policy'
 
 test('approval requires exact pending revision, enterprise authority and a still-authorized requester', () => {
   const pending = { org: 'a', enterprise: 'group', id: 'one', requester: 'alice', active: false }

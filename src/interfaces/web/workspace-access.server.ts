@@ -1,5 +1,6 @@
+import { membershipReader, membershipStore } from '../../modules/membership/server'
 import { enterpriseTeams, teamDirectory } from '../../modules/team/server'
-import { anyRepositoryAccess, catalog } from '../../modules/collaboration/server'
+import { authorizeRepository, catalog } from '../../modules/collaboration/server'
 import { groups, scopeQuery } from '../../modules/enterprise/server'
 import {
   accountId,
@@ -7,13 +8,16 @@ import {
   createUserDirectory,
   isEligibleAccount,
 } from '../../modules/identity/server'
-import { accessQuery, login, registry } from '../../modules/organization/server'
+import { login, registry } from '../../modules/organization/server'
 
 import type { WorkspaceTransaction } from './workspace-context.server'
 
+export function organizationRegistry(...transaction: WorkspaceTransaction) {
+  return registry(...transaction, teamDirectory(...transaction), membershipStore(...transaction))
+}
 export function directoryAccess(transaction: WorkspaceTransaction) {
   const accounts = accountStore(...transaction)
-  const organizations = registry(...transaction, teamDirectory(...transaction))
+  const organizations = organizationRegistry(...transaction)
   const eligible = (id: string) => isEligibleAccount(accounts, id)
   const lookupOrg = async (slug: string) => (await organizations.load(login(slug))) ?? null
   const directory = createUserDirectory(accounts)
@@ -25,8 +29,8 @@ export function repositoryAccess(transaction: WorkspaceTransaction, actor: strin
   const people = directoryAccess(transaction)
   const repositories = catalog(...transaction)
   const enterprises = groups(...transaction, enterpriseTeams(...transaction))
-  const access = accessQuery(people.organizations)
+  const access = membershipReader(people.organizations)
   const enterpriseScope = scopeQuery(enterprises, access)
-  const repoAccess = anyRepositoryAccess(repositories, access, actor, enterpriseScope)
+  const repoAccess = authorizeRepository(repositories, access, actor, enterpriseScope)
   return { ...people, repositories, enterprises, access, enterpriseScope, repoAccess }
 }

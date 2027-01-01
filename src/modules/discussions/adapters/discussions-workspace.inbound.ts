@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { RepositoryAuthorization } from '../../authorization/contracts'
 import type { UserDirectoryPort } from '../../identity/contracts'
 import type { Requests } from '../../../shared/primitives/schema'
 import type { discussionsApi } from '../application/discussions-api.dtos'
@@ -15,7 +15,7 @@ export async function handleDiscussionsWorkspace(
   deps: {
     discussions: Parameters<typeof discussion>[0]
     sequence: SequenceStore
-    repoAccess: AnyRepositoryAccess
+    repoAccess: RepositoryAuthorization
     directory: UserDirectoryPort
     emitActivity: NonNullable<Parameters<typeof discussion>[6]>['emitActivity']
   },

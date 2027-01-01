@@ -1,7 +1,8 @@
+import { requireOwner } from '../../authorization/policy'
 import { teamAuthority } from '../application/organization-access.queries'
 import { canonicalSlug as teamSlug } from '../../../shared/primitives/values'
 import type { UserDirectoryPort } from '../../identity/contracts'
-import type { OrganizationAccess } from '../ports/organization-access.ports'
+import type { MembershipReader } from '../../membership/contracts'
 import { createOrganization, govern } from '../application/organization-govern.commands'
 import type { Input as OrganizationGovernanceInput } from '../application/organization-govern.commands'
 
@@ -14,7 +15,7 @@ export async function handleOrganizationGovernance(
   deps: {
     organizations: Parameters<typeof govern>[0]
     reserve: Parameters<typeof createOrganization>[1]
-    access: OrganizationAccess
+    access: MembershipReader
     eligible: Parameters<typeof govern>[3]
     directory: UserDirectoryPort
     discussionSource?: Parameters<typeof govern>[4]
@@ -60,7 +61,7 @@ export async function handleOrganizationGovernance(
       (resolvedInput.op === 'team' && resolvedInput.action === 'delete'))
   ) {
     const org = deps.access.scope(resolvedInput.org ?? '')
-    if ((await deps.access.role(org, actor)) !== 'owner') throw Error('Denied')
+    await requireOwner(deps.access, org, actor)
     if (resolvedInput.op === 'remove') await deps.guard(org, resolvedInput.target ?? '')
     const cleanup =
       resolvedInput.op === 'remove'

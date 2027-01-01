@@ -1,8 +1,9 @@
-import { enterpriseTeams, teamDirectory } from '../../modules/team/server'
+import { organizationRegistry } from './workspace-access.server'
+import { membershipReader } from '../../modules/membership/server'
+import { enterpriseTeams } from '../../modules/team/server'
 import { groups, scopeQuery } from '../../modules/enterprise/server'
 import { accounts as accountStore, isEligibleAccount } from '../../modules/identity/server'
 import type { IssueActivityEvent } from '../../modules/issues/contracts'
-import { accessQuery, registry } from '../../modules/organization/server'
 import {
   catalog,
   repositoryAssigneeEligibility,
@@ -102,7 +103,7 @@ export async function processClosure(message: OutboxEvent) {
         const events: Array<IssueActivityEvent> = []
         const more = await deliverClosure(actions, dispatch, phase, now, async (by, scope) => {
           const accounts = accountStore(db, tx)
-          const access = accessQuery(registry(db, tx, teamDirectory(db, tx)))
+          const access = membershipReader(organizationRegistry(db, tx))
           const repositories = catalog(db, tx)
           const enterprise = scopeQuery(groups(db, tx, enterpriseTeams(db, tx)), access)
           const eligible = (id: string) => isEligibleAccount(accounts, id)

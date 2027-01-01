@@ -1,5 +1,5 @@
 import type { UserDirectoryPort } from '../../identity/contracts'
-import type { AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { RepositoryAuthorization } from '../../authorization/contracts'
 import { discussionList, discussionView } from './discussions-discussion.queries'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import type { DiscussionActivityEvent } from '../domain/discussions-discussion-activity.events'
@@ -35,7 +35,7 @@ export type DiscussionCommandHooks = Readonly<{
 export async function discussion(
   store: DiscussionStore,
   sequence: SequenceStore,
-  repoAccess: AnyRepositoryAccess,
+  repoAccess: RepositoryAuthorization,
   actor: string,
   input: DiscussionInput,
   now: number,

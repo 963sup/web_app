@@ -1,8 +1,8 @@
 import { createUserDirectory } from '../../src/modules/identity/application/identity-directory.services'
 import { handle } from '../../src/shared/primitives/handle'
-import { capabilities } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
+import { capabilities } from '../../src/modules/authorization/policy'
 import { describe, expect, test } from 'vitest'
-import type { AccessibleRepository } from '../../src/modules/collaboration/ports/collaboration-repository-access.ports'
+import type { AccessibleRepository } from '../../src/modules/authorization/contracts'
 import { discussionWorkQuery } from '../../src/modules/discussions/application/discussions-discussion-access.queries'
 import {
   setDiscussionAnswer,

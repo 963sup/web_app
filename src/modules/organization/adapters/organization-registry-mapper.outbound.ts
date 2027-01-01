@@ -6,7 +6,7 @@ import {
   restrictions,
   validRole,
 } from '../domain/organization-organization.aggregates'
-import type { Membership } from '../domain/organization-membership.aggregates'
+
 import type { Invitation } from '../domain/organization-invitation.aggregates'
 
 type Row = Record<string, unknown>
@@ -39,15 +39,6 @@ function scope(id: string, org: unknown, user: unknown) {
   const normalizedOrg = login(org)
   invariant(normalizedOrg === org && typeof user === 'string' && id === org + '_' + uuidV4(user))
   return { org: normalizedOrg, userId: user }
-}
-export function membership(id: string, r: Row): Membership {
-  const { role, revision } = r
-  invariant((role === 'owner' || role === 'member') && typeof revision === 'string')
-  return {
-    ...scope(id, r.org, r.userId),
-    role,
-    revision: uuidV4(revision),
-  }
 }
 export function invitation(id: string, r: Row): Invitation {
   const { org, userId } = scope(id, r.org, r.target)

@@ -1,4 +1,4 @@
-import type { AccessibleRepositories, AccessibleRepository } from '../../collaboration/contracts'
+import type { AccessibleRepositories, AccessibleRepository } from '../../authorization/contracts'
 import type { DiscussionWorkQuery } from '../../discussions/contracts'
 import type { UserDirectoryPort } from '../../identity/contracts'
 import type { IssueWorkQuery } from '../../issues/contracts'

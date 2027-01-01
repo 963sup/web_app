@@ -13,12 +13,9 @@ import {
 } from '../../modules/collaboration/server'
 import { myEnterprises } from '../../modules/enterprise/server'
 import { accountId } from '../../modules/identity/server'
-import {
-  login,
-  memberCount,
-  memberships,
-  organizationAuthority,
-} from '../../modules/organization/server'
+import { memberCount, memberships } from '../../modules/membership/server'
+import { organizationAuthority } from '../../modules/authorization/server'
+import { login } from '../../modules/organization/server'
 import { repositoryAccess } from './workspace-access.server'
 import type { WorkspaceRequest } from './workspace-contract'
 import type { WorkspaceContext, WorkspaceTransaction } from './workspace-context.server'

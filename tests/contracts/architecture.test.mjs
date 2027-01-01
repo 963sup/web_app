@@ -199,7 +199,7 @@ await test('paths and ownership fail closed', () => {
     'src/interfaces/routes/-use-items.ts',
     'src/platform/request/context.contract.ts',
     'src/platform/session/store.port.ts',
-    'src/platform/authorization/gate.server.ts',
+    'src/platform/request/context.server.ts',
     'src/platform/audit/sink.contract.ts',
     'src/platform/audit/sink.port.ts',
     'src/platform/audit/record.server.ts',
@@ -321,7 +321,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
   const reverse = 'modules/orders/application/orders-order.dtos'
   const target = 'modules/catalog/domain/catalog-item.entities'
   const context = 'platform/request/context.contract'
-  const gate = 'platform/authorization/gate.server'
+  const gate = 'platform/request/context.server'
   const store = 'platform/session/store.port'
   const edges = [
     ['modules/orders/application/orders-list.queries', command, 'query-command-isolation'],
@@ -355,7 +355,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['interfaces/web/workspace.server', 'interfaces/web/workspace-context.server', null],
     ['interfaces/web/workspace.server', 'interfaces/web/actions.server', 'workspace-dispatch'],
     ['interfaces/web/workspace.server', 'modules/issues/server', 'workspace-dispatch'],
-    ['interfaces/web/workspace-context.server', 'platform/authorization/gate.server', null],
+    ['interfaces/web/workspace-context.server', 'platform/request/context.server', null],
     ['interfaces/web/workspace-contract', 'modules/issues/contracts', null],
     ['interfaces/web/workspace-contract', 'modules/issues/server', 'server-entry'],
     ['interfaces/web/workspace-tracking.server', 'interfaces/web/notifications.server', null],
@@ -414,7 +414,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['shared/kernel/id', context, 'shared-boundary'],
     ['interfaces/line/webhook/access.server', gate, null],
     [gate, context, null],
-    [gate, store, 'platform-authorization'],
+    [gate, store, 'platform-request'],
     [gate, 'firebase-admin/app', 'platform-boundary'],
     [gate, 'infrastructure/redis/cache.server', 'platform-boundary'],
     [gate, domain, 'platform-boundary'],
@@ -919,11 +919,16 @@ await test('renaming a foreign policy cannot relocate its decision predicate', a
   assert.equal(findings.length, 2)
 })
 
-await test('Collaboration consumes public Organization and Enterprise queries', () => {
+await test('Collaboration uses public membership, authorization and enterprise entries', () => {
   const rule = boundaries().find((r) => r.name === 'context-collaboration')
   assert.ok(rule)
   const allowedTarget = new RegExp(rule.to.pathNot)
-  assert.match('src/modules/organization/contracts.ts', allowedTarget)
+  assert.match('src/modules/membership/contracts.ts', allowedTarget)
+  assert.match('src/modules/authorization/policy.ts', allowedTarget)
+  assert.doesNotMatch(
+    'src/modules/authorization/domain/authorization-access.policies.ts',
+    allowedTarget,
+  )
   assert.match('src/modules/enterprise/contracts.ts', allowedTarget)
   assert.doesNotMatch(
     'src/modules/enterprise/application/enterprise-scope.queries.ts',
@@ -932,7 +937,7 @@ await test('Collaboration consumes public Organization and Enterprise queries', 
   const enterprise = new RegExp(
     boundaries().find((r) => r.name === 'context-enterprise').to.pathNot,
   )
-  assert.match('src/modules/organization/contracts.ts', enterprise)
+  assert.match('src/modules/membership/contracts.ts', enterprise)
   assert.doesNotMatch('src/modules/organization/domain/organization-team.aggregates.ts', enterprise)
   assert.doesNotMatch(
     'src/modules/collaboration/domain/collaboration-repository.aggregates.ts',
@@ -966,7 +971,7 @@ await test('organization, enterprise and workforce consume team contracts', () =
   assert.ok(contexts.workforce.owns.includes('job-code'))
   assert.ok(!contexts.compensation.owns.includes('job-code'))
   assert.ok(contexts.compensation.consumes.includes('workforce'))
-  assert.deepEqual(contexts.workforce.consumes, ['organization', 'identity', 'team'])
+  assert.deepEqual(contexts.workforce.consumes, ['authorization', 'identity', 'membership', 'team'])
   assert.ok(contexts.enterprise.consumes.includes('team'))
   assert.ok(contexts.organization.consumes.includes('team'))
   assert.deepEqual(contexts.team.consumes, [])
@@ -975,7 +980,7 @@ await test('organization, enterprise and workforce consume team contracts', () =
 await test('public entries are explicit named exports and every module has a consumer surface', () => {
   for (const id of Object.keys(contexts)) {
     const root = 'src/modules/' + id + '/'
-    const entries = ['contracts.ts', 'ui.ts', 'server.ts'].filter((entry) =>
+    const entries = ['contracts.ts', 'policy.ts', 'ui.ts', 'server.ts'].filter((entry) =>
       existsSync(root + entry),
     )
     assert.ok(entries.length, id)

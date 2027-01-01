@@ -1,4 +1,4 @@
-import { capabilities } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
+import { capabilities } from '../../src/modules/authorization/policy'
 import { expect, test } from 'vitest'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 import { notificationStore } from '../../src/modules/notifications/adapters/notifications-notification.outbound'

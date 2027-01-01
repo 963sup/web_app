@@ -10,7 +10,7 @@ export {
 export type { RepositoryInput } from './application/collaboration-repository.commands'
 export {
   accessibleRepositories,
-  anyRepositoryAccess,
+  authorizeRepository,
   hasRepositoryAccess,
   homeRepositories,
   internalRepositories,

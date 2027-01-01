@@ -1,9 +1,9 @@
-import type { AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { RepositoryAuthorization } from '../../authorization/contracts'
 import type { IssueLookup, IssueWorkQuery } from '../ports/issues-issue-access.ports'
 import { issueNumber } from '../domain/issues-issue.aggregates'
 import type { IssueStore } from '../domain/issues-issue.repositories'
 
-export function issueLookup(store: IssueStore, repoAccess: AnyRepositoryAccess): IssueLookup {
+export function issueLookup(store: IssueStore, repoAccess: RepositoryAuthorization): IssueLookup {
   return async (kind, ownerId, repoName, num) => {
     try {
       const repo = await repoAccess(kind, ownerId, repoName)

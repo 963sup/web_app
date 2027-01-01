@@ -16,7 +16,7 @@ export const contexts = {
     purpose: 'Own pay policies and effective member rates',
     owns: ['pay-policy', 'compensation'],
     decides: ['compensation'],
-    consumes: ['organization', 'workforce'],
+    consumes: ['authorization', 'membership', 'workforce'],
   },
   payroll: {
     purpose: 'Own settlement proposals, pay calculations, approvals, and atomic payout results',
@@ -28,13 +28,13 @@ export const contexts = {
     purpose: 'Own repository visibility and explicit access',
     owns: ['repository', 'collaborator', 'team-repository-grant'],
     decides: ['repository'],
-    consumes: ['organization', 'enterprise', 'identity'],
+    consumes: ['authorization', 'enterprise', 'identity', 'membership'],
   },
   enterprise: {
     purpose: 'Own enterprise affiliation and policy',
     owns: ['enterprise', 'affiliation'],
     decides: ['enterprise'],
-    consumes: ['organization', 'identity', 'team'],
+    consumes: ['identity', 'membership', 'team'],
   },
   team: {
     purpose: 'Manage nested organization teams, optional staffing and flat enterprise teams',
@@ -42,43 +42,55 @@ export const contexts = {
     decides: ['team'],
     consumes: [],
   },
+  membership: {
+    purpose: 'Resolve membership revisions and inherited team membership',
+    owns: ['membership'],
+    decides: ['membership'],
+    consumes: ['team'],
+  },
+  authorization: {
+    purpose: 'Evaluate effective organization and repository permissions',
+    owns: ['effective-permission'],
+    decides: ['access', 'repository-permission'],
+    consumes: ['enterprise', 'membership'],
+  },
   organization: {
     purpose: 'Govern organizations and invitations',
-    owns: ['organization', 'membership', 'invitation'],
+    owns: ['organization', 'invitation'],
     decides: ['govern'],
-    consumes: ['identity', 'team'],
+    consumes: ['authorization', 'identity', 'membership', 'team'],
   },
   automation: {
     purpose: 'Own repository workflows, immutable revisions, independent grants, receipts and runs',
     owns: ['workflow', 'workflow-grant', 'workflow-run'],
     decides: ['workflow', 'workflow-grant', 'workflow-run'],
-    consumes: ['collaboration', 'issues'],
+    consumes: ['authorization', 'issues'],
   },
   project: {
     purpose:
       'Own cross-repository numbered planning projects, custom fields, iterations and tracked items',
     owns: ['project', 'project-item', 'project-field'],
     decides: ['project', 'project-field'],
-    consumes: ['organization', 'issues', 'collaboration', 'identity'],
+    consumes: ['authorization', 'identity', 'issues', 'membership'],
   },
   discussions: {
     purpose: 'Own repository-scoped numbered discussions, Q&A answers and replies',
     owns: ['discussion', 'discussion-comment'],
     decides: ['discussion'],
-    consumes: ['collaboration', 'identity'],
+    consumes: ['authorization', 'identity'],
   },
   issues: {
     purpose:
       'Own repository-scoped numbered issues, milestones, assignees, sub-issues, dependencies and comments',
     owns: ['issue', 'issue-comment', 'milestone', 'issue-relation'],
     decides: ['issue', 'milestone', 'issue-relation'],
-    consumes: ['collaboration', 'identity'],
+    consumes: ['authorization', 'identity'],
   },
   notifications: {
     purpose: 'Own user notification inbox, thread subscriptions and channel delivery preferences',
     owns: ['notification', 'subscription', 'notification-preference'],
     decides: ['notification', 'subscription'],
-    consumes: ['issues', 'discussions', 'collaboration', 'identity'],
+    consumes: ['authorization', 'discussions', 'identity', 'issues'],
   },
   identity: {
     purpose: 'Own account eligibility and login methods',
@@ -96,26 +108,26 @@ export const contexts = {
     purpose: 'Project event-driven achievement badges, progress and idempotency receipts',
     owns: ['achievement-grant', 'achievement-progress', 'achievement-receipt'],
     decides: ['award'],
-    consumes: ['issues', 'identity'],
+    consumes: ['identity', 'issues'],
   },
   'my-work': {
     purpose: 'Aggregate user-centric cross-repository issues and discussions for My Work views',
     owns: ['work-feed-view'],
     decides: ['work-feed'],
-    consumes: ['collaboration', 'issues', 'discussions', 'identity'],
+    consumes: ['authorization', 'discussions', 'identity', 'issues'],
   },
   workforce: {
     purpose: 'Manage organization positions and immediate primary assignments',
     owns: ['job-code', 'position', 'position-assignment'],
     decides: ['position'],
-    consumes: ['organization', 'identity', 'team'],
+    consumes: ['authorization', 'identity', 'membership', 'team'],
   },
   documents: {
     purpose:
       'Own organization-scoped versioned documents, immutable revisions, and optimistic concurrency',
     owns: ['document', 'document-revision'],
     decides: ['document'],
-    consumes: ['organization', 'identity'],
+    consumes: ['authorization', 'identity', 'membership'],
   },
   ai: {
     purpose: 'Present single-turn AI prompt drafting and assistant conversation views',
@@ -134,7 +146,6 @@ const ui = name + '(?:[.](?:client|server))?[.]tsx?'
 export const platform = {
   request: [],
   session: ['request'],
-  authorization: ['request'],
   execution: ['request'],
   audit: ['request'],
 }
@@ -228,6 +239,7 @@ const wiringPattern =
 
 // [layer prefix, filename pattern, allowed local targets]. External imports are constrained separately.
 export const layers = {
+  policy: [root, 'policy[.]ts', ['domain']],
   contracts: [root, 'contracts[.]ts', ['ports', 'dtos', 'domain']],
   ui: [root, 'ui[.]ts', ['presentation']],
   server: [
@@ -349,7 +361,7 @@ export const providerPattern =
   '^(?:' + [...external.infrastructure, '@google-cloud'].join('|') + ')(?:/|$)'
 export const frameworkFiles = ['src/router.tsx', 'src/routeTree.gen.ts']
 export const layerPath = (id) => {
-  if (['contracts', 'server', 'ui'].includes(id)) return root + id + '[.]ts$'
+  if (['policy', 'contracts', 'server', 'ui'].includes(id)) return root + id + '[.]ts$'
   if (id === 'wiring') return 'src/interfaces/' + wiringPattern + '$'
   if (id === 'interfaces')
     return (
@@ -371,7 +383,7 @@ export function grants(id) {
   if (
     ['domain', 'application', 'inputAdapter', 'outputAdapter', 'moduleInfra', 'ports'].includes(id)
   )
-    targets.push(layerPath('contracts'))
+    targets.push(layerPath('contracts'), layerPath('policy'))
   if (id === 'wiring') targets.push('src/interfaces/messaging/bot-command[.]server[.]ts$')
   if (external[id])
     targets.push(
@@ -463,7 +475,11 @@ export function validateUsage(modules, registry = contexts) {
   }
   for (const [id, { consumes }] of Object.entries(registry)) {
     for (const ref of consumes)
-      if (!imports.get('src/modules/' + ref + '/contracts.ts')?.has('modules/' + id))
+      if (
+        !['contracts', 'policy'].some((entry) =>
+          imports.get('src/modules/' + ref + '/' + entry + '.ts')?.has('modules/' + id),
+        )
+      )
         throw Error('Unused interaction: ' + id + ' -> ' + ref)
   }
   for (const { source } of modules) {
@@ -489,7 +505,10 @@ export function allowed(path, registry = contexts) {
     const parts = path.split('/')
     const [, , id, layer, file] = parts
     if (parts.length === 4)
-      return Object.hasOwn(registry, id) && ['server.ts', 'ui.ts', 'contracts.ts'].includes(layer)
+      return (
+        Object.hasOwn(registry, id) &&
+        ['server.ts', 'ui.ts', 'policy.ts', 'contracts.ts'].includes(layer)
+      )
     if (parts.length !== 5 || !Object.hasOwn(registry, id) || !file.startsWith(id + '-'))
       return false
     const local = file.slice(id.length + 1)

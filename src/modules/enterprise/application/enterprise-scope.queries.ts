@@ -1,4 +1,4 @@
-import type { OrganizationAccess } from '../../organization/contracts'
+import type { MembershipReader } from '../../membership/contracts'
 import {
   isEnterpriseOwner,
   normalizeEnterprisePolicy,
@@ -12,7 +12,7 @@ import type { EnterpriseScope } from '../ports/enterprise-scope.ports'
 
 export async function live(
   repo: GroupStore,
-  access: OrganizationAccess,
+  access: MembershipReader,
   group: string,
   seat: EnterpriseTeamMembership,
 ) {
@@ -23,11 +23,11 @@ export async function live(
     validSeat(seat, source.id, await access.membership(seat.org, seat.user)),
   )
 }
-export async function affiliations(repo: GroupStore, access: OrganizationAccess, user: string) {
+export async function affiliations(repo: GroupStore, access: MembershipReader, user: string) {
   const orgs = await access.organizations(user)
   return Promise.all(orgs.map((org) => repo.link(org)))
 }
-export function scopeQuery(repo: GroupStore, access: OrganizationAccess): EnterpriseScope {
+export function scopeQuery(repo: GroupStore, access: MembershipReader): EnterpriseScope {
   return {
     async peers(organizations) {
       const links = await Promise.all(organizations.map((org) => repo.link(org)))
@@ -77,7 +77,7 @@ function hasActiveEnterpriseMembership(
 
 export async function canReadEnterprise(
   repo: GroupStore,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   key: string,
 ) {
@@ -115,7 +115,7 @@ export async function requireManagedEnterprise(
 }
 
 export async function requesterOwns(
-  access: OrganizationAccess,
+  access: MembershipReader,
   eligible: (id: string) => Promise<boolean>,
   link: { org: string; requester: string; membership?: string },
 ) {
@@ -128,7 +128,7 @@ export async function requesterOwns(
 }
 export async function enterpriseDetails(
   repo: GroupStore,
-  access: OrganizationAccess,
+  access: MembershipReader,
   actor: string,
   eligible: (id: string) => Promise<boolean>,
   raw?: string,

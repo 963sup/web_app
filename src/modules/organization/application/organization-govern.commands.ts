@@ -2,7 +2,7 @@ import type { ReserveOrganizationHandle } from '../../identity/contracts'
 import type { Organization } from '../domain/organization-organization.aggregates'
 import { uuidV4 } from '../../../shared/primitives/values'
 import type { TeamInput } from '../../team/contracts'
-import { directory, otherActiveOwner } from './organization-directory.queries'
+import { directory } from './organization-directory.queries'
 import {
   create,
   restrictions,
@@ -10,7 +10,7 @@ import {
   validRole,
 } from '../domain/organization-organization.aggregates'
 import { login, teamSlug } from '../domain/organization-login.value-objects'
-import { transition } from '../domain/organization-membership.aggregates'
+import { otherActiveOwner, transition } from '../../membership/policy'
 import { respond } from '../domain/organization-invitation.aggregates'
 import type { Registry } from '../domain/organization-organization.repositories'
 

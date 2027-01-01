@@ -1,5 +1,5 @@
 import { workforceOperation } from '../../src/interfaces/web/operations.server'
-import { capabilities } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
+import { capabilities } from '../../src/modules/authorization/policy'
 import { workspace } from '../../src/interfaces/web/workspace.server'
 import { issueStore } from '../../src/modules/issues/adapters/issues-issue.outbound'
 import { issue } from '../../src/modules/issues/application/issues-issue.commands'
