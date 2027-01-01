@@ -1,10 +1,12 @@
 import { invariant, timestamp, uuidV4 } from '../../../shared/primitives/values'
+import { repositoryId } from '../../../shared/kernel/repository-id'
 import type { FieldValue } from './project-project-field.aggregates'
 
 export type ProjectOwnerKind = 'personal' | 'organization'
 export type ItemStatus = 'todo' | 'in_progress' | 'done'
 
 export type IssueRef = Readonly<{
+  repositoryId: string
   ownerKind: ProjectOwnerKind
   ownerId: string
   ownerHandle: string
@@ -113,6 +115,7 @@ export function createIssueItem(
     title: cleanTitle(title),
     status: 'todo',
     issueRef: {
+      repositoryId: repositoryId(ref.repositoryId),
       ownerKind: ref.ownerKind,
       ownerId: ref.ownerId,
       ownerHandle: ref.ownerHandle,
@@ -211,6 +214,7 @@ export function restoreProjectItem(id: string, row: Record<string, unknown>): Pr
         typeof r.number === 'number',
     )
     restoredRef = {
+      repositoryId: repositoryId(r.repositoryId),
       ownerKind: r.ownerKind,
       ownerId: r.ownerId,
       ownerHandle: r.ownerHandle,

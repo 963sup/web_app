@@ -126,6 +126,10 @@ test('six workspace drafts require review and never call the model automatically
     await expect(prompt).toHaveValue(new RegExp(expected))
     await expect(prompt).not.toHaveValue(/Secret|private-key/)
   }
+  admin = false
+  await button('送出').click()
+  await expect(page.getByRole('status')).toContainText('資料或權限已變更')
+  await expect(prompt).toHaveValue('')
   expect(calls).toBe(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
 })

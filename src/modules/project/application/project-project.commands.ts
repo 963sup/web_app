@@ -93,6 +93,7 @@ export async function project(
         (item) =>
           item.kind === 'issue' &&
           item.issueRef &&
+          item.issueRef.repositoryId === live.repositoryId &&
           item.issueRef.ownerKind === issueOwnerKind &&
           item.issueRef.ownerId === issueOwnerId &&
           item.issueRef.repo === issueRepo &&
@@ -105,6 +106,7 @@ export async function project(
       current.id,
       live.title,
       {
+        repositoryId: live.repositoryId,
         ownerKind: issueOwnerKind,
         ownerId: issueOwnerId,
         ownerHandle: issueOwnerHandle,

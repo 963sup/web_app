@@ -288,7 +288,7 @@ function OwnerPage() {
                     })
                   }
                   submitAction={(request) =>
-                    sendWorkforce({ ...request, organizationId: data.org })
+                    sendWorkforce({ organizationId: data.org, ...request })
                   }
                 />
               )}

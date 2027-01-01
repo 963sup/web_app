@@ -5,15 +5,15 @@ import type { SettlementAuthorization, SettlementStore } from '../ports/payroll-
 import { settlementOperations } from './payroll-settlement.services'
 
 export type PayrollCommand =
-  | { action: 'proposeSettlement'; organizationId?: string; attendanceId: string }
+  | { action: 'proposeSettlement'; organizationId: string; attendanceId: string }
   | {
       action: 'decideSettlement'
-      organizationId?: string
+      organizationId: string
       attendanceId: string
       status: 'approved' | 'rejected'
       reason: string
     }
-  | { action: 'paySettlement'; organizationId?: string; attendanceId: string }
+  | { action: 'paySettlement'; organizationId: string; attendanceId: string }
 
 function str(value: string) {
   if (!value.trim() || value.length > 2000) throw Error('Invalid input')
@@ -51,7 +51,8 @@ export async function executePayroll(
   const settlement = settlementOperations(
     payments,
     finance,
-    permitted,
+    (request) =>
+      request.organizationId === row.organizationId ? permitted(request) : Promise.resolve(false),
     actor,
     attendanceSource,
     compensationRates,
@@ -60,13 +61,13 @@ export async function executePayroll(
     case 'proposeSettlement': {
       const attendanceId = str(row.attendanceId)
       const result = await settlement.propose(attendanceId, now)
-      writeAudit('proposeSettlement', 'settlement', attendanceId)
+      writeAudit('proposeSettlement', 'settlement', attendanceId, result.organizationId)
       return result
     }
     case 'decideSettlement': {
       const attendanceId = str(row.attendanceId)
       const result = await settlement.decide(attendanceId, row.status, now, str(row.reason))
-      writeAudit('decideSettlement', 'settlement', attendanceId, undefined, {
+      writeAudit('decideSettlement', 'settlement', attendanceId, result.organizationId, {
         decision: row.status,
       })
       return result
@@ -74,7 +75,7 @@ export async function executePayroll(
     case 'paySettlement': {
       const attendanceId = str(row.attendanceId)
       const result = await settlement.pay(attendanceId, now)
-      writeAudit('paySettlement', 'settlement', attendanceId)
+      writeAudit('paySettlement', 'settlement', attendanceId, result.organizationId)
       return result
     }
   }

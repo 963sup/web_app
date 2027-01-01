@@ -229,7 +229,8 @@ export async function workforceOperation(token: string, input: unknown) {
         case 'clockOut': {
           const store = attendances(db, tx)
           const current = row.action === 'clockIn' ? null : await store.active(actor)
-          const org = current?.organizationId ?? access.scope(str(row.organizationId))
+          const org = access.scope(str(row.organizationId))
+          if (current && current.organizationId !== org) throw Error('Denied')
           const repoAccess = anyRepositoryAccess(
             catalog(db, tx),
             access,

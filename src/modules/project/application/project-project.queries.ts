@@ -113,7 +113,7 @@ export async function projectView(
         item.issueRef.repo,
         item.issueRef.number,
       )
-      if (!live)
+      if (!live || live.repositoryId !== item.issueRef.repositoryId)
         return {
           id: item.id,
           kind: 'issue' as const,
@@ -184,6 +184,7 @@ export async function listRepositoryProjects(
         (item) =>
           item.kind === 'issue' &&
           item.issueRef &&
+          item.issueRef.repositoryId === detail.repositoryId &&
           item.issueRef.ownerKind === ownerKind &&
           item.issueRef.ownerId === ownerId &&
           item.issueRef.repo === detail.name,

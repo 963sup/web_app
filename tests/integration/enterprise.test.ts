@@ -1,11 +1,14 @@
 import { expect, test } from 'vitest'
 import { exchange } from '../../src/interfaces/web/identity.server'
+import { workforceOperation } from '../../src/interfaces/web/operations.server'
 import { manage } from '../../src/interfaces/web/governance.server'
 import { workspace } from '../../src/interfaces/web/workspace.server'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('enterprise isolation, approval, teams, withdrawal and re-affiliation', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')
+  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
+  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
   const db = connectFirebase('demo-web-app').firestore
   const subject = crypto.randomUUID()
   const proof = (id = subject) => ({
@@ -73,6 +76,72 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
       target,
       level,
     })
+  const resource = { owner: org, repo: 'plan' }
+  const reads = [
+    { op: 'repo', ...resource },
+    ...['issue', 'discussion', 'actions'].map((op) => ({ op, action: 'list', ...resource })),
+    { op: 'subscription', action: 'get', ...resource },
+  ]
+  async function repositoryReads(token: string, allowed: boolean) {
+    for (const kind of ['issues', 'discussions']) {
+      const feed = (await workspace(token, { op: 'myWork', kind })) as {
+        facets: { repositories: Array<{ owner: string; repo: string }> }
+      }
+      expect(feed.facets.repositories.some((r) => r.owner === org && r.repo === 'plan')).toBe(
+        allowed,
+      )
+    }
+    for (const input of reads) {
+      const result = workspace(token, input)
+      if (allowed) await expect(result, input.op).resolves.toBeDefined()
+      else await expect(result, input.op).rejects.toThrow(/Denied|Not found/)
+    }
+  }
+  async function verifyOrganizationBoundary(token: string) {
+    const privateData = [
+      { op: 'documents', action: 'list', org },
+      { op: 'positions', action: 'list', org },
+      { op: 'project', action: 'list', owner: org },
+      { op: 'audit', scopeKind: 'organization', scopeId: org },
+      { op: 'owner', owner: org },
+    ]
+    for (const input of privateData) {
+      await expect(workspace(a.token, input), input.op).resolves.toBeDefined()
+      await expect(workspace(token, input), input.op).rejects.toThrow(/Denied|Not found/)
+    }
+    for (const input of [
+      {
+        op: 'positions',
+        action: 'saveEntry',
+        org,
+        code: 'ENG',
+        name: 'X',
+        active: true,
+        revision: 0,
+        key: crypto.randomUUID(),
+        maxGrade: 0,
+      },
+      { op: 'documents', action: 'create', org, title: 'X', content: 'X' },
+      { op: 'project', action: 'create', owner: org, title: 'X' },
+      { op: 'followOrganization', org, active: true },
+      { op: 'pins', action: 'list', expectedUser: a.userId },
+    ])
+      await expect(workspace(token, input), input.op).rejects.toThrow(/Denied|Not found/)
+    await expect(
+      workforceOperation(token, { action: 'view', organizationId: org }),
+    ).rejects.toThrow('Denied')
+    await expect(
+      workforceOperation(token, {
+        action: 'decidePolicy',
+        organizationId: org,
+        id: crypto.randomUUID(),
+        status: 'rejected',
+        reason: 'test',
+        consent: '',
+        review: [],
+      }),
+    ).rejects.toThrow('Denied')
+  }
   async function link(token: string, scope: string) {
     const request = (await ent(token, 'request', scope)) as { id: string }
     await ent(a.token, 'approve', scope, request.id)
@@ -92,6 +161,44 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     await expect(ent(c.token, 'request', foreign)).rejects.toThrow()
     await expect(ent(c.token, 'details')).rejects.toThrow()
     await repo(a.token, 'create')
+    await repositoryReads(a.token, true)
+    const attendance = (action: string, organizationId: string) =>
+      workforceOperation(a.token, {
+        action,
+        organizationId,
+        ...(action === 'clockOut' ? {} : { repositoryName: 'plan' }),
+      })
+    const shift = (await attendance('clockIn', org)) as { id: string }
+    try {
+      await expect(attendance('transferAttendance', other)).rejects.toThrow('Denied')
+      await expect(attendance('clockOut', other)).rejects.toThrow('Denied')
+      await expect(attendance('clockOut', org)).resolves.toMatchObject({ id: shift.id })
+    } finally {
+      await db.collection('operationsActiveAttendances').doc(a.userId).delete()
+      await db.collection('operationsAttendances').doc(shift.id).delete()
+      for (const doc of (
+        await db
+          .collection('operationsAttendanceLocationEvidence')
+          .where('attendanceId', '==', shift.id)
+          .get()
+      ).docs)
+        await doc.ref.delete()
+    }
+    await repositoryReads(c.token, false)
+    for (const op of ['issue', 'discussion'])
+      await expect(
+        workspace(c.token, { op, action: 'create', ...resource, title: 'blocked' }),
+      ).rejects.toThrow('Denied')
+    await verifyOrganizationBoundary(c.token)
+    await expect(workspace(c.token, { op: 'achievements', target: org })).rejects.toThrow(
+      'Only personal accounts',
+    )
+    await expect(
+      workspace(c.token, { op: 'achievements', target: a.userId }),
+    ).resolves.toHaveProperty('badges')
+    await expect(
+      workspace(c.token, { op: 'pins', action: 'list', expectedUser: c.userId }),
+    ).resolves.toEqual({ pins: [] })
     await expect(repo(a.token, 'visibility', 'internal')).rejects.toThrow()
     await expect(ent(a.token, 'request', other)).rejects.toThrow()
     const first = await link(a.token, org)
@@ -169,6 +276,26 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
       relationship: 'internal',
     })
     expect(await repo(b.token, 'list')).toHaveLength(1)
+    await repositoryReads(b.token, true)
+    await verifyOrganizationBoundary(b.token)
+    await expect(
+      workspace(b.token, {
+        op: 'issue',
+        action: 'create',
+        ...resource,
+        title: 'read only',
+        labels: 'restricted',
+      }),
+    ).rejects.toThrow('Denied')
+    await expect(
+      workspace(b.token, {
+        op: 'discussion',
+        action: 'create',
+        category: 'announcements',
+        ...resource,
+        title: 'read only',
+      }),
+    ).rejects.toThrow('Denied')
     await expect(repo(b.token, 'edit')).rejects.toThrow()
     await expect(repo(b.token, 'visibility', 'private')).rejects.toThrow()
     await expect(ent(b.token, 'createTeam')).rejects.toThrow()
@@ -199,7 +326,17 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     await ent(a.token, 'drop', other)
     await expect(repo(b.token, 'view')).rejects.toThrow()
     await ent(a.token, 'add', other)
+    await workspace(b.token, {
+      op: 'subscription',
+      action: 'setRepository',
+      ...resource,
+      state: 'watching',
+    })
+    const subscriptions = () => workspace(b.token, { op: 'subscription', action: 'list' })
+    await expect(subscriptions()).resolves.toMatchObject({ items: [{ state: 'watching' }] })
     await ent(b.token, 'detach', other, pending.id)
+    await expect(subscriptions()).resolves.toEqual({ items: [] })
+    await repositoryReads(b.token, false)
     await expect(repo(b.token, 'view')).rejects.toThrow()
     await link(b.token, other)
     await expect(repo(b.token, 'view')).rejects.toThrow()
@@ -243,6 +380,8 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     await expect(repo(c.token, 'view')).rejects.toThrow('Denied')
     await repo(a.token, 'visibility', 'internal')
     await expect(repo(c.token, 'view')).resolves.toMatchObject({ permission: 'read' })
+    await repositoryReads(c.token, true)
+    await repositoryReads(b.token, false)
     await expect(repo(b.token, 'view')).rejects.toThrow('Denied')
     await expect(ent(a.token, 'detach', org, first)).rejects.toThrow()
     await manage(c.token, {
@@ -284,6 +423,10 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     await expect(ent(a.token, 'createTeam')).rejects.toThrow('Denied')
     await expect(ent(b.token, 'removeOwner', org, '', b.userId)).rejects.toThrow('Last owner')
   } finally {
+    for (const doc of (
+      await db.collection('notificationSubscriptions').where('accountId', '==', b.userId).get()
+    ).docs)
+      await doc.ref.delete()
     for (const scope of [org, other, foreign]) {
       await db.collection('affiliations').doc(scope).delete()
       await db.collection('organizations').doc(scope).delete()
@@ -311,4 +454,4 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
       await db.collection('accounts').doc(userId).delete()
     }
   }
-}, 60000)
+}, 120000)

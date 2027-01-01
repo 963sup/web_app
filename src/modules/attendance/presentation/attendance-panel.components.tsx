@@ -71,7 +71,7 @@ export function AttendancePanel({
           repositoryName: string
           location?: LocationSample
         }
-      | { action: 'clockOut'; location?: LocationSample },
+      | { action: 'clockOut'; organizationId: string; location?: LocationSample },
   ) => Promise<unknown>
 }) {
   const {
@@ -109,8 +109,10 @@ export function AttendancePanel({
         }
       }
       const evidence = location ? { location } : {}
-      if (action === 'clockOut') await submitAction({ action, ...evidence })
-      else await submitAction({ action, repositoryName, ...evidence })
+      if (action === 'clockOut') {
+        if (!view?.attendance) throw Error('Denied')
+        await submitAction({ action, organizationId: view.attendance.organizationId, ...evidence })
+      } else await submitAction({ action, repositoryName, ...evidence })
       return labels[action] + '完成'
     },
     onSuccess: () => {
@@ -143,7 +145,10 @@ export function AttendancePanel({
           : !view
             ? '載入中…'
             : view.attendance
-              ? '上班中 · ' + new Date(view.attendance.clockInAt).toLocaleString('zh-TW')
+              ? '上班中 · ' +
+                view.attendance.organizationId +
+                ' · ' +
+                new Date(view.attendance.clockInAt).toLocaleString('zh-TW')
               : '尚未上班'}
       </p>
 

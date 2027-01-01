@@ -1,8 +1,7 @@
-import { endpoint, one, optional, shape, text } from '../../../shared/primitives/schema'
+import { endpoint, one, shape, text } from '../../../shared/primitives/schema'
 
-const settlement = { organizationId: optional(text), attendanceId: text }
+const settlement = { organizationId: text, attendanceId: text }
 const decision = {
-  organizationId: optional(text),
   status: one('approved', 'rejected'),
   reason: text,
 }

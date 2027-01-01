@@ -4,6 +4,7 @@ import { wallets } from '../../src/modules/finance/adapters/finance-wallet.outbo
 import { financeTransferPort } from '../../src/modules/finance/application/finance-wallet.services'
 import { createWallet, walletId } from '../../src/modules/finance/domain/finance-wallet.aggregates'
 import { settlements } from '../../src/modules/payroll/adapters/payroll-settlement.outbound'
+import { executePayroll } from '../../src/modules/payroll/application/payroll-settlement.commands'
 import { settlementOperations } from '../../src/modules/payroll/application/payroll-settlement.services'
 
 test('aborted payroll rolls back both wallets and concurrent retries pay once', async ({
@@ -58,12 +59,51 @@ test('aborted payroll rolls back both wallets and concurrent retries pay once', 
       if (abort) throw Error('abort payout')
       return result.payment
     })
+  const audits: Array<string | undefined> = []
+  const command = (
+    organizationId: string,
+    action: 'paySettlement' | 'decideSettlement' | 'proposeSettlement',
+  ) =>
+    db.runTransaction((tx) =>
+      executePayroll(
+        action === 'decideSettlement'
+          ? { organizationId, action, attendanceId: id, status: 'approved', reason: 'ok' }
+          : { organizationId, action, attendanceId: id },
+        {
+          actor: 'owner2',
+          now: 3,
+          payments: settlements(db, tx),
+          finance: financeTransferPort(wallets(db, tx), allow),
+          permitted: allow,
+          attendanceSource: {
+            completed: () =>
+              Promise.resolve({
+                id,
+                organizationId: id,
+                accountId: id,
+                membershipRevision: 'm',
+                clockInAt: 1,
+                clockOutAt: 3600001,
+              }),
+          },
+          compensationRates: {
+            resolveForWindow: () => Promise.reject(Error('Unexpected rate read')),
+          },
+          writeAudit: (_action, _kind, _target, orgId) => audits.push(orgId),
+        },
+      ),
+    )
+  for (const action of ['paySettlement', 'decideSettlement', 'proposeSettlement'] as const)
+    await expect(command('another-org', action)).rejects.toThrow('Denied')
+  expect(audits).toEqual([])
   await expect(pay(true)).rejects.toThrow('abort payout')
   expect((await from.get()).get('balance')).toBe(100)
   expect((await to.get()).get('balance')).toBe(0)
   expect((await settlement.get()).get('payment')).toBeUndefined()
   expect((await payment.get()).exists).toBe(false)
   const [first, retry] = await Promise.all([pay(), pay()])
+  await command(id, 'paySettlement')
+  expect(audits).toEqual([id])
   expect(first?.transactionId).toBe(payment.id)
   expect(retry).toEqual(first)
   expect((await from.get()).get('balance')).toBe(70)

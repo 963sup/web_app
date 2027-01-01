@@ -303,6 +303,33 @@ describe('owner-scoped projects & dual-authorization oracle', () => {
       issueRef: null,
     })
     expect(bobView.items[1].title).not.toContain('Confidential')
+    const replacement: IssueLookup = async (...args) => {
+      const issue = await aliceLookup(...args)
+      return issue
+        ? {
+            ...issue,
+            repositoryId: repositoryId(crypto.randomUUID()),
+            title: 'Different repository',
+          }
+        : null
+    }
+    await expect(
+      project(
+        store,
+        seq,
+        orgAccess,
+        replacement,
+        alice,
+        { action: 'view', ownerKind: 'organization', ownerId: 'acme', number: 1 },
+        401,
+      ),
+    ).resolves.toMatchObject({
+      items: [
+        { kind: 'draft' },
+        { kind: 'issue', redacted: true, issueRef: null, fieldValues: {} },
+      ],
+      risk: { visible: 1 },
+    })
   })
 
   test('phase 2: custom fields, non-overlapping iterations, typed values, and redacted fieldValues', async () => {
