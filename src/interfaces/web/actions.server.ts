@@ -1,3 +1,4 @@
+import { enterpriseTeams, teamDirectory } from '../../modules/team/server'
 import { groups, scopeQuery } from '../../modules/enterprise/server'
 import { accounts as accountStore, isEligibleAccount } from '../../modules/identity/server'
 import type { IssueActivityEvent } from '../../modules/issues/contracts'
@@ -101,9 +102,9 @@ export async function processClosure(message: OutboxEvent) {
         const events: Array<IssueActivityEvent> = []
         const more = await deliverClosure(actions, dispatch, phase, now, async (by, scope) => {
           const accounts = accountStore(db, tx)
-          const access = accessQuery(registry(db, tx))
+          const access = accessQuery(registry(db, tx, teamDirectory(db, tx)))
           const repositories = catalog(db, tx)
-          const enterprise = scopeQuery(groups(db, tx), access)
+          const enterprise = scopeQuery(groups(db, tx, enterpriseTeams(db, tx)), access)
           const eligible = (id: string) => isEligibleAccount(accounts, id)
           const delegated = await workflowApproval(
             repositories,

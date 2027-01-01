@@ -1,12 +1,11 @@
 import type { OrganizationId } from './organization-login.value-objects'
-import type { Teams } from './organization-team.repositories'
+import type { TeamDirectory } from '../../team/contracts'
 import type { Membership } from './organization-membership.aggregates'
 import type { Invitation } from './organization-invitation.aggregates'
 
 import type { Organization } from './organization-organization.aggregates'
 
-export type Registry = {
-  teams: (org: string) => Teams
+export type Registry = TeamDirectory & {
   load: (org: OrganizationId) => Promise<Organization | undefined>
   member: (org: string, user: string) => Promise<Membership | undefined>
   invitation: (org: string, target: string) => Promise<Invitation | undefined>

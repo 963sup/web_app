@@ -1,8 +1,13 @@
-import { teamSlug } from '../domain/organization-login.value-objects'
-import { ancestry, effective, permits } from '../domain/organization-team.aggregates'
-import type { Membership } from '../domain/organization-membership.aggregates'
-import type { Registry } from '../domain/organization-organization.repositories'
+import { canonicalSlug as teamSlug } from '../../../shared/primitives/values'
+import { ancestry, effective, permits } from './team-organization.aggregates'
+import type { Teams } from './team-organization.repositories'
 
+type Membership = { org: string; userId: string; role: 'owner' | 'member' }
+type Registry = {
+  teams: (org: string) => Teams
+  member: (org: string, user: string) => Promise<unknown>
+  list: (field: 'org', org: string, cursor: string) => Promise<Array<{ userId: string }>>
+}
 export type TeamInput = {
   team?: string
   parent?: string
@@ -42,14 +47,18 @@ export async function manageTeam(
     )
       throw Error('Denied')
     if (operation === 'delete') {
-      if ((await teams.hasChildren(team)) || (await teams.roster(team, '')).length)
+      if (
+        existing?.staffing ||
+        (await teams.hasChildren(team)) ||
+        (await teams.roster(team, '')).length
+      )
         throw Error('Team not empty')
       teams.deleteTeam(team)
     } else {
       if (operation === 'move' && typeof input.parent !== 'string') throw Error('Missing parent')
       const parent = input.parent === '' || input.parent === undefined ? '' : teamSlug(input.parent)
       await ancestry(async (id) => (await teams.find(id))?.parent, team, parent)
-      teams.save({ team, parent })
+      teams.save({ ...existing, team, parent })
     }
     return { team }
   }

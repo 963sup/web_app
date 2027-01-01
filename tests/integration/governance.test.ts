@@ -1,3 +1,4 @@
+import { teamDirectory } from '../../src/modules/team/server'
 import { expect, test } from 'vitest'
 import { workspace } from '../../src/interfaces/web/workspace.server'
 import { accounts } from '../../src/modules/identity/adapters/identity-account.outbound'
@@ -36,10 +37,14 @@ test('transactional membership and account lifecycle', async () => {
       organizationId: org,
       previous: '',
       bases: [
-        { family: 'ENG', base: 40000, overrides: [{ code: 'ENG32', formula: '=ENG31 * 1.08' }] },
+        {
+          family: 'ENG',
+          positionBps: 2500,
+          gradeBps: 500,
+          base: 40000,
+          overrides: [{ code: 'ENG32', formula: '=ENG31 * 1.08' }],
+        },
       ],
-      positionBps: 2500,
-      gradeBps: 500,
     }
     await expect(workforceOperation(b.token, policy)).rejects.toThrow()
     await expect(workforceOperation(a.token, policy)).rejects.toThrow()
@@ -52,7 +57,17 @@ test('transactional membership and account lifecycle', async () => {
         rank: 1,
       }),
     ).rejects.toThrow()
-    for (const code of ['ENG', 'ENG3', 'ENG4'])
+    await workspace(a.token, {
+      org,
+      op: 'positions',
+      action: 'configureTeam',
+      team: '',
+      code: 'ENG',
+      name: '工程部',
+      key: crypto.randomUUID(),
+      revision: 0,
+    })
+    for (const code of ['ENG3', 'ENG4'])
       await workspace(a.token, {
         org,
         op: 'positions',
@@ -60,7 +75,7 @@ test('transactional membership and account lifecycle', async () => {
         code,
         name: code,
         active: true,
-        maxGrade: code === 'ENG' ? 0 : 9,
+        maxGrade: 9,
         key: crypto.randomUUID(),
         revision: 0,
       })
@@ -144,7 +159,7 @@ test('transactional membership and account lifecycle', async () => {
       revision,
       ...extra,
     })
-    await workspace(a.token, position('create', 0, { jobCode: 'ENG39', team: '' }))
+    await workspace(a.token, position('create', 0, { jobCode: 'ENG39' }))
     const assign = position('assign', 1, { user: b.userId })
     await expect(workspace(a.token, assign)).rejects.toThrow()
     const start = { ...assign, quote: { policyId: id1, previousRate: 0, rate: 92341, consent: '' } }
@@ -165,7 +180,11 @@ test('transactional membership and account lifecycle', async () => {
     const changed = (await view()).pay
     expect(changed).toMatchObject([{ rate: 78125, jobCode: 'ENG41' }])
     expect(changed[0].assignmentId).not.toBe(initial[0].assignmentId)
-    const id2 = await propose({ ...policy, previous: id1, bases: [{ family: 'ENG', base: 32000 }] })
+    const id2 = await propose({
+      ...policy,
+      previous: id1,
+      bases: [{ family: 'ENG', positionBps: 2500, gradeBps: 500, base: 32000 }],
+    })
     const update = { ...decision, id: id2, review: changed }
     await expect(
       workforceOperation(b.token, { ...update, review: initial, consent: 'HR-02' }),
@@ -273,10 +292,15 @@ test('canonical user and organization claims compete; aborted creation leaves al
   try {
     await expect(
       db.runTransaction(async (tx) => {
-        await createOrganization(registry(db, tx), organizationHandles(accounts(db, tx)), userId, {
-          org: slug,
-          name: 'Race',
-        })
+        await createOrganization(
+          registry(db, tx, teamDirectory(db, tx)),
+          organizationHandles(accounts(db, tx)),
+          userId,
+          {
+            org: slug,
+            name: 'Race',
+          },
+        )
         throw Error('abort after staging')
       }),
     ).rejects.toThrow('abort after staging')

@@ -316,7 +316,11 @@ if (mode === 'verify' || mode === 'full') {
           )
     const extra =
       gate === 'firebase:exec'
-        ? ['pnpm test:integration --maxWorkers=1 ' + tests.join(' ')]
+        ? [
+            tests.length
+              ? 'pnpm exec vitest run --maxWorkers=1 ' + tests.join(' ')
+              : 'pnpm test:integration --maxWorkers=1',
+          ]
         : gate === 'test:e2e'
           ? ['--workers=1', ...tests]
           : []

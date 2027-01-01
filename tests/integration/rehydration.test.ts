@@ -1,3 +1,4 @@
+import { enterpriseTeams, teamDirectory } from '../../src/modules/team/server'
 import { accounts } from '../../src/modules/identity/adapters/identity-account.outbound'
 import { registry } from '../../src/modules/organization/adapters/organization-organization.outbound'
 import { groups } from '../../src/modules/enterprise/adapters/enterprise-enterprise.outbound'
@@ -21,17 +22,17 @@ test('malformed snapshots are rejected before use in four contexts', async () =>
     [
       'memberships/' + org + '_' + user,
       { org, userId: crypto.randomUUID(), role: 'owner', revision: crypto.randomUUID() },
-      () => db.runTransaction((tx) => registry(db, tx).member(org, user)),
+      () => db.runTransaction((tx) => registry(db, tx, teamDirectory(db, tx)).member(org, user)),
     ],
     [
       'memberships/' + org + '_' + user,
       { org, userId: user, role: 'owner' },
-      () => db.runTransaction((tx) => registry(db, tx).member(org, user)),
+      () => db.runTransaction((tx) => registry(db, tx, teamDirectory(db, tx)).member(org, user)),
     ],
     [
       'affiliations/' + org,
       { org, enterprise: 'corp', requester: user, id: user, active: 'false' },
-      () => db.runTransaction((tx) => groups(db, tx).link(org)),
+      () => db.runTransaction((tx) => groups(db, tx, enterpriseTeams(db, tx)).link(org)),
     ],
     [
       'repositories/' + owner + ':demo',

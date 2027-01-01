@@ -8,7 +8,6 @@ import {
 } from '../domain/organization-organization.aggregates'
 import type { Membership } from '../domain/organization-membership.aggregates'
 import type { Invitation } from '../domain/organization-invitation.aggregates'
-import type { Assignment } from '../domain/organization-team.aggregates'
 
 type Row = Record<string, unknown>
 export function organization(id: string, r: Row) {
@@ -63,28 +62,6 @@ export function invitation(id: string, r: Row): Invitation {
   )
   return { org, target: userId, status, expires: timestamp(expires), id: uuidV4(r.id) }
 }
-export function team(id: string, r: Row) {
-  const slug = teamSlug(id)
-  invariant(
-    slug === id &&
-      id === r.team &&
-      typeof r.parent === 'string' &&
-      r.parent !== id &&
-      (!r.parent || teamSlug(r.parent) === r.parent),
-  )
-  return { team: slug, parent: r.parent }
-}
-export function assignment(id: string, r: Row): Assignment {
-  invariant(
-    typeof r.team === 'string' &&
-      teamSlug(r.team) === r.team &&
-      typeof r.userId === 'string' &&
-      id === r.team + '_' + uuidV4(r.userId) &&
-      (r.role === 'maintainer' || r.role === 'member'),
-  )
-  return { team: r.team, userId: r.userId, role: r.role }
-}
-
 function restoreGovernance(row: Row) {
   const { allocations = [], limits = [], governanceRevision = 0, readIssues = false } = row
   invariant(

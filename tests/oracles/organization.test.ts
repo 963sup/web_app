@@ -1,3 +1,5 @@
+import { ancestry, permits } from '../../src/modules/team/domain/team-organization.aggregates'
+import { manageTeam } from '../../src/modules/team/domain/team-organization.services'
 import { expect, test } from 'vitest'
 import { login } from '../../src/modules/organization/domain/organization-login.value-objects'
 import { transition } from '../../src/modules/organization/domain/organization-membership.aggregates'
@@ -47,6 +49,9 @@ test('organization blocks removing the sole active owner when co-owner is suspen
     { org, userId: bob, revision: 'r2', role: 'owner' as const },
   ]
   const repo: Registry = {
+    ancestry,
+    permits,
+    manageTeam,
     load: () => Promise.resolve(record),
     save: () => {},
     member: (_org, userId) => Promise.resolve(members.find((m) => m.userId === userId)),

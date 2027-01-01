@@ -1,10 +1,10 @@
 import { readSnapshot, requiredSnapshot } from '../../../shared/primitives/snapshot'
 import { invitation, membership, organization } from './organization-registry-mapper.outbound'
-import { teams } from './organization-team.outbound'
+import type { TeamDirectory } from '../../team/contracts'
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
 import type { Registry } from '../domain/organization-organization.repositories'
 
-export function registry(db: Database, tx: Transaction): Registry {
+export function registry(db: Database, tx: Transaction, directory: TeamDirectory): Registry {
   const orgs = db.collection('organizations')
   const members = db.collection('memberships')
   const invites = db.collection('invitations')
@@ -22,7 +22,7 @@ export function registry(db: Database, tx: Transaction): Registry {
     )
   }
   return {
-    teams: (org) => teams(db, tx, org),
+    ...directory,
     async load(org) {
       return readSnapshot(await tx.get(orgs.doc(org)), organization)
     },

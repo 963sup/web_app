@@ -1,5 +1,5 @@
 import { login, teamSlug } from '../domain/organization-login.value-objects'
-import { ancestry, permits } from '../domain/organization-team.aggregates'
+
 import type { Registry } from '../domain/organization-organization.repositories'
 import type { OrganizationAccess } from '../ports/organization-access.ports'
 
@@ -7,7 +7,7 @@ export function accessQuery(repo: Registry): OrganizationAccess {
   return {
     scope: login,
     async staffing(org) {
-      return { users: await organizationUsers(repo, org), teams: await teamNames(repo, org) }
+      return organizationUsers(repo, org)
     },
     async generation(org, slug) {
       return (await repo.teams(org).generation?.(teamSlug(slug))) ?? null
@@ -65,7 +65,8 @@ export function accessQuery(repo: Registry): OrganizationAccess {
       }
       for (const entry of await store.assignments(user)) {
         names.add(entry.team)
-        for (const id of await ancestry(parent, entry.team, await parent(entry.team))) names.add(id)
+        for (const id of await repo.ancestry(parent, entry.team, await parent(entry.team)))
+          names.add(id)
       }
       return [...names]
     },
@@ -100,14 +101,17 @@ export async function teamAuthority(
   if (!role) throw Error('Denied')
   const direct = isOwner ? undefined : await repo.teams(org).direct(team, actor)
   return {
-    canManage: permits(role, direct?.role, 'add'),
+    canManage: repo.permits(role, direct?.role, 'add'),
     canDelete: async (empty: boolean) =>
-      empty && permits(role, direct?.role, 'delete') && !(await repo.teams(org).hasChildren(team)),
+      empty &&
+      !(await repo.teams(org).find(team))?.staffing &&
+      repo.permits(role, direct?.role, 'delete') &&
+      !(await repo.teams(org).hasChildren(team)),
     memberActions(this: void, previous: 'member' | 'maintainer') {
       const op: 'promote' | 'demote' = previous === 'maintainer' ? 'demote' : 'promote'
       return {
-        canDrop: permits(role, direct?.role, 'drop', previous),
-        roleAction: permits(role, direct?.role, op, previous) ? op : null,
+        canDrop: repo.permits(role, direct?.role, 'drop', previous),
+        roleAction: repo.permits(role, direct?.role, op, previous) ? op : null,
       }
     },
   }

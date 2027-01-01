@@ -1,3 +1,4 @@
+import { teams } from '../../src/modules/team/server'
 import { workspace } from '../../src/interfaces/web/workspace.server'
 import { manage } from '../../src/interfaces/web/governance.server'
 import { exchange } from '../../src/interfaces/web/identity.server'
@@ -17,12 +18,13 @@ test('position races, replay, revoked membership and history', async () => {
     db.runTransaction((tx) =>
       positions(
         {
-          store: positionStore(db, tx, org),
+          store: positionStore(db, tx, org, teams(db, tx, org)),
           access: {
             scope: (s) => s,
+            generation: (_, slug) => teams(db, tx, org).generation!(slug),
             role: (s, u) => Promise.resolve(s !== org ? null : u === 'boss' ? 'owner' : 'member'),
             membership: () => Promise.resolve(revision),
-            staffing: () => Promise.resolve({ users: ['lee', 'second', 'available'], teams: [] }),
+            staffing: () => Promise.resolve(['lee', 'second', 'available']),
             organizations: () => Promise.resolve([]),
             teams: () => Promise.resolve([]),
             team: () => Promise.resolve(null),
@@ -40,11 +42,10 @@ test('position races, replay, revoked membership and history', async () => {
   const base = { op: 'positions' as const, org }
   const grid = {
     ...base,
-    action: 'saveEntry' as const,
+    action: 'configureTeam' as const,
+    team: '',
     code: 'HSE',
     name: '工安部',
-    maxGrade: 0,
-    active: true,
 
     key: crypto.randomUUID(),
     revision: 0,
@@ -55,7 +56,7 @@ test('position races, replay, revoked membership and history', async () => {
   const result = await run({ ...base, action: 'list' })
   if (!('catalog' in result)) throw Error('Expected roster')
   expect(result.catalog).toHaveLength(10)
-  expect((await db.collection('workforceCatalog').where('org', '==', org).get()).size).toBe(1)
+  expect((await db.collection('workforceCatalog').where('org', '==', org).get()).size).toBe(0)
   expect(result.catalog.filter((v) => v.maxGrade === 9).map((v) => v.code)).toEqual([
     'HSE1',
     'HSE2',
@@ -71,24 +72,39 @@ test('position races, replay, revoked membership and history', async () => {
     ...base,
     action: 'create' as const,
     code: 'eng',
-    team: '',
     jobCode: 'ENG32',
     revision: 0,
     key: crypto.randomUUID(),
   }
   await expect(run(create, 'member')).rejects.toThrow('Denied')
   await expect(run({ ...create, org: 'outside' })).rejects.toThrow('Denied')
-  for (const code of ['ENG', 'ENG3'])
-    await run({
-      ...base,
-      action: 'saveEntry',
-      code,
-      maxGrade: code === 'ENG' ? 0 : 2,
-      revision: 0,
-      key: crypto.randomUUID(),
-      active: true,
-      name: code,
-    })
+  await run({ ...grid, code: 'ENG', name: '工程部', key: crypto.randomUUID() })
+  await run({
+    ...base,
+    action: 'saveEntry',
+    code: 'ENG3',
+    name: '工程師',
+    maxGrade: 2,
+    active: true,
+    revision: 0,
+    key: crypto.randomUUID(),
+  })
+  await expect(
+    run({ ...grid, team: 'eng', code: 'ALT', key: crypto.randomUUID() }),
+  ).rejects.toThrow()
+  await expect(run({ ...grid, team: 'eng', key: crypto.randomUUID() })).rejects.toThrow()
+  const candidates = ['one', 'two']
+  for (const team of candidates)
+    await db
+      .collection('organizations')
+      .doc(org)
+      .collection('teams')
+      .doc(team)
+      .create({ team, parent: '' })
+  const claims = await Promise.allSettled(
+    candidates.map((team) => run({ ...grid, team, code: 'OPS', key: crypto.randomUUID() })),
+  )
+  expect(claims.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
   await run(create)
   await expect(run(create)).resolves.toEqual({ revision: 1 })
   await expect(run({ ...create, jobCode: 'ENG31' })).rejects.toThrow('conflict')
@@ -172,7 +188,7 @@ test('verified workspace composes organization, team, member visibility and posi
     ...fields,
   })
   const grade = { ...command('saveEntry', 0), code: 'QA4', maxGrade: 4, name: '資深', active: true }
-  const family = { ...command('saveEntry', 0), code: 'QA', maxGrade: 0, name: '品質', active: true }
+  const family = { ...command('configureTeam', 0), code: 'QA', team: 'quality', name: '品質' }
   await expect(workspace(worker.token, grade)).rejects.toThrow()
   await expect(workspace(worker.token, family)).rejects.toThrow()
   await expect(workspace(boss.token, grade)).rejects.toThrow()
@@ -185,7 +201,7 @@ test('verified workspace composes organization, team, member visibility and posi
   for (const link of [{ jobCode: 'QA41' }, { jobCode: 'QA42' }]) {
     await expect(
       workspace(boss.token, {
-        ...command('create', 0, { team: '' }),
+        ...command('create', 0),
         ...link,
         org: other,
       }),
@@ -193,7 +209,12 @@ test('verified workspace composes organization, team, member visibility and posi
   }
   const db = connectFirebase('demo-web-app').firestore
   for (const item of [family, grade])
-    await workspace(boss.token, { ...item, org: other, key: crypto.randomUUID() })
+    await workspace(boss.token, {
+      ...item,
+      ...(item === family ? { team: '' } : {}),
+      org: other,
+      key: crypto.randomUUID(),
+    })
   const rename = { ...family, revision: 1, key: crypto.randomUUID(), name: '品質工程' }
   const reorder = { ...grade, revision: 1, key: crypto.randomUUID(), name: '高階', maxGrade: 6 }
   for (const change of [rename, reorder]) {
@@ -212,7 +233,7 @@ test('verified workspace composes organization, team, member visibility and posi
   )
   for (const [action, id] of [
     ['workforce.position', 'QA4'],
-    ['workforce.family', 'QA'],
+    ['workforce.team', 'QA'],
   ]) {
     const events = audits.filter((e) => e.action === action && e.target.revision === 2)
     expect(events).toHaveLength(1)
@@ -237,7 +258,13 @@ test('verified workspace composes organization, team, member visibility and posi
       expect.objectContaining({ code: 'QA4', revision: 2 }),
     ]),
   })
-  const fields = { team: 'quality', jobCode: 'QA42' }
+  await expect(
+    manage(boss.token, { op: 'team', org, team: 'quality', action: 'delete' }),
+  ).rejects.toThrow()
+  await expect(
+    workspace(boss.token, { ...family, org: other, key: crypto.randomUUID(), code: 'ABC' }),
+  ).rejects.toThrow()
+  const fields = { jobCode: 'QA42' }
   for (const invalid of ['QA47', 'QA40', 'QA4', 'QA042', 'QA02', 'XX42'].map((jobCode) => ({
     jobCode,
   })))
@@ -249,8 +276,8 @@ test('verified workspace composes organization, team, member visibility and posi
   await workspace(boss.token, create)
   await expect(workspace(boss.token, list)).resolves.toMatchObject({
     owner: true,
-    teams: ['quality'],
-    rows: [{ code: 'QA', teamValid: true }],
+    teams: [],
+    rows: [{ code: 'QA', team: 'quality', teamValid: true }],
   })
   await workspace(boss.token, command('freeze', 1))
   await expect(

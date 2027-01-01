@@ -1,9 +1,9 @@
+import { OrganizationOwnerTeamsSection } from '../../modules/team/ui'
 import { PublicDetails, UserHeading } from '../../modules/identity/ui'
 import {
   OrganizationAuditPanel,
   OrganizationHeading,
   OrganizationMembersPanel,
-  OrganizationOwnerTeamsSection,
   OrganizationSettings,
 } from '../../modules/organization/ui'
 import { useOwnerSocial } from '../../modules/social/ui'
@@ -37,7 +37,7 @@ const manageIdentity = (operation: Record<string, string | number>) =>
 export const Route = createFileRoute('/$owner/')({
   validateSearch: (
     search: Record<string, unknown>,
-  ): { section?: OwnerSection; achievement?: string } => {
+  ): { section?: OwnerSection; achievement?: string; team?: string } => {
     const value = typeof search.section === 'string' ? search.section : undefined
     const achievement =
       typeof search.achievement === 'string' && search.achievement.trim()
@@ -45,6 +45,7 @@ export const Route = createFileRoute('/$owner/')({
         : undefined
     return {
       ...(value && validSections.has(value) ? { section: value as OwnerSection } : {}),
+      ...(value === 'positions' && typeof search.team === 'string' ? { team: search.team } : {}),
       ...(achievement ? { achievement } : {}),
     }
   },
@@ -55,7 +56,7 @@ function OwnerPage() {
   const navigate = Route.useNavigate()
   const desktop = useDesktop()
   const { owner } = Route.useParams()
-  const { section = null, achievement } = Route.useSearch()
+  const { section = null, achievement, team } = Route.useSearch()
   const invalidateWorkspace = useInvalidateWorkspace()
   const { data, loading, error, reload } = useWorkspace('owner:' + owner, () =>
     callWorkspace({ op: 'owner', owner }),
@@ -219,6 +220,9 @@ function OwnerPage() {
               )}
               {section === 'positions' && (
                 <PositionsPanel
+                  initialTeam={team ?? ''}
+                  initialCode={data.teams.find((t) => t.team === team)?.code ?? ''}
+                  onConfigured={onSaved}
                   reviewPay={reviewAssignmentPay}
                   key={data.org}
                   org={data.org}

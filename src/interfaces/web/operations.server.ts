@@ -1,3 +1,4 @@
+import { enterpriseTeams, teamDirectory } from '../../modules/team/server'
 import { jobReader } from '../../modules/workforce/server'
 import {
   attendanceLocations,
@@ -122,9 +123,12 @@ export async function workforceOperation(token: string, input: unknown) {
         now,
       )
     }
-    const organizations = registry(db, tx)
+    const organizations = registry(db, tx, teamDirectory(db, tx))
     const access = accessQuery(organizations)
-    const compensationStore = { ...compensations(db, tx), ...jobReader(db, tx) }
+    const compensationStore = {
+      ...compensations(db, tx),
+      ...jobReader(db, tx, organizations.teams),
+    }
     const eligible = (user: string) => isEligibleAccount(accounts, user)
 
     async function execute() {
@@ -205,7 +209,7 @@ export async function workforceOperation(token: string, input: unknown) {
             catalog(db, tx),
             access,
             actor,
-            scopeQuery(groups(db, tx), access),
+            scopeQuery(groups(db, tx, enterpriseTeams(db, tx)), access),
           )
           const target = await repoAccess('organization', org, str(row.repositoryName))
           if (!target.abilities.write || target.archived || !(await access.membership(org, actor)))
@@ -229,7 +233,7 @@ export async function workforceOperation(token: string, input: unknown) {
             catalog(db, tx),
             access,
             actor,
-            scopeQuery(groups(db, tx), access),
+            scopeQuery(groups(db, tx, enterpriseTeams(db, tx)), access),
           )
           const target =
             row.action === 'clockOut'

@@ -1,6 +1,10 @@
-import type { Role } from './organization-membership.aggregates'
+type Role = 'owner' | 'member'
 
-export type Team = { team: string; parent: string }
+export type Team = {
+  team: string
+  parent: string
+  staffing?: { code: string; name: string; revision: number }
+}
 export type Assignment = { team: string; userId: string; role: 'member' | 'maintainer' }
 type Access = Assignment['role'] | 'inherited'
 export async function ancestry(

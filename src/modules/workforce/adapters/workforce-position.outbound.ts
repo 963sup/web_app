@@ -1,3 +1,4 @@
+import type { StaffingTeams } from '../../team/contracts'
 import type { JobReader } from '../ports/workforce-job.ports'
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
 import { assignment, entry, seat } from '../ports/workforce-position.ports'
@@ -6,13 +7,23 @@ import { numeric, shape, text } from '../../../shared/primitives/schema'
 
 import { classification, expandCatalog, validEntry } from '../domain/workforce-job.aggregates'
 
-export function positionStore(db: Database, tx: Transaction, org: string): PositionStore {
+export function positionStore(
+  db: Database,
+  tx: Transaction,
+  org: string,
+  teams: StaffingTeams,
+): PositionStore {
   const positions = db.collection('workforceSeats'),
     jobs = db.collection('workforceAssignments'),
     locks = db.collection('workforcePrimary'),
     receipts = db.collection('workforceReceipts')
   const ref = (key: string) => org + ':' + key
   const catalog = db.collection('workforceCatalog')
+  let snapshot: ReturnType<StaffingTeams['all']> | undefined
+  const nodes = () => (snapshot ??= teams.all())
+  async function staffing(code: string) {
+    return (await nodes()).find((n) => n.staffing?.code === code)?.team ?? ''
+  }
   function decode(data: unknown, id: string) {
     if (
       !seat(data) ||
@@ -36,6 +47,14 @@ export function positionStore(db: Database, tx: Transaction, org: string): Posit
     return data
   }
   return {
+    staffing,
+    async availableTeams() {
+      return (await nodes()).filter((n) => !n.staffing).map((n) => n.team)
+    },
+    async configureTeam(team, code, name, revision, key, signature) {
+      await teams.configure(team, code, name, revision)
+      tx.create(receipts.doc(ref(key)), { signature, revision })
+    },
     async catalog() {
       const entries = (await tx.get(catalog.where('org', '==', org))).docs.map((d) => {
         const v: unknown = d.data()
@@ -51,6 +70,9 @@ export function positionStore(db: Database, tx: Transaction, org: string): Posit
           throw Error('Invalid catalog')
         return v
       })
+      for (const node of await nodes()) {
+        if (node.staffing) entries.push({ ...node.staffing, org, maxGrade: 0, active: true })
+      }
       return expandCatalog(entries)
     },
     saveEntry(item, key, signature) {
@@ -109,19 +131,23 @@ export function positionStore(db: Database, tx: Transaction, org: string): Posit
     },
   }
 }
-export function jobReader(db: Database, tx: Transaction) {
+export function jobReader(
+  db: Database,
+  tx: Transaction,
+  directory: (org: string) => StaffingTeams,
+) {
   const catalogs = new Map<string, ReturnType<PositionStore['catalog']>>()
   function catalog(org: string) {
     const existing = catalogs.get(org)
     if (existing) return existing
-    const entries = positionStore(db, tx, org).catalog()
+    const entries = positionStore(db, tx, org, directory(org)).catalog()
     catalogs.set(org, entries)
     return entries
   }
   return {
     catalog,
     async basis(org, user, membership, at) {
-      const store = positionStore(db, tx, org)
+      const store = positionStore(db, tx, org, directory(org))
       const id = await store.primary(user)
       if (!id) return null
       const job = await store.current(id)
@@ -137,7 +163,13 @@ export function jobReader(db: Database, tx: Transaction) {
       if (!p || p.state === 'closed' || p.assignment !== id || p.jobCode !== job.jobCode)
         return null
       const role = classification(await catalog(org), job.jobCode)
-      if (!role) return null
+      if (
+        !role ||
+        !p.team ||
+        p.team !== job.team ||
+        p.team !== (await store.staffing(job.jobCode.slice(0, -2)))
+      )
+        return null
       return {
         assignmentId: id,
         seat: p.code,

@@ -1,4 +1,4 @@
-import { OrganizationTeamDetail } from '../../modules/organization/ui'
+import { OrganizationTeamDetail } from '../../modules/team/ui'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'

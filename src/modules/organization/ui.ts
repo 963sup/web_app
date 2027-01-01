@@ -9,7 +9,3 @@ export {
 } from './presentation/organization-links.components'
 export { OrganizationResults, People } from './presentation/organization-search.components'
 export { OrganizationSettings } from './presentation/organization-settings.components'
-export {
-  OrganizationOwnerTeamsSection,
-  OrganizationTeamDetail,
-} from './presentation/organization-team-detail.components'

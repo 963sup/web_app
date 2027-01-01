@@ -1,3 +1,4 @@
+import { listTeams } from '../../modules/team/server'
 import { socialStore } from '../../modules/social/server'
 import {
   notificationStore as notificationRepository,
@@ -13,7 +14,6 @@ import {
 import { myEnterprises } from '../../modules/enterprise/server'
 import { accountId } from '../../modules/identity/server'
 import {
-  listTeams,
   login,
   memberCount,
   memberships,
@@ -145,7 +145,8 @@ export async function dispatchOverview(
     const self = await organizations.member(orgRecord.org, actor)
     if (!self) throw Error('Denied')
     const teams = (await listTeams(organizations, self)).map(
-      ({ team, parent, role: teamRole, owner }) => ({
+      ({ team, parent, role: teamRole, owner, staffing }) => ({
+        ...(staffing ? { code: staffing.code, name: staffing.name } : {}),
         team,
         parent,
         role: teamRole,

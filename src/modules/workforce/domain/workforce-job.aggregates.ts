@@ -1,4 +1,4 @@
-import { familyPattern, levels, parseJob, positionPattern } from '../../../shared/kernel/job-code'
+import { levels, parseJob, positionPattern } from '../../../shared/kernel/job-code'
 import type { CatalogEntry } from '../../../shared/kernel/job-code'
 
 export function classification(catalog: ReadonlyArray<CatalogEntry>, code: string) {
@@ -11,9 +11,7 @@ export function classification(catalog: ReadonlyArray<CatalogEntry>, code: strin
 }
 
 export function validEntry(code: string, maxGrade: number) {
-  return maxGrade === 0
-    ? familyPattern.test(code)
-    : positionPattern.test(code) && Number.isInteger(maxGrade) && maxGrade >= 1 && maxGrade <= 9
+  return positionPattern.test(code) && Number.isInteger(maxGrade) && maxGrade >= 1 && maxGrade <= 9
 }
 
 // Revision zero is a derived row. Editing its title creates the first stored revision.

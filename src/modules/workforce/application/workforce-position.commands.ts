@@ -47,6 +47,13 @@ export async function positions(staff: Staffing, actor: string, input: PositionI
     if (prior.signature !== signature) throw Error('Operation conflict')
     return { revision: prior.revision }
   }
+  if (input.action === 'configureTeam') {
+    const name = input.name.trim(),
+      revision = input.revision + 1
+    await store.configureTeam(input.team, code, name, revision, key, signature)
+    audit('workforce.team', code, revision)
+    return { revision }
+  }
   if (input.action === 'saveEntry')
     return saveClassification(staff, input, org, code, key, signature)
   const old = await store.get(code)
@@ -146,16 +153,16 @@ async function roster(
           team: p.team,
           state: p.state,
           revision: p.revision,
-          teamValid: !p.team || (await access.generation?.(org, p.team)) === p.generation,
+          teamValid: !!p.team && (await access.generation?.(org, p.team)) === p.generation,
           occupied: !!a,
           holder: valid ? a.user : '',
           label: valid ? await directory.displayUser(a.user) : '',
         }
       }),
   )
-  const options = owner ? await access.staffing?.(org) : null
+  const users = owner ? await access.staffing?.(org) : []
   const people = await Promise.all(
-    (options?.users ?? []).map(async (id) =>
+    (users ?? []).map(async (id) =>
       !pendingClosure.has(id) && (await eligible(id))
         ? { id, label: await directory.displayUser(id) }
         : null,
@@ -165,7 +172,7 @@ async function roster(
     owner,
     catalog,
     rows,
-    teams: options?.teams ?? [],
+    teams: owner ? await store.availableTeams() : [],
     people: people.filter((x) => x !== null),
   }
 }
@@ -190,10 +197,7 @@ async function saveClassification(
     (old?.revision ?? 0) !== input.revision
   )
     throw Error('Classification conflict')
-  if (
-    !validEntry(code, maxGrade) ||
-    (maxGrade > 0 && !catalog.some((e) => e.code === code.slice(0, -1) && e.active))
-  )
+  if (!validEntry(code, maxGrade) || !catalog.some((e) => e.code === code.slice(0, -1) && e.active))
     throw Error('Invalid classification')
   const item = { code, name, maxGrade, active, revision, org }
   if (old && (!active || maxGrade < old.maxGrade)) {
@@ -202,7 +206,7 @@ async function saveClassification(
       throw Error('In use')
   }
   store.saveEntry(item, key, signature)
-  audit(maxGrade ? 'workforce.position' : 'workforce.family', code, revision)
+  audit('workforce.position', code, revision)
   return { revision }
 }
 
@@ -244,7 +248,9 @@ async function appoint(
     (!priorJob && p.assignment) ||
     p.state !== 'active' ||
     !(await eligible(user)) ||
-    (p.team && (await access.generation?.(org, p.team)) !== p.generation)
+    !p.team ||
+    (await store.staffing(parseJob(p.jobCode).family)) !== p.team ||
+    (await access.generation?.(org, p.team)) !== p.generation
   )
     throw Error('Denied')
   const membership = await access.membership(org, user)
@@ -281,13 +287,14 @@ async function configureSeat(
   input: Extract<PositionInput, { action: 'create' | 'update' }>,
   org: string,
 ) {
-  if (p.assignment && (p.jobCode !== input.jobCode || p.team !== input.team))
-    throw Error('End assignment first')
-  if (!classification(await store.catalog(), input.jobCode)) throw Error('Invalid job')
+  if (p.assignment && p.jobCode !== input.jobCode) throw Error('End assignment first')
+  const team = await store.staffing(parseJob(input.jobCode).family)
+  if (!team || (p.team && p.team !== team) || !classification(await store.catalog(), input.jobCode))
+    throw Error('Invalid job')
   p.jobCode = input.jobCode
-  if (p.team !== input.team) {
-    p.team = input.team
-    p.generation = p.team ? ((await access.generation?.(org, p.team)) ?? '') : ''
-    if (p.team && !p.generation) throw Error('Invalid team')
+  if (!p.team) {
+    p.team = team
+    p.generation = (await access.generation?.(org, team)) ?? ''
+    if (!p.generation) throw Error('Invalid team')
   }
 }

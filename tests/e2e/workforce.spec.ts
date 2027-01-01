@@ -82,11 +82,9 @@ test('organization workforce uses existing transport and hides owner actions fro
             requestedBy: 'boss',
             previous: '',
             bases: [
-              { family: 'ENG', base: 20 },
-              { family: 'HSE', base: 30 },
+              { family: 'ENG', positionBps: 2500, gradeBps: 500, base: 20 },
+              { family: 'HSE', positionBps: 2500, gradeBps: 500, base: 30 },
             ],
-            positionBps: 2500,
-            gradeBps: 500,
             rates: [{ jobCode: 'ENG11', rate: 20 }],
           },
           pay: [{ accountId: 'member', assignmentId: 'job', rate: 20, jobCode: 'ENG11' }],
@@ -96,11 +94,9 @@ test('organization workforce uses existing transport and hides owner actions fro
               requestedBy: 'second',
               previous: 'p',
               bases: [
-                { family: 'ENG', base: 18 },
-                { family: 'HSE', base: 30 },
+                { family: 'ENG', positionBps: 2500, gradeBps: 500, base: 18 },
+                { family: 'HSE', positionBps: 2500, gradeBps: 500, base: 30 },
               ],
-              positionBps: 2500,
-              gradeBps: 500,
               rates: [{ jobCode: 'ENG11', rate: 18 }],
             },
           ],
@@ -121,11 +117,9 @@ test('organization workforce uses existing transport and hides owner actions fro
       previous: 'p',
       organizationId: 'studio',
       bases: [
-        { family: 'ENG', base: 21 },
-        { family: 'HSE', base: 30 },
+        { family: 'ENG', positionBps: 2500, gradeBps: 500, base: 21 },
+        { family: 'HSE', positionBps: 3500, gradeBps: 500, base: 30 },
       ],
-      positionBps: 2500,
-      gradeBps: 500,
     })
     submitted = true
     return route.fulfill({ json: { id: 'proposal-1' } })
@@ -149,8 +143,10 @@ test('organization workforce uses existing transport and hides owner actions fro
   await page.getByRole('tab', { name: /工安部/ }).click()
   await expect(page.getByRole('button', { name: /^HSE[1-9]{2} ·/ })).toHaveCount(81)
   await expect(page.getByLabel('HSE 基薪')).toHaveValue('30')
+  await page.getByLabel('職位增幅 (%)').fill('35')
   await page.getByRole('tab', { name: /工程部/ }).click()
   await page.getByRole('button', { name: /^ENG32 ·/ }).click()
+  await expect(page.getByLabel('職位增幅 (%)')).toHaveValue('25')
   await expect(fx).toHaveValue('68000')
   await page.getByRole('button', { name: /^ENG32 ·/ }).click()
   await inline.fill('70000')
@@ -400,8 +396,8 @@ test('positions create and appoint through the organization menu', async ({ page
   let familyName = '工程',
     gradeRevision = 0,
     title = '平台工程師'
-  let team = '',
-    offline = true
+  const team = 'platform'
+  let offline = true
   let family = false
   let seatCode = ''
   const catalog = () =>
@@ -447,9 +443,14 @@ test('positions create and appoint through the organization menu', async ({ page
             reason: '首次指派',
           },
         ])
-      if (operation.action === 'saveEntry') {
+      if (operation.action === 'saveEntry' || operation.action === 'configureTeam') {
         if (operation.code === 'ENG') {
-          expect(operation).toMatchObject({ code: 'ENG', name: '研發', maxGrade: 0, active: true })
+          expect(operation).toMatchObject({
+            code: 'ENG',
+            name: '研發',
+            team: 'platform',
+            action: 'configureTeam',
+          })
           familyName = operation.name
           family = true
           return reply({ revision: familyRevision })
@@ -497,12 +498,12 @@ test('positions create and appoint through the organization menu', async ({ page
           code: seatCode,
         })
       } else if (operation.action === 'update') {
-        expect(operation.jobCode).toBe('ENG32')
-        if (operation.team === 'platform' && offline) {
+        expect(operation.jobCode).toBe('ENG31')
+        if (offline) {
           offline = false
           return route.abort()
         }
-        team = operation.team
+        expect(operation.team).toBeUndefined()
       } else if (operation.action === 'transfer')
         expect(operation).toMatchObject({
           jobCode: 'ENG31',
@@ -528,9 +529,7 @@ test('positions create and appoint through the organization menu', async ({ page
           id: 'policy',
           requestedBy: 'boss',
           previous: '',
-          bases: [{ family: 'ENG', base: 40000 }],
-          positionBps: 2500,
-          gradeBps: 500,
+          bases: [{ family: 'ENG', positionBps: 2500, gradeBps: 500, base: 40000 }],
           rates: [{ jobCode: 'ENG32', rate: 65625 }],
         },
       })
@@ -541,15 +540,24 @@ test('positions create and appoint through the organization menu', async ({ page
       role: 'owner',
       canAdmin: true,
       repos: [],
-      teams: [],
+      teams: [
+        {
+          team: 'platform',
+          parent: '',
+          role: null,
+          owner: true,
+          ...(family ? { code: 'ENG', name: familyName } : {}),
+        },
+      ],
       projects: [],
     })
   })
-  await page.goto('/studio')
-  await page.getByRole('link', { name: /^編制/ }).click()
+  await page.goto('/studio?section=teams')
+  await page.getByRole('link', { name: /啟用編制/ }).click()
   await expect(page.getByText('尚無編制', { exact: true })).toBeVisible()
-  await page.getByLabel('職系名稱').fill('研發')
-  await page.getByLabel('職系代碼').fill('eng')
+  await expect(page.getByLabel('組織團隊', { exact: true })).toHaveValue('platform')
+  await page.getByLabel('團隊名稱').fill('研發')
+  await page.getByLabel('團隊代碼').fill('eng')
   await page.getByRole('button', { name: '建立 9 × 9 矩陣' }).click()
   await page.getByRole('button', { name: '編輯 ENG3 職稱' }).click()
   await page.getByRole('textbox', { name: 'ENG3' }).fill('軟體工程師')
@@ -560,10 +568,11 @@ test('positions create and appoint through the organization menu', async ({ page
   await expect(page.getByRole('button', { name: /^ENG32 ·/ })).toContainText('65,625')
   await page.getByRole('button', { name: '新增名額' }).click()
   await expect.poll(() => revision).toBe(1)
-  const teamCell = page.getByLabel(seatCode + ' 所屬團隊')
-  await teamCell.selectOption('platform')
+  await expect(page.getByLabel(seatCode + ' 所屬團隊')).toHaveCount(0)
+  const teamCell = page.getByLabel(seatCode + ' 職務代碼')
+  await teamCell.selectOption('ENG31')
   await expect(page.getByRole('alert')).toContainText('儲存未確認')
-  await expect(teamCell).toHaveValue('platform')
+  await expect(teamCell).toHaveValue('ENG31')
   await page.getByRole('button', { name: '重試儲存' }).click()
   await expect(page.getByText('已儲存', { exact: true })).toBeVisible()
   expect(team).toBe('platform')
@@ -587,16 +596,15 @@ test('positions create and appoint through the organization menu', async ({ page
   await actionButton('歷任紀錄').click()
   await expect(page.getByText(/未結案 首次指派/)).toHaveCount(0)
   await page.getByLabel('依狀態篩選').selectOption('已任職')
-  await page.getByLabel('依團隊篩選').selectOption('platform')
-  await page.getByLabel('依職系篩選').selectOption('研發')
+  await expect(page.getByRole('tab', { name: /研發/ })).toHaveAttribute('aria-selected', 'true')
   const search = page.getByLabel('搜尋編制', { exact: true })
   await search.fill('missing')
   await expect(actionButton('管理')).toHaveCount(0)
   await search.fill('eng32')
   await page.getByText('欄位', { exact: true }).click()
-  const toggle = page.getByRole('checkbox', { name: '團隊' })
+  const toggle = page.getByRole('checkbox', { name: '職稱' })
   await toggle.click()
-  await expect(page.getByRole('columnheader', { name: /團隊/ })).toHaveCount(0)
+  await expect(page.getByRole('columnheader', { name: /職稱/ })).toHaveCount(0)
   await toggle.click()
   await page.getByText('欄位', { exact: true }).click()
   await actionButton('管理').click()
@@ -675,7 +683,7 @@ test('members sort seats, filter eligible holders including frozen ones and read
   await page.getByLabel('依狀態篩選').selectOption('已任職')
   await expect(codes).toHaveText(['A1'])
   await expect(
-    page.getByRole('button', { name: /管理|歷任紀錄|新增名額|提出薪資政策|新增職系/ }),
+    page.getByRole('button', { name: /管理|歷任紀錄|新增名額|提出薪資政策|新增團隊/ }),
   ).toHaveCount(0)
   await expect(page.getByRole('columnheader', { name: /標準時薪/ })).toHaveCount(0)
   await expect(page.getByRole('tab', { name: /工程/ })).toBeVisible()

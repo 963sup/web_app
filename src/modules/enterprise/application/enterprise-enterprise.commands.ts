@@ -8,7 +8,6 @@ import {
   normalizeEnterprisePolicy,
   removeEnterpriseOwner,
   slug,
-  teamId,
 } from '../domain/enterprise-enterprise.aggregates'
 import { affiliations, enterpriseDetails, live, requesterOwns } from './enterprise-scope.queries'
 import type { GroupStore } from '../domain/enterprise-enterprise.repositories'
@@ -131,27 +130,19 @@ export async function enterprise(
     return { owners: next }
   }
   if (action === 'addOwner' || action === 'removeOwner') return updateOwners()
-  const team = teamId(input.team ?? '')
-  const exists = await repo.team(key, team)
-  if (action === 'createTeam' && !exists) {
-    repo.createTeam(key, team)
-    return { team }
-  }
-  if (!exists) throw Error('Unknown team')
-  if (action === 'roster') {
-    const roster = []
-    for (const seat of await repo.seats(key, 'team', team))
-      if (await live(repo, access, key, seat)) roster.push({ user: seat.user, org: seat.org })
-    return roster
-  }
-  if (typeof target !== 'string' || !/^[-a-f0-9]{36}$/.test(target)) throw Error('Invalid target')
-  if (action === 'drop') repo.drop(key, team, target)
-  else if (action === 'add' && org) {
-    const link = await repo.link(org)
-    const membership = await access.membership(org, target)
-    if (!link?.active || link.enterprise !== key || !membership || !(await eligible(target)))
-      throw Error('Denied')
-    repo.assign(key, { org, team, user: target, link: link.id, membership })
-  } else throw Error('Unknown operation')
-  return { team }
+  return repo.manageEnterpriseTeam(
+    key,
+    input.team ?? '',
+    action,
+    target,
+    org,
+    (seat) => live(repo, access, key, seat),
+    async () => {
+      const link = await repo.link(org)
+      const membership = await access.membership(org, target)
+      if (!link?.active || link.enterprise !== key || !membership || !(await eligible(target)))
+        throw Error('Denied')
+      return { link: link.id, membership }
+    },
+  )
 }

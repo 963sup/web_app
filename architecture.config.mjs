@@ -31,16 +31,22 @@ export const contexts = {
     consumes: ['organization', 'enterprise', 'identity'],
   },
   enterprise: {
-    purpose: 'Own enterprise affiliation and cross-organization teams',
-    owns: ['enterprise', 'affiliation', 'enterprise-team'],
+    purpose: 'Own enterprise affiliation and policy',
+    owns: ['enterprise', 'affiliation'],
     decides: ['enterprise'],
-    consumes: ['organization', 'identity'],
+    consumes: ['organization', 'identity', 'team'],
+  },
+  team: {
+    purpose: 'Manage nested organization teams, optional staffing and flat enterprise teams',
+    owns: ['team', 'team-membership', 'enterprise-team'],
+    decides: ['team'],
+    consumes: [],
   },
   organization: {
     purpose: 'Govern organizations and invitations',
-    owns: ['organization', 'membership', 'invitation', 'team', 'team-membership'],
-    decides: ['govern', 'team'],
-    consumes: ['identity'],
+    owns: ['organization', 'membership', 'invitation'],
+    decides: ['govern'],
+    consumes: ['identity', 'team'],
   },
   automation: {
     purpose: 'Own repository workflows, immutable revisions, independent grants, receipts and runs',
@@ -100,9 +106,9 @@ export const contexts = {
   },
   workforce: {
     purpose: 'Manage organization positions and immediate primary assignments',
-    owns: ['job-family', 'job-code', 'position', 'position-assignment'],
+    owns: ['job-code', 'position', 'position-assignment'],
     decides: ['position'],
-    consumes: ['organization', 'identity'],
+    consumes: ['organization', 'identity', 'team'],
   },
   documents: {
     purpose:

@@ -1,3 +1,4 @@
+import { enterpriseTeams, teamDirectory } from '../../modules/team/server'
 import { achievementStore, fanoutAchievementActivity } from '../../modules/achievements/server'
 import {
   accounts as accountStore,
@@ -35,9 +36,9 @@ async function withNotificationFanoutStores<T>(
   return firebaseTransaction((db, tx) =>
     run(
       accountStore(db, tx),
-      registry(db, tx),
+      registry(db, tx, teamDirectory(db, tx)),
       catalog(db, tx),
-      groups(db, tx),
+      groups(db, tx, enterpriseTeams(db, tx)),
       notificationRepository(db, tx),
       createOutboxWriter(db, tx),
     ),

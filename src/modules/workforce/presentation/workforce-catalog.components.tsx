@@ -46,6 +46,10 @@ function field(data: FormData, key: string) {
   return typeof value === 'string' ? value.trim() : ''
 }
 export function Matrix({
+  family,
+  initialTeam,
+  setTab,
+  families,
   view,
   org,
   save,
@@ -54,16 +58,18 @@ export function Matrix({
   onFocus,
   locked,
 }: EditProps & {
+  family: string
+  initialTeam: string
+  setTab: (code: string) => void
+  families: EditProps['view']['catalog']
   matrix: MatrixSlot
   focus: string
   onFocus: (code: string) => void
   locked: boolean
 }) {
-  const families = view.catalog.filter((e) => !e.maxGrade && e.active)
-  const [tab, setTab] = useState('')
   const [editing, editCell] = useState('')
-  const retry = useRef<{ code: string; team: string; key: string } | undefined>(undefined)
-  const [adding, setAdding] = useState(false)
+  const retry = useRef<{ code: string; key: string } | undefined>(undefined)
+  const [adding, setAdding] = useState(view.teams.includes(initialTeam))
   const [busy, setBusy] = useState(false)
   const [notice, show] = useState('')
   const [edit, setEdit] = useState<{
@@ -72,8 +78,6 @@ export function Matrix({
     name: string
     maxGrade: number
   }>()
-  const current = families.find((f) => f.code === tab) ?? families.at(0)
-  const family = current?.code ?? ''
   const first = view.catalog.find((e) => e.active && e.maxGrade && e.code.slice(0, -1) === family)
   const code = focus || (first?.code ?? family + '1') + '1'
   const frozen = locked || busy
@@ -102,7 +106,7 @@ export function Matrix({
       code: role,
       name: entry?.name ?? '',
       revision: entry?.revision ?? 0,
-      maxGrade: role === family ? 0 : (entry?.maxGrade ?? 9),
+      maxGrade: entry?.maxGrade ?? 9,
     })
     show('')
   }
@@ -200,7 +204,7 @@ export function Matrix({
   return (
     <>
       <div className="flex min-w-0 items-center gap-2 border-b pb-2">
-        <div role="tablist" aria-label="職系" className="flex min-w-0 gap-1 overflow-x-auto">
+        <div role="tablist" aria-label="團隊" className="flex min-w-0 gap-1 overflow-x-auto">
           {families.map((f) => (
             <Button
               key={f.code}
@@ -226,7 +230,7 @@ export function Matrix({
             disabled={frozen || !!edit}
             onClick={() => setAdding(true)}
           >
-            ＋ 新增職系
+            ＋ 新增團隊
           </Button>
         )}
       </div>
@@ -239,17 +243,16 @@ export function Matrix({
             const id = field(data, 'code').toUpperCase()
             const name = field(data, 'name')
             if (!familyPattern.test(id) || !name || view.catalog.some((v) => v.code === id))
-              return show('請輸入職系名稱和未使用的英文字母代碼。')
+              return show('請輸入團隊名稱和未使用的英文字母代碼。')
             void write(
               {
                 op: 'positions',
                 org,
-                action: 'saveEntry',
+                action: 'configureTeam',
+                team: field(data, 'team'),
                 code: id,
                 name,
-                maxGrade: 0,
                 revision: 0,
-                active: true,
                 key: crypto.randomUUID(),
               },
               () => {
@@ -262,11 +265,26 @@ export function Matrix({
           }}
         >
           <label className="text-sm">
-            職系名稱
+            <span>組織團隊</span>
+            <NativeSelect
+              aria-label="組織團隊"
+              name="team"
+              defaultValue={view.teams.includes(initialTeam) ? initialTeam : ''}
+            >
+              <NativeSelectOption value="">新建團隊（代碼作為識別名稱）</NativeSelectOption>
+              {view.teams.map((id) => (
+                <NativeSelectOption key={id} value={id}>
+                  {id}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </label>
+          <label className="text-sm">
+            團隊名稱
             <Input name="name" placeholder="工程部" maxLength={80} required />
           </label>
           <label className="text-sm">
-            職系代碼
+            團隊代碼
             <Input
               name="code"
               className="w-32 uppercase"
@@ -317,7 +335,7 @@ export function Matrix({
             <Input name="title" maxLength={80} required defaultValue={edit.name} />
           </label>
           <Button type="submit" disabled={frozen}>
-            {edit.maxGrade ? '儲存職稱' : '儲存名稱'}
+            儲存職稱
           </Button>
           <Button
             variant="ghost"
@@ -333,14 +351,6 @@ export function Matrix({
       {family && (view.owner ? matrix({ family, code, render }) : render())}
       {family && view.owner && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={frozen || !!edit}
-            onClick={() => rename(family)}
-          >
-            編輯職系
-          </Button>
           <strong className="font-mono text-sm">{code}</strong>
           <span className="text-sm text-muted-foreground">{counts.get(code) ?? 0} 個名額</span>
           <form
@@ -348,18 +358,17 @@ export function Matrix({
             className="ml-auto flex flex-wrap items-center gap-2"
             onSubmit={(e) => {
               e.preventDefault()
-              const team = field(new FormData(e.currentTarget), 'team')
+
               const attempt = retry.current
-              const key =
-                attempt?.code === code && attempt.team === team ? attempt.key : crypto.randomUUID()
-              retry.current = { code, team, key }
+              const key = attempt?.code === code ? attempt.key : crypto.randomUUID()
+              retry.current = { code, key }
               void write(
                 {
                   op: 'positions',
                   action: 'create',
                   org,
                   jobCode: code,
-                  team,
+
                   key,
                   revision: 0,
                   code: 'S-' + key.replaceAll('-', '').slice(0, 12).toUpperCase(),
@@ -372,14 +381,6 @@ export function Matrix({
               )
             }}
           >
-            <NativeSelect aria-label="所屬團隊" name="team">
-              <NativeSelectOption value="">未配置團隊</NativeSelectOption>
-              {view.teams.map((t) => (
-                <NativeSelectOption key={t} value={t}>
-                  {t}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
             <Button
               type="submit"
               disabled={

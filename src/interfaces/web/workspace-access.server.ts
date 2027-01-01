@@ -1,3 +1,4 @@
+import { enterpriseTeams, teamDirectory } from '../../modules/team/server'
 import { anyRepositoryAccess, catalog } from '../../modules/collaboration/server'
 import { groups, scopeQuery } from '../../modules/enterprise/server'
 import {
@@ -12,7 +13,7 @@ import type { WorkspaceTransaction } from './workspace-context.server'
 
 export function directoryAccess(transaction: WorkspaceTransaction) {
   const accounts = accountStore(...transaction)
-  const organizations = registry(...transaction)
+  const organizations = registry(...transaction, teamDirectory(...transaction))
   const eligible = (id: string) => isEligibleAccount(accounts, id)
   const lookupOrg = async (slug: string) => (await organizations.load(login(slug))) ?? null
   const directory = createUserDirectory(accounts)
@@ -23,7 +24,7 @@ export function directoryAccess(transaction: WorkspaceTransaction) {
 export function repositoryAccess(transaction: WorkspaceTransaction, actor: string) {
   const people = directoryAccess(transaction)
   const repositories = catalog(...transaction)
-  const enterprises = groups(...transaction)
+  const enterprises = groups(...transaction, enterpriseTeams(...transaction))
   const access = accessQuery(people.organizations)
   const enterpriseScope = scopeQuery(enterprises, access)
   const repoAccess = anyRepositoryAccess(repositories, access, actor, enterpriseScope)

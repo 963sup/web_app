@@ -81,10 +81,10 @@ const helper = createColumnHelper<typeof features, Seat>()
 const seatColumns = helper.columns([
   helper.accessor('code', { header: '編制代碼', enableHiding: false }),
   helper.accessor('title', { header: '職稱' }),
-  helper.accessor('familyName', { header: '職系', filterFn: 'equalsString' }),
+
   helper.accessor('jobCode', { header: '職務代碼' }),
   helper.accessor('grade', { header: '職等', sortFn: 'basic' }),
-  helper.accessor('teamLabel', { header: '團隊', filterFn: 'equalsString' }),
+
   helper.accessor('person', { header: '任職人員' }),
   helper.accessor('status', {
     header: '狀態',
@@ -108,19 +108,37 @@ function seatRows(view: Roster): Array<Seat> {
   return view.rows.map((r) => ({
     ...r,
     grade: parseJob(r.jobCode).grade,
-    teamLabel: r.teamValid ? r.team || '未配置團隊' : '原團隊已失效',
+
     person: r.label || (r.occupied ? '資格失效' : '無現任'),
     status: seatStatus(r),
     hourly: String(rates.get(r.jobCode) || '尚未核定'),
   }))
 }
 
-type PanelProps = RosterProps & { matrix: MatrixSlot; reviewPay: ReviewPay }
-function Seats({ org, view, submit, reviewPay, matrix, save }: PanelProps & EditProps) {
+type PanelProps = RosterProps & {
+  initialTeam: string
+  initialCode: string
+  onConfigured: () => void
+  matrix: MatrixSlot
+  reviewPay: ReviewPay
+}
+function Seats({
+  org,
+  view,
+  submit,
+  reviewPay,
+  matrix,
+  save,
+  initialTeam,
+  initialCode,
+}: PanelProps & EditProps) {
+  const [tab, setTab] = useState(initialCode)
+  const families = view.catalog.filter((e) => !e.maxGrade && e.active)
+  const family = families.find((f) => f.code === tab)?.code ?? families.at(0)?.code ?? ''
   const [focus, setFocus] = useState('')
   const { dirty, track } = useDirtyRows()
   const data = useMemo(() => seatRows(view), [view])
-  const options = useMemo(() => seatOptions(view), [view])
+  const options = useMemo(() => seatOptions(view, family), [view, family])
   const table = useTable({
     features,
     data,
@@ -130,7 +148,11 @@ function Seats({ org, view, submit, reviewPay, matrix, save }: PanelProps & Edit
     autoResetExpanded: false,
     globalFilterFn: 'includesString',
   })
-  const filtered = table.getRowModel().rows.filter((r) => !focus || r.original.jobCode === focus)
+  const filtered = table
+    .getRowModel()
+    .rows.filter((r) =>
+      focus ? r.original.jobCode === focus : !family || r.original.jobCode.slice(0, -2) === family,
+    )
   // A concurrent update can move a failed draft outside the active filters.
   const rows = dirty.size
     ? filtered.concat(
@@ -147,11 +169,13 @@ function Seats({ org, view, submit, reviewPay, matrix, save }: PanelProps & Edit
     .filter((id) => id !== 'code')
   const span = visible.length + 1 + Number(view.owner)
   const locked = dirty.size > 0
-  function filter(id: 'familyName' | 'teamLabel' | 'status', label: string) {
+  function statusFilter() {
+    const id = 'status',
+      label = '狀態'
     const column = table.getColumn(id)
     const current = column?.getFilterValue()
     const values = new Set(data.map((r) => r[id]))
-    if (id === 'status') values.add('已任職')
+    values.add('已任職')
     if (typeof current === 'string' && current) values.add(current)
     return (
       <NativeSelect
@@ -172,6 +196,10 @@ function Seats({ org, view, submit, reviewPay, matrix, save }: PanelProps & Edit
   return (
     <>
       <Matrix
+        family={family}
+        initialTeam={initialTeam}
+        setTab={setTab}
+        families={families}
         org={org}
         view={view}
         save={save}
@@ -185,7 +213,7 @@ function Seats({ org, view, submit, reviewPay, matrix, save }: PanelProps & Edit
         }}
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">{focus || '全部'} · 編制名冊</h2>
+        <h2 className="font-semibold">{focus || family || '全部'} · 編制名冊</h2>
         {focus && (
           <Button variant="outline" size="sm" disabled={locked} onClick={() => setFocus('')}>
             全部編制
@@ -208,9 +236,8 @@ function Seats({ org, view, submit, reviewPay, matrix, save }: PanelProps & Edit
           value={String(table.state.globalFilter ?? '')}
           onChange={(e) => table.setGlobalFilter(e.target.value)}
         />
-        {filter('familyName', '職系')}
-        {filter('teamLabel', '團隊')}
-        {filter('status', '狀態')}
+
+        {statusFilter()}
         <details className="relative">
           <summary className="cursor-pointer rounded-lg border px-3 py-1 text-sm">欄位</summary>
           <div className="absolute right-0 z-10 mt-1 grid min-w-36 gap-3 rounded-lg border bg-popover p-3 text-sm shadow-md">
@@ -314,7 +341,8 @@ export function PositionsPanel(props: PanelProps) {
       if (!positionsApi.positions[input.action].response(result)) throw Error('Invalid response')
     },
     retry: false,
-    onSettled: async (_, error) => {
+    onSettled: async (_, error, input) => {
+      if (!error && input.action === 'configureTeam') props.onConfigured()
       await client.invalidateQueries({ queryKey: ['workspace', 'positions', org] })
       if (!error) await client.invalidateQueries({ queryKey: ['workspace', 'workforce', org] })
     },

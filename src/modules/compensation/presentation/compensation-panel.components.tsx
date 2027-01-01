@@ -189,8 +189,19 @@ function SalaryMatrix({
           >
             <strong>待審核 · {v.requestedBy}</strong>
             <p>
-              {v.bases.map((b) => b.family + ' ' + b.base).join('、')} · 職位 +{v.positionBps / 100}
-              % · 職等 +{v.gradeBps / 100}%
+              {v.bases
+                .map(
+                  (b) =>
+                    b.family +
+                    ' ' +
+                    b.base +
+                    ' · 職位 +' +
+                    b.positionBps / 100 +
+                    '% · 職等 +' +
+                    b.gradeBps / 100 +
+                    '%',
+                )
+                .join('、')}
             </p>
             <details>
               <summary className="cursor-pointer">檢視提案費率與公式</summary>
@@ -237,8 +248,8 @@ function SalaryMatrix({
   )
 }
 type Draft = {
-  position: string
-  grade: string
+  position: Record<string, string>
+  grade: Record<string, string>
   amounts: Record<string, string>
   formulas: Record<string, string>
 }
@@ -260,8 +271,18 @@ function PolicyForm({
   const { family, code } = grid
   function initial(): Draft {
     return {
-      position: String((policy?.positionBps ?? 2500) / 100),
-      grade: String((policy?.gradeBps ?? 500) / 100),
+      position: Object.fromEntries(
+        bases.map((b) => [
+          b.code,
+          String((policy?.bases.find((v) => v.family === b.code)?.positionBps ?? 2500) / 100),
+        ]),
+      ),
+      grade: Object.fromEntries(
+        bases.map((b) => [
+          b.code,
+          String((policy?.bases.find((v) => v.family === b.code)?.gradeBps ?? 500) / 100),
+        ]),
+      ),
       amounts: Object.fromEntries(
         bases.map((b) => [
           b.code,
@@ -279,28 +300,36 @@ function PolicyForm({
   const { formulas, amounts } = draft
   const original = initial()
   const dirty =
-    draft.position !== original.position ||
-    draft.grade !== original.grade ||
+    bases.some((b) => draft.position[b.code] !== original.position[b.code]) ||
+    bases.some((b) => draft.grade[b.code] !== original.grade[b.code]) ||
     bases.some((b) => (amounts[b.code] ?? '') !== original.amounts[b.code]) ||
     [...Object.keys(formulas), ...Object.keys(original.formulas)].some(
       (k) => (formulas[k] ?? '') !== (original.formulas[k] ?? ''),
     )
-  const positionBps = Math.round(Number(draft.position) * 100),
-    gradeBps = Math.round(Number(draft.grade) * 100)
   const rows = bases.map(({ code: id }) => {
     const overrides = Object.entries(formulas)
       .filter(([key, v]) => key.slice(0, -2) === id && v.trim())
       .map(([key, formula]) => ({ code: key, formula: formula.trim().toUpperCase() }))
-    return { family: id, base: Number(amounts[id]), ...(overrides.length ? { overrides } : {}) }
+    return {
+      family: id,
+      positionBps: Math.round(Number(draft.position[id]) * 100),
+      gradeBps: Math.round(Number(draft.grade[id]) * 100),
+      base: Number(amounts[id]),
+      ...(overrides.length ? { overrides } : {}),
+    }
   })
-  const draftId = JSON.stringify([rows, positionBps, gradeBps])
+  const draftId = JSON.stringify(rows)
   let issue = ''
   let preview: ((id: string) => number) | undefined
   for (const row of rows) {
     try {
-      if (![draft.position, draft.grade].every((v) => /^\d+(\.\d{1,2})?$/.test(v)))
+      if (
+        ![draft.position[row.family] ?? '', draft.grade[row.family] ?? ''].every((v) =>
+          /^\d+(\.\d{1,2})?$/.test(v),
+        )
+      )
         throw Error('增幅最多兩位小數')
-      const read = calculateGrid(row.family, row.base, positionBps, gradeBps, row.overrides)
+      const read = calculateGrid(row.family, row.base, row.positionBps, row.gradeBps, row.overrides)
       if (row.family === family) preview = read
     } catch (e) {
       issue ||= row.family + ' · ' + (e instanceof Error ? e.message : '公式錯誤')
@@ -310,11 +339,11 @@ function PolicyForm({
   const placeholder =
     '=BASE' +
     ' × (1 + ' +
-    draft.position +
+    draft.position[family] +
     '%)^' +
     (Number(code.at(-2)) - 1) +
     ' × (1 + ' +
-    draft.grade +
+    draft.grade[family] +
     '%)^' +
     (Number(code.at(-1)) - 1)
   function change(value: string) {
@@ -342,12 +371,12 @@ function PolicyForm({
               type="number"
               min={0}
               step="0.01"
-              value={draft[k]}
-              onChange={(e) => set({ ...draft, [k]: e.target.value })}
+              value={draft[k][family] ?? ''}
+              onChange={(e) => set({ ...draft, [k]: { ...draft[k], [family]: e.target.value } })}
             />
           </label>
         ))}
-        <span className="text-muted-foreground">增幅套用全部職系 · Contribution／小時</span>
+        <span className="text-muted-foreground">增幅只套用此團隊 · Contribution／小時</span>
       </div>
       <div className="flex min-w-0 items-center gap-2 rounded-lg border bg-muted/30 p-1.5">
         <span className="px-2 font-mono text-sm font-semibold">{code}</span>
@@ -439,8 +468,7 @@ function PolicyForm({
               action: 'proposePolicy',
               organizationId: org,
               previous: policy?.id ?? '',
-              positionBps,
-              gradeBps,
+
               bases: rows,
             }).then((ok) => {
               if (ok) setSent(draftId)

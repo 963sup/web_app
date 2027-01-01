@@ -15,14 +15,14 @@ const rules = {
     shape(
       {
         family: text,
+        positionBps: numeric,
+        gradeBps: numeric,
         base: numeric,
         overrides: optional(list(shape({ code: text, formula: text }, true))),
       },
       true,
     ),
   ),
-  positionBps: numeric,
-  gradeBps: numeric,
 }
 export const policyView = shape({
   ...rules,

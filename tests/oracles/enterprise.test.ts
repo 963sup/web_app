@@ -1,3 +1,4 @@
+import { manageEnterpriseTeam } from '../../src/modules/team/domain/team-enterprise.services'
 import { expect, test } from 'vitest'
 import {
   DEFAULT_ENTERPRISE_POLICY,
@@ -117,6 +118,7 @@ test('removing an enterprise owner is blocked when all remaining owners are susp
   const bob = '22222222-2222-4222-8222-222222222222'
   let updatedOwners: ReadonlyArray<string> | null = null
   const repo: GroupStore = {
+    manageEnterpriseTeam,
     get: () =>
       Promise.resolve({
         slug: slug('acme'),

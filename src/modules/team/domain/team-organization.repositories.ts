@@ -1,6 +1,7 @@
-import type { Assignment, Team } from './organization-team.aggregates'
+import type { Assignment, Team } from './team-organization.aggregates'
 
 export type Teams = {
+  configure: (team: string, code: string, name: string, revision: number) => Promise<void>
   generation?: (team: string) => Promise<string | null>
   all: () => Promise<Array<Team>>
   hasChildren: (team: string) => Promise<boolean>

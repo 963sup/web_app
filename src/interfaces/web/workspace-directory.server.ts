@@ -1,3 +1,4 @@
+import { enterpriseTeams } from '../../modules/team/server'
 import { achievementStore, listAccountAchievements } from '../../modules/achievements/server'
 import {
   accessQuery,
@@ -104,7 +105,13 @@ export async function dispatchDirectory(
     const scopeId = input.scopeId.trim().toLowerCase()
     if (!scopeId) throw Error('Invalid audit scope')
     if (scopeKind === 'enterprise') {
-      if (!(await canManageEnterprise(groups(...transaction), actor, scopeId))) {
+      if (
+        !(await canManageEnterprise(
+          groups(...transaction, enterpriseTeams(...transaction)),
+          actor,
+          scopeId,
+        ))
+      ) {
         throw Error('Denied')
       }
     } else {
@@ -133,7 +140,7 @@ export async function dispatchDirectory(
 
   return handleEnterpriseWorkspace(
     {
-      enterprises: groups(...transaction),
+      enterprises: groups(...transaction, enterpriseTeams(...transaction)),
       access: accessQuery(organizations),
       eligible,
       directory,

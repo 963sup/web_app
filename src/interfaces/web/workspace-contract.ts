@@ -1,3 +1,4 @@
+import { teamApi } from '../../modules/team/contracts'
 import { enterpriseApi, enterpriseGovernance } from '../../modules/enterprise/contracts'
 import {
   collaborationApi,
@@ -70,7 +71,16 @@ const readOwnerView = either(
     basePermission: optional(text),
     memberCount: optional(numeric),
     repos: list(shape({ name: text, permission: text })),
-    teams: list(shape({ team: text, parent: text, role: either(nil, text), owner: flag })),
+    teams: list(
+      shape({
+        team: text,
+        code: optional(text),
+        name: optional(text),
+        parent: text,
+        role: either(nil, text),
+        owner: flag,
+      }),
+    ),
     projects: list(shape({ number: numeric, title: text, description: text, closed: flag })),
   }),
 )
@@ -120,6 +130,7 @@ const operations = {
   ...issuesApi,
   ...notificationsApi,
   ...organizationApi,
+  ...teamApi,
   ...projectApi,
   ...socialApi,
   ...achievementsApi,

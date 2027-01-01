@@ -1,8 +1,7 @@
 import type { ReserveOrganizationHandle } from '../../identity/contracts'
 import type { Organization } from '../domain/organization-organization.aggregates'
 import { uuidV4 } from '../../../shared/primitives/values'
-import { manageTeam } from './organization-team.commands'
-import type { TeamInput } from './organization-team.commands'
+import type { TeamInput } from '../../team/contracts'
 import { directory, otherActiveOwner } from './organization-directory.queries'
 import {
   create,
@@ -74,7 +73,7 @@ export async function govern(
   const revision = record.governanceRevision ?? 0
   const grants = record.allocations ?? []
   if (op === 'team') {
-    const result = await manageTeam(repo, self, input, eligible)
+    const result = await repo.manageTeam(repo, self, input, eligible)
     if (input.action === 'delete')
       repo.save({
         ...record,

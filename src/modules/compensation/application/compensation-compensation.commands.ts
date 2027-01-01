@@ -12,13 +12,11 @@ type Store = CompensationStore &
   JobReader & { catalog: (org: string) => Promise<ReadonlyArray<CatalogEntry>> }
 
 function project(v: Policy, catalog: ReadonlyArray<CatalogEntry>) {
-  const { id, previous, bases, positionBps, gradeBps } = v
+  const { id, previous, bases } = v
   return {
     id,
     previous,
     bases,
-    positionBps,
-    gradeBps,
     rates: matrix(v, catalog),
     requestedBy: v.approval.requestedBy,
   }
@@ -32,7 +30,7 @@ async function people(
 ) {
   const rates = await store.rates(org)
   if (!access.staffing) throw Error('Missing staffing')
-  const { users } = await access.staffing(org)
+  const users = await access.staffing(org)
   const rows = await Promise.all(
     users.map(async (accountId) => {
       const revision = await access.membership(org, accountId)
@@ -116,13 +114,11 @@ export async function executeCompensation(
   )
     throw Error('Family coverage changed')
   if (input.action === 'proposePolicy') {
-    const { bases, positionBps, gradeBps } = input,
+    const { bases } = input,
       id = crypto.randomUUID()
     store.save({
       id,
       bases,
-      positionBps,
-      gradeBps,
       organizationId: org,
       previous,
       consent: '',

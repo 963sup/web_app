@@ -112,14 +112,13 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     for (const input of [
       {
         op: 'positions',
-        action: 'saveEntry',
+        action: 'configureTeam',
+        team: '',
         org,
         code: 'ENG',
         name: 'X',
-        active: true,
         revision: 0,
         key: crypto.randomUUID(),
-        maxGrade: 0,
       },
       { op: 'documents', action: 'create', org, title: 'X', content: 'X' },
       { op: 'project', action: 'create', owner: org, title: 'X' },
@@ -300,6 +299,26 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     await expect(repo(b.token, 'visibility', 'private')).rejects.toThrow()
     await expect(ent(b.token, 'createTeam')).rejects.toThrow()
     await ent(a.token, 'createTeam')
+    const staffing = {
+      org,
+      op: 'positions',
+      action: 'configureTeam',
+      team: 'ops',
+      name: '營運部',
+      code: 'OPS',
+      revision: 0,
+      key: crypto.randomUUID(),
+    }
+    await expect(workspace(a.token, staffing)).rejects.toThrow()
+    await manage(a.token, { org, op: 'team', action: 'create', team: 'ops' })
+    await workspace(a.token, staffing)
+    const checkStaffing = () =>
+      expect(workspace(a.token, { org, op: 'positions', action: 'list' })).resolves.toMatchObject({
+        catalog: expect.arrayContaining([
+          expect.objectContaining({ code: 'OPS', name: '營運部', revision: 1 }),
+        ]),
+      })
+    await checkStaffing()
     await expect(repo(a.token, 'grantChoices')).resolves.toMatchObject({ enterpriseTeams: ['ops'] })
     await expect(repo(b.token, 'grantChoices')).rejects.toThrow('Denied')
     await expect(ent(a.token, 'teamCandidates', other)).resolves.toEqual([
@@ -346,6 +365,7 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     const before = (await stored.get()).get('repositoryId')
     await ent(a.token, 'detach', org, first)
     await expect(ent(a.token, 'detach', org, first)).rejects.toThrow()
+    await checkStaffing()
     const after = await stored.get()
     expect(after.get('repositoryId')).toBe(before)
     expect(after.get('internal')).toBeUndefined()
@@ -393,6 +413,7 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     })
     await expect(repo(c.token, 'view')).rejects.toThrow('Denied')
     await link(a.token, org)
+    await checkStaffing()
     await expect(details(b.token)).resolves.toMatchObject({ internalRepos: [] })
     await expect(repo(b.token, 'view')).rejects.toThrow()
     expect(await repo(b.token, 'list')).toEqual([])

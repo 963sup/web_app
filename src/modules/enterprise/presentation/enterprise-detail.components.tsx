@@ -537,6 +537,9 @@ function EnterpriseTeams({
   const candidates = people.data ?? []
   return (
     <fieldset disabled={busy} className="grid min-w-0 gap-4">
+      <p className="text-sm text-muted-foreground">
+        企業團隊跨組織協作，不設上下級或編制。來源組織脫離企業後，對應成員的企業團隊授權即失效。
+      </p>
       {data.admin && (
         <form
           className="grid gap-2 sm:grid-cols-[1fr_auto]"

@@ -4,11 +4,11 @@ import type { Approval } from './compensation-approval.value-objects'
 type Rules = {
   bases: ReadonlyArray<{
     family: string
+    positionBps: number
+    gradeBps: number
     base: number
     overrides?: ReadonlyArray<{ code: string; formula: string }> | undefined
   }>
-  positionBps: number
-  gradeBps: number
 }
 export type Policy = Rules & {
   id: string
@@ -18,12 +18,8 @@ export type Policy = Rules & {
   consent: string
 }
 export function validateRules(rules: Rules) {
-  const { bases, positionBps, gradeBps } = rules
-  if (
-    !bases.length ||
-    new Set(bases.map((b) => b.family)).size !== bases.length ||
-    ![positionBps, gradeBps].every((n) => Number.isSafeInteger(n) && n >= 0)
-  )
+  const { bases } = rules
+  if (!bases.length || new Set(bases.map((b) => b.family)).size !== bases.length)
     throw Error('Invalid policy')
   for (const { family, base } of bases) {
     if (!familyPattern.test(family) || !Number.isSafeInteger(base) || base <= 0)
@@ -37,5 +33,5 @@ export function hourlyRate(rules: Rules, code: string) {
 export function ratesFor(rules: Rules, family: string) {
   const row = rules.bases.find((b) => b.family === family)
   if (!row) throw Error('Missing family base')
-  return calculateGrid(family, row.base, rules.positionBps, rules.gradeBps, row.overrides)
+  return calculateGrid(family, row.base, row.positionBps, row.gradeBps, row.overrides)
 }

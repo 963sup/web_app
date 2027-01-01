@@ -205,7 +205,7 @@ function ActionForm({
             value={parseJob(target).position}
             onChange={(e) => move(e.target.value + '1')}
           >
-            {availablePositions(view.catalog, '').map((r) => (
+            {availablePositions(view.catalog, parseJob(row.jobCode).family).map((r) => (
               <NativeSelectOption key={r.code} value={r.code}>
                 {r.code} · {r.name}
               </NativeSelectOption>

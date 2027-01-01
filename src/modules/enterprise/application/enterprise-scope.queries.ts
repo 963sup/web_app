@@ -6,7 +6,7 @@ import {
   teamId,
   validSeat,
 } from '../domain/enterprise-enterprise.aggregates'
-import type { EnterpriseTeamMembership } from '../domain/enterprise-enterprise.aggregates'
+import type { EnterpriseTeamMembership } from '../../team/contracts'
 import type { GroupStore } from '../domain/enterprise-enterprise.repositories'
 import type { EnterpriseScope } from '../ports/enterprise-scope.ports'
 

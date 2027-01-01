@@ -1,5 +1,5 @@
 import { canonicalSlug, invariant, uuidV4 } from '../../../shared/primitives/values'
-import { normalizeEnterprisePolicy, slug, teamId } from '../domain/enterprise-enterprise.aggregates'
+import { normalizeEnterprisePolicy, slug } from '../domain/enterprise-enterprise.aggregates'
 
 type Row = Record<string, unknown>
 export function enterpriseRecord(id: string, r: Row) {
@@ -35,32 +35,5 @@ export function affiliation(id: string, r: Row) {
     id: uuidV4(r.id),
     requester: uuidV4(r.requester),
     ...(typeof r.membership === 'string' ? { membership: uuidV4(r.membership) } : {}),
-  }
-}
-export function teamRecord(id: string, r: Row) {
-  invariant(id === r.team)
-  const team = teamId(id)
-  invariant(team === id)
-  return team
-}
-export function teamMembership(id: string, r: Row) {
-  const { team, user, link, membership, org } = r
-  invariant(typeof team === 'string')
-  const normalizedTeam = teamId(team)
-  invariant(
-    normalizedTeam === team &&
-      typeof user === 'string' &&
-      id === team + '_' + uuidV4(user) &&
-      typeof org === 'string' &&
-      canonicalSlug(org) === org &&
-      typeof link === 'string' &&
-      typeof membership === 'string',
-  )
-  return {
-    team: normalizedTeam,
-    org,
-    user,
-    link: uuidV4(link),
-    membership: uuidV4(membership),
   }
 }

@@ -9,7 +9,7 @@ import { availablePositions } from '../../../shared/kernel/job-code'
 
 export type Seat = Roster['rows'][number] & {
   grade: number
-  teamLabel: string
+
   person: string
   status: string
   hourly: string
@@ -20,7 +20,6 @@ export type EditProps = {
   view: Roster
   save: (input: PositionInput) => Promise<void>
 }
-type Choice = 'jobCode' | 'team'
 
 type Option = { id: string; label: string }
 function jobOptions(roles: Roster['catalog']) {
@@ -31,14 +30,8 @@ function jobOptions(roles: Roster['catalog']) {
     })),
   )
 }
-function teamOptions(teams: Roster['teams']) {
-  return teams.map((id) => ({ id, label: id }))
-}
-export function seatOptions(view: Roster) {
-  return {
-    team: teamOptions(view.teams),
-    jobCode: jobOptions(availablePositions(view.catalog, '')),
-  }
+export function seatOptions(view: Roster, family: string) {
+  return jobOptions(availablePositions(view.catalog, family))
 }
 type SelectProps = {
   value: string
@@ -47,13 +40,12 @@ type SelectProps = {
   label: string
 }
 function ChoiceField({
-  optional,
   options,
   disabled,
   label,
   value,
   change,
-}: SelectProps & { optional: boolean; options: Array<Option> }) {
+}: SelectProps & { options: Array<Option> }) {
   return (
     <NativeSelect
       disabled={disabled}
@@ -63,7 +55,6 @@ function ChoiceField({
 
       onChange={(event) => change(event.target.value)}
     >
-      {optional && <NativeSelectOption value="">未指定</NativeSelectOption>}
       {value && !options.some((o) => o.id === value) && (
         <NativeSelectOption disabled value={value}>
           已失效
@@ -77,8 +68,7 @@ function ChoiceField({
     </NativeSelect>
   )
 }
-const labels = { jobCode: '職務代碼', team: '所屬團隊' }
-type Patch = Partial<Record<Choice, string>>
+type Patch = { jobCode: string }
 const saveLabels = { idle: '', saving: '儲存中…', saved: '已儲存' }
 
 export function useDirtyRows() {
@@ -126,9 +116,9 @@ function useDraft({ org, item, dirty, span, save, view }: RowProps & { item: Sea
       revision: base.revision,
     }
 
-    const { jobCode = base.jobCode, team = base.team } = patch
-    if (jobCode === base.jobCode && team === base.team) return clear()
-    const command: PositionInput = { ...common, action: 'update', jobCode, team }
+    const { jobCode } = patch
+    if (jobCode === base.jobCode) return clear()
+    const command: PositionInput = { ...common, action: 'update', jobCode }
     lock.current = true
     setStatus('saving')
     try {
@@ -156,7 +146,7 @@ function useDraft({ org, item, dirty, span, save, view }: RowProps & { item: Sea
       <TableCell colSpan={span} className="whitespace-normal">
         <span role="alert">
           {conflict ? '版本衝突，請核對最新資料。' : error} 目前值：
-          {[item.title, item.familyName, item.jobCode, item.teamLabel].join(' · ')}
+          {[item.title, item.familyName, item.jobCode].join(' · ')}
         </span>
         <Button size="sm" disabled={saving || !editable} onClick={() => void commit(draft, true)}>
           {conflict ? '確認套用草稿' : '重試儲存'}
@@ -179,29 +169,26 @@ export function SeatRow(
 ) {
   const { item, view, columns, children } = props
   const { codeCell, feedback, editable, draft, saving, lock, change, commit } = useDraft(props)
-  function choice(field: Choice, current: string, label: string) {
-    if (!editable || item.occupied) return label
+  function choice() {
+    if (!editable || item.occupied) return item.jobCode
     return (
       <ChoiceField
-        optional={field === 'team'}
         disabled={saving}
-
-        options={props.options[field]}
-        label={item.code + ' ' + labels[field]}
-        value={draft?.patch[field] ?? current}
-        change={(v) => {
-          if (!lock.current) void commit(change({ [field]: v }))
+        options={props.options}
+        label={item.code + ' 職務代碼'}
+        value={draft?.patch.jobCode ?? item.jobCode}
+        change={(jobCode) => {
+          if (!lock.current) void commit(change({ jobCode }))
         }}
       />
     )
   }
-
   const cells: Record<string, ReactNode> = {
     title: item.title,
     grade: item.grade,
-    familyName: item.familyName,
-    jobCode: choice('jobCode', item.jobCode, item.jobCode),
-    teamLabel: choice('team', item.team, item.teamLabel),
+
+    jobCode: choice(),
+
     person: item.person,
     status: item.status,
     hourly: item.hourly,

@@ -1,3 +1,4 @@
+import { enterpriseTeams, teamDirectory } from '../../modules/team/server'
 import {
   catalog,
   detachRepositories,
@@ -98,9 +99,9 @@ async function withGovernanceStores<T>(
     run(
       accountStore(db, tx),
       sessions(db, tx),
-      registry(db, tx),
+      registry(db, tx, teamDirectory(db, tx)),
       catalog(db, tx),
-      groups(db, tx),
+      groups(db, tx, enterpriseTeams(db, tx)),
       auditSink(db, tx),
     ),
   )
@@ -113,8 +114,12 @@ export async function changeStatus(userId: string, status: 'active' | 'suspended
     const accounts = accountStore(db, tx)
     if (status === 'suspended') {
       const eligible = (id: string) => isEligibleAccount(accounts, id)
-      await assertEnterpriseOwnerCoverage(groups(db, tx), userId, eligible)
-      await assertOrganizationOwnerCoverage(registry(db, tx), userId, eligible)
+      await assertEnterpriseOwnerCoverage(groups(db, tx, enterpriseTeams(db, tx)), userId, eligible)
+      await assertOrganizationOwnerCoverage(
+        registry(db, tx, teamDirectory(db, tx)),
+        userId,
+        eligible,
+      )
     }
     await changeAccountStatus(accounts, sessionPort(sessions(db, tx)), userId, status, now)
     recordAudit(

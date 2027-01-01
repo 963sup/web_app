@@ -1,12 +1,11 @@
 import type { UserDirectoryPort } from '../../identity/contracts'
 import type { Requests } from '../../../shared/primitives/schema'
-import type { organizationApi } from '../application/organization-api.dtos'
-import type { TeamView } from '../application/organization-workspace.dtos'
+import type { TeamView, teamApi } from '../../team/contracts'
 import type { OrganizationAccess } from '../ports/organization-access.ports'
 import { teamAuthority } from '../application/organization-access.queries'
 import { govern } from '../application/organization-govern.commands'
 
-type OrganizationTeamWorkspaceInput = Extract<Requests<typeof organizationApi>, { op: 'team' }>
+type OrganizationTeamWorkspaceInput = Extract<Requests<typeof teamApi>, { op: 'team' }>
 
 export async function handleOrganizationTeamWorkspace(
   deps: {

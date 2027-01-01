@@ -15,7 +15,7 @@ export function reviewAssignmentPay({
 }) {
   if (!policyId) return { notice: <p>尚無生效政策，此次只記錄任職。</p>, blocked: false }
   const rate = quotes?.find((q) => q.jobCode === code)?.rate
-  if (!rate) return { notice: <p>須先核准此職系的基薪。</p>, blocked: true }
+  if (!rate) return { notice: <p>須先核准此團隊的基薪。</p>, blocked: true }
   return {
     blocked: false,
     readQuote(data: FormData) {

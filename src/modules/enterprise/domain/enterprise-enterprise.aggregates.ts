@@ -1,3 +1,4 @@
+import type { EnterpriseTeamMembership } from '../../team/contracts'
 import { canonicalSlug } from '../../../shared/primitives/values'
 
 export type EnterpriseId = string & { readonly enterprise: unique symbol }
@@ -63,13 +64,6 @@ export type OrganizationAffiliation = {
   requester: string
   membership?: string
   active: boolean
-}
-export type EnterpriseTeamMembership = {
-  org: string
-  team: string
-  user: string
-  link: string
-  membership: string
 }
 export function isEnterpriseOwner(group: Pick<Enterprise, 'owners'>, actor: string): boolean {
   return group.owners.includes(actor)

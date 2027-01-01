@@ -42,6 +42,16 @@ export const entry = shape({
 })
 export type PositionStore = {
   catalog: () => Promise<Array<Value<typeof entry>>>
+  availableTeams: () => Promise<Array<string>>
+  staffing: (code: string) => Promise<string>
+  configureTeam: (
+    team: string,
+    code: string,
+    name: string,
+    revision: number,
+    key: string,
+    signature: string,
+  ) => Promise<void>
   saveEntry: (item: Value<typeof entry>, key: string, signature: string) => void
   all: () => Promise<Array<Seat>>
   get: (code: string) => Promise<Seat | null>

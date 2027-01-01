@@ -11,23 +11,6 @@ import {
   text,
 } from '../../../shared/primitives/schema'
 
-export const readTeamView = shape({
-  canDelete: flag,
-  canManage: flag,
-  candidates: list(shape({ userId: text, label: text })),
-  roster: list(
-    shape({
-      canDrop: flag,
-      roleAction: either(nil, one('promote', 'demote')),
-      team: text,
-      userId: text,
-      label: text,
-      role: one('member', 'maintainer'),
-    }),
-  ),
-})
-
-export type TeamView = Value<typeof readTeamView>
 const member = shape({
   canRemove: flag,
   roleAction: either(one('member', 'owner'), nil),
@@ -59,12 +42,6 @@ export type OrganizationAuditEntry = {
   targetId: string
   occurredAtMs: number
   summary: Readonly<Record<string, string | number | boolean | null>>
-}
-export type OwnerTeamItem = {
-  team: string
-  parent: string
-  role: string | null
-  owner: boolean
 }
 const grant = shape({ kind: one('user', 'team'), target: text, role: text })
 export type Grant = Value<typeof grant>

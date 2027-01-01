@@ -40,6 +40,7 @@ const quote = optional(
 )
 export const positionsApi = {
   positions: {
+    configureTeam: endpoint({ ...write, team: text, name: text }, result),
     saveEntry: endpoint({ ...write, name: text, active: flag, maxGrade: numeric }, result),
     list: endpoint({ org: text }, view),
     history: endpoint(
@@ -57,8 +58,8 @@ export const positionsApi = {
         }),
       ),
     ),
-    create: endpoint({ jobCode: text, ...write, team: text }, result),
-    update: endpoint({ jobCode: text, ...write, team: text }, result),
+    create: endpoint({ jobCode: text, ...write }, result),
+    update: endpoint({ jobCode: text, ...write }, result),
     assign: endpoint({ ...write, user: text, quote }, result),
     transfer: endpoint({ ...write, jobCode: text, reason: text, quote }, result),
     end: endpoint({ ...write, reason: text }, result),

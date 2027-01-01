@@ -131,7 +131,7 @@ export async function dispatchResources(
     const pay = compensations(...transaction)
     const result = await handlePositions(
       {
-        store: positionStore(...transaction, org),
+        store: positionStore(...transaction, org, organizations.teams(org)),
         pay: (job, quote) => assignmentPay(pay, actor, job, quote),
         access,
         directory,
@@ -148,8 +148,8 @@ export async function dispatchResources(
               outcome: 'allowed',
               target: {
                 kind:
-                  action === 'workforce.family'
-                    ? 'job-family'
+                  action === 'workforce.team'
+                    ? 'team'
                     : action === 'workforce.position'
                       ? 'position'
                       : 'seat',

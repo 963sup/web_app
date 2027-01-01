@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { hourlyRate } from '../../src/modules/compensation/domain/compensation-policy.aggregates'
 
 test('a promotion may reduce the rate and an override can preserve a higher grade', () => {
-  const rules = { bases: [{ family: 'ENG', base: 40000 }], positionBps: 2500, gradeBps: 500 }
+  const rules = { bases: [{ family: 'ENG', positionBps: 2500, gradeBps: 500, base: 40000 }] }
   expect(hourlyRate(rules, 'ENG39')).toBe(92341)
   expect(hourlyRate(rules, 'ENG41')).toBe(78125)
   expect(hourlyRate(rules, 'ENG42')).toBe(82031)

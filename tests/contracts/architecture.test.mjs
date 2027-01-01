@@ -960,13 +960,16 @@ await test('finance, attendance, compensation, and payroll are separate activate
   }
 })
 
-await test('workforce has only registered organization and identity dependencies', () => {
+await test('organization, enterprise and workforce consume team contracts', () => {
   assert.ok(contexts.compensation.owns.includes('pay-policy'))
   assert.ok(!contexts.workforce.owns.includes('pay-policy'))
   assert.ok(contexts.workforce.owns.includes('job-code'))
   assert.ok(!contexts.compensation.owns.includes('job-code'))
   assert.ok(contexts.compensation.consumes.includes('workforce'))
-  assert.deepEqual(contexts.workforce.consumes, ['organization', 'identity'])
+  assert.deepEqual(contexts.workforce.consumes, ['organization', 'identity', 'team'])
+  assert.ok(contexts.enterprise.consumes.includes('team'))
+  assert.ok(contexts.organization.consumes.includes('team'))
+  assert.deepEqual(contexts.team.consumes, [])
   assert.equal(allowed('src/modules/workforce/README.md'), false)
 })
 await test('public entries are explicit named exports and every module has a consumer surface', () => {

@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import type { OwnerTeamItem, TeamView } from '../application/organization-workspace.dtos'
+import type { OwnerTeamItem, TeamView } from '../application/team-api.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Input, formValue } from '@/interfaces/shadcn/input'
@@ -155,24 +155,39 @@ export function OrganizationOwnerTeamsSection({
           操作失敗，請確認名稱格式及存取權限。
         </p>
       )}
+      <p className="text-sm text-muted-foreground">
+        子團隊繼承上級的存取權。每個組織團隊可在「編制」啟用一套職位與薪資矩陣。
+      </p>
       {teams.length > 0 ? (
         <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
           {teams.map((t) => (
-            <Link
-              key={t.team}
-              to="/orgs/$org/teams/$team"
-              params={{ org, team: t.team }}
-              className="flex min-h-13 items-center justify-between gap-2 px-4 py-2.5 text-sm transition-colors hover:bg-muted/50"
-            >
-              <span className="font-medium text-foreground">
-                {t.parent ? `${t.parent} → ${t.team}` : t.team}
-              </span>
-              {t.role && (
-                <span className="text-xs text-muted-foreground">
-                  {t.role === 'maintainer' ? '維護者' : '成員'}
+            <div key={t.team} className="flex items-center justify-between gap-2 pr-4">
+              <Link
+                to="/orgs/$org/teams/$team"
+                params={{ org, team: t.team }}
+                className="flex min-h-13 items-center justify-between gap-2 px-4 py-2.5 text-sm transition-colors hover:bg-muted/50"
+              >
+                <span className="font-medium text-foreground">
+                  {t.name && <strong>{t.name} · </strong>}
+                  {t.parent ? `${t.parent} → ${t.team}` : t.team}
                 </span>
+                {t.role && (
+                  <span className="text-xs text-muted-foreground">
+                    {t.role === 'maintainer' ? '維護者' : '成員'}
+                  </span>
+                )}
+              </Link>
+              {(t.code || canAdmin) && (
+                <Link
+                  className="text-sm font-medium text-primary hover:underline"
+                  to="/$owner"
+                  params={{ owner: org }}
+                  search={{ section: 'positions', team: t.team }}
+                >
+                  {t.code ? t.code + ' · 編制與薪資矩陣' : '啟用編制'} →
+                </Link>
               )}
-            </Link>
+            </div>
           ))}
         </div>
       ) : (
