@@ -5,7 +5,7 @@ import { ConfirmAction } from '@/interfaces/shadcn/sheet'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
-import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { Input, RequiredText, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
 import { MenuRow, row } from '@/interfaces/shadcn/result-group'
 import { Link } from '@tanstack/react-router'
@@ -156,6 +156,7 @@ export function CollaborationRepositoryOverview({
                   })}
                 >
                   <NativeSelect
+                    aria-label="移轉對象類型"
                     value={transferKind}
                     onChange={(event) =>
                       setTransferKind(
@@ -166,9 +167,9 @@ export function CollaborationRepositoryOverview({
                     <NativeSelectOption value="organization">組織</NativeSelectOption>
                     <NativeSelectOption value="personal">個人</NativeSelectOption>
                   </NativeSelect>
-                  <Input
+                  <RequiredText
+                    label="移轉對象"
                     name="targetOwnerId"
-                    required
                     placeholder={transferKind === 'organization' ? '目標組織代號' : '目標 @handle'}
                     className="min-w-0 flex-1"
                   />
@@ -484,7 +485,12 @@ function RepositoryAccess({
           })}
         >
           {!organization ? (
-            <Input name="target" required placeholder="協作者 @handle" className="min-w-0 flex-1" />
+            <RequiredText
+              label="協作者"
+              name="target"
+              placeholder="協作者 @handle"
+              className="flex-1"
+            />
           ) : (
             <NativeSelect
               name="target"

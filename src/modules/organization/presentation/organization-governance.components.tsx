@@ -1,7 +1,7 @@
 import { readInvites, readMembers } from '../application/organization-workspace.dtos'
 import type { InviteRow, MemberRow } from '../application/organization-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { Input, RequiredText, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { OrganizationResults } from './organization-search.components'
 import { useMemo, useState } from 'react'
 import {
@@ -140,16 +140,17 @@ export function OrganizationDirectory({
 
       {creating && (
         <form
-          className="grid gap-2 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]"
+          className="grid gap-2 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
           onSubmit={submitForm((form) => {
-            change.mutate(
-              { op: 'create', org: formValue(form, 'org'), name: formValue(form, 'name') },
-              { onSettled: () => form.reset() },
-            )
+            change.mutate({
+              op: 'create',
+              org: formValue(form, 'org'),
+              name: formValue(form, 'name'),
+            })
           })}
         >
-          <Input name="org" required maxLength={39} placeholder="組織代號（英數與連字號）" />
-          <Input name="name" required maxLength={100} placeholder="組織名稱" />
+          <RequiredText label="組織代號" name="org" maxLength={39} placeholder="英數與連字號" />
+          <RequiredText label="組織名稱" name="name" maxLength={100} />
           <Button type="submit" disabled={busy}>
             建立組織
           </Button>
@@ -409,7 +410,7 @@ function Invitations({ org, post }: { org: string; post: GovernancePost }) {
             change.mutate({ op: 'invite', org, target }, { onSuccess: () => form.reset() })
         })}
       >
-        <Input name="target" required placeholder="邀請對象的 @代號 或帳號 ID" />
+        <RequiredText label="邀請對象" name="target" placeholder="@代號 或帳號 ID" />
         <Button type="submit">邀請成員</Button>
       </form>
       {sent.isPending && <p role="status">載入邀請中…</p>}

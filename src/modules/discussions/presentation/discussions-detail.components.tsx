@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import type { DiscussionCommand } from '../application/discussions-api.dtos'
 import type { DiscussionDetailView } from '../application/discussions-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { RequiredText, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { MarkdownContent } from '@/interfaces/shadcn/markdown'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
@@ -92,15 +92,13 @@ export function DiscussionsDetail({
                   <NativeSelectOption value="announcements">公告</NativeSelectOption>
                 )}
               </NativeSelect>
-              <Input
-                name="title"
-                required
-                maxLength={200}
+              <RequiredText
+                label="討論標題"
                 defaultValue={item.title}
                 className="min-w-44 flex-1"
               />
             </div>
-            <Textarea name="body" rows={4} defaultValue={item.body} />
+            <Textarea aria-label="內容" name="body" rows={4} defaultValue={item.body} />
             <div>
               <Button type="submit" size="sm" disabled={busy}>
                 儲存變更
@@ -196,7 +194,7 @@ export function DiscussionsDetail({
             )
           })}
         >
-          <Textarea name="body" required rows={3} placeholder="輸入回覆…" />
+          <Textarea aria-label="回覆內容" name="body" required rows={3} placeholder="輸入回覆…" />
           <div>
             <Button type="submit" size="sm" disabled={busy}>
               送出回覆

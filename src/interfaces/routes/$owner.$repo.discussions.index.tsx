@@ -1,7 +1,7 @@
 import { DiscussionsList, parseDiscussionsList } from '../../modules/discussions/ui'
 import { createFileRoute } from '@tanstack/react-router'
 import { callWorkspace } from '../web/workspace-api'
-import { LoadError } from '../shadcn/load-error'
+import { WorkspaceStatus } from './-shell'
 import { useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/$owner/$repo/discussions/')({
@@ -20,11 +20,7 @@ function DiscussionsListPage() {
     callWorkspace({ op: 'discussion', owner, repo, action: 'list' }),
   )
 
-  if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
-  if (error || !data)
-    return (
-      <LoadError message={error || '無法載入討論清單。'} actionLabel="重試" onAction={reload} />
-    )
+  if (!data) return <WorkspaceStatus {...{ loading, error, reload }} />
 
   return (
     <DiscussionsList

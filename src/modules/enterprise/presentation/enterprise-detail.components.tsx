@@ -9,7 +9,7 @@ import { formatRelativeAge } from '@/interfaces/shadcn/format'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
 import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
-import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { RequiredText, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { MenuRow, row } from '@/interfaces/shadcn/result-group'
 import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
 import { ConfirmAction } from '@/interfaces/shadcn/sheet'
@@ -247,7 +247,7 @@ export function EnterpriseDetail({
               act({ action: 'addOwner', target }, { onSuccess: () => form.reset() })
             })}
           >
-            <Input name="target" required placeholder="輸入帳號 @handle 或帳號 ID 新增擁有者" />
+            <RequiredText label="新增擁有者" name="target" placeholder="@handle 或帳號 ID" />
             <Button type="submit" size="sm">
               新增擁有者
             </Button>
@@ -453,7 +453,7 @@ function EnterpriseTeams({
             act({ action: 'createTeam', team: name }, { onSuccess: () => form.reset() })
           })}
         >
-          <Input name="team" required placeholder="新企業團隊代號（英數與連字號）" />
+          <RequiredText label="新企業團隊代號" name="team" placeholder="英數與連字號" />
           <Button type="submit" size="sm">
             建立企業團隊
           </Button>

@@ -4,7 +4,7 @@ import type {
   PayrollViewProjection,
 } from '../application/payroll-api.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { RequiredText, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { Label } from '@/interfaces/shadcn/label'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { useState } from 'react'
@@ -183,10 +183,7 @@ export function PayrollSettlementPanel({
                       <NativeSelectOption value="rejected">駁回</NativeSelectOption>
                     </NativeSelect>
                   </Label>
-                  <Label className="grid">
-                    理由
-                    <Input name="reason" required maxLength={2000} pattern=".*\S.*" />
-                  </Label>
+                  <RequiredText label="理由" name="reason" maxLength={2000} />
                 </fieldset>
               )}
               {change.isError && <p role="alert">操作失敗，請確認資料、權限及目前狀態。</p>}

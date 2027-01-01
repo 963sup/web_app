@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import type { InputHTMLAttributes, ReactNode } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue } from '@/interfaces/shadcn/input'
+import { Input, RequiredText, formValue } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
 
 import { calculateGrid } from '../../../shared/kernel/job-code'
@@ -79,6 +79,7 @@ function PersonalPay({ view }: { view: View }) {
 function SalaryMatrix({ grid, view, organizationId, submitAction }: PayProps & { view: View }) {
   const client = useQueryClient()
   const [message, notify] = useState('')
+  const [missingConsent, markMissing] = useState('')
   const mutation = useMutation({
     mutationFn: submitAction,
     onSettled: async () => {
@@ -164,9 +165,11 @@ function SalaryMatrix({ grid, view, organizationId, submitAction }: PayProps & {
                 const consent = formValue(e.currentTarget, 'consent')
                 const reason = formValue(e.currentTarget, 'reason')
                 if (approve && cuts && !consent) {
-                  notify('請填寫降薪同意紀錄編號。')
+                  markMissing(v.id)
+                  e.currentTarget.querySelector<HTMLInputElement>('[name=consent]')?.focus()
                   return
                 }
+                markMissing('')
                 void submit({
                   action: 'decidePolicy',
                   organizationId,
@@ -214,11 +217,25 @@ function SalaryMatrix({ grid, view, organizationId, submitAction }: PayProps & {
                 cuts && (
                   <label>
                     此案包含降薪。請確認所有受影響成員的必要同意。
-                    <Input name="consent" placeholder="同意紀錄編號" />
+                    <Input
+                      name="consent"
+                      placeholder="同意紀錄編號"
+                      aria-label="降薪同意紀錄編號"
+                      aria-invalid={missingConsent === v.id}
+                      aria-describedby={missingConsent === v.id ? 'missing-consent' : undefined}
+                      onChange={(e) => {
+                        if (e.target.value.trim()) markMissing('')
+                      }}
+                    />
+                    {missingConsent === v.id && (
+                      <span id="missing-consent" role="alert" className="text-destructive">
+                        請填寫降薪同意紀錄編號。
+                      </span>
+                    )}
                   </label>
                 )
               )}
-              <Input name="reason" required aria-label="審核理由" placeholder="審核理由" />
+              <RequiredText name="reason" label="審核理由" />
               <Button value="approve" type="submit" disabled={busy || stale}>
                 確認並立即生效
               </Button>

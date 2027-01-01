@@ -9,7 +9,7 @@ import type {
 } from '../application/issues-workspace.dtos'
 import { IssueLabels, LabelBadges } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { Input, RequiredText, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { MarkdownContent } from '@/interfaces/shadcn/markdown'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
@@ -267,8 +267,8 @@ export function IssuesDetail({
             })
           })}
         >
-          <Input name="title" required maxLength={200} defaultValue={current.title} />
-          <Textarea name="body" rows={4} defaultValue={current.body} />
+          <RequiredText label="議題標題" defaultValue={current.title} />
+          <Textarea aria-label="內容" name="body" rows={4} defaultValue={current.body} />
           <div className="flex flex-wrap gap-2">
             <IssueLabels options={Object.keys(labelCatalog)} initial={current.labels} />
             <Button type="submit" size="sm" disabled={busy}>
@@ -366,9 +366,9 @@ export function IssuesDetail({
                     ))}
                 </NativeSelect>
               ) : (
-                <Input
+                <RequiredText
+                  label="議題位置"
                   name="target"
-                  required
                   placeholder="owner/repo#編號"
                   className="min-w-0 flex-1"
                 />
@@ -419,7 +419,13 @@ export function IssuesDetail({
               form.reset()
             })}
           >
-            <Textarea name="body" required rows={3} placeholder="新增留言…（支援 @handle 提及）" />
+            <Textarea
+              aria-label="回覆內容"
+              name="body"
+              required
+              rows={3}
+              placeholder="新增留言…（支援 @handle 提及）"
+            />
             <div>
               <Button type="submit" size="sm" disabled={busy}>
                 送出留言

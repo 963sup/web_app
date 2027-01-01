@@ -193,11 +193,7 @@ function Workday({
       )}
       {error && (
         <div className="px-4 py-3">
-          <LoadError
-            message="無法取得出勤狀態，請重新整理或確認組織權限。"
-            actionLabel="重試"
-            onAction={reload}
-          />
+          <LoadError message="無法取得出勤狀態，請重新整理或確認組織權限。" onAction={reload} />
         </div>
       )}
       {data && (

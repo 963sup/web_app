@@ -3,7 +3,7 @@ import type { CatalogCommand } from '../application/issues-api.dtos'
 import type { IssueListView, MilestoneListView } from '../application/issues-workspace.dtos'
 import { LabelBadges, LabelFields } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, submitForm } from '@/interfaces/shadcn/input'
+import { Input, RequiredText, submitForm } from '@/interfaces/shadcn/input'
 import { Textarea } from '@/interfaces/shadcn/textarea'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -93,21 +93,15 @@ export function IssueCatalog({
             }
           })}
         >
-          <label className="grid gap-1 text-sm">
-            {title}名稱
-            <Input
-              required
-              name="title"
-              defaultValue={typeof edit === 'string' ? edit : milestone?.title}
-              {...(labels
-                ? {
-                    maxLength: 39,
-                    pattern: '[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*',
-                    placeholder: '英數字與連字號，例如 good-first-issue',
-                  }
-                : {})}
-            />
-          </label>
+          <RequiredText
+            label={title + '名稱'}
+            defaultValue={typeof edit === 'string' ? edit : milestone?.title}
+            maxLength={labels ? 39 : undefined}
+            {...(labels && {
+              pattern: '[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*',
+              placeholder: '英數字與連字號，例如 good-first-issue',
+            })}
+          />
           {labels && (
             <LabelFields label={typeof edit === 'string' ? data.labelCatalog[edit] : undefined} />
           )}

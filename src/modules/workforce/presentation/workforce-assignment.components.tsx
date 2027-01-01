@@ -4,7 +4,7 @@ import { positionsApi } from '../application/workforce-api.dtos'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { RequiredText, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { NativeSelect, selectOption } from '@/interfaces/shadcn/native-select'
 import type { PositionInput, Roster } from '../application/workforce-api.dtos'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -217,18 +217,13 @@ function ActionForm(
       )}
       {pay?.notice}
       {row && (
-        <label className="grid gap-1">
-          {reasonLabel}
-          <Input
-            name="reason"
-            aria-label={reasonLabel}
-            className="h-11"
-            disabled={busy}
-            pattern={String.raw`.*\S.*`}
-            maxLength={160}
-            required
-          />
-        </label>
+        <RequiredText
+          label={reasonLabel}
+          name="reason"
+          className="[&_input]:h-11"
+          disabled={busy}
+          maxLength={160}
+        />
       )}
       <div className="flex gap-2 [&_button]:min-h-11">
         <Button variant="outline" disabled={busy} onClick={close}>

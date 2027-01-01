@@ -4,7 +4,7 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { callWorkspace } from '../web/workspace-api'
 import { workspaceLoadError } from './-workspace'
-import { LoadError } from '../shadcn/load-error'
+import { WorkspaceStatus } from './-shell'
 
 export const Route = createFileRoute('/$owner/$repo/actions')({
   validateSearch: (s): Selection => ({
@@ -22,13 +22,12 @@ function Page() {
     search = Route.useSearch(),
     navigate = Route.useNavigate()
   const base = { op: 'actions', owner, repo } as const
-  const { data, isError, isPending, refetch } = useActions(owner, repo, search.run, () =>
+  const { data, isError, isPending, error, refetch } = useActions(owner, repo, search.run, () =>
     callWorkspace({ ...base, action: 'list' }),
   )
   const reload = () => void refetch()
-  if (isPending) return <p>載入中…</p>
-  if (isError)
-    return <LoadError message={workspaceLoadError} actionLabel="重試" onAction={reload} />
+  if (isPending || isError)
+    return <WorkspaceStatus loading={isPending} error={workspaceLoadError(error)} reload={reload} />
   return (
     <Workflows
       key={JSON.stringify([data.repositoryId, search])}

@@ -1,7 +1,7 @@
 import { IssueCatalog } from '../../modules/issues/ui'
 import { createFileRoute } from '@tanstack/react-router'
 import { callWorkspace } from '../web/workspace-api'
-import { LoadError } from '../shadcn/load-error'
+import { WorkspaceStatus } from './-shell'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/$owner/$repo/milestones')({ component: CatalogPage })
@@ -12,9 +12,7 @@ function CatalogPage() {
   const { data, loading, error, reload } = useWorkspace('milestones:' + owner + ':' + repo, () =>
     callWorkspace({ ...scope, action: 'list' }),
   )
-  if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
-  if (error || !data)
-    return <LoadError message={error || '無法載入里程碑。'} actionLabel="重試" onAction={reload} />
+  if (!data) return <WorkspaceStatus {...{ loading, error, reload }} />
   return (
     <IssueCatalog
       key={owner + '/' + repo}

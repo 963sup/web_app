@@ -2,7 +2,7 @@ import { ConfirmAction } from '@/interfaces/shadcn/sheet'
 import type { BoardCommand } from '../application/project-api.dtos'
 import type { ProjectView } from '../application/project-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { Input, RequiredText, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { useState } from 'react'
 
@@ -25,7 +25,7 @@ export function ProjectFields({
       </summary>
       <div className="mt-3 grid gap-3">
         <form
-          className="flex flex-wrap gap-2"
+          className="flex flex-wrap items-end gap-2"
           onSubmit={submitForm((form) => {
             const rawOptions = formValue(form, 'options')
             save(
@@ -45,17 +45,18 @@ export function ProjectFields({
             )
           })}
         >
-          <Input
+          <RequiredText
+            label="欄位名稱"
             disabled={busy}
             name="name"
-            required
             maxLength={60}
-            placeholder="欄位名稱（如 優先級 / 稽核週期）"
+            placeholder="例如優先級"
             className="min-w-36 flex-1"
           />
           <NativeSelect
             disabled={busy}
             name="fieldKind"
+            aria-label="欄位類型"
             value={fieldKind}
             onChange={(event) => setFieldKind(event.target.value)}
           >
@@ -97,7 +98,7 @@ export function ProjectFields({
             </div>
             {(field.kind === 'iteration' || field.kind === 'single_select') && (
               <form
-                className="flex flex-wrap gap-2"
+                className="flex flex-wrap items-end gap-2"
                 onSubmit={submitForm((form) => {
                   const common = { op: 'projectField' as const, fieldId: field.id }
                   save(
@@ -120,7 +121,7 @@ export function ProjectFields({
               >
                 {field.kind === 'iteration' ? (
                   <>
-                    <Input disabled={busy} name="iterationTitle" required placeholder="週期名稱" />
+                    <RequiredText label="週期名稱" disabled={busy} name="iterationTitle" />
                     <Input
                       disabled={busy}
                       name="startDate"
@@ -141,11 +142,10 @@ export function ProjectFields({
                     />
                   </>
                 ) : (
-                  <Input
+                  <RequiredText
+                    label="新增選項"
                     disabled={busy}
                     name="optionName"
-                    required
-                    placeholder="新增選項"
                     className="min-w-28 flex-1"
                   />
                 )}

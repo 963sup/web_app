@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { readAffiliationCandidates } from '../application/enterprise-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { RequiredText, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { EnterpriseResults } from './enterprise-search.components'
 import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
 import { useState } from 'react'
@@ -82,19 +82,18 @@ export function EnterpriseDirectory({
         (creating || orgCandidates.length ? (
           <form
             key={mode}
-            className="grid gap-2 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]"
+            className="grid gap-2 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
             onSubmit={submitForm(save)}
           >
-            <Input
+            <RequiredText
+              label="企業代號"
               name="enterprise"
-              required
               maxLength={39}
               disabled={busy}
-              aria-label="企業代號"
               placeholder={creating ? '企業代號（英數與連字號）' : '目標企業代號'}
             />
             {creating ? (
-              <Input name="name" required maxLength={100} disabled={busy} placeholder="企業名稱" />
+              <RequiredText label="企業名稱" name="name" maxLength={100} disabled={busy} />
             ) : (
               <NativeSelect
                 className="w-full"

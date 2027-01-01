@@ -24,7 +24,7 @@ import {
 import { Button } from '@/interfaces/shadcn/button'
 import { formatRelativeAge } from '@/interfaces/shadcn/format'
 import { Icon } from '@/interfaces/shadcn/icon'
-import { Input, submitForm } from '@/interfaces/shadcn/input'
+import { RequiredText, submitForm } from '@/interfaces/shadcn/input'
 import { Label } from '@/interfaces/shadcn/label'
 import { MarkdownContent } from '@/interfaces/shadcn/markdown'
 import { Textarea } from '@/interfaces/shadcn/textarea'
@@ -298,10 +298,6 @@ function Editor({
     },
     onSubmit: async ({ value }) => {
       const title = value.title.trim()
-      if (!title) {
-        fail('請輸入文件標題。')
-        return
-      }
       fail('')
       const base = { org, op: 'documents' as const, title, content: value.content }
       try {
@@ -364,17 +360,12 @@ function Editor({
           </Button>
         </div>
       )}
-      <Label>
-        文件標題
-        <Input
-          name="title"
-          required
-          maxLength={200}
-          disabled={busy}
-          value={value.title}
-          onChange={(e) => form.setFieldValue('title', e.target.value)}
-        />
-      </Label>
+      <RequiredText
+        label="文件標題"
+        disabled={busy}
+        value={value.title}
+        onChange={(e) => form.setFieldValue('title', e.target.value)}
+      />
       <Button variant="outline" aria-pressed={preview} onClick={() => setPreview(!preview)}>
         {preview ? '繼續編輯' : '預覽'}
       </Button>

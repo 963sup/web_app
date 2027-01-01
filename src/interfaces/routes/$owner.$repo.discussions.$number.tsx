@@ -1,7 +1,7 @@
 import { useReadReceipt } from '../../modules/notifications/ui'
 import { DiscussionsDetail } from '../../modules/discussions/ui'
 import { createFileRoute } from '@tanstack/react-router'
-import { LoadError } from '../shadcn/load-error'
+import { WorkspaceStatus } from './-shell'
 import { callWorkspace } from '../web/workspace-api'
 import { useThread } from './-workspace'
 
@@ -34,15 +34,7 @@ function DiscussionDetailPage() {
   )
   const readError = useReadReceipt(read, callWorkspace, refreshScope)
 
-  if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
-  if (error || !data)
-    return (
-      <LoadError
-        message={error || '找不到此討論或無權檢視。'}
-        actionLabel="重試"
-        onAction={reload}
-      />
-    )
+  if (!data) return <WorkspaceStatus {...{ loading, error, reload }} />
 
   return (
     <>

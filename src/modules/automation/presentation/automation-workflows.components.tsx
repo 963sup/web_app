@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ConfirmAction } from '@/interfaces/shadcn/sheet'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, submitForm } from '@/interfaces/shadcn/input'
+import { Input, RequiredText, submitForm } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 
 /** URL search state for selecting a workflow, run, or management mode on the Actions page. */
@@ -411,10 +411,13 @@ function WorkflowForm({
       <h2 className="font-semibold">
         {editing ? '編輯流程' : '設定流程'} · {owner}/{repo}
       </h2>
-      <label className="block">
-        名稱
-        <Input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
+      <RequiredText
+        label="名稱"
+        name="name"
+        maxLength={120}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
       <label className="block">
         目標里程碑
         <NativeSelect required value={milestone} onChange={(e) => setMilestone(e.target.value)}>

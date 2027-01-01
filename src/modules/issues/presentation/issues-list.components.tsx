@@ -2,8 +2,13 @@ import type { IssueListView, MilestoneListView } from '../application/issues-wor
 import { IssueLabels, LabelBadges } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
-import { Input, formValue } from '@/interfaces/shadcn/input'
-import { NativeSelect, NativeSelectOption, SelectFilter } from '@/interfaces/shadcn/native-select'
+import { RequiredText, formValue, submitForm } from '@/interfaces/shadcn/input'
+import {
+  NativeSelect,
+  NativeSelectOption,
+  SelectFilter,
+  selectOption,
+} from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
 import { useForm, useStore } from '@tanstack/react-form'
 import { ListTools } from '@/interfaces/shadcn/result-group'
@@ -66,12 +71,7 @@ export function IssuesList({
   const { filter = 'open', authorFilter = '', labelFilter = '', assigneeFilter = '' } = filters
   const [note, setNote] = useState('')
   const issueForm = useForm({
-    defaultValues: {
-      title: '',
-      body: '',
-      labels: '',
-      milestoneNumber: '',
-    },
+    defaultValues: { title: '', body: '', labels: '', milestoneNumber: '' },
     onSubmit: async ({ value, formApi }) => {
       const title = value.title.trim()
       if (!title) return
@@ -93,6 +93,13 @@ export function IssuesList({
   })
 
   const busy = useStore(issueForm.store, (state) => state.isSubmitting)
+  const values = useStore(issueForm.store, (state) => state.values)
+  const bind = (name: keyof typeof values) => ({
+    name,
+    value: values[name],
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+      issueForm.setFieldValue(name, e.target.value),
+  })
   const labelOptions = Object.keys(data.labelCatalog)
   const authorOptions = [...new Set(data.items.map((item) => item.authorLabel))].sort()
   const assigneeOptions = [
@@ -120,7 +127,14 @@ export function IssuesList({
         query={filters.q}
         search={(q) => setFilters({ ...filters, q: q || undefined })}
         busy={busy}
-        toggle={data.canWrite ? () => setCreating(!creating) : undefined}
+        toggle={
+          data.canWrite
+            ? () => {
+                setNote('')
+                setCreating(!creating)
+              }
+            : undefined
+        }
         title="議題"
         action={creating ? '取消新增' : '新增議題'}
         reset={
@@ -138,24 +152,21 @@ export function IssuesList({
           <NativeSelectOption value="closed">已關閉</NativeSelectOption>
           <NativeSelectOption value="all">全部</NativeSelectOption>
         </NativeSelect>
-        <SelectFilter
-          label="標籤"
-          options={labelOptions}
-          value={labelFilter}
-          onChange={(value) => setFilters({ ...filters, labelFilter: value })}
-        />
-        <SelectFilter
-          label="建立者"
-          options={authorOptions}
-          value={authorFilter}
-          onChange={(value) => setFilters({ ...filters, authorFilter: value })}
-        />
-        <SelectFilter
-          label="指派"
-          options={assigneeOptions}
-          value={assigneeFilter}
-          onChange={(value) => setFilters({ ...filters, assigneeFilter: value })}
-        />
+        {(
+          [
+            ['標籤', 'labelFilter', labelOptions],
+            ['建立者', 'authorFilter', authorOptions],
+            ['指派', 'assigneeFilter', assigneeOptions],
+          ] as const
+        ).map(([label, key, options]) => (
+          <SelectFilter
+            key={key}
+            label={label}
+            options={options}
+            value={filters[key] ?? ''}
+            onChange={(value) => setFilters({ ...filters, [key]: value })}
+          />
+        ))}
       </ListTools>
       <nav
         aria-label="議題管理"
@@ -190,79 +201,34 @@ export function IssuesList({
       {data.canWrite && creating && (
         <form
           className="grid gap-2 rounded-xl border border-border bg-card p-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            const labels = formValue(e.currentTarget, 'labels')
-            issueForm.setFieldValue('labels', labels)
+          onSubmit={submitForm((form) => {
+            issueForm.setFieldValue('labels', formValue(form, 'labels'))
             void issueForm.handleSubmit()
-          }}
+          })}
         >
-          <issueForm.Field
-            name="title"
-            validators={{
-              onChange: ({ value }) => (!value.trim() ? '請輸入議題標題' : undefined),
-            }}
-          >
-            {(field) => (
-              <div className="grid gap-1">
-                <Input
-                  name={field.name}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  required
-                  maxLength={200}
-                  placeholder="新增議題標題"
-                />
-                {field.state.meta.isTouched && field.state.meta.errors.length > 0 && (
-                  <p className="text-xs text-destructive">{field.state.meta.errors[0]}</p>
-                )}
-              </div>
-            )}
-          </issueForm.Field>
-          <issueForm.Field name="body">
-            {(field) => (
-              <Textarea
-                name={field.name}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
-                rows={2}
-                placeholder="詳細說明（選填，支援 Markdown 與 @handle 提及）"
-              />
-            )}
-          </issueForm.Field>
+          <RequiredText label="議題標題" placeholder="新增議題標題" {...bind('title')} />
+          <Textarea
+            {...bind('body')}
+            aria-label="詳細說明"
+            rows={2}
+            placeholder="詳細說明（選填，支援 Markdown 與 @handle 提及）"
+          />
           <div className="flex flex-wrap gap-2">
             {data.canTriage && <IssueLabels options={labelOptions} />}
             {data.canTriage && openMilestones.length > 0 && (
-              <issueForm.Field name="milestoneNumber">
-                {(field) => (
-                  <NativeSelect
-                    name={field.name}
-                    value={field.state.value}
-                    onChange={(e) => field.handleChange(e.target.value)}
-                  >
-                    <NativeSelectOption value="">無里程碑</NativeSelectOption>
-                    {openMilestones.map((m) => (
-                      <NativeSelectOption key={m.number} value={m.number}>
-                        #{m.number} {m.title}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                )}
-              </issueForm.Field>
+              <NativeSelect aria-label="里程碑" {...bind('milestoneNumber')}>
+                <NativeSelectOption value="">無里程碑</NativeSelectOption>
+                {openMilestones.map((m) => selectOption(m.number, '#' + m.number + ' ' + m.title))}
+              </NativeSelect>
             )}
             <Button type="submit" size="sm" disabled={busy}>
               建立議題
             </Button>
           </div>
-          {note && <p className="text-xs text-amber-300">{note}</p>}
         </form>
       )}
-
-      {note && !creating && (
-        <p role="status" className="text-xs text-muted-foreground">
+      {note && (
+        <p role={creating ? 'alert' : 'status'} className="text-sm text-muted-foreground">
           {note}
         </p>
       )}

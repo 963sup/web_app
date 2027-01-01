@@ -86,5 +86,10 @@ for (const width of [390, 1366]) {
     await page.reload()
     await expect(page.getByText(/無法載入此頁面/)).toBeVisible()
     await expect(page.getByText('建立自動化流程')).toHaveCount(0)
+    await expect(page.getByRole('alert')).toContainText('存取權限')
+    failed = false
+    await ui.button('重試', true).press('Enter')
+    await expect(page.getByRole('main')).toBeFocused()
+    await expect(ui.heading('Review · v2')).toBeVisible()
   })
 }

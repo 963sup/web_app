@@ -5,7 +5,7 @@ import { useMutation } from '@tanstack/react-query'
 import type { OwnerTeamItem, TeamView } from '../application/team-api.dtos'
 import { Button } from '@/interfaces/shadcn/button'
 import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
-import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { RequiredText, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { Link } from '@tanstack/react-router'
 
 export function OrganizationTeamDetail({
@@ -209,13 +209,11 @@ export function OrganizationOwnerTeamsSection({
             )
           })}
         >
-          <Input
+          <RequiredText
+            label="新團隊代號"
             name="team"
-            required
-            aria-label="新團隊代號"
-            placeholder="新團隊代號（如 platform）"
             disabled={busy}
-            className="h-10"
+            placeholder="例如 platform"
           />
           <NativeSelect
             name="parent"

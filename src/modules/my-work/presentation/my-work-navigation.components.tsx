@@ -9,6 +9,9 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 
 export type DomainKey = 'issues' | 'discussions' | 'projects' | 'repository'
+function validKeys(keys: unknown): keys is Array<string> {
+  return Array.isArray(keys) && keys.every((key) => typeof key === 'string')
+}
 export function WorkNavigation({
   userId,
   counts,
@@ -18,67 +21,63 @@ export function WorkNavigation({
   counts: Partial<Record<'projects' | 'repository' | 'organization' | 'enterprise', number>>
   unread: number
 }) {
-  const [note, setNote] = useState('')
-  const [editingWork, editWork] = useState(false)
+  const [note, edit] = useState<string | null>(null)
+  const editingWork = note !== null
+  const toggle = () => edit(editingWork ? null : '')
   const workKey = 'workspace:my-work:' + userId
   const [work, setWork] = useState<{ order: Array<string>; hidden: Array<string> }>(() => {
+    const empty = { order: [], hidden: [] }
     try {
-      const raw = localStorage.getItem(workKey)
-      if (raw === null) return { order: [], hidden: [] }
-      const { order, hidden } = JSON.parse(raw)
-      if (
-        [order, hidden].every(
-          (keys) => Array.isArray(keys) && keys.every((k) => typeof k === 'string'),
-        )
-      )
-        return { order, hidden }
+      const { order, hidden } = JSON.parse(localStorage.getItem(workKey) ?? '{}')
+      return [order, hidden].every(validKeys) ? { order, hidden } : empty
     } catch {
-      // Keep the current session usable when storage is unavailable.
+      return empty
     }
-    return { order: [], hidden: [] }
   })
   const { hidden } = work
   const workItems = [...new Set([...work.order, ...Object.keys(workLinks)])].flatMap((key) =>
     Object.hasOwn(workLinks, key) ? [key as keyof typeof workLinks] : [],
   )
-  function saveWork(next: typeof work) {
+  const visible = workItems.filter((key) => !hidden.includes(key))
+  function saveWork(next: typeof work, message = '') {
+    edit(message)
     setWork(next)
     try {
       localStorage.setItem(workKey, JSON.stringify(next))
     } catch {
-      setNote('瀏覽器無法儲存我的工作設定。')
+      edit('瀏覽器無法儲存我的工作設定。')
     }
   }
   function move(index: number, step: number) {
     const order = [...workItems]
     const [key] = order.splice(index, 1)
     order.splice(index + step, 0, key)
-    saveWork({ order, hidden })
+    saveWork({ order, hidden }, `${workLinks[key].label} 已移至第 ${index + step + 1} 位`)
   }
   return (
     <section aria-label="我的工作" className="grid gap-1">
-      {note && (
-        <p role="alert" className="text-sm text-destructive">
-          {note}
-        </p>
-      )}
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-foreground">我的工作</h2>
-        <Button variant="ghost" aria-expanded={editingWork} onClick={() => editWork(!editingWork)}>
+        <Button variant="ghost" aria-expanded={editingWork} onClick={toggle}>
           {editingWork ? '完成' : '編輯我的工作'}
         </Button>
       </div>
+      <p role="status" className="text-sm text-muted-foreground empty:sr-only">
+        {note || (editingWork && '勾選要顯示的項目，使用箭頭調整順序。')}
+      </p>
       <div className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
         {editingWork ? (
           workItems.map((key, index) => (
-            <div key={key} className="flex min-h-12 items-center px-3 text-sm">
+            <div
+              key={key}
+              className="flex min-h-12 items-center border-b px-3 text-sm last:border-0 focus-within:bg-accent"
+            >
               <label className="flex min-h-12 flex-1 items-center gap-3">
                 <Checkbox
-                  aria-label={workLinks[key].label}
                   checked={!hidden.includes(key)}
                   onCheckedChange={(checked) =>
                     saveWork({
-                      order: [...workItems],
+                      order: workItems,
                       hidden: checked ? hidden.filter((k) => k !== key) : [...hidden, key],
                     })
                   }
@@ -90,7 +89,8 @@ export function WorkNavigation({
                   key={step}
                   variant="ghost"
                   size="icon"
-                  className="size-11"
+                  focusableWhenDisabled
+                  className="size-11 aria-disabled:text-muted-foreground/60"
                   aria-label={(step < 0 ? '上移 ' : '下移 ') + workLinks[key].label}
                   disabled={index + step < 0 || index + step >= workItems.length}
                   onClick={() => move(index, step)}
@@ -100,31 +100,29 @@ export function WorkNavigation({
               ))}
             </div>
           ))
-        ) : workItems.every((key) => hidden.includes(key)) ? (
+        ) : !visible.length ? (
           <p className="p-3 text-sm">已隱藏所有項目，可編輯以恢復。</p>
         ) : (
-          workItems
-            .filter((key) => !hidden.includes(key))
-            .map((key) => {
-              const { label, icon } = workLinks[key]
-              const count = key === 'issues' || key === 'discussions' ? undefined : counts[key]
-              return (
-                <Link
-                  key={key}
-                  {...(key === 'organization'
-                    ? { to: '/organizations' as const }
-                    : key === 'enterprise'
-                      ? { to: '/enterprises' as const }
-                      : { to: '/' as const, search: { section: key } })}
-                  className="flex min-h-12 items-center gap-3 border-b px-4 text-sm font-medium last:border-0 hover:bg-muted"
-                >
-                  <Icon name={icon} className="size-4 text-muted-foreground" />
-                  {label}
-                  <span className="ml-auto text-xs text-muted-foreground">{count || ''}</span>
-                  <Icon name="chevron-right" className="size-4 text-muted-foreground" />
-                </Link>
-              )
-            })
+          visible.map((key) => {
+            const { label, icon } = workLinks[key]
+            const count = key === 'issues' || key === 'discussions' ? undefined : counts[key]
+            return (
+              <Link
+                key={key}
+                {...(key === 'organization'
+                  ? { to: '/organizations' as const }
+                  : key === 'enterprise'
+                    ? { to: '/enterprises' as const }
+                    : { to: '/' as const, search: { section: key } })}
+                className="flex min-h-12 items-center gap-3 border-b px-4 text-sm font-medium last:border-0 hover:bg-muted"
+              >
+                <Icon name={icon} className="size-4 text-muted-foreground" />
+                {label}
+                <span className="ml-auto text-xs text-muted-foreground">{count || ''}</span>
+                <Icon name="chevron-right" className="size-4 text-muted-foreground" />
+              </Link>
+            )
+          })
         )}
       </div>
       <nav
@@ -172,8 +170,8 @@ export function WorkHeader({
 }) {
   return (
     <header className="sticky top-0 z-30 flex bg-background/95 backdrop-blur min-h-11 items-center justify-between gap-2">
-      {section ? (
-        <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5">
+        {section && (
           <Link
             to="/"
             aria-label="返回工作區"
@@ -181,11 +179,11 @@ export function WorkHeader({
           >
             <Icon name="arrow-left" className="size-5" />
           </Link>
-          <h1 className="text-xl font-semibold tracking-tight">{workLinks[section].label}</h1>
-        </div>
-      ) : (
-        <h1 className="text-2xl font-bold tracking-tight">首頁</h1>
-      )}
+        )}
+        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+          {section ? workLinks[section].label : '首頁'}
+        </h1>
+      </div>
 
       <div className="flex items-center gap-0.5">
         {children}
@@ -411,7 +409,7 @@ export function ApprovalQueue({
               ? { section, review: true, source }
               : { section, source }
           }
-          className="flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-muted"
+          className="flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-muted focus-visible:-outline-offset-4"
         >
           <span className="min-w-0 flex-1 break-words text-sm font-medium">
             {titles[section]}

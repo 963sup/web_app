@@ -1,7 +1,7 @@
 import { ThreadSubscriptionButton, useReadReceipt } from '../../modules/notifications/ui'
 import { IssuesDetail } from '../../modules/issues/ui'
 import { createFileRoute } from '@tanstack/react-router'
-import { LoadError } from '../shadcn/load-error'
+import { WorkspaceStatus } from './-shell'
 import { callWorkspace } from '../web/workspace-api'
 import { useInvalidateWorkspace, useThread, useWorkspace } from './-workspace'
 
@@ -51,9 +51,7 @@ function IssueDetailPage() {
     }),
   )
 
-  if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
-  if (error || !data)
-    return <LoadError message={error || '找不到此議題。'} actionLabel="重試" onAction={reload} />
+  if (!data) return <WorkspaceStatus {...{ loading, error, reload }} />
 
   return (
     <>

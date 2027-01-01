@@ -518,11 +518,7 @@ export function NotificationWatchersView({
       {loading ? (
         <p className="py-6 text-center text-sm text-muted-foreground">載入中…</p>
       ) : error || !items ? (
-        <LoadError
-          message={error || '無法載入追蹤通知清單。'}
-          actionLabel="重試"
-          onAction={onRetry}
-        />
+        <LoadError message={error || '無法載入追蹤通知清單。'} onAction={onRetry} />
       ) : (
         <NotificationWatchersList items={items} />
       )}

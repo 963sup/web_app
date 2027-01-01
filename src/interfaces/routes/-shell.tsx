@@ -1,4 +1,5 @@
 import { Button } from '@/interfaces/shadcn/button'
+import { cn } from '@/interfaces/shadcn/utils'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { Link, useParams, useRouter } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
@@ -65,7 +66,10 @@ export function WorkspacePicker({
         )}
         {(personal || !mobile) && <Icon name="chevron-down" />}
       </SheetTrigger>
-      <SheetContent side={mobile ? 'bottom' : 'left'} className="gap-4 sm:pt-3">
+      <SheetContent
+        side={mobile ? 'bottom' : 'left'}
+        className="gap-4 sm:pt-3 data-[side=bottom]:h-[min(32rem,80dvh)]"
+      >
         <SheetHeader>
           <SheetTitle>{personal ? '切換空間' : '切換工作空間'}</SheetTitle>
           <SheetDescription>搜尋組織或企業，選擇要進入的空間。</SheetDescription>
@@ -97,7 +101,11 @@ function WorkspaceChoices({
   )
   const organizations = [...roles.keys()].filter(matches)
   const companies = data?.enterprises.filter(matches) ?? []
-  const row = 'flex min-h-12 items-center gap-3 rounded-lg px-3 text-sm hover:bg-muted'
+  const count = organizations.length + companies.length
+  const empty = query ? '找不到相符的空間。' : '尚未加入組織或企業。'
+  const result = count ? query && `找到 ${count} 個空間` : empty
+  const row =
+    'flex min-h-12 items-center gap-3 rounded-lg px-3 text-sm hover:bg-muted aria-[current=page]:bg-accent'
   return (
     <>
       <div className="px-4">
@@ -110,20 +118,17 @@ function WorkspaceChoices({
           className="h-10"
         />
       </div>
-      <div className="grid min-h-0 gap-3 overflow-y-auto px-4 pb-4">
+      <div className="grid min-h-0 content-start gap-3 overflow-y-auto px-4 pt-1.5 pb-4">
         {personal && !query && (
           <Link className={row} to="/$owner" params={{ owner: personal.slug }} onClick={close}>
             <Icon name="user" />
             {personal.label} · 個人空間
           </Link>
         )}
-        {loading && <p role="status">載入中…</p>}
+        <p role="status" className="px-3 text-sm text-muted-foreground empty:sr-only">
+          {loading ? '載入中…' : data && !error && result}
+        </p>
         {error && <LoadError message={error} actionLabel="重新載入" onAction={reload} />}
-        {data && !organizations.length && !companies.length && (
-          <p role="status" className="px-3 text-sm text-muted-foreground">
-            {query ? '找不到相符的空間。' : '尚未加入組織或企業。'}
-          </p>
-        )}
         {(
           [
             ['組織', organizations],
@@ -165,7 +170,7 @@ function WorkspaceChoices({
             )
           )
         })}
-        <div className="flex gap-2 border-t pt-3">
+        <div className="flex flex-wrap gap-2 border-t pt-3">
           <Link className={row} to="/organizations" onClick={close}>
             組織目錄
           </Link>
@@ -201,22 +206,14 @@ function Navigation({ mobile, userId }: { mobile: boolean; userId: string }) {
           key={to}
           to={to}
           activeOptions={{ exact: to !== '/profile', includeSearch: false }}
-          activeProps={{ 'aria-current': 'page' }}
+          activeProps={{ 'aria-current': 'page', className: 'underline underline-offset-4' }}
           className={
             mobile
-              ? 'group flex items-center justify-center h-13 w-full flex-col gap-0.5 rounded-xl text-xs font-medium text-muted-foreground hover:bg-transparent data-[status=active]:bg-transparent data-[status=active]:text-foreground'
+              ? 'flex items-center justify-center h-13 w-full flex-col gap-0.5 rounded-xl text-xs font-medium text-muted-foreground hover:bg-transparent aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground'
               : 'flex items-center rounded-lg text-sm font-medium hover:bg-muted h-10 w-full justify-start gap-2.5 px-3 text-muted-foreground data-[status=active]:bg-accent data-[status=active]:text-accent-foreground'
           }
         >
-          <span
-            className={
-              mobile
-                ? 'inline-flex h-7 w-14 items-center justify-center rounded-full group-data-[status=active]:bg-primary/18 group-data-[status=active]:text-primary'
-                : undefined
-            }
-          >
-            <Icon name={icon} className={mobile ? 'size-4.5' : 'size-4'} />
-          </span>
+          <Icon name={icon} className={mobile ? 'size-4.5' : 'size-4'} />
           {label}
         </Link>
       ))}
@@ -253,6 +250,14 @@ export function AppShell({
   const start = useRef<{ x: number; y: number } | null>(null)
   const [pull, setPull] = useState(0)
   const [status, setStatus] = useState('')
+  function resetPull() {
+    start.current = null
+    setPull(0)
+  }
+  function distance(t: Pick<Touch, 'clientX' | 'clientY'>) {
+    const s = start.current
+    return s && window.scrollY <= 0 && Math.abs(t.clientX - s.x) < 35 ? t.clientY - s.y : -1
+  }
   async function refresh() {
     if (!online || status === '更新中…') return
     setStatus('更新中…')
@@ -265,11 +270,10 @@ export function AppShell({
   }
   return (
     <div
-      className={
-        authenticated
-          ? 'min-h-dvh bg-background text-foreground md:grid md:grid-cols-[15rem_minmax(0,1fr)]'
-          : 'min-h-dvh bg-background text-foreground'
-      }
+      className={cn(
+        'min-h-dvh bg-background text-foreground',
+        authenticated && 'md:grid md:grid-cols-[15rem_minmax(0,1fr)]',
+      )}
     >
       <a
         href="#main-content"
@@ -283,11 +287,10 @@ export function AppShell({
         </aside>
       )}
       <div
-        className={
-          authenticated
-            ? 'min-w-0 pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] md:pb-0'
-            : 'min-w-0'
-        }
+        className={cn(
+          'min-w-0',
+          authenticated && 'pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] md:pb-0',
+        )}
       >
         {!online && (
           <p role="status" className="bg-amber-500/15 p-2 text-center text-sm">
@@ -320,32 +323,15 @@ export function AppShell({
                 : null
           }}
           onTouchMove={(e) => {
-            const t = e.touches[0],
-              s = start.current
-            if (!s) return
-            if (
-              e.touches.length > 1 ||
-              Math.abs(t.clientX - s.x) > 35 ||
-              window.scrollY > 0 ||
-              t.clientY < s.y
-            ) {
-              start.current = null
-              setPull(0)
-              return
-            }
-            setPull(Math.max(0, t.clientY - s.y))
+            if (!start.current) return
+            const dy = e.touches.length === 1 ? distance(e.touches[0]) : -1
+            if (dy < 0) resetPull()
+            else setPull(dy)
           }}
-          onTouchCancel={() => {
-            setPull(0)
-            start.current = null
-          }}
+          onTouchCancel={resetPull}
           onTouchEnd={(e) => {
-            setPull(0)
-            const t = e.changedTouches[0],
-              s = start.current
-            start.current = null
-            if (s && window.scrollY <= 0 && t.clientY - s.y > 85 && Math.abs(t.clientX - s.x) < 35)
-              void refresh()
+            if (distance(e.changedTouches[0]) > 85) void refresh()
+            resetPull()
           }}
         >
           {children}
@@ -416,14 +402,18 @@ export function PageLayout({
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto p-1.5">
             <Link
               to="/"
-              className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="inline-flex min-h-6 shrink-0 items-center font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               首頁
             </Link>
             {crumbs.map((c, i) => {
               const safeHref = c.to && c.to.startsWith('/') && !c.to.startsWith('//') ? c.to : null
               return (
-                <span key={c.label + i} className="flex items-center gap-2">
+                <span
+                  aria-current={i === crumbs.length - 1 ? 'page' : undefined}
+                  key={c.label + i}
+                  className="flex items-center gap-2"
+                >
                   <span aria-hidden="true" className="text-muted-foreground/60">
                     /
                   </span>
@@ -436,7 +426,7 @@ export function PageLayout({
                         e.preventDefault()
                         void router.navigate({ href: safeHref })
                       }}
-                      className="text-muted-foreground transition-colors hover:text-foreground hover:underline"
+                      className="inline-flex min-h-6 items-center text-muted-foreground transition-colors hover:text-foreground hover:underline"
                     >
                       {c.label}
                     </a>
@@ -473,4 +463,16 @@ export function PageLayout({
       </div>
     </section>
   )
+}
+
+export function WorkspaceStatus(
+  state: Pick<ReturnType<typeof useWorkspace>, 'loading' | 'error' | 'reload'>,
+) {
+  if (state.loading) return <p role="status">載入中…</p>
+  function retry() {
+    document.getElementById('main-content')?.focus()
+    state.reload()
+  }
+  const message = state.error || '找不到內容，請確認網址與存取權限。'
+  return <LoadError message={message} onAction={retry} />
 }

@@ -3,7 +3,7 @@ import { CollaborationRepositoryOverview } from '../../modules/collaboration/ui'
 import { NotificationWatchersView, RepositoryWatchSettings } from '../../modules/notifications/ui'
 import { useDesktop } from './-appearance'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
-import { LoadError } from '../shadcn/load-error'
+import { WorkspaceStatus } from './-shell'
 import { callWorkspace, postIdentity, sendWorkforce } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
 
@@ -31,9 +31,7 @@ function RepoIndexPage() {
     desktop && section === 'watchers',
   )
 
-  if (loading) return <p className="py-4 text-sm text-muted-foreground">載入中…</p>
-  if (error || !data)
-    return <LoadError message={error || '無法載入儲存庫。'} actionLabel="重試" onAction={reload} />
+  if (!data) return <WorkspaceStatus {...{ loading, error, reload }} />
 
   if (desktop && section === 'watchers') {
     return (

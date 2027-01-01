@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import type { OwnerProjectItem, RepoProjectsView } from '../application/project-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { Input, RequiredText, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { Link } from '@tanstack/react-router'
 
 export function ProjectRepoList({
@@ -152,15 +152,7 @@ function Projects({
               )
             })}
           >
-            <Input
-              name="title"
-              required
-              pattern=".*\S.*"
-              maxLength={120}
-              disabled={action.isPending}
-              aria-label="專案名稱"
-              placeholder="專案名稱"
-            />
+            <RequiredText label="專案名稱" maxLength={120} disabled={action.isPending} />
             <Input
               name="description"
               aria-label="專案簡介"

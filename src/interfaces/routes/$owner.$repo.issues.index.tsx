@@ -1,7 +1,7 @@
 import { IssuesList, parseIssuesList } from '../../modules/issues/ui'
 import { createFileRoute } from '@tanstack/react-router'
 import { callWorkspace } from '../web/workspace-api'
-import { LoadError } from '../shadcn/load-error'
+import { WorkspaceStatus } from './-shell'
 import { useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/$owner/$repo/issues/')({
@@ -23,11 +23,7 @@ function IssuesListPage() {
   const names = useWorkspace('workflowNames:' + owner + ':' + repo, () =>
     callWorkspace({ op: 'actions', action: 'names', owner, repo }),
   )
-  if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
-  if (error || !data)
-    return (
-      <LoadError message={error || '無法載入議題清單。'} actionLabel="重試" onAction={reload} />
-    )
+  if (!data) return <WorkspaceStatus {...{ loading, error, reload }} />
 
   return (
     <IssuesList

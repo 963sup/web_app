@@ -2,7 +2,14 @@ import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation } from '@tanstack/react-router'
 import { useCallback } from 'react'
 
-export const workspaceLoadError = '無法載入此頁面，請確認登入狀態、網址與存取權限。'
+export function workspaceLoadError(error: Error | null) {
+  const status = error?.cause
+  if (status === 401 || status === 403) return '無法載入此頁面，請確認登入帳號與存取權限。'
+  if (status === 429) return '請求過於頻繁，請稍後再試。'
+  if (typeof status === 'number' && status >= 500) return '服務暫時無法使用，請稍後重試。'
+  return '無法載入此頁面，請確認網路連線與網址。'
+}
+
 const workspaceQueryRootKey = ['workspace'] as const
 
 function workspaceQueryKey(key: string) {
@@ -25,22 +32,19 @@ export function createWorkspaceQueryClient() {
 }
 
 export function useWorkspace<T>(key: string, loader: () => Promise<T>, enabled = true) {
-  const queryClient = useQueryClient()
-  const isBrowser = typeof window !== 'undefined'
+  const invalidate = useInvalidateWorkspace()
   const query = useQuery<T>({
     queryKey: workspaceQueryKey(key),
     queryFn: loader,
-    enabled: enabled && isBrowser,
+    enabled: enabled && typeof window !== 'undefined',
   })
-  const reload = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: workspaceQueryKey(key) })
-  }, [key, queryClient])
+  const reload = useCallback(() => invalidate(key), [invalidate, key])
 
   if (!enabled) return { data: null, loading: false, error: '', reload }
   return {
     data: query.isError ? null : (query.data ?? null),
     loading: query.isPending,
-    error: query.isError ? workspaceLoadError : '',
+    error: query.isError ? workspaceLoadError(query.error) : '',
     reload,
   }
 }

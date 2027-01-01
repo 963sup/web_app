@@ -1,7 +1,7 @@
 import { ProjectRepoList } from '../../modules/project/ui'
 import { createFileRoute } from '@tanstack/react-router'
 import { callWorkspace } from '../web/workspace-api'
-import { LoadError } from '../shadcn/load-error'
+import { WorkspaceStatus } from './-shell'
 import { useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/$owner/$repo/projects/')({
@@ -14,11 +14,7 @@ function RepoProjectsPage() {
     callWorkspace({ op: 'repoProjects', owner, repo }),
   )
 
-  if (loading) return <p className="text-sm text-muted-foreground">載入中…</p>
-  if (error || !data)
-    return (
-      <LoadError message={error || '無法載入專案清單。'} actionLabel="重試" onAction={reload} />
-    )
+  if (!data) return <WorkspaceStatus {...{ loading, error, reload }} />
 
   return (
     <ProjectRepoList

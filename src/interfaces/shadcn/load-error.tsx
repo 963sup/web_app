@@ -1,22 +1,21 @@
 import { Button } from './button'
 
-/** Business-neutral inline load failure notice with an optional recovery action. */
 export function LoadError({
   message,
-  actionLabel,
+  actionLabel = '重試',
   onAction,
 }: {
   message: string
-  actionLabel: string
+  actionLabel?: string
   onAction: () => void
 }) {
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center gap-2 border-y border-destructive/40 py-2.5 text-sm text-destructive"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 text-sm text-foreground"
     >
-      <span>{message}</span>
-      <Button variant="outline" size="sm" onClick={onAction}>
+      <span className="min-w-0 wrap-anywhere">{message}</span>
+      <Button variant="outline" className="min-h-11 px-5" onClick={onAction}>
         {actionLabel}
       </Button>
     </div>

@@ -3,7 +3,7 @@ import type { DiscussionListView } from '../application/discussions-workspace.dt
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import type { IconName } from '@/interfaces/shadcn/icon'
-import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { RequiredText, formValue, submitForm } from '@/interfaces/shadcn/input'
 import {
   NativeSelect,
   NativeSelectOption,
@@ -156,15 +156,18 @@ export function DiscussionsList({
                 <NativeSelectOption value="announcements">公告</NativeSelectOption>
               )}
             </NativeSelect>
-            <Input
-              name="title"
-              required
-              maxLength={200}
+            <RequiredText
+              label="討論標題"
               placeholder="發起新討論標題"
               className="min-w-44 flex-1"
             />
           </div>
-          <Textarea name="body" rows={2} placeholder="討論內容（選填，支援 Markdown）" />
+          <Textarea
+            aria-label="內容"
+            name="body"
+            rows={2}
+            placeholder="討論內容（選填，支援 Markdown）"
+          />
           <div className="flex items-center justify-end gap-2">
             <Button type="submit" size="sm" disabled={busy}>
               送出討論

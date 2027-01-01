@@ -4,7 +4,7 @@ import { ProjectFields } from './project-fields.components'
 import type { BoardCommand } from '../application/project-api.dtos'
 import type { ProjectFieldView, ProjectView } from '../application/project-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { RequiredText, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
 import {
   Table,
@@ -180,22 +180,13 @@ export function ProjectBoard({
               })}
             >
               {adding === 'draft' ? (
-                <Input
-                  name="title"
-                  aria-label="草稿標題"
-                  required
-                  pattern=".*\S.*"
-                  disabled={busy}
-                  maxLength={120}
-                  placeholder="新增草稿項目"
-                />
+                <RequiredText label="草稿標題" disabled={busy} maxLength={120} />
               ) : (
                 <>
                   {adding === 'external' ? (
-                    <Input
+                    <RequiredText
                       name="externalRef"
-                      aria-label="議題位置"
-                      required
+                      label="議題位置"
                       disabled={busy}
                       pattern="[^\/\s]+/[^#\/\s]+#[1-9]\d*"
                       title="請使用 owner/repo#編號"

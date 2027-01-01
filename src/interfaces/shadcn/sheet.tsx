@@ -110,14 +110,16 @@ export function ConfirmAction({
       <SheetContent side="bottom" className="overflow-y-auto" showCloseButton={false}>
         <div className="mx-auto grid w-full max-w-md gap-3 px-5 pb-6">
           <SheetTitle>{label}</SheetTitle>
-          <SheetDescription className="text-sm wrap-anywhere">{subject}</SheetDescription>
-          <div className="flex flex-wrap gap-2">
-            <SheetPrimitive.Close render={<Button variant="outline" className="min-h-11 flex-1" />}>
+          <SheetDescription className="text-sm leading-relaxed wrap-anywhere">
+            {subject}
+          </SheetDescription>
+          <div className="grid grid-cols-2 gap-2 [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal [&_button]:wrap-anywhere">
+            <SheetPrimitive.Close render={<Button variant="outline" />}>
               {cancel}
             </SheetPrimitive.Close>
             <SheetPrimitive.Close
               disabled={disabled}
-              render={<Button variant="destructive" className="min-h-11 flex-1" />}
+              render={<Button variant="destructive" />}
               onClick={confirm}
             >
               {accept}

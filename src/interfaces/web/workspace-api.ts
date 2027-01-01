@@ -29,7 +29,7 @@ async function send<T>(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  if (!response.ok) throw Error('Denied')
+  if (!response.ok) throw Error('Denied', { cause: response.status })
   return response.json() as Promise<T>
 }
 export const loadApprovalQueue = () => callWorkspace({ op: 'approvalQueue' })

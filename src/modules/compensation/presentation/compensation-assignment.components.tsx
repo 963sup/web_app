@@ -1,4 +1,4 @@
-import { Input } from '@/interfaces/shadcn/input'
+import { RequiredText } from '@/interfaces/shadcn/input'
 
 export function reviewAssignmentPay({
   policyId,
@@ -30,16 +30,11 @@ export function reviewAssignmentPay({
             : '預計時薪 · ' + rate.toLocaleString('zh-TW')}
         </p>
         {rate < previousRate && (
-          <label>
-            降薪，請先取得必要同意
-            <Input
-              name="consent"
-              aria-label="降薪同意紀錄編號"
-              required
-              pattern=".*\S.*"
-              placeholder="同意紀錄編號"
-            />
-          </label>
+          <RequiredText
+            label="降薪同意紀錄編號"
+            name="consent"
+            placeholder="降薪，請先取得必要同意"
+          />
         )}
       </div>
     ),

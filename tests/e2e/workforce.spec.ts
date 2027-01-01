@@ -161,6 +161,7 @@ test('organization workforce uses existing transport and hides owner actions fro
   await page.getByLabel('審核理由').fill('confirmed')
   await ui.button('確認並立即生效').click()
   await expect(page.getByText('請填寫降薪同意紀錄編號。')).toBeVisible()
+  await expect(page.getByLabel('降薪同意紀錄編號')).toBeFocused()
   await page.getByPlaceholder('同意紀錄編號').fill('A12')
   await ui.button('確認並立即生效').click()
   await expect(page.getByText('審核完成。')).toBeVisible()

@@ -2,7 +2,7 @@ import type { UseMutationResult } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { RequiredText, formValue, submitForm } from '@/interfaces/shadcn/input'
 import {
   Table,
   TableBody,
@@ -231,20 +231,14 @@ export function Matrix({
         >
           <h2 className="font-semibold">為 {initialTeam} 啟用編制</h2>
           <fieldset disabled={busy} className="grid gap-4 text-sm">
-            <label className="grid gap-1.5">
-              編制名稱
-              <Input name="name" placeholder="例如工程部" maxLength={80} required />
-            </label>
-            <label className="grid gap-1.5">
-              職位代碼前綴
-              <Input
-                name="code"
-                className="uppercase"
-                placeholder="例如 ENG"
-                maxLength={30}
-                required
-              />
-            </label>
+            <RequiredText label="編制名稱" name="name" placeholder="例如工程部" maxLength={80} />
+            <RequiredText
+              label="職位代碼前綴"
+              name="code"
+              className="[&_input]:uppercase"
+              placeholder="例如 ENG"
+              maxLength={30}
+            />
           </fieldset>{' '}
           <p className="text-sm text-muted-foreground">
             建立 9 個職位，每個職位有 9 個職等。啟用後再設定職稱與基薪。
@@ -279,10 +273,7 @@ export function Matrix({
             )
           })}
         >
-          <label>
-            {edit.code}
-            <Input name="title" maxLength={80} required defaultValue={edit.name} />
-          </label>
+          <RequiredText label={edit.code} maxLength={80} defaultValue={edit.name} />
           <Button type="submit" disabled={busy}>
             儲存職稱
           </Button>
