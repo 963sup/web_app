@@ -12,7 +12,7 @@ Bounded business modules owning authoritative facts, policy decisions, aggregate
   - `presentation/<module>-<name>.{components.tsx|hooks.ts|query-options.ts|schemas.ts}`
   - `infrastructure/<module>-<name>.{config|di|migrations}.ts`
   - `tests/<module>-<name>.{unit|integration|contract}.test.ts`
-- Each registered module maintains SPEC.md (observable behavior and acceptance criteria) and DESIGN.md (ownership, flow and trade-offs) at its root. Draft contexts allow only AGENTS.md, SPEC.md and DESIGN.md until activated.
+- Workforce and Compensation inherit this guide and use the root product documents. Each other registered module maintains SPEC.md (observable behavior and acceptance criteria) and DESIGN.md (ownership, flow and trade-offs) at its root. Draft contexts allow only AGENTS.md, SPEC.md and DESIGN.md until activated.
 
 ## Decides
 - Module boundary registration (`purpose`, `owns`, `decides`, `consumes`) in `architecture.config.mjs` before adding a module's first use case.
@@ -30,7 +30,7 @@ Bounded business modules owning authoritative facts, policy decisions, aggregate
 - `adapters/*.inbound.ts` owns single-module dispatch via registered ports; `adapters/*.outbound.ts` owns persistence mapping and fail-closed snapshot validation.
 - `presentation/` stays client-safe; prefers context-derived values → authorized entity selection → safe defaults → free text; uses task-specific actions (never generic API operation selectors or invented IDs/permissions).
 - `infrastructure/*.di.ts` wires single-module dependencies for trusted server entry boundaries; cross-module transaction wiring stays in narrow trusted composition boundaries.
-- Every activated module `AGENTS.md` contains the 8 sections (`Purpose`, `Owns`, `Decides`, `Consumes`, `Invariants`, `Rejected Transitions`, `Failure Semantics`, `Verification`) and omits parent rules.
+- Each local module `AGENTS.md` contains the 8 sections (`Purpose`, `Owns`, `Decides`, `Consumes`, `Invariants`, `Rejected Transitions`, `Failure Semantics`, `Verification`) and omits parent rules.
 
 ## Rejected Transitions
 - Importing `platform/` from `domain/`, `ports/`, or `application/*.dtos.ts`.

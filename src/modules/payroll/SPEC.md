@@ -45,9 +45,9 @@ Payroll MUST NOT 直接存取 `attendance`、`compensation` 或 `finance` 的 Re
 
 ## Workforce · 組織主職邊界
 
-離任不阻擋歷史工時結算。任職異動不改寫薪酬快照。 [Workforce SPEC](../workforce/SPEC.md)
+離任不阻擋歷史工時結算。任職異動不改寫薪酬快照。
 
-[薪資政策](../compensation/SPEC.md#salary-matrix) 不改變歷史費率解析。結算不可直接讀取當前薪資矩陣或任職資料。
+薪資政策不改變歷史費率解析。結算不可直接讀取當前薪資矩陣或任職資料。
 
 ## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
 

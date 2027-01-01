@@ -1092,11 +1092,14 @@ await test('registered context files stay flat', () => {
 })
 
 await test('split and documents modules allow specification and flat implementation', () => {
-  for (const id of ['finance', 'attendance', 'compensation', 'payroll', 'documents']) {
+  assert.ok(guidance.has('src/modules/AGENTS.md'))
+  for (const id of ['finance', 'attendance', 'compensation', 'payroll', 'documents', 'workforce']) {
     const root = 'src/modules/' + id + '/'
+    const local = !['workforce', 'compensation'].includes(id)
+    assert.equal(guidance.has(root + 'AGENTS.md'), local, id)
     for (const file of ['AGENTS.md', 'SPEC.md']) {
       assert.equal(allowed(root + file), true, root + file)
-      assert.ok(readFileSync(root + file, 'utf8').trim(), root + file)
+      if (local) assert.ok(readFileSync(root + file, 'utf8').trim(), root + file)
     }
     assert.equal(allowed(root + 'domain/' + id + '-model.aggregates.ts'), true, id)
     assert.equal(allowed(root + 'README.md'), false, id)
@@ -1127,7 +1130,8 @@ void test('design and spec documents are limited to registered roots', () => {
     for (const f of ['SPEC', 'DESIGN']) {
       const path = 'src/modules/' + root + '/' + f + '.md'
       assert.ok(allowed(path), path)
-      assert.ok(readFileSync(path, 'utf8').trim(), path)
+      const source = guidance.has('src/modules/' + root + '/AGENTS.md') ? path : f + '.md'
+      assert.ok(readFileSync(source, 'utf8').trim(), source)
       assert.equal(allowed('src/modules/' + root + '/domain/' + f + '.md'), false)
     }
   for (const f of [

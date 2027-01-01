@@ -70,7 +70,7 @@ Enterprise 的 maxBasePermission 只限制基本授權來源。設定頁並列�
 
 ## Workforce · 組織主職邊界
 
-成員資格、團隊與角色仍由 Organization 管理。職位與匯報關係不自動改變權限。 [Workforce SPEC](../workforce/SPEC.md)
+成員資格、團隊與角色仍由 Organization 管理。職位與匯報關係不自動改變權限。
 
 ## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
 

@@ -18,7 +18,7 @@ Migrated from the retired `operations` module. Normative keywords follow BCP 14 
 
 ## Workforce · 組織主職邊界
 
-An assignment does not replace membershipRevision or change clock-out eligibility. [Workforce SPEC](../workforce/SPEC.md)
+An assignment does not replace membershipRevision or change clock-out eligibility.
 
 ## [七層功能分配](../../../ARCHITECTURE.md#seven-scopes)
 

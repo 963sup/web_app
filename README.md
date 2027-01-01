@@ -4,7 +4,7 @@
 
 > **AI Agent 與開發者導覽**：操作規範見 [`AGENTS.md`](AGENTS.md)，系統架構與業務邊界見 [`ARCHITECTURE.md`](ARCHITECTURE.md)，機器執行的路徑與相依白名單見 [`architecture.config.mjs`](architecture.config.mjs)。
 
-[Workforce 組織職位與主職](src/modules/workforce/SPEC.md) 已接入組織的編制與成員分頁。Owner 可在表格建立與編輯職系、職位及編制，離開欄位即儲存。任免仍須確認。企業職位、代理與匯報關係另行規劃。
+Workforce 組織職位與主職已接入組織的編制與成員分頁。Owner 可在表格建立與編輯職系、職位及編制，離開欄位即儲存。任免仍須確認。企業職位、代理與匯報關係另行規劃。
 
 ## 規格與設計導覽
 
@@ -19,7 +19,7 @@
 | 驗收 | [SPEC](tests/SPEC.md) | [DESIGN](tests/DESIGN.md) |
 | 工具鏈 | — | [DESIGN](tooling/DESIGN.md) |
 
-各[業務模組](src/modules/)的 SPEC.md 定義行為，DESIGN.md 說明決策與取捨。草案不代表已啟用。
+[業務模組](src/modules/)若有獨立文件，SPEC.md 定義行為，DESIGN.md 說明決策與取捨。草案不代表已啟用。
 
 ## 環境需求與初次使用
 
@@ -69,7 +69,7 @@ pnpm firebase:exec 'pnpm dev'
 
 ## 架構與相依治理
 
-- 新增或修改任何模組前，先讀 [`ARCHITECTURE.md`](ARCHITECTURE.md) 與目標目錄的 `AGENTS.md`。
+- 新增或修改任何模組前，先讀 [`ARCHITECTURE.md`](ARCHITECTURE.md) 與目標目錄及其上層適用的 `AGENTS.md`。
 - [`architecture.config.mjs`](architecture.config.mjs) 統一管理合法路徑、9 個已啟用 Context 的所有權與跨區相依。
 - 套件已安裝不代表所有區域可匯入；新服務須明確宣告技術區與執行環境，新增業務時 `domain/` 與 `application/` 維持扁平。
 
@@ -133,7 +133,7 @@ Bot 權限一律依發言者已綁定的個人帳號即時驗證。於 LINE 或 
 
 - **Finance**（[`src/modules/finance/SPEC.md`](src/modules/finance/SPEC.md)）：唯一擁有平台／企業／組織／帳號錢包（`operationsWallets`）、不可變交易紀錄（`operationsTransactions`）與保留型預算配置；貢獻值發行限受信任伺服器入口並依 `WEB_APP_CONTRIBUTION_ISSUER_ACCOUNT_ID` 驗證。
 - **Attendance**（[`src/modules/attendance/SPEC.md`](src/modules/attendance/SPEC.md)）：有效成員於具寫入或管理權的組織儲存庫打卡（`clockIn`）、跨儲存庫切換工時段（`transferAttendance`）與簽退（`clockOut`）。組織 Owner 可依儲存庫設定定位政策（`unrestricted`、`location_required`、`geofence_required`），每次出勤紀錄對應定位驗證證據。
-- **[Compensation](src/modules/compensation/SPEC.md)** 依組織核准的職系基薪與職位、職等增幅自動定薪。降薪先確認並保存紀錄編號。
+- **Compensation** 依組織核准的職系基薪與職位、職等增幅自動定薪。降薪先確認並保存紀錄編號。
 - **Payroll**（[`src/modules/payroll/SPEC.md`](src/modules/payroll/SPEC.md)）：透過公開 Ports 讀取已完成出勤與區間薪酬提案結算，經另一名獨立組織 Owner 核准後於同一交易內經由 Finance 轉帳給付至成員個人錢包。
 - **Documents**（[`src/modules/documents/SPEC.md`](src/modules/documents/SPEC.md)）：於組織頁 `文件` 分區（`/$owner?section=documents`）管理組織範圍的 Markdown 文件與不可變單調整數版本（`v1, v2, ...`）；組織 Owner 建立與修改（樂觀版號衝突保留草稿），有效組織成員可唯讀檢視與查閱歷史版本。
 
@@ -156,8 +156,6 @@ Bot 權限一律依發言者已綁定的個人帳號即時驗證。於 LINE 或 
 - 上線前先檢查目標專案現有索引，保留其他索引，建立 firestore.indexes.json 所列的 notifications 複合索引並等候就緒，然後才發布應用程式。模擬器通過無法證明正式索引已就緒。
 - 收件匣按 updatedAt 降序與 id 升序翻頁，條件變更從第一頁開始。每次請求重新驗證存取權。未讀總數仍需讀取未讀集合，稀疏搜尋可能掃描多頁。
 - pnpm agent focus notification 會列出原生 AST 宣告、候選測試與 Intent 摘要。建置、型別檢查與瀏覽器測試依序執行，避免同時寫入翻譯產物。
-
-[薪資矩陣規格](src/modules/compensation/SPEC.md#salary-matrix) 涵蓋職務代碼、適用範圍及版本核准。
 
 ## 如何判讀文件
 

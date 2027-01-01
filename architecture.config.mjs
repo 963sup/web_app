@@ -219,7 +219,7 @@ const testFiles = new RegExp(
     '$',
 )
 const areas = {
-  'src/modules': Object.keys(contexts),
+  'src/modules': Object.keys(contexts).filter((id) => !['workforce', 'compensation'].includes(id)),
   'src/platform': Object.keys(platform),
   'src/shared': sharedAreas,
   'src/interfaces': Object.keys(interfaces),

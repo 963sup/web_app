@@ -362,7 +362,7 @@ AI 用量由 Firebase 的 ai-usage.server.ts 獨占 aiReservations 與 aiUsage�
 
 Workforce 管理 workforceCatalog、workforceSeats、任職及主職鎖。編制可共用完整職務代碼。
 
-[完整規格](src/modules/workforce/SPEC.md) 記錄組織職位、任職有效期間、企業資格、匯報與分階段驗收。已啟用組織職位與即時主職。企業任職與匯報仍為草案。組織與企業保有治理權；職位不授予任何系統角色。既有 Workforce Workspace 持續組合出勤、薪酬及結算。
+已啟用組織職位與即時主職。企業任職與匯報仍為草案。組織與企業保有治理權；職位不授予任何系統角色。既有 Workforce Workspace 持續組合出勤、薪酬及結算。
 
 ## 新增業務與目錄治理
 
@@ -409,7 +409,7 @@ orders: {
 
 ### 薪資矩陣（已啟用）
 
-[職務分類與任職](src/modules/workforce/SPEC.md) 透過 workforce/job.ports 提供同組織事實。[薪資矩陣](src/modules/compensation/SPEC.md#salary-matrix) 以完整職務代碼匹配。
+職務分類與任職透過 workforce/job.ports 提供同組織事實。薪資矩陣以完整職務代碼匹配。
 
 <a id="seven-scopes"></a>
 
@@ -492,7 +492,7 @@ orders: {
 
 - 同一成員加入兩個團隊，兩隊都可讀同一庫。撤回第一隊後仍能透過第二隊讀，撤回最後來源後拒絕。測試另含企業席位失效、目的組織重新隸屬以及個人庫隔離。
 - 同一組織的工程師在甲庫 5 小時、乙庫 3 小時，核准時薪 500 Contribution。現有 Attendance 保存連續兩段，Payroll 依單一適用費率結算 4,000，Finance 付款一次。未來成本投影分列 2,500 和 1,500，分攤總額須與結算一致，不能重複扣款或暴露個人費率。
-- 集團修改範本後，組織須明確採用並核准新版本。任職變更依已核准政策調薪。兩項均為[薪資矩陣規格](src/modules/compensation/SPEC.md#salary-matrix)的驗收情境。
+- 集團修改範本後，組織須明確採用並核准新版本。任職變更依已核准政策調薪。
 - 新功能逐項記錄資料所有者、決策者、生效範圍、參與者、工作資源與可見投影。各模組只接受合法組合。先重用既有契約和授權查詢，不建立通用 Scope 引擎、七套 CRUD、成本模組或額外持久化副本。
 
 ## 五種責任如何落在同一流程
