@@ -1,7 +1,7 @@
 # Context: GitHub Workflows (`.github/workflows`)
 
 ## Purpose
-Continuous integration pipelines enforcing repository checks, Firebase Emulator integration tests, and Playwright E2E checks on every commit.
+Continuous integration pipelines enforcing repository checks, Firebase Emulator integration tests, and Playwright E2E checks on pull requests, main pushes and manual runs.
 
 ## Owns
 - Workflow YAML definitions governing CI jobs, toolchain pinning, and per-job GitHub Actions `permissions`.
@@ -15,7 +15,7 @@ Continuous integration pipelines enforcing repository checks, Firebase Emulator 
 ## Invariants
 - Grant minimal `permissions` per job.
 - Verify CI status against the exact commit SHA.
-- Keep `.node-version` and `package.json` `packageManager` aligned with `verification.yml` (currently absent from workspace; resolve before relying on CI).
+- Keep `.node-version` and `package.json` `packageManager` aligned with `verification.yml`.
 
 ## Rejected Transitions
 - Auto-rewriting `ARCHITECTURE.md` inside CI.
