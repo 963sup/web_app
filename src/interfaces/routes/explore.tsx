@@ -1,28 +1,24 @@
 import {
   ActivityFeed,
   ExploreSearchHeader,
+  WorkResults,
   exploreMatches,
-} from '../../modules/my-work/presentation/my-work-explore-search.components'
-import { Pin, QuickAccess } from '../../modules/identity/presentation/identity-shortcuts.components'
+} from '../../modules/my-work/ui'
+import { Login, Pin, QuickAccess } from '../../modules/identity/ui'
 import {
   RecommendedRepos,
   RepositoryResults,
   StarActivity,
   WeeklyTrending,
-} from '../../modules/collaboration/presentation/collaboration-discovery.components'
+} from '../../modules/collaboration/ui'
+import { DiscussionActivity } from '../../modules/discussions/ui'
+import { ProjectResults } from '../../modules/project/ui'
+import { OrganizationResults, People } from '../../modules/organization/ui'
+import { EnterpriseResults } from '../../modules/enterprise/ui'
+import type { LoginAccount } from '../../modules/identity/ui'
 import { Group } from '@/interfaces/shadcn/result-group'
-import { DiscussionActivity } from '../../modules/discussions/presentation/discussions-activity.components'
-import { ProjectResults } from '../../modules/project/presentation/project-search.components'
-import {
-  OrganizationResults,
-  People,
-} from '../../modules/organization/presentation/organization-search.components'
-import { EnterpriseResults } from '../../modules/enterprise/presentation/enterprise-search.components'
-import { WorkResults } from '../../modules/my-work/presentation/my-work-search.components'
 import { Button } from '@/interfaces/shadcn/button'
 import { createFileRoute } from '@tanstack/react-router'
-import { Login } from '../../modules/identity/presentation/identity-login.components'
-import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
 import { loginProof, sendIdentity } from '../web/identity-login'
 import { callWorkspace } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'

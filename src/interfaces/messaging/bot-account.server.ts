@@ -1,5 +1,4 @@
-import { withIdentityStores } from '../../modules/identity/infrastructure/identity-store.di'
-import { resolveActiveBotAccount } from '../../modules/identity/application/identity-account.services'
+import { resolveActiveBotAccount, withIdentityStores } from '../../modules/identity/server'
 import { digest } from '../../platform/session/session.server'
 
 export async function botAccount(provider: 'line' | 'telegram', issuer: string, subject: string) {

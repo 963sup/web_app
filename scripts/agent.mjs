@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, relative, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -197,24 +197,23 @@ if (mode !== 'full' && targets.some((p) => !valid(p))) throw Error('Unsupported 
 const code = targets.filter((p) => !p.endsWith('.md'))
 const matches = (re) => code.some((p) => re.test(p))
 const gates = new Set()
-if (matches(/\.tsx?$/))
-  for (const g of ['typecheck', 'lint', 'check:architecture', 'test']) gates.add(g)
-if (code.length !== targets.length || matches(/^scripts\/agent(?:\.test)?\.mjs$/))
+const source = matches(/\.tsx?$/)
+const needsBuild =
+  (source &&
+    mode === 'verify' &&
+    (!existsSync('src/routeTree.gen.ts') ||
+      !existsSync('src/interfaces/i18n/generated/messages.js'))) ||
+  matches(/^(?:package[.]json|pnpm-lock[.]yaml|vite[.]config|tsconfig|src\/interfaces\/routes\/)/)
+if (needsBuild) gates.add('build')
+else if (matches(/^(?:messages|project[.]inlang)\//)) gates.add('i18n:compile')
+if (source || needsBuild || gates.size) {
+  for (const g of ['typecheck', 'lint', 'format:check', 'check:architecture', 'test']) gates.add(g)
+}
+if (targets.length !== code.length || matches(/(?:architecture|[.]mjs$|^scripts\/)/))
   gates.add('check:architecture')
-if (matches(/\.tsx$|^src\/interfaces\/|^tests\/e2e\//)) gates.add('test:e2e')
-if (
-  matches(
-    /server\.|firebase|governance|^tests\/integration|^src\/(?:platform|infrastructure)\/|^src\/modules\/[^/]+\/(?!presentation\/)/,
-  )
-)
-  gates.add('firebase:exec')
-const plan =
-  mode === 'full' ||
-  matches(
-    /^(?!src\/|tests\/|scripts\/agent(?:\.test)?\.mjs$)|^tests\/contracts\/|^src\/.*\.(css|json)$/,
-  )
-    ? full
-    : [...gates]
+if (matches(/^tests\/integration\//)) gates.add('firebase:exec')
+if (matches(/^tests\/e2e\//)) gates.add('test:e2e')
+const plan = mode === 'full' ? full : gates.size ? [...gates] : targets.length ? ['check'] : []
 if (mode === 'plan' || mode === 'focus') {
   const docs = new Set(['AGENTS.md'])
   const policy = ['explore', 'design', 'review', 'evaluate-review'].includes(task)
@@ -267,19 +266,92 @@ if (mode === 'plan' || mode === 'focus') {
 }
 console.log('Gates:', plan.join(' ') || 'none')
 if (mode === 'verify' || mode === 'full') {
-  if (!plan.length) throw Error('No checks selected')
+  if (!plan.length) {
+    console.log('No changed paths')
+    process.exit(0)
+  }
+  // Only reuse successful local checks on an identical worktree. CI and full always run.
+  const reuse =
+    mode === 'verify' &&
+    !process.env.CI &&
+    !plan.some((g) => ['firebase:exec', 'test:e2e', 'build', 'check'].includes(g))
+  const stamp = '.data/dev/verified'
+  function fingerprint() {
+    const hash = createHash('sha256').update(
+      JSON.stringify([process.version, process.platform, process.arch, plan, targets]),
+    )
+    const generated = lines(
+      run('git', [
+        'ls-files',
+        '--others',
+        '--ignored',
+        '--exclude-standard',
+        '--',
+        'src/interfaces/i18n/generated',
+        'src/routeTree.gen.ts',
+      ]),
+    )
+    for (const file of [...tracked, ...generated, 'node_modules/.modules.yaml']) {
+      if (!existsSync(file)) continue
+      if (!statSync(file).isFile() || realpathSync(file) !== resolve(file)) return null
+      const data = readFileSync(file)
+      hash.update(JSON.stringify([file, data.length])).update(data)
+    }
+    return hash.digest('hex')
+  }
+  const key = reuse ? fingerprint() : null
+  if (key && existsSync(stamp) && readFileSync(stamp, 'utf8') === key) {
+    console.log('Unchanged inputs, reusing local verification')
+    process.exit(0)
+  }
   for (const gate of plan) {
+    const tests =
+      mode === 'full'
+        ? []
+        : targets.filter(
+            (path) =>
+              path.startsWith('tests/' + (gate === 'test:e2e' ? 'e2e' : 'integration') + '/') &&
+              existsSync(path) &&
+              /^[a-zA-Z0-9_./-]+$/.test(path),
+          )
     const extra =
       gate === 'firebase:exec'
-        ? ['pnpm test:integration --maxWorkers=1']
+        ? ['pnpm test:integration --maxWorkers=1 ' + tests.join(' ')]
         : gate === 'test:e2e'
-          ? ['--workers=1']
+          ? ['--workers=1', ...tests]
           : []
-    const result = spawnSync('pnpm', [gate, ...extra], {
+    const related =
+      gate === 'test' &&
+      mode === 'verify' &&
+      code.length > 0 &&
+      code.every(
+        (path) => path.startsWith('src/modules/') && existsSync(path) && /[.]tsx?$/.test(path),
+      )
+    const commandArgs = related
+      ? [
+          'exec',
+          'vitest',
+          'related',
+          '--run',
+          '--passWithNoTests',
+          '--exclude',
+          'tests/integration/**',
+          '--exclude',
+          'tests/e2e/**',
+          '--exclude',
+          'tests/contracts/*.mjs',
+          ...code,
+        ]
+      : [gate, ...extra]
+    const result = spawnSync('pnpm', commandArgs, {
       stdio: 'inherit',
       env: { ...process.env, AI_ALLOW_EXTERNAL_CALLS: 'false', WEB_APP_OPENAI_API_KEY: '' },
     })
     if (result.status !== 0) process.exit(result.status || 1)
+  }
+  if (key && key === fingerprint()) {
+    mkdirSync(dirname(stamp), { recursive: true })
+    writeFileSync(stamp, key)
   }
 }
 

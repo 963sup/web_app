@@ -1,6 +1,6 @@
-import type { EnterpriseScope } from '../../enterprise/ports/enterprise-scope.ports'
-import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
-import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
+import type { EnterpriseScope } from '../../enterprise/contracts'
+import type { UserDirectoryPort } from '../../identity/contracts'
+import type { OrganizationAccess } from '../../organization/contracts'
 import { repository } from '../application/collaboration-repository.commands'
 import type { RepositoryInput } from '../application/collaboration-repository.commands'
 

@@ -1,7 +1,7 @@
+import type { OrganizationAccess } from '../../organization/contracts'
+import type { UserDirectoryPort } from '../../identity/contracts'
 import { classification, validEntry } from '../domain/workforce-job.aggregates'
 import { parseJob } from '../../../shared/kernel/job-code'
-import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
-import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { Assignment, PositionStore, Seat } from '../ports/workforce-position.ports'
 import type { PositionInput } from './workforce-api.dtos'
 

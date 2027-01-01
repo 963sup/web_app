@@ -1,4 +1,4 @@
-import type { IssueActivityEvent } from '../../issues/domain/issues-issue-activity.events'
+import type { IssueActivityEvent } from '../../issues/contracts'
 import type { AchievementSlug } from './achievements-grant.aggregates'
 
 /** Inclusive five-minute threshold for Quickdraw issue closure. */

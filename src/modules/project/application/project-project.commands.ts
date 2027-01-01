@@ -1,6 +1,6 @@
+import type { IssueLookup } from '../../issues/contracts'
+import type { OrganizationAccess } from '../../organization/contracts'
 import { authorizeProjectOwner, listProjects, projectView } from './project-project.queries'
-import type { IssueLookup } from '../../issues/ports/issues-issue-access.ports'
-import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import {
   createDraftItem,

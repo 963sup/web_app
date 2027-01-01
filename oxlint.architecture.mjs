@@ -1,5 +1,4 @@
 import { fileURLToPath } from 'node:url'
-import { serverScopes } from './architecture.config.mjs'
 
 export default {
   categories: { correctness: 'off' },
@@ -21,10 +20,10 @@ export default {
       },
     },
     {
-      files: [
-        ...Object.keys(serverScopes).filter((file) => file.endsWith('.server.ts')),
-        'src/interfaces/web/{notifications,provider}.server.ts',
-        'src/interfaces/{line,telegram}/webhook/*.server.ts',
+      files: ['src/interfaces/{web,messaging,line/webhook,telegram/webhook}/*.server.ts'],
+      excludeFiles: [
+        'src/interfaces/web/{entry,http}.server.ts',
+        'src/interfaces/messaging/bot-command.server.ts',
       ],
       rules: { 'architecture/wiring': 'error', 'architecture/service-access': 'error' },
     },

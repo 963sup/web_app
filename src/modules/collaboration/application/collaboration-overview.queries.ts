@@ -1,9 +1,9 @@
-import type { EnterpriseScope } from '../../enterprise/ports/enterprise-scope.ports'
+import type { EnterpriseScope } from '../../enterprise/contracts'
+import type { OrganizationAccess } from '../../organization/contracts'
 import { repositoryName } from '../domain/collaboration-repository-name.value-objects'
 import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
 import { grantLevels } from '../domain/collaboration-repository.aggregates'
 import type { WorkspaceCatalog } from '../domain/collaboration-repository.repositories'
-import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 
 import {
   accessGrants,

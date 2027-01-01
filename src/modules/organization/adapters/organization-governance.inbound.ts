@@ -1,4 +1,4 @@
-import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
+import type { UserDirectoryPort } from '../../identity/contracts'
 import type { OrganizationAccess } from '../ports/organization-access.ports'
 import { createOrganization, govern } from '../application/organization-govern.commands'
 import type { Input as OrganizationGovernanceInput } from '../application/organization-govern.commands'

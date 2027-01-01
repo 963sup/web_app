@@ -1,34 +1,30 @@
-import { UserHeading } from '../../modules/identity/presentation/identity-owner.components'
-import { OrganizationHeading } from '../../modules/organization/presentation/organization-links.components'
-import { useOwnerSocial } from '../../modules/social/presentation/social-owner.components'
-import { OwnerBadges } from '../../modules/achievements/presentation/achievements-owner.components'
-import { FeaturedRepositories } from '../../modules/collaboration/presentation/collaboration-featured.components'
-import { OrganizationSettings } from '../../modules/organization/presentation/organization-settings.components'
+import { PublicDetails, UserHeading } from '../../modules/identity/ui'
+import {
+  OrganizationAuditPanel,
+  OrganizationHeading,
+  OrganizationMembersPanel,
+  OrganizationOwnerTeamsSection,
+  OrganizationSettings,
+} from '../../modules/organization/ui'
+import { useOwnerSocial } from '../../modules/social/ui'
+import { OwnerBadges } from '../../modules/achievements/ui'
+import {
+  CollaborationOwnerReposSection,
+  FeaturedRepositories,
+} from '../../modules/collaboration/ui'
+import { OwnerNavigation, sectionTitles } from '../../modules/my-work/ui'
+import { MemberTitles, PositionsPanel } from '../../modules/workforce/ui'
+import { DocumentsPanel } from '../../modules/documents/ui'
+import { AttendancePanel } from '../../modules/attendance/ui'
+import { CompensationPanel, reviewAssignmentPay } from '../../modules/compensation/ui'
+import { PayrollSettlementPanel } from '../../modules/payroll/ui'
+import { ProjectOwnerSection } from '../../modules/project/ui'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
-import {
-  OwnerNavigation,
-  sectionTitles,
-} from '../../modules/my-work/presentation/my-work-navigation.components'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { callWorkspace, postIdentity, sendWorkforce } from '../web/workspace-api'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'
-import { OrganizationAuditPanel } from '../../modules/organization/presentation/organization-audit.components'
 import { useDesktop } from './-appearance'
-import { CollaborationOwnerReposSection } from '../../modules/collaboration/presentation/collaboration-repository-list.components'
-import {
-  MemberTitles,
-  PositionsPanel,
-} from '../../modules/workforce/presentation/workforce-positions.components'
-import { DocumentsPanel } from '../../modules/documents/presentation/documents-panel.components'
-import { AttendancePanel } from '../../modules/attendance/presentation/attendance-panel.components'
-import { reviewAssignmentPay } from '../../modules/compensation/presentation/compensation-assignment.components'
-import { CompensationPanel } from '../../modules/compensation/presentation/compensation-panel.components'
-import { PayrollSettlementPanel } from '../../modules/payroll/presentation/payroll-settlement.components'
-import { OrganizationMembersPanel } from '../../modules/organization/presentation/organization-governance.components'
-import { OrganizationOwnerTeamsSection } from '../../modules/organization/presentation/organization-team-detail.components'
-import { ProjectOwnerSection } from '../../modules/project/presentation/project-list.components'
-import { PublicDetails } from '../../modules/identity/presentation/identity-public.components'
 import { isUuid } from '../../shared/primitives/values'
 import { PageLayout } from './-shell'
 

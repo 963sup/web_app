@@ -1,6 +1,6 @@
+import type { UserDirectoryPort } from '../../identity/contracts'
+import type { OrganizationAccess } from '../../organization/contracts'
 import type { Requests } from '../../../shared/primitives/schema'
-import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
-import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 import type { documentsApi } from '../application/documents-api.dtos'
 import {
   createOrganizationDocument,

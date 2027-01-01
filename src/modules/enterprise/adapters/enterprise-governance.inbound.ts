@@ -1,5 +1,5 @@
-import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
-import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
+import type { UserDirectoryPort } from '../../identity/contracts'
+import type { OrganizationAccess } from '../../organization/contracts'
 import { enterprise } from '../application/enterprise-enterprise.commands'
 import type { EnterpriseInput } from '../application/enterprise-enterprise.commands'
 import { canManageEnterprise } from '../application/enterprise-scope.queries'

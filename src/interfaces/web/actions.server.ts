@@ -1,32 +1,25 @@
-import { outboxWriter as createOutboxWriter } from '../../infrastructure/firebase/outbox.server'
-import { scopeQuery } from '../../modules/enterprise/application/enterprise-scope.queries'
-import { isEligibleAccount } from '../../modules/identity/application/identity-account.services'
-import type { IssueActivityEvent } from '../../modules/issues/domain/issues-issue-activity.events'
-import { accessQuery } from '../../modules/organization/application/organization-access.queries'
-import { firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
-import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.outbound'
-import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
-import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
-import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
+import { groups, scopeQuery } from '../../modules/enterprise/server'
+import { accounts as accountStore, isEligibleAccount } from '../../modules/identity/server'
+import type { IssueActivityEvent } from '../../modules/issues/contracts'
+import { accessQuery, registry } from '../../modules/organization/server'
 import {
+  catalog,
   repositoryAssigneeEligibility,
   workflowApproval,
-} from '../../modules/collaboration/application/collaboration-repository.queries'
-import { enqueueOutboxEvent } from '../../platform/execution/outbox.server'
-import type { OutboxEvent, OutboxWriter } from '../../platform/execution/outbox.contract'
-import { ACTIONS_BOT_ID } from '../../modules/automation/domain/automation-workflow.aggregates'
+} from '../../modules/collaboration/server'
 import {
+  ACTIONS_BOT_ID,
   deliverClosure,
   executeClosure,
   matchClosure,
-} from '../../modules/automation/application/automation-workflow.services'
-import type {
-  Closure,
-  Dispatch,
-} from '../../modules/automation/application/automation-workflow.services'
-import { workflowStore } from '../../modules/automation/adapters/automation-workflow.outbound'
-import { issueStore } from '../../modules/issues/adapters/issues-issue.outbound'
-import { milestoneTracking } from '../../modules/issues/application/issues-milestone-tracking.services'
+  workflowStore,
+} from '../../modules/automation/server'
+import type { Closure, Dispatch } from '../../modules/automation/server'
+import { issueStore, milestoneTracking } from '../../modules/issues/server'
+import { outboxWriter as createOutboxWriter } from '../../infrastructure/firebase/outbox.server'
+import { firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
+import { enqueueOutboxEvent } from '../../platform/execution/outbox.server'
+import type { OutboxEvent, OutboxWriter } from '../../platform/execution/outbox.contract'
 import { sequences } from '../../infrastructure/firebase/sequence.server'
 import { auditSink } from '../../infrastructure/firebase/audit.server'
 import { recordAudit } from '../../platform/audit/record.server'

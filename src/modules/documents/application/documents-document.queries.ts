@@ -1,4 +1,4 @@
-import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
+import type { OrganizationAccess } from '../../organization/contracts'
 import { validateRevisionVersion } from '../domain/documents-document.aggregates'
 import type { DocumentStore } from '../ports/documents-document.ports'
 

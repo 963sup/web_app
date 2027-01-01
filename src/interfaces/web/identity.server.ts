@@ -1,11 +1,11 @@
-import { firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
-import { rateLimitStore } from '../../infrastructure/firebase/rate-limit.server'
-import { withIdentityStores } from '../../modules/identity/infrastructure/identity-store.di'
 import {
   exchangeIdentitySession,
   loadAuthorizedAccountView,
-} from '../../modules/identity/application/identity-account.services'
-import type { Action, VerifiedProof } from '../../modules/identity/ports/identity-exchange.ports'
+  withIdentityStores,
+} from '../../modules/identity/server'
+import type { Action, VerifiedProof } from '../../modules/identity/contracts'
+import { firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
+import { rateLimitStore } from '../../infrastructure/firebase/rate-limit.server'
 import { checkRateLimit } from '../../platform/execution/rate-limit.server'
 import type { RateLimitPolicy } from '../../platform/execution/rate-limit.contract'
 import { digest } from '../../platform/session/session.server'

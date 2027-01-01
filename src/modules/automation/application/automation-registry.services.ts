@@ -1,4 +1,4 @@
-import type { MilestoneTracking } from '../../issues/ports/issues-milestone-tracking.ports'
+import type { MilestoneTracking } from '../../issues/contracts'
 import type { RunResult, StepResult } from '../domain/automation-run.aggregates'
 
 /** Static trigger specification decoupling automation orchestration from source module internals. */

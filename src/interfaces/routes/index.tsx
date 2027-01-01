@@ -1,26 +1,22 @@
-import { parseWorkFilters } from '../../modules/my-work/presentation/my-work-feed.schemas'
-import { useMyWorkPage } from '../../modules/my-work/presentation/my-work-page.components'
 import {
   WorkHeader,
   WorkNavigation,
-} from '../../modules/my-work/presentation/my-work-navigation.components'
-import { OrganizationLinks } from '../../modules/organization/presentation/organization-links.components'
-import { PersonalProjects } from '../../modules/project/presentation/project-home.components'
-import { PersonalRepositories } from '../../modules/collaboration/presentation/collaboration-home.components'
+  parseWorkFilters,
+  useMyWorkPage,
+} from '../../modules/my-work/ui'
+import { OrganizationLinks } from '../../modules/organization/ui'
+import { PersonalProjects } from '../../modules/project/ui'
+import { CollaborationRepoLinks, PersonalRepositories } from '../../modules/collaboration/ui'
+import { Login, Pin, QuickAccess } from '../../modules/identity/ui'
+import type { LoginAccount } from '../../modules/identity/ui'
+import type { DomainKey, MyWorkFiltersState } from '../../modules/my-work/ui'
 import { ItemGroup } from '@/interfaces/shadcn/item'
 import { Separator } from '@/interfaces/shadcn/separator'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { CollaborationRepoLinks } from '../../modules/collaboration/presentation/collaboration-repository-list.components'
-import { Login } from '../../modules/identity/presentation/identity-login.components'
-import type { LoginAccount } from '../../modules/identity/presentation/identity-login.components'
-import type { MyWorkFiltersState } from '../../modules/my-work/presentation/my-work-feed.query-options'
 import { loginProof, sendIdentity } from '../web/identity-login'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'
-import { Pin, QuickAccess } from '../../modules/identity/presentation/identity-shortcuts.components'
 import { Tools } from './-shell'
-
-import type { DomainKey } from '../../modules/my-work/presentation/my-work-navigation.components'
 
 const validDomains = new Set<DomainKey>(['issues', 'discussions', 'projects', 'repository'])
 

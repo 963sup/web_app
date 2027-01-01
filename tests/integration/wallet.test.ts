@@ -1,8 +1,7 @@
 import { issueContribution } from '../../src/interfaces/web/operations.server'
 import { expect, test } from 'vitest'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
-import { withWalletOperations } from '../../src/modules/finance/infrastructure/finance-wallet.di'
-import type { walletOperations } from '../../src/modules/finance/application/finance-wallet.services'
+import { walletOperations, wallets } from '../../src/modules/finance/server'
 import type { WalletAuthorization } from '../../src/modules/finance/ports/finance-wallet.ports'
 import { walletId } from '../../src/modules/finance/domain/finance-wallet.aggregates'
 
@@ -16,7 +15,7 @@ test('wallet uniqueness, issuance, atomic transfer, replay and denial', async ()
   const allow: WalletAuthorization = () => Promise.resolve(true)
   const deny: WalletAuthorization = () => Promise.resolve(false)
   const run = <T>(fn: (ops: ReturnType<typeof walletOperations>) => Promise<T>, auth = allow) =>
-    withWalletOperations(() => auth, fn)
+    db.runTransaction((tx) => fn(walletOperations(wallets(db, tx), auth)))
   await run((ops) => ops.create(platform))
   const initial = (await run((ops) => ops.get(platform)))!.balance
   try {
@@ -80,7 +79,7 @@ test('concurrent reservations cannot overcommit a wallet and spending is replay 
   const accountRef = db.collection('operationsWallets').doc(walletId(account))
   const transactionRef = db.collection('operationsTransactions').doc(id)
   const run = <T>(fn: (ops: ReturnType<typeof walletOperations>) => Promise<T>) =>
-    withWalletOperations(() => () => Promise.resolve(true), fn)
+    db.runTransaction((tx) => fn(walletOperations(wallets(db, tx), () => Promise.resolve(true))))
   try {
     await orgRef.create({ id: walletId(org), owner: org, balance: 100, budgets: [] })
     await run((ops) => ops.create(account))

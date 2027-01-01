@@ -1,5 +1,5 @@
+import { IssueCatalog } from '../../modules/issues/ui'
 import { createFileRoute } from '@tanstack/react-router'
-import { IssueCatalog } from '../../modules/issues/presentation/issues-catalog.components'
 import { callWorkspace } from '../web/workspace-api'
 import { LoadError } from '../shadcn/load-error'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'

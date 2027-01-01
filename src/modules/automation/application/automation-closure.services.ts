@@ -1,4 +1,4 @@
-import type { MilestoneTracking } from '../../issues/ports/issues-milestone-tracking.ports'
+import type { MilestoneTracking } from '../../issues/contracts'
 import { initialSteps } from '../domain/automation-run.aggregates'
 import { snapshotRevision } from '../domain/automation-workflow.aggregates'
 import type { WorkflowStore } from '../domain/automation-workflow.repositories'

@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
+import type { AnyRepositoryAccess } from '../../collaboration/contracts'
 import { checkGrant } from '../domain/automation-grant.aggregates'
 import type { Grant } from '../domain/automation-grant.aggregates'
 import { checkWorkflow } from '../domain/automation-workflow.aggregates'

@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
+import type { AnyRepositoryAccess } from '../../collaboration/contracts'
 import type { Run } from '../domain/automation-run.aggregates'
 import type { WorkflowStore } from '../domain/automation-workflow.repositories'
 import { uuidV4 } from '../../../shared/primitives/values'

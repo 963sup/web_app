@@ -1,25 +1,26 @@
-import { socialStore } from '../../modules/social/adapters/social-follow.outbound'
-import { notificationStore as notificationRepository } from '../../modules/notifications/adapters/notifications-notification.outbound'
-import { projectStore } from '../../modules/project/adapters/project-project.outbound'
-import { discussionStore } from '../../modules/discussions/adapters/discussions-discussion.outbound'
-import { repositoryAccess } from './workspace-access.server'
+import { socialStore } from '../../modules/social/server'
+import {
+  notificationStore as notificationRepository,
+  unreadNotifications,
+} from '../../modules/notifications/server'
+import { listProjects, projectStore } from '../../modules/project/server'
+import { discussionStore } from '../../modules/discussions/server'
 import {
   accessibleRepositories,
   homeRepositories,
   ownerRepositories,
-} from '../../modules/collaboration/application/collaboration-repository.queries'
-import { myEnterprises } from '../../modules/enterprise/application/enterprise-enterprise.commands'
-import { accountId } from '../../modules/identity/domain/identity-account-id.value-objects'
-import { unreadNotifications } from '../../modules/notifications/application/notifications-notification.queries'
-import type { WorkspaceRequest } from './workspace-contract'
+} from '../../modules/collaboration/server'
+import { myEnterprises } from '../../modules/enterprise/server'
+import { accountId } from '../../modules/identity/server'
 import {
+  listTeams,
+  login,
   memberCount,
   memberships,
   organizationAuthority,
-} from '../../modules/organization/application/organization-access.queries'
-import { listTeams } from '../../modules/organization/application/organization-team.commands'
-import { login } from '../../modules/organization/domain/organization-login.value-objects'
-import { listProjects } from '../../modules/project/application/project-project.queries'
+} from '../../modules/organization/server'
+import { repositoryAccess } from './workspace-access.server'
+import type { WorkspaceRequest } from './workspace-contract'
 import type { WorkspaceContext, WorkspaceTransaction } from './workspace-context.server'
 
 export async function dispatchOverview(

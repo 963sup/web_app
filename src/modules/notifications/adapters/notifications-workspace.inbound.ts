@@ -1,10 +1,7 @@
+import type { AccessibleRepositories, AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { UserDirectoryPort } from '../../identity/contracts'
 import type { Requests } from '../../../shared/primitives/schema'
 import type { notificationsApi } from '../application/notifications-api.dtos'
-import type {
-  AccessibleRepositories,
-  AnyRepositoryAccess,
-} from '../../collaboration/ports/collaboration-repository-access.ports'
-import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import { notification } from '../application/notifications-notification.commands'
 import { subscription } from '../application/notifications-subscription.commands'
 

@@ -1,7 +1,6 @@
-import { isEligibleAccount } from '../../modules/identity/application/identity-account.services'
+import { accounts as accountStore, isEligibleAccount } from '../../modules/identity/server'
 import { authorizeRequest } from '../../platform/authorization/gate.server'
 import { resolvePrincipal } from '../../platform/session/principal.server'
-import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
 import { sessions as sessionStore } from '../../infrastructure/firebase/session.server'
 
 export type WorkspaceTransaction = [

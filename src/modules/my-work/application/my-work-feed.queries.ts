@@ -1,10 +1,7 @@
-import type {
-  AccessibleRepositories,
-  AccessibleRepository,
-} from '../../collaboration/ports/collaboration-repository-access.ports'
-import type { DiscussionWorkQuery } from '../../discussions/ports/discussions-discussion-access.ports'
-import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
-import type { IssueWorkQuery } from '../../issues/ports/issues-issue-access.ports'
+import type { AccessibleRepositories, AccessibleRepository } from '../../collaboration/contracts'
+import type { DiscussionWorkQuery } from '../../discussions/contracts'
+import type { UserDirectoryPort } from '../../identity/contracts'
+import type { IssueWorkQuery } from '../../issues/contracts'
 import type {
   MyWorkDiscussionAnswered,
   MyWorkDiscussionCategory,

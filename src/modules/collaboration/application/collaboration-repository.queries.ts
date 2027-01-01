@@ -1,5 +1,6 @@
+import type { EnterpriseScope } from '../../enterprise/contracts'
+import type { OrganizationAccess } from '../../organization/contracts'
 import { decodeSubject, encodeSubject } from '../domain/collaboration-grant-subject.value-objects'
-import type { EnterpriseScope } from '../../enterprise/ports/enterprise-scope.ports'
 import type {
   AccessibleRepositories,
   AccessibleRepository,
@@ -15,7 +16,6 @@ import {
 } from '../domain/collaboration-repository.aggregates'
 import type { Level, Repository } from '../domain/collaboration-repository.aggregates'
 import type { Catalog } from '../domain/collaboration-repository.repositories'
-import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 
 type BasePermission = 'none' | 'read' | 'triage' | 'moderate' | 'write'
 const defaultPolicy = {

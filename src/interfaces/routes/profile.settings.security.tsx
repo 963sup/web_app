@@ -1,6 +1,5 @@
+import { AccountSecurityPanel, Login } from '../../modules/identity/ui'
 import { createFileRoute } from '@tanstack/react-router'
-import { Login } from '../../modules/identity/presentation/identity-login.components'
-import { AccountSecurityPanel } from '../../modules/identity/presentation/identity-security.components'
 import { loginProof, sendIdentity } from '../web/identity-login'
 import { postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'

@@ -1,8 +1,9 @@
+import type { UserDirectoryPort } from '../../identity/contracts'
+import type { EnterpriseScope } from '../../enterprise/contracts'
+import type { OrganizationAccess } from '../../organization/contracts'
 import type { Repository } from '../domain/collaboration-repository.aggregates'
 import type { AnyRepositoryAccess } from '../ports/collaboration-repository-access.ports'
-import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import { decodeSubject, encodeSubject } from '../domain/collaboration-grant-subject.value-objects'
-import type { EnterpriseScope } from '../../enterprise/ports/enterprise-scope.ports'
 import { visibility } from '../domain/collaboration-visibility.value-objects'
 import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
 import {
@@ -24,7 +25,6 @@ import {
   view,
 } from './collaboration-repository.queries'
 import type { Catalog, WorkspaceCatalog } from '../domain/collaboration-repository.repositories'
-import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 
 export type RepositoryInput = {
   kind?: string

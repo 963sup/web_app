@@ -1,5 +1,5 @@
+import type { AnyRepositoryAccess } from '../../collaboration/contracts'
 import { threadSubscriptionKey } from '../domain/notifications-subscription.aggregates'
-import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import { uuidV4 } from '../../../shared/primitives/values'
 import type { Notification } from '../domain/notifications-notification.aggregates'
 import type { NotificationPreferencePatch } from '../domain/notifications-notification-preference.aggregates'

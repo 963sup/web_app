@@ -1,4 +1,4 @@
-import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
+import type { UserDirectoryPort } from '../../identity/contracts'
 import { getAchievementDefinition } from '../domain/achievements-catalog.specifications'
 import type { AchievementStore } from '../domain/achievements-grant.repositories'
 import type { AchievementBadgeDto, AchievementListDto } from './achievements-grant.dtos'

@@ -1,30 +1,29 @@
-import { achievementStore } from '../../modules/achievements/adapters/achievements-grant.outbound'
+import { achievementStore, listAccountAchievements } from '../../modules/achievements/server'
 import {
   accessQuery,
   canManageOrganization,
+  handleOrganizationTeamWorkspace,
+  login,
   organizationAuthority,
   searchDirectory,
-} from '../../modules/organization/application/organization-access.queries'
-import { socialStore } from '../../modules/social/adapters/social-follow.outbound'
-import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.outbound'
-import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
-import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
-import { auditReader } from '../../infrastructure/firebase/audit.server'
-import { directoryAccess } from './workspace-access.server'
-import { handleAchievementsWorkspace } from '../../modules/achievements/adapters/achievements-workspace.inbound'
-import { internalRepositories } from '../../modules/collaboration/application/collaboration-repository.queries'
-import { handleEnterpriseWorkspace } from '../../modules/enterprise/adapters/enterprise-workspace.inbound'
-import { canManageEnterprise } from '../../modules/enterprise/application/enterprise-scope.queries'
+} from '../../modules/organization/server'
+import { follow, socialStore } from '../../modules/social/server'
+import {
+  canManageEnterprise,
+  groups,
+  handleEnterpriseWorkspace,
+} from '../../modules/enterprise/server'
+import { catalog, internalRepositories } from '../../modules/collaboration/server'
 import {
   accountPins,
+  accounts as accountStore,
+  claimUserHandle,
   loadCurrentAccountView,
   updatePublicProfile,
-} from '../../modules/identity/application/identity-account.services'
-import { claimUserHandle } from '../../modules/identity/application/identity-directory.services'
+} from '../../modules/identity/server'
+import { auditReader } from '../../infrastructure/firebase/audit.server'
+import { directoryAccess } from './workspace-access.server'
 import type { WorkspaceRequest } from './workspace-contract'
-import { handleOrganizationTeamWorkspace } from '../../modules/organization/adapters/organization-workspace.inbound'
-import { login } from '../../modules/organization/domain/organization-login.value-objects'
-import { handleSocialWorkspace } from '../../modules/social/adapters/social-workspace.inbound'
 import type { WorkspaceContext, WorkspaceTransaction } from './workspace-context.server'
 
 export async function dispatchDirectory(
@@ -96,21 +95,9 @@ export async function dispatchDirectory(
     )
   }
 
-  if (op === 'social') {
-    return handleSocialWorkspace(
-      { social: socialStore(...transaction), directory },
-      actor,
-      input,
-      now,
-    )
-  }
-
-  if (op === 'achievements') {
-    return handleAchievementsWorkspace(
-      { achievements: achievementStore(...transaction), directory },
-      input,
-    )
-  }
+  if (op === 'social') return follow(socialStore(...transaction), directory, actor, input, now)
+  if (op === 'achievements')
+    return listAccountAchievements(achievementStore(...transaction), directory, input.target)
 
   if (op === 'audit') {
     const scopeKind = input.scopeKind

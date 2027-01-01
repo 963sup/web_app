@@ -1,5 +1,5 @@
+import { ProjectBoard } from '../../modules/project/ui'
 import { createFileRoute } from '@tanstack/react-router'
-import { ProjectBoard } from '../../modules/project/presentation/project-board.components'
 import { callWorkspace } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useWorkspace } from './-workspace'

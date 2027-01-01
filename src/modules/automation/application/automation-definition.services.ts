@@ -1,5 +1,5 @@
-import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
-import type { MilestoneTracking } from '../../issues/ports/issues-milestone-tracking.ports'
+import type { AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { MilestoneTracking } from '../../issues/contracts'
 import { checkGrant } from '../domain/automation-grant.aggregates'
 import {
   MILESTONE_WORKFLOW_STEPS,

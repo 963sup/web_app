@@ -1,34 +1,25 @@
-import { enterpriseGovernance } from '../../modules/enterprise/application/enterprise-governance.dtos'
-import { repositoryGovernance } from '../../modules/collaboration/application/collaboration-governance.dtos'
-import { organizationGovernance } from '../../modules/organization/application/organization-governance.dtos'
-import { accountGovernance } from '../../modules/identity/application/identity-governance.dtos'
+import { enterpriseApi, enterpriseGovernance } from '../../modules/enterprise/contracts'
 import {
-  attendanceEndpoints,
-  readLocationPolicy,
-} from '../../modules/attendance/application/attendance-api.dtos'
-import {
-  compensationEndpoints,
-  memberPay,
-  policyView,
-} from '../../modules/compensation/application/compensation-api.dtos'
-import { payrollEndpoints } from '../../modules/payroll/application/payroll-api.dtos'
-import { automationApi } from '../../modules/automation/application/automation-api.dtos'
-import { collaborationApi } from '../../modules/collaboration/application/collaboration-api.dtos'
-import { discussionsApi } from '../../modules/discussions/application/discussions-api.dtos'
-import { positionsApi } from '../../modules/workforce/application/workforce-api.dtos'
-import { documentsApi } from '../../modules/documents/application/documents-api.dtos'
-import { enterpriseApi } from '../../modules/enterprise/application/enterprise-api.dtos'
-import { identityApi } from '../../modules/identity/application/identity-api.dtos'
-import { issuesApi } from '../../modules/issues/application/issues-api.dtos'
-import { notificationsApi } from '../../modules/notifications/application/notifications-api.dtos'
-import { organizationApi } from '../../modules/organization/application/organization-api.dtos'
-import { projectApi } from '../../modules/project/application/project-api.dtos'
-import { socialApi } from '../../modules/social/application/social-api.dtos'
-import { achievementsApi } from '../../modules/achievements/application/achievements-api.dtos'
-import { myWorkApi } from '../../modules/my-work/application/my-work-api.dtos'
-import type { EnterpriseAuditEntry } from '../../modules/enterprise/application/enterprise-workspace.dtos'
-import { readPublicProfile } from '../../modules/identity/application/identity-workspace.dtos'
-import { readRepoLinkItem } from '../../modules/collaboration/application/collaboration-workspace.dtos'
+  collaborationApi,
+  readRepoLinkItem,
+  repositoryGovernance,
+} from '../../modules/collaboration/contracts'
+import { organizationApi, organizationGovernance } from '../../modules/organization/contracts'
+import { accountGovernance, identityApi, readPublicProfile } from '../../modules/identity/contracts'
+import { attendanceEndpoints, readLocationPolicy } from '../../modules/attendance/contracts'
+import { compensationEndpoints, memberPay, policyView } from '../../modules/compensation/contracts'
+import { payrollEndpoints } from '../../modules/payroll/contracts'
+import { automationApi } from '../../modules/automation/contracts'
+import { discussionsApi } from '../../modules/discussions/contracts'
+import { positionsApi } from '../../modules/workforce/contracts'
+import { documentsApi } from '../../modules/documents/contracts'
+import { issuesApi } from '../../modules/issues/contracts'
+import { notificationsApi } from '../../modules/notifications/contracts'
+import { projectApi } from '../../modules/project/contracts'
+import { socialApi } from '../../modules/social/contracts'
+import { achievementsApi } from '../../modules/achievements/contracts'
+import { myWorkApi } from '../../modules/my-work/contracts'
+import type { EnterpriseAuditEntry } from '../../modules/enterprise/contracts'
 import {
   dictionary,
   either,

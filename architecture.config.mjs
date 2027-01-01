@@ -16,78 +16,63 @@ export const contexts = {
     purpose: 'Own pay policies and effective member rates',
     owns: ['pay-policy', 'compensation'],
     decides: ['compensation'],
-    consumes: ['organization/access.ports', 'workforce/job.ports'],
+    consumes: ['organization', 'workforce'],
   },
   payroll: {
     purpose: 'Own settlement proposals, pay calculations, approvals, and atomic payout results',
     owns: ['settlement'],
     decides: ['settlement'],
-    consumes: [
-      'attendance/settlement-source.ports',
-      'compensation/rate.ports',
-      'finance/transfer.ports',
-    ],
+    consumes: ['attendance', 'compensation', 'finance'],
   },
   collaboration: {
     purpose: 'Own repository visibility and explicit access',
     owns: ['repository', 'collaborator', 'team-repository-grant'],
     decides: ['repository'],
-    consumes: ['organization/access.ports', 'enterprise/scope.ports', 'identity/directory.ports'],
+    consumes: ['organization', 'enterprise', 'identity'],
   },
   enterprise: {
     purpose: 'Own enterprise affiliation and cross-organization teams',
     owns: ['enterprise', 'affiliation', 'enterprise-team'],
     decides: ['enterprise'],
-    consumes: ['organization/access.ports', 'identity/directory.ports'],
+    consumes: ['organization', 'identity'],
   },
   organization: {
     purpose: 'Govern organizations and invitations',
     owns: ['organization', 'membership', 'invitation', 'team', 'team-membership'],
     decides: ['govern', 'team'],
-    consumes: ['identity/directory.ports'],
+    consumes: ['identity'],
   },
   automation: {
     purpose: 'Own repository workflows, immutable revisions, independent grants, receipts and runs',
     owns: ['workflow', 'workflow-grant', 'workflow-run'],
     decides: ['workflow', 'workflow-grant', 'workflow-run'],
-    consumes: ['collaboration/repository-access.ports', 'issues/milestone-tracking.ports'],
+    consumes: ['collaboration', 'issues'],
   },
   project: {
     purpose:
       'Own cross-repository numbered planning projects, custom fields, iterations and tracked items',
     owns: ['project', 'project-item', 'project-field'],
     decides: ['project', 'project-field'],
-    consumes: [
-      'organization/access.ports',
-      'issues/issue-access.ports',
-      'collaboration/repository-access.ports',
-      'identity/directory.ports',
-    ],
+    consumes: ['organization', 'issues', 'collaboration', 'identity'],
   },
   discussions: {
     purpose: 'Own repository-scoped numbered discussions, Q&A answers and replies',
     owns: ['discussion', 'discussion-comment'],
     decides: ['discussion'],
-    consumes: ['collaboration/repository-access.ports', 'identity/directory.ports'],
+    consumes: ['collaboration', 'identity'],
   },
   issues: {
     purpose:
       'Own repository-scoped numbered issues, milestones, assignees, sub-issues, dependencies and comments',
     owns: ['issue', 'issue-comment', 'milestone', 'issue-relation'],
     decides: ['issue', 'milestone', 'issue-relation'],
-    consumes: ['collaboration/repository-access.ports', 'identity/directory.ports'],
+    consumes: ['collaboration', 'identity'],
   },
   notifications: {
     purpose: 'Own user notification inbox, thread subscriptions and channel delivery preferences',
     owns: ['notification', 'subscription', 'notification-preference'],
     decides: ['notification', 'subscription'],
-    consumes: [
-      'issues/issue-activity.events',
-      'discussions/discussion-activity.events',
-      'collaboration/repository-access.ports',
-      'identity/channel-binding.ports',
-      'identity/directory.ports',
-    ],
+    consumes: ['issues', 'discussions', 'collaboration', 'identity'],
   },
   identity: {
     purpose: 'Own account eligibility and login methods',
@@ -99,37 +84,32 @@ export const contexts = {
     purpose: 'Own personal account follow graph and materialized follower/following counts',
     owns: ['follow', 'social-counter'],
     decides: ['follow'],
-    consumes: ['identity/directory.ports'],
+    consumes: ['identity'],
   },
   achievements: {
     purpose: 'Project event-driven achievement badges, progress and idempotency receipts',
     owns: ['achievement-grant', 'achievement-progress', 'achievement-receipt'],
     decides: ['award'],
-    consumes: ['issues/issue-activity.events', 'identity/directory.ports'],
+    consumes: ['issues', 'identity'],
   },
   'my-work': {
     purpose: 'Aggregate user-centric cross-repository issues and discussions for My Work views',
     owns: ['work-feed-view'],
     decides: ['work-feed'],
-    consumes: [
-      'collaboration/repository-access.ports',
-      'issues/issue-access.ports',
-      'discussions/discussion-access.ports',
-      'identity/directory.ports',
-    ],
+    consumes: ['collaboration', 'issues', 'discussions', 'identity'],
   },
   workforce: {
     purpose: 'Manage organization positions and immediate primary assignments',
     owns: ['job-family', 'job-code', 'position', 'position-assignment'],
     decides: ['position'],
-    consumes: ['organization/access.ports', 'identity/directory.ports'],
+    consumes: ['organization', 'identity'],
   },
   documents: {
     purpose:
       'Own organization-scoped versioned documents, immutable revisions, and optimistic concurrency',
     owns: ['document', 'document-revision'],
     decides: ['document'],
-    consumes: ['organization/access.ports', 'identity/directory.ports'],
+    consumes: ['organization', 'identity'],
   },
   ai: {
     purpose: 'Present single-turn AI prompt drafting and assistant conversation views',
@@ -233,282 +213,6 @@ const applicationRoles = 'commands|queries|sagas|event-handlers|mappers|services
 const presentationRoles = 'components[.]tsx|(?:hooks|query-options|schemas)[.]ts'
 const moduleInfraRoles = 'config|di|migrations'
 
-// Shared imports are explicit. An entry point receives a group only as a whole.
-const repositoryAccess = [
-  'src/modules/collaboration/adapters/collaboration-catalog.outbound.ts',
-  'src/modules/collaboration/application/collaboration-repository.queries.ts',
-  'src/modules/enterprise/adapters/enterprise-enterprise.outbound.ts',
-  'src/modules/enterprise/application/enterprise-scope.queries.ts',
-  'src/modules/identity/adapters/identity-account.outbound.ts',
-  'src/modules/identity/application/identity-account.services.ts',
-  'src/modules/organization/application/organization-access.queries.ts',
-]
-const webSession = [
-  'src/infrastructure/firebase/session.server.ts',
-  'src/platform/session/principal.server.ts',
-  'src/platform/session/session.server.ts',
-]
-const auditWrite = [
-  'src/infrastructure/firebase/audit.server.ts',
-  'src/platform/audit/record.server.ts',
-]
-const outbox = [
-  'src/infrastructure/firebase/outbox.server.ts',
-  'src/platform/execution/outbox.contract.ts',
-  'src/platform/execution/outbox.server.ts',
-]
-const workspaceRead = [
-  'src/interfaces/web/workspace-access.server.ts',
-  'src/interfaces/web/workspace-context.server.ts',
-  'src/interfaces/web/workspace-contract.ts',
-]
-const staffingPay = [
-  'src/modules/compensation/adapters/compensation-record.outbound.ts',
-  'src/modules/compensation/application/compensation-record.services.ts',
-  'src/modules/workforce/adapters/workforce-position.outbound.ts',
-]
-const issueNumbering = [
-  'src/infrastructure/firebase/sequence.server.ts',
-  'src/modules/issues/adapters/issues-issue.outbound.ts',
-]
-
-export const serverScopes = {
-  'src/interfaces/web/ai.server.ts': [
-    'src/infrastructure/ai/chat.server.ts',
-    'src/infrastructure/firebase/ai-usage.server.ts',
-  ],
-  'src/interfaces/web/identity.server.ts': [
-    'src/infrastructure/firebase/rate-limit.server.ts',
-    'src/infrastructure/firebase/runtime.server.ts',
-    'src/interfaces/web/session.server.ts',
-    'src/modules/identity/application/identity-account.services.ts',
-    'src/modules/identity/infrastructure/identity-store.di.ts',
-    'src/modules/identity/ports/identity-exchange.ports.ts',
-    'src/platform/authorization/gate.server.ts',
-    'src/platform/execution/rate-limit.contract.ts',
-    'src/platform/execution/rate-limit.server.ts',
-    'src/platform/session/principal.server.ts',
-    'src/platform/session/session.server.ts',
-  ],
-  'src/interfaces/web/session.server.ts': [
-    'src/modules/identity/adapters/identity-session.outbound.ts',
-    'src/modules/identity/ports/identity-session.ports.ts',
-    'src/platform/session/principal.server.ts',
-    'src/platform/session/session.server.ts',
-    'src/platform/session/store.port.ts',
-  ],
-  'src/interfaces/web/governance-audit.server.ts': [],
-  'src/interfaces/web/governance.server.ts': [
-    ...repositoryAccess,
-    ...webSession,
-    ...auditWrite,
-    'src/interfaces/web/governance-audit.server.ts',
-    'src/interfaces/web/workspace-contract.ts',
-    'src/infrastructure/firebase/runtime.server.ts',
-    'src/interfaces/web/session.server.ts',
-    'src/modules/collaboration/adapters/collaboration-governance.inbound.ts',
-    'src/modules/collaboration/application/collaboration-repository.commands.ts',
-    'src/modules/enterprise/adapters/enterprise-governance.inbound.ts',
-    'src/modules/identity/application/identity-directory.services.ts',
-    'src/modules/organization/adapters/organization-governance.inbound.ts',
-    'src/modules/organization/adapters/organization-organization.outbound.ts',
-    'src/platform/audit/sink.contract.ts',
-    'src/platform/authorization/gate.server.ts',
-  ],
-  'src/interfaces/web/operations.server.ts': [
-    ...repositoryAccess,
-    ...webSession,
-    ...auditWrite,
-    ...staffingPay,
-    'src/infrastructure/firebase/runtime.server.ts',
-    'src/interfaces/web/workspace-contract.ts',
-    'src/modules/attendance/adapters/attendance-record.outbound.ts',
-    'src/modules/attendance/application/attendance-record.services.ts',
-    'src/modules/compensation/application/compensation-compensation.commands.ts',
-    'src/modules/finance/adapters/finance-wallet.outbound.ts',
-    'src/modules/finance/application/finance-wallet.services.ts',
-    'src/modules/finance/domain/finance-issuance.policies.ts',
-    'src/modules/organization/adapters/organization-organization.outbound.ts',
-    'src/modules/payroll/adapters/payroll-settlement.outbound.ts',
-    'src/modules/payroll/application/payroll-settlement.commands.ts',
-    'src/platform/audit/sink.contract.ts',
-  ],
-  'src/interfaces/web/actions.server.ts': [
-    ...repositoryAccess,
-    ...auditWrite,
-    ...outbox,
-    ...issueNumbering,
-    'src/infrastructure/firebase/runtime.server.ts',
-    'src/interfaces/web/activity.server.ts',
-    'src/modules/automation/adapters/automation-workflow.outbound.ts',
-    'src/modules/automation/application/automation-workflow.services.ts',
-    'src/modules/automation/domain/automation-workflow.aggregates.ts',
-    'src/modules/issues/application/issues-milestone-tracking.services.ts',
-    'src/modules/issues/domain/issues-issue-activity.events.ts',
-    'src/modules/organization/adapters/organization-organization.outbound.ts',
-  ],
-  'src/interfaces/web/workspace.server.ts': [
-    'src/infrastructure/firebase/runtime.server.ts',
-    'src/interfaces/web/workspace-context.server.ts',
-    'src/interfaces/web/workspace-contract.ts',
-    'src/interfaces/web/workspace-directory.server.ts',
-    'src/interfaces/web/workspace-overview.server.ts',
-    'src/interfaces/web/workspace-resources.server.ts',
-    'src/interfaces/web/workspace-tracking.server.ts',
-    'src/platform/session/session.server.ts',
-  ],
-  'src/interfaces/web/workspace-contract.ts': [
-    'src/modules/attendance/application/attendance-api.dtos.ts',
-    'src/modules/compensation/application/compensation-api.dtos.ts',
-    'src/modules/payroll/application/payroll-api.dtos.ts',
-    'src/modules/identity/application/identity-governance.dtos.ts',
-    'src/modules/organization/application/organization-governance.dtos.ts',
-    'src/modules/collaboration/application/collaboration-governance.dtos.ts',
-    'src/modules/enterprise/application/enterprise-governance.dtos.ts',
-    'src/modules/achievements/application/achievements-api.dtos.ts',
-    'src/modules/automation/application/automation-api.dtos.ts',
-    'src/modules/collaboration/application/collaboration-api.dtos.ts',
-    'src/modules/collaboration/application/collaboration-workspace.dtos.ts',
-    'src/modules/discussions/application/discussions-api.dtos.ts',
-    'src/modules/workforce/application/workforce-api.dtos.ts',
-    'src/modules/documents/application/documents-api.dtos.ts',
-    'src/modules/enterprise/application/enterprise-api.dtos.ts',
-    'src/modules/enterprise/application/enterprise-workspace.dtos.ts',
-    'src/modules/identity/application/identity-api.dtos.ts',
-    'src/modules/identity/application/identity-workspace.dtos.ts',
-    'src/modules/issues/application/issues-api.dtos.ts',
-    'src/modules/my-work/application/my-work-api.dtos.ts',
-    'src/modules/notifications/application/notifications-api.dtos.ts',
-    'src/modules/organization/application/organization-api.dtos.ts',
-    'src/modules/project/application/project-api.dtos.ts',
-    'src/modules/social/application/social-api.dtos.ts',
-    'src/shared/primitives/schema.ts',
-  ],
-  'src/interfaces/web/workspace-context.server.ts': [
-    'src/infrastructure/firebase/session.server.ts',
-    'src/modules/identity/adapters/identity-account.outbound.ts',
-    'src/modules/identity/application/identity-account.services.ts',
-    'src/platform/authorization/gate.server.ts',
-    'src/platform/session/principal.server.ts',
-  ],
-  'src/interfaces/web/workspace-access.server.ts': [
-    ...repositoryAccess,
-    'src/interfaces/web/workspace-context.server.ts',
-    'src/modules/identity/application/identity-directory.services.ts',
-    'src/modules/identity/domain/identity-account-id.value-objects.ts',
-    'src/modules/organization/adapters/organization-organization.outbound.ts',
-    'src/modules/organization/domain/organization-login.value-objects.ts',
-  ],
-  'src/interfaces/web/workspace-directory.server.ts': [
-    ...repositoryAccess,
-    ...workspaceRead,
-    'src/infrastructure/firebase/audit.server.ts',
-    'src/modules/achievements/adapters/achievements-grant.outbound.ts',
-    'src/modules/achievements/adapters/achievements-workspace.inbound.ts',
-    'src/modules/enterprise/adapters/enterprise-workspace.inbound.ts',
-    'src/modules/identity/application/identity-directory.services.ts',
-    'src/modules/organization/adapters/organization-workspace.inbound.ts',
-    'src/modules/organization/domain/organization-login.value-objects.ts',
-    'src/modules/social/adapters/social-follow.outbound.ts',
-    'src/modules/social/adapters/social-workspace.inbound.ts',
-  ],
-  'src/interfaces/web/workspace-overview.server.ts': [
-    ...workspaceRead,
-    'src/modules/collaboration/application/collaboration-repository.queries.ts',
-    'src/modules/discussions/adapters/discussions-discussion.outbound.ts',
-    'src/modules/enterprise/application/enterprise-enterprise.commands.ts',
-    'src/modules/identity/domain/identity-account-id.value-objects.ts',
-    'src/modules/notifications/adapters/notifications-notification.outbound.ts',
-    'src/modules/notifications/application/notifications-notification.queries.ts',
-    'src/modules/organization/application/organization-access.queries.ts',
-    'src/modules/organization/application/organization-team.commands.ts',
-    'src/modules/organization/domain/organization-login.value-objects.ts',
-    'src/modules/project/adapters/project-project.outbound.ts',
-    'src/modules/project/application/project-project.queries.ts',
-    'src/modules/social/adapters/social-follow.outbound.ts',
-  ],
-  'src/interfaces/web/workspace-resources.server.ts': [
-    ...auditWrite,
-    ...workspaceRead,
-    ...staffingPay,
-    ...issueNumbering,
-    'src/modules/collaboration/application/collaboration-repository.commands.ts',
-    'src/modules/collaboration/application/collaboration-overview.queries.ts',
-    'src/modules/collaboration/adapters/collaboration-workspace.inbound.ts',
-    'src/modules/collaboration/application/collaboration-repository.queries.ts',
-    'src/modules/discussions/adapters/discussions-discussion.outbound.ts',
-    'src/modules/discussions/application/discussions-discussion-access.queries.ts',
-    'src/modules/documents/adapters/documents-document.outbound.ts',
-    'src/modules/workforce/adapters/workforce-workspace.inbound.ts',
-    'src/modules/documents/adapters/documents-workspace.inbound.ts',
-    'src/modules/enterprise/application/enterprise-scope.queries.ts',
-    'src/modules/issues/application/issues-issue-access.queries.ts',
-    'src/modules/my-work/adapters/my-work-workspace.inbound.ts',
-    'src/modules/notifications/adapters/notifications-notification.outbound.ts',
-    'src/modules/notifications/adapters/notifications-workspace.inbound.ts',
-    'src/modules/notifications/application/notifications-notification.queries.ts',
-    'src/modules/organization/application/organization-access.queries.ts',
-    'src/modules/project/adapters/project-project.outbound.ts',
-    'src/modules/project/adapters/project-workspace.inbound.ts',
-  ],
-  'src/interfaces/web/workspace-tracking.server.ts': [
-    ...workspaceRead,
-    ...issueNumbering,
-    'src/interfaces/web/actions.server.ts',
-    'src/interfaces/web/activity.server.ts',
-    'src/interfaces/web/notifications.server.ts',
-    'src/modules/automation/application/automation-workflow.queries.ts',
-    'src/modules/automation/application/automation-workflow.services.ts',
-    'src/modules/collaboration/application/collaboration-repository.queries.ts',
-    'src/modules/discussions/adapters/discussions-discussion.outbound.ts',
-    'src/modules/discussions/adapters/discussions-workspace.inbound.ts',
-    'src/modules/issues/adapters/issues-workspace.inbound.ts',
-    'src/modules/issues/application/issues-milestone-tracking.services.ts',
-    'src/platform/execution/outbox.contract.ts',
-  ],
-  'src/interfaces/web/activity.server.ts': [
-    ...repositoryAccess,
-    ...outbox,
-    'src/infrastructure/firebase/runtime.server.ts',
-    'src/modules/discussions/domain/discussions-discussion-activity.events.ts',
-    'src/modules/identity/application/identity-channel-binding.queries.ts',
-    'src/modules/issues/domain/issues-issue-activity.events.ts',
-    'src/modules/notifications/adapters/notifications-fanout.inbound.ts',
-    'src/modules/notifications/adapters/notifications-notification.outbound.ts',
-    'src/modules/achievements/adapters/achievements-fanout.inbound.ts',
-    'src/modules/achievements/adapters/achievements-grant.outbound.ts',
-    'src/modules/organization/adapters/organization-organization.outbound.ts',
-  ],
-  'src/interfaces/messaging/bot.server.ts': [
-    ...issueNumbering,
-    'src/modules/project/application/project-project.queries.ts',
-    'src/interfaces/web/workspace-access.server.ts',
-    'src/interfaces/web/activity.server.ts',
-    'src/interfaces/web/notifications.server.ts',
-    'src/infrastructure/firebase/bot.server.ts',
-    'src/infrastructure/firebase/runtime.server.ts',
-    'src/interfaces/messaging/bot-command.server.ts',
-    'src/modules/collaboration/application/collaboration-repository.queries.ts',
-    'src/modules/discussions/adapters/discussions-discussion.outbound.ts',
-    'src/modules/discussions/application/discussions-discussion.commands.ts',
-    'src/modules/enterprise/application/enterprise-scope.queries.ts',
-    'src/modules/identity/application/identity-account.services.ts',
-    'src/modules/identity/domain/identity-external-identity.value-objects.ts',
-    'src/modules/issues/application/issues-issue-access.queries.ts',
-    'src/modules/issues/application/issues-issue.commands.ts',
-    'src/modules/organization/application/organization-access.queries.ts',
-    'src/modules/project/adapters/project-project.outbound.ts',
-    'src/modules/project/application/project-project.commands.ts',
-    'src/platform/execution/bot.port.ts',
-    'src/platform/session/session.server.ts',
-  ],
-  'src/interfaces/messaging/bot-account.server.ts': [
-    'src/modules/identity/application/identity-account.services.ts',
-    'src/modules/identity/infrastructure/identity-store.di.ts',
-    'src/platform/session/session.server.ts',
-  ],
-}
-
 export const trustedServerPattern =
   '(?:web/(?:ai|provider|notifications|identity|session|governance(?:-audit)?|operations|workspace(?:-access|-context|-directory|-overview|-resources|-tracking)?|activity|actions)|messaging/bot(?:-account)?|(?:line|telegram)/webhook/[^/]+)[.]server[.]ts'
 const wiringPattern =
@@ -518,6 +222,14 @@ const wiringPattern =
 
 // [layer prefix, filename pattern, allowed local targets]. External imports are constrained separately.
 export const layers = {
+  contracts: [root, 'contracts[.]ts', ['ports', 'dtos', 'domain']],
+  ui: [root, 'ui[.]ts', ['presentation']],
+  server: [
+    root,
+    'server[.]ts',
+    ['application', 'domain', 'inputAdapter', 'outputAdapter', 'moduleInfra', 'ports', 'dtos'],
+  ],
+
   platform: [
     'src/platform/',
     areaPaths(
@@ -580,26 +292,14 @@ export const layers = {
   wiring: [
     'src/interfaces/',
     wiringPattern,
-    [
-      'wiring',
-      'application',
-      'domain',
-      'dtos',
-      'ports',
-      'inputAdapter',
-      'outputAdapter',
-      'moduleInfra',
-      'infrastructure',
-      'platform',
-      'shared',
-    ],
+    ['wiring', 'contracts', 'server', 'infrastructure', 'platform', 'shared'],
   ],
   shared: ['src/shared/', '(?:' + sharedAreas.join('|') + ')/' + name + '[.]ts', ['shared']],
   shadcn: ['src/interfaces/shadcn/', slug + '[.]tsx?', ['shadcn']],
   interfaces: [
     'src/interfaces/',
     areaPaths(interfaces),
-    ['interfaces', 'wiring', 'presentation', 'dtos', 'platform', 'shared', 'shadcn'],
+    ['interfaces', 'wiring', 'ui', 'contracts', 'platform', 'shared', 'shadcn'],
   ],
 }
 
@@ -643,6 +343,7 @@ export const providerPattern =
   '^(?:' + [...external.infrastructure, '@google-cloud'].join('|') + ')(?:/|$)'
 export const frameworkFiles = ['src/router.tsx', 'src/routeTree.gen.ts']
 export const layerPath = (id) => {
+  if (['contracts', 'server', 'ui'].includes(id)) return root + id + '[.]ts$'
   if (id === 'wiring') return 'src/interfaces/' + wiringPattern + '$'
   if (id === 'interfaces')
     return (
@@ -661,6 +362,10 @@ export const layerPath = (id) => {
 }
 export function grants(id) {
   const targets = layers[id][2].map(layerPath)
+  if (
+    ['domain', 'application', 'inputAdapter', 'outputAdapter', 'moduleInfra', 'ports'].includes(id)
+  )
+    targets.push(layerPath('contracts'))
   if (id === 'wiring') targets.push('src/interfaces/messaging/bot-command[.]server[.]ts$')
   if (external[id])
     targets.push(
@@ -672,20 +377,6 @@ export function grants(id) {
 }
 
 const identifier = new RegExp('^' + slug + '$')
-const interaction = new RegExp('^' + slug + '/' + slug + '[.](?:ports|events)$')
-export function contractPath(ref) {
-  const [provider, operation] = ref.split('/')
-  return (
-    'src/modules/' +
-    provider +
-    (operation.endsWith('.events') ? '/domain/' : '/ports/') +
-    provider +
-    '-' +
-    operation +
-    '.ts'
-  )
-}
-
 export function validateRegistry(registry) {
   const facts = new Set(),
     decisions = new Set()
@@ -713,17 +404,14 @@ export function validateRegistry(registry) {
     for (const ref of entry.consumes) {
       if (
         typeof ref !== 'string' ||
-        !interaction.test(ref) ||
+        !identifier.test(ref) ||
         targets.has(ref) ||
-        !Object.hasOwn(registry, ref.split('/')[0])
+        !Object.hasOwn(registry, ref)
       )
         throw Error('Invalid interaction: ' + id + ' -> ' + ref)
       targets.add(ref)
     }
-    graph.set(
-      id,
-      entry.consumes.map((ref) => ref.split('/')[0]),
-    )
+    graph.set(id, entry.consumes)
   }
   const active = new Set(),
     done = new Set()
@@ -769,7 +457,7 @@ export function validateUsage(modules, registry = contexts) {
   }
   for (const [id, { consumes }] of Object.entries(registry)) {
     for (const ref of consumes)
-      if (!imports.get(contractPath(ref))?.has('modules/' + id))
+      if (!imports.get('src/modules/' + ref + '/contracts.ts')?.has('modules/' + id))
         throw Error('Unused interaction: ' + id + ' -> ' + ref)
   }
   for (const { source } of modules) {
@@ -794,6 +482,8 @@ export function allowed(path, registry = contexts) {
   if (path.startsWith('src/modules/')) {
     const parts = path.split('/')
     const [, , id, layer, file] = parts
+    if (parts.length === 4)
+      return Object.hasOwn(registry, id) && ['server.ts', 'ui.ts', 'contracts.ts'].includes(layer)
     if (parts.length !== 5 || !Object.hasOwn(registry, id) || !file.startsWith(id + '-'))
       return false
     const local = file.slice(id.length + 1)

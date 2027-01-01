@@ -1,5 +1,5 @@
-import { identitySessionPort } from '../../modules/identity/adapters/identity-session.outbound'
-import type { IdentitySessionPort } from '../../modules/identity/ports/identity-session.ports'
+import { identitySessionPort } from '../../modules/identity/server'
+import type { IdentitySessionPort } from '../../modules/identity/contracts'
 import { resolvePrincipal } from '../../platform/session/principal.server'
 import { digest, issue, recentActor } from '../../platform/session/session.server'
 import type { SessionStore } from '../../platform/session/store.port'

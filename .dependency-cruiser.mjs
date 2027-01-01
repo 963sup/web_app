@@ -1,12 +1,10 @@
 import {
   contexts,
-  contractPath,
   grants,
   infrastructure,
   layerPath,
   layers,
   platform,
-  serverScopes,
   trustedServerPattern,
   validateRegistry,
 } from './architecture.config.mjs'
@@ -29,19 +27,24 @@ export function boundaries(registry = contexts) {
     ...Object.entries(registry).map(([id, { consumes }]) =>
       rule('context-' + id, '^src/modules/' + id + '/', {
         path: '^src/modules/',
-        pathNot:
-          '^src/modules/(?:' +
-          id +
-          '/' +
-          consumes
-            .map(
-              (ref) =>
-                '|' + contractPath(ref).slice('src/modules/'.length).replaceAll('.', '[.]') + '$',
-            )
-            .join('') +
-          ')',
+        pathNot: '^src/modules/(?:' + id + '/|(?:' + consumes.join('|') + ')/contracts[.]ts$)',
       }),
     ),
+    rule('module-contract-types', '^src/modules/([^/]+)/', {
+      path: '^src/modules/(?!$1/)[^/]+/contracts[.]ts$',
+      dependencyTypesNot: ['type-only'],
+    }),
+    rule('contracts-surface', '^src/modules/[^/]+/contracts[.]ts$', {
+      pathNot:
+        '^src/modules/[^/]+/(?:ports/[^/]+[.]ports|domain/[^/]+[.]events|application/[^/]+[.]dtos)[.]ts$',
+    }),
+    rule('module-internals', '^src/modules/[^/]+/[^/]+/', {
+      path: '^src/modules/[^/]+/(?:ui|server)[.]ts$',
+    }),
+    rule('server-entry', '^src/(?!interfaces/' + trustedServerPattern + '$)', {
+      path: '^src/modules/[^/]+/server[.]ts$',
+    }),
+    rule('ui-entry', '^src/(?!interfaces/routes/)', { path: '^src/modules/[^/]+/ui[.]ts$' }),
     ...Object.entries(platform).map(([area, peers]) =>
       rule('platform-' + area, '^src/platform/' + area + '/', {
         path: '^src/platform/',
@@ -59,19 +62,23 @@ export function boundaries(registry = contexts) {
     rule('platform-port', '^src/platform/.*[.]port[.]ts$', {
       path: '^src/platform/.*[.]server[.]ts$',
     }),
-    ...Object.entries(serverScopes).map(([source, targets]) =>
-      rule(
-        'server-scope-' + source.split('/').at(-1).replace('.server.ts', ''),
-        '^' + source.replaceAll('.', '[.]') + '$',
-        {
-          path: '^src/',
-          pathNot: '^(?:' + targets.map((target) => target.replaceAll('.', '[.]')).join('|') + ')$',
-        },
-      ),
+    rule(
+      'outbox-writers',
+      '^src/interfaces/(?!web/(?:notifications|actions|activity)[.]server[.]ts$)',
+      { path: '^src/infrastructure/firebase/outbox[.]server[.]ts$' },
     ),
+    rule('ai-isolation', '^src/interfaces/web/ai[.]server[.]ts$', {
+      pathNot: '^src/infrastructure/(?:ai/chat|firebase/ai-usage)[.]server[.]ts$',
+    }),
+    rule('workspace-dispatch', '^src/interfaces/web/workspace[.]server[.]ts$', {
+      path: '^src/(?:modules/|interfaces/web/(?!workspace-))',
+    }),
+    rule('audit-pure', '^src/interfaces/web/governance-audit[.]server[.]ts$', {
+      path: '^src/interfaces/.*[.]server[.]ts$',
+    }),
     rule(
       'firebase-runtime-scope',
-      '^src/(?!interfaces/(?:web/(?:ai|provider|notifications|identity|governance|operations|workspace|activity|actions)|messaging/bot(?:-account)?)[.]server[.]ts$|modules/(?:identity/infrastructure/identity-store|finance/infrastructure/finance-wallet|attendance/infrastructure/attendance-record)[.]di[.]ts$|infrastructure/firebase/)',
+      '^src/(?!interfaces/(?:web/(?:ai|provider|notifications|identity|governance|operations|workspace|activity|actions)|messaging/bot(?:-account)?)[.]server[.]ts$|modules/identity/infrastructure/identity-store[.]di[.]ts$|infrastructure/firebase/)',
       {
         path: '^src/infrastructure/firebase/runtime[.]server[.]ts$',
       },
@@ -84,7 +91,7 @@ export function boundaries(registry = contexts) {
     rule('web-notification-scope', '^src/interfaces/web/notifications[.]server[.]ts$', {
       path: '^src/',
       pathNot:
-        '^(?:src/interfaces/web/(?:activity|actions)[.]server[.]ts|src/modules/notifications/infrastructure/notifications-delivery[.]di[.]ts|src/platform/execution/outbox[.]server[.]ts|src/infrastructure/firebase/(?:runtime|outbox)[.]server[.]ts|src/infrastructure/observability/logging[.]server[.]ts)$',
+        '^(?:src/interfaces/web/(?:activity|actions)[.]server[.]ts|src/modules/notifications/server[.]ts|src/platform/execution/outbox[.]server[.]ts|src/infrastructure/firebase/(?:runtime|outbox)[.]server[.]ts|src/infrastructure/observability/logging[.]server[.]ts)$',
     }),
     rule(
       'platform-public',
@@ -138,7 +145,7 @@ export function boundaries(registry = contexts) {
     }),
     rule(
       'contract-owner',
-      '^src/modules/([^/]+)/(?:ports/[^/]+[.]ports[.]ts$|application/[^/]+[.]dtos[.]ts$|domain/[^/]+[.]events[.]ts$)',
+      '^src/modules/([^/]+)/(?:contracts[.]ts$|ports/[^/]+[.]ports[.]ts$|application/[^/]+[.]dtos[.]ts$|domain/[^/]+[.]events[.]ts$)',
       { path: '^src/modules/(?!$1/)' },
     ),
     rule('presentation-only', '^src/interfaces/routes/-', {
@@ -172,7 +179,7 @@ export function boundaries(registry = contexts) {
       path: '^src/modules/(?!$1/)',
     }),
     rule('private-context', '^src/modules/([^/]+)/', {
-      path: '^src/modules/(?!$1/)[^/]+/(?!ports/[^/]+[.]ports[.]ts$|domain/[^/]+[.]events[.]ts$)',
+      path: '^src/modules/(?!$1/)[^/]+/(?!contracts[.]ts$)',
     }),
     rule('domain-value-objects', '^src/modules/[^/]+/domain/.*[.]value-objects[.]ts$', {
       path: '^src/modules/[^/]+/domain/.*[.](?:aggregates|entities|policies|specifications|services|factories|repositories|events)[.]ts$',

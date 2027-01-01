@@ -1,6 +1,6 @@
+import { notificationDelivery } from '../../modules/notifications/server'
 import { processClosure } from './actions.server'
 import { processActivityOutboxEvent } from './activity.server'
-import { notificationDelivery } from '../../modules/notifications/infrastructure/notifications-delivery.di'
 import { deliverOutboxBatch } from '../../platform/execution/outbox.server'
 import { outboxWriter } from '../../infrastructure/firebase/outbox.server'
 import { firebaseOutbox, firebaseTransaction } from '../../infrastructure/firebase/runtime.server'

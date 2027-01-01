@@ -1,36 +1,38 @@
-import { resolveGovernanceAuditAction } from './governance-audit.server'
-import { parseGovernance } from './workspace-contract'
-import { sessionPort } from './session.server'
-import { permissionReview } from '../../modules/collaboration/application/collaboration-repository.queries'
-import { handleCollaborationGovernance } from '../../modules/collaboration/adapters/collaboration-governance.inbound'
 import {
+  catalog,
   detachRepositories,
+  handleCollaborationGovernance,
+  permissionReview,
   prepareDeparture,
-} from '../../modules/collaboration/application/collaboration-repository.commands'
-import type { RepositoryInput } from '../../modules/collaboration/application/collaboration-repository.commands'
-import { handleEnterpriseGovernance } from '../../modules/enterprise/adapters/enterprise-governance.inbound'
+} from '../../modules/collaboration/server'
+import type { RepositoryInput } from '../../modules/collaboration/server'
 import {
   affiliatedTeams,
   assertEnterpriseOwnerCoverage,
+  groups,
+  handleEnterpriseGovernance,
   scopeQuery,
-} from '../../modules/enterprise/application/enterprise-scope.queries'
+} from '../../modules/enterprise/server'
 import {
+  accounts as accountStore,
   changeAccountStatus,
+  createUserDirectory,
   handleAccountMethods,
   handleAccountSessions,
   isEligibleAccount,
-} from '../../modules/identity/application/identity-account.services'
-import {
-  createUserDirectory,
   organizationHandles,
-} from '../../modules/identity/application/identity-directory.services'
-import { handleOrganizationGovernance } from '../../modules/organization/adapters/organization-governance.inbound'
+} from '../../modules/identity/server'
 import {
   accessQuery,
   assertOrganizationOwnerCoverage,
+  handleOrganizationGovernance,
   organizationUsers,
+  registry,
   teamNames,
-} from '../../modules/organization/application/organization-access.queries'
+} from '../../modules/organization/server'
+import { resolveGovernanceAuditAction } from './governance-audit.server'
+import { parseGovernance } from './workspace-contract'
+import { sessionPort } from './session.server'
 import {
   auditSegment,
   recordAudit,
@@ -43,11 +45,7 @@ import { authorizeRequest } from '../../platform/authorization/gate.server'
 import { resolvePrincipal } from '../../platform/session/principal.server'
 import { auditSink } from '../../infrastructure/firebase/audit.server'
 import { firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
-import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
 import { sessions } from '../../infrastructure/firebase/session.server'
-import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
-import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
-import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.outbound'
 
 function repositoryAuditDetails(
   input: RepositoryInput,

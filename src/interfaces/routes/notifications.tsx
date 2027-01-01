@@ -1,13 +1,10 @@
+import { NotificationsInbox, useInbox } from '../../modules/notifications/ui'
+import type { InboxFilter } from '../../modules/notifications/ui'
+import { identitySessionQueryOptions } from '../../modules/identity/ui'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import {
-  NotificationsInbox,
-  useInbox,
-} from '../../modules/notifications/presentation/notifications-inbox.components'
-import type { InboxFilter } from '../../modules/notifications/presentation/notifications-inbox.components'
 import { callWorkspace } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useQuery } from '@tanstack/react-query'
-import { identitySessionQueryOptions } from '../../modules/identity/presentation/identity-session.query-options'
 import { sendIdentity } from '../web/identity-login'
 import { useInvalidateWorkspace } from './-workspace'
 

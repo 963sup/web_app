@@ -1,4 +1,4 @@
-import type { IssueActivityEvent } from '../../issues/domain/issues-issue-activity.events'
+import type { IssueActivityEvent } from '../../issues/contracts'
 import { uuidV4 } from '../../../shared/primitives/values'
 import { advanceAchievementGrant } from '../domain/achievements-award.policies'
 import {

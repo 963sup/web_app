@@ -33,7 +33,7 @@ const registry = {
     purpose: 'Place orders',
     owns: ['order'],
     decides: ['place'],
-    consumes: ['catalog/item.ports', 'catalog/price-changed.events'],
+    consumes: ['catalog'],
   },
   catalog: { purpose: 'List products', owns: ['product'], decides: ['publish'], consumes: [] },
 }
@@ -209,12 +209,12 @@ await test('paths and ownership fail closed', () => {
   }
   for (const change of [
     { owns: ['product'] },
-    { consumes: ['missing/item.ports'] },
-    { consumes: ['orders/item.ports'] },
+    { consumes: ['missing'] },
+    { consumes: ['orders'] },
     { consumes: ['catalog/item.dtos'] },
     { consumes: ['catalog/*'] },
     { decides: ['publish'] },
-    { consumes: ['catalog/item.ports', 'catalog/item.ports'] },
+    { consumes: ['catalog', 'catalog'] },
     { dependsOn: ['orders'] },
     { purpose: '' },
   ]) {
@@ -229,7 +229,7 @@ await test('context cycles and unused permissions fail even when files are acycl
     () =>
       validateRegistry({
         ...registry,
-        catalog: { ...registry.catalog, consumes: ['orders/place.ports'] },
+        catalog: { ...registry.catalog, consumes: ['orders'] },
       }),
     /cycle/,
   )
@@ -317,7 +317,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
   const uiHookBad = 'modules/orders/presentation/orders-bad.hooks'
   const moduleDi = 'modules/orders/infrastructure/orders-store.di'
   const moduleTest = 'modules/orders/tests/orders-order.unit.test'
-  const contract = 'modules/catalog/ports/catalog-item.ports'
+  const contract = 'modules/catalog/contracts'
   const reverse = 'modules/orders/application/orders-order.dtos'
   const target = 'modules/catalog/domain/catalog-item.entities'
   const context = 'platform/request/context.contract'
@@ -326,12 +326,6 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
   const edges = [
     ['modules/orders/application/orders-list.queries', command, 'query-command-isolation'],
     ['modules/orders/application/orders-list.queries', contract, null],
-    ['interfaces/messaging/bot.server', 'interfaces/web/workspace-access.server', null],
-    [
-      'interfaces/messaging/bot.server',
-      'modules/collaboration/adapters/collaboration-catalog.outbound',
-      'server-scope-bot',
-    ],
     [domain, context, 'domain-boundary'],
     [reverse, context, 'dtos-boundary'],
     [command, context, null],
@@ -345,178 +339,72 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
       'messaging-parser-pure',
     ],
     ['interfaces/web/provider.server', 'infrastructure/firebase/runtime.server', null],
-    [
-      'interfaces/web/provider.server',
-      'modules/orders/domain/orders-order.entities',
-      'web-provider-scope',
-    ],
+    ['interfaces/web/provider.server', 'modules/orders/server', 'web-provider-scope'],
     ['interfaces/web/actions.server', 'infrastructure/firebase/runtime.server', null],
-    [
-      'interfaces/web/actions.server',
-      'modules/orders/domain/orders-order.entities',
-      'server-scope-actions',
-    ],
     ['interfaces/web/notifications.server', 'interfaces/web/actions.server', null],
     ['interfaces/web/notifications.server', 'infrastructure/firebase/runtime.server', null],
     ['interfaces/web/notifications.server', 'infrastructure/firebase/outbox.server', null],
-    [
-      'interfaces/web/workspace.server',
-      'modules/automation/application/automation-workflow.services',
-      'server-scope-workspace',
-    ],
-    [
-      'interfaces/web/workspace.server',
-      'interfaces/web/notifications.server',
-      'server-scope-workspace',
-    ],
-    ['interfaces/web/workspace.server', 'interfaces/web/actions.server', 'server-scope-workspace'],
-    [
-      'interfaces/web/workspace-tracking.server',
-      'modules/automation/application/automation-workflow.services',
-      null,
-    ],
-    ['interfaces/web/workspace-tracking.server', 'interfaces/web/notifications.server', null],
-    [
-      'interfaces/web/workspace-tracking.server',
-      'infrastructure/firebase/outbox.server',
-      'server-scope-workspace-tracking',
-    ],
-    ['interfaces/messaging/bot.server', 'interfaces/web/notifications.server', null],
-    [
-      'interfaces/messaging/bot.server',
-      'infrastructure/firebase/outbox.server',
-      'server-scope-bot',
-    ],
-    [
-      'interfaces/web/notifications.server',
-      'modules/orders/domain/orders-order.entities',
-      'web-notification-scope',
-    ],
-    [
-      'interfaces/web/identity.server',
-      'modules/orders/domain/orders-order.entities',
-      'server-scope-identity',
-    ],
+    ['interfaces/web/notifications.server', 'modules/orders/server', 'web-notification-scope'],
     [
       'interfaces/web/session.server',
       'infrastructure/firebase/runtime.server',
       'firebase-runtime-scope',
     ],
-    [
-      'interfaces/web/governance.server',
-      'modules/orders/domain/orders-order.entities',
-      'server-scope-governance',
-    ],
     ['interfaces/web/governance.server', 'interfaces/web/governance-audit.server', null],
-    [
-      'interfaces/web/governance-audit.server',
-      'interfaces/web/session.server',
-      'server-scope-governance-audit',
-    ],
-    [
-      'interfaces/web/workspace-resources.server',
-      'modules/collaboration/application/collaboration-repository.commands',
-      null,
-    ],
-    [
-      'interfaces/web/workspace.server',
-      'modules/collaboration/application/collaboration-repository.commands',
-      'server-scope-workspace',
-    ],
-    [
-      'interfaces/web/workspace-resources.server',
-      'modules/collaboration/application/collaboration-repository.queries',
-      null,
-    ],
+    ['interfaces/web/governance-audit.server', 'interfaces/web/session.server', 'audit-pure'],
     ['interfaces/web/workspace.server', 'interfaces/web/workspace-context.server', null],
+    ['interfaces/web/workspace.server', 'interfaces/web/actions.server', 'workspace-dispatch'],
+    ['interfaces/web/workspace.server', 'modules/issues/server', 'workspace-dispatch'],
     ['interfaces/web/workspace-context.server', 'platform/authorization/gate.server', null],
-    [
-      'interfaces/web/workspace-context.server',
-      'modules/issues/adapters/issues-issue.outbound',
-      'server-scope-workspace-context',
-    ],
-    [
-      'interfaces/web/workspace-access.server',
-      'modules/organization/application/organization-access.queries',
-      null,
-    ],
-    [
-      'interfaces/web/workspace-access.server',
+    ['interfaces/web/workspace-contract', 'modules/issues/contracts', null],
+    ['interfaces/web/workspace-contract', 'modules/issues/server', 'server-entry'],
+    ['interfaces/web/workspace-tracking.server', 'interfaces/web/notifications.server', null],
+    ['interfaces/messaging/bot.server', 'interfaces/web/workspace-access.server', null],
+    ...[
+      'web/workspace-tracking',
+      'messaging/bot',
+      'web/workspace-access',
+      'web/workspace-overview',
+    ].map((name) => [
+      'interfaces/' + name + '.server',
       'infrastructure/firebase/outbox.server',
-      'server-scope-workspace-access',
-    ],
+      'outbox-writers',
+    ]),
+    ...[
+      'web/operations',
+      'web/actions',
+      'web/governance',
+      'web/workspace-resources',
+      'messaging/bot',
+    ].flatMap((name) => {
+      const source = 'interfaces/' + name + '.server'
+      return [
+        [source, 'modules/orders/server', null],
+        [source, domain, 'wiring-boundary'],
+        [source, command, 'wiring-boundary'],
+        [source, adapter, 'wiring-boundary'],
+        [source, inboundAdapter, 'wiring-boundary'],
+        [source, 'modules/orders/ui', 'ui-entry'],
+      ]
+    }),
+    ['interfaces/routes/index', 'modules/orders/ui', null],
+    ['interfaces/routes/index', 'modules/orders/contracts', null],
+    ['interfaces/routes/index', 'modules/orders/server', 'server-entry'],
+    ['modules/orders/server', 'modules/orders/application/orders-publish.queries', null],
+    ['modules/orders/ui', uiComp, null],
+    ['modules/orders/contracts', port, null],
+    ['modules/orders/contracts', command, 'contracts-surface'],
+    ['modules/orders/ui', command, 'ui-boundary'],
+    [command, 'modules/catalog/server', 'private-context'],
+    [command, 'modules/catalog/ui', 'private-context'],
+    [command, 'modules/catalog/ports/catalog-item.ports', 'private-context'],
+    [command, 'modules/organization/contracts', 'context-orders'],
     [
-      'interfaces/web/workspace-overview.server',
-      'modules/project/application/project-project.queries',
-      null,
+      'modules/orders/application/orders-other.queries',
+      'modules/orders/server',
+      'module-internals',
     ],
-    [
-      'interfaces/web/workspace-overview.server',
-      'modules/project/application/project-project.commands',
-      'server-scope-workspace-overview',
-    ],
-    [
-      'interfaces/web/workspace-overview.server',
-      'infrastructure/firebase/sequence.server',
-      'server-scope-workspace-overview',
-    ],
-    [
-      'interfaces/web/workspace-directory.server',
-      'modules/achievements/adapters/achievements-grant.outbound',
-      null,
-    ],
-    [
-      'interfaces/web/workspace-directory.server',
-      'modules/project/adapters/project-project.outbound',
-      'server-scope-workspace-directory',
-    ],
-    [
-      'interfaces/web/workspace.server',
-      'modules/collaboration/application/collaboration-repository.queries',
-      'server-scope-workspace',
-    ],
-    ['interfaces/web/workspace-contract', 'modules/issues/application/issues-api.dtos', null],
-    [
-      'interfaces/web/workspace-contract',
-      'modules/issues/application/issues-issue.commands',
-      'server-scope-workspace-contract.ts',
-    ],
-    [
-      'interfaces/web/workspace-tracking.server',
-      'modules/issues/adapters/issues-workspace.inbound',
-      null,
-    ],
-    [
-      'interfaces/web/workspace-overview.server',
-      'modules/issues/adapters/issues-workspace.inbound',
-      'server-scope-workspace-overview',
-    ],
-    [
-      'interfaces/web/workspace.server',
-      'modules/collaboration/application/collaboration-repository.commands',
-      'server-scope-workspace',
-    ],
-    [
-      'interfaces/web/workspace.server',
-      'modules/orders/domain/orders-order.entities',
-      'server-scope-workspace',
-    ],
-    ['interfaces/messaging/bot.server', 'modules/issues/application/issues-issue.commands', null],
-    [
-      'interfaces/messaging/bot.server',
-      'modules/issues/adapters/issues-workspace.inbound',
-      'server-scope-bot',
-    ],
-    [
-      'interfaces/messaging/bot.server',
-      'modules/orders/domain/orders-order.entities',
-      'server-scope-bot',
-    ],
-    [
-      'interfaces/messaging/bot-account.server',
-      'modules/orders/domain/orders-order.entities',
-      'server-scope-bot-account',
-    ],
+    [domain, 'modules/catalog/contracts', null],
     [gate, command, 'platform-boundary'],
     [store, 'platform/session/unsafe.server', 'platform-port'],
     [command, gate, 'platform-public'],
@@ -553,8 +441,8 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['infrastructure/ai/chat.server', '@tanstack/ai-openai', null],
     ['interfaces/web/ai.server', 'infrastructure/ai/chat.server', null],
     ['interfaces/web/ai.server', 'infrastructure/firebase/ai-usage.server', null],
-    ['interfaces/web/ai.server', 'infrastructure/firebase/runtime.server', 'server-scope-ai'],
-    ['interfaces/web/ai.server', 'infrastructure/firebase/admin.server', 'server-scope-ai'],
+    ['interfaces/web/ai.server', 'infrastructure/firebase/runtime.server', 'ai-isolation'],
+    ['interfaces/web/ai.server', 'infrastructure/firebase/admin.server', 'ai-isolation'],
     ['infrastructure/telegram/bot.server', '@tanstack/ai-openai', 'sdk-ai'],
     ['infrastructure/telegram/bridge.client', 'grammy', 'bot-server-only'],
     ['infrastructure/line/liff.client', '@line/bot-sdk', 'bot-server-only'],
@@ -583,9 +471,17 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     ['infrastructure/observability/logging.server', domain, 'infrastructure-boundary'],
     ['interfaces/line/webhook/root.server', 'interfaces/routes/index', 'wiring-boundary'],
     ['interfaces/routes/index', domain, 'interfaces-boundary'],
-    ['interfaces/routes/index', uiComp, null],
-    ['interfaces/routes/index', 'modules/catalog/presentation/catalog-card.components', null],
-    ['interfaces/routes/index', 'modules/orders/application/orders-cart.dtos', null],
+    ['interfaces/routes/index', uiComp, 'interfaces-boundary'],
+    [
+      'interfaces/routes/index',
+      'modules/catalog/presentation/catalog-card.components',
+      'interfaces-boundary',
+    ],
+    [
+      'interfaces/routes/index',
+      'modules/orders/application/orders-cart.dtos',
+      'interfaces-boundary',
+    ],
     ['interfaces/routes/index', 'modules/orders/domain/orders-placed.events', 'ui-contract'],
     [domain, command, 'domain-boundary'],
     [domain, 'infrastructure/firebase/admin.server', 'domain-boundary'],
@@ -596,7 +492,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [contract, reverse, 'context-catalog'],
     [command, contract, null],
     [command, 'modules/catalog/ports/catalog-other.ports', 'context-orders'],
-    [command, 'modules/catalog/domain/catalog-price-changed.events', null],
+    [command, 'modules/catalog/domain/catalog-price-changed.events', 'private-context'],
     ['interfaces/routes/-button', 'interfaces/routes/details', 'presentation-only'],
     ['interfaces/routes/index', port, 'interfaces-boundary'],
     ['interfaces/web/start', 'modules/orders/application/orders-cart.dtos', 'routes-only-modules'],
@@ -628,7 +524,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     [uiSchemaBad, uiHook, 'presentation-schemas'],
     [uiQueryBad, uiHook, 'presentation-query-options'],
     [uiHookBad, uiComp, 'presentation-hooks'],
-    ['interfaces/line/webhook/orders.server', moduleDi, null],
+    ['interfaces/line/webhook/orders.server', moduleDi, 'wiring-boundary'],
     [moduleDi, adapter, null],
     [moduleDi, command, null],
     [uiComp, moduleDi, 'presentation-boundary'],
@@ -655,6 +551,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     const specifier = external ? to : '@/' + to
     const statement =
       from === reverse ||
+      to === contract ||
       (to.startsWith('platform/') && to.endsWith('.contract') && from !== 'interfaces/web/leak') ||
       (from.startsWith('infrastructure/') &&
         from !== 'infrastructure/redis/value.server' &&
@@ -686,7 +583,7 @@ await test('real dependency graph rejects forbidden edges and accepts declared c
     const names = dep.rules?.map((r) => r.name) ?? []
     if (rule)
       assert.ok(names.includes(rule), from + ' -> ' + to + ' expected ' + rule + ' got ' + names)
-    else assert.deepEqual(names, [])
+    else assert.deepEqual(names, [], from + ' -> ' + to + ' ' + names)
   }
 })
 
@@ -712,14 +609,14 @@ await test('the CI entry rejects raw services and accepts a clean boundary', (t)
   )
   for (const dir of ['orders/application', 'catalog/ports', 'catalog/domain'])
     mkdirSync(join(cwd, 'src/modules', dir), { recursive: true })
-  writeFileSync(join(cwd, 'src/modules/catalog/ports/catalog-item.ports.ts'), 'export {}')
+  writeFileSync(join(cwd, 'src/modules/catalog/contracts.ts'), 'export type Item=string')
   writeFileSync(
     join(cwd, 'src/modules/catalog/domain/catalog-price-changed.events.ts'),
     'export {}',
   )
   writeFileSync(
     join(cwd, 'src/modules/orders/application/orders-place.commands.ts'),
-    "import '../../catalog/ports/catalog-item.ports'; import '../../catalog/domain/catalog-price-changed.events'",
+    "import type {Item} from '../../catalog/contracts'",
   )
   const check = () =>
     spawnSync(process.execPath, ['scripts/check-structure.mjs'], {
@@ -783,11 +680,13 @@ await test('transitive isolation survives removal of direct boundary rules', (t)
     assert.ok(result.stdout, result.stderr)
     return JSON.parse(result.stdout).summary.violations.map((v) => v.rule.name)
   }
+  put('modules/orders/ui', "export {schema} from './presentation/orders-card.schemas'")
+  put('modules/catalog/ui', "export {item} from './presentation/catalog-card.schemas'")
   put('modules/orders/presentation/orders-card.schemas', 'export const schema=1')
   put('modules/catalog/presentation/catalog-card.schemas', 'export const item=1')
   put(
     'interfaces/routes/index',
-    "import '../../modules/orders/presentation/orders-card.schemas';import '../../modules/catalog/presentation/catalog-card.schemas'",
+    "import '../../modules/orders/ui';import '../../modules/catalog/ui'",
   )
   assert.deepEqual(run(), [])
   put('shared/kernel/key', "export * from '../primitives/token'")
@@ -936,7 +835,7 @@ await test('Identity eligibility drives a membership command through a public co
       purpose: 'Manage membership',
       owns: ['membership'],
       decides: ['join'],
-      consumes: ['identity/eligible.ports'],
+      consumes: ['identity'],
     },
   }
   const put = (path, code) => {
@@ -951,9 +850,14 @@ await test('Identity eligibility drives a membership command through a public co
     'export default ' + JSON.stringify({ ...config, forbidden: boundaries(map) }),
   )
   put(
-    'src/modules/identity/ports/identity-eligible.ports.ts',
-    'export type Eligible = (id:string)=>boolean',
+    'src/modules/identity/server.ts',
+    "export {eligible} from './application/identity-eligible.queries.ts'",
   )
+  put(
+    'src/modules/organization/server.ts',
+    "export {join} from './application/organization-join.commands.ts'",
+  )
+  put('src/modules/identity/contracts.ts', 'export type Eligible = (id:string)=>boolean')
   put(
     'src/modules/identity/application/identity-eligible.queries.ts',
     "export function eligible(id:string){return id==='active'}",
@@ -961,7 +865,7 @@ await test('Identity eligibility drives a membership command through a public co
   put(
     'src/modules/organization/application/organization-join.commands.ts',
     [
-      "import type {Eligible} from '../../identity/ports/identity-eligible.ports.ts'",
+      "import type {Eligible} from '../../identity/contracts.ts'",
       'export function join(id:string,eligible:Eligible,members:Set<string>){',
       'if(!eligible(id))return false',
       'members.add(id);return true}',
@@ -970,8 +874,8 @@ await test('Identity eligibility drives a membership command through a public co
   put(
     'src/interfaces/line/webhook/membership.server.ts',
     [
-      "import {eligible} from '../../../modules/identity/application/identity-eligible.queries.ts'",
-      "import {join} from '../../../modules/organization/application/organization-join.commands.ts'",
+      "import {eligible} from '../../../modules/identity/server.ts'",
+      "import {join} from '../../../modules/organization/server.ts'",
       'export function request(id:string,members:Set<string>){return join(id,eligible,members)}',
     ].join('\n'),
   )
@@ -992,7 +896,7 @@ await test('Identity eligibility drives a membership command through a public co
   assert.deepEqual([...members], ['active'])
   put(
     'src/modules/organization/application/organization-bridge.dtos.ts',
-    "export type {Eligible} from '../../identity/ports/identity-eligible.ports.ts'",
+    "export type {Eligible} from '../../identity/contracts.ts'",
   )
   const invalid = graph()
   assert.ok(invalid.stdout, invalid.stderr)
@@ -1019,8 +923,8 @@ await test('Collaboration consumes public Organization and Enterprise queries', 
   const rule = boundaries().find((r) => r.name === 'context-collaboration')
   assert.ok(rule)
   const allowedTarget = new RegExp(rule.to.pathNot)
-  assert.match('src/modules/organization/ports/organization-access.ports.ts', allowedTarget)
-  assert.match('src/modules/enterprise/ports/enterprise-scope.ports.ts', allowedTarget)
+  assert.match('src/modules/organization/contracts.ts', allowedTarget)
+  assert.match('src/modules/enterprise/contracts.ts', allowedTarget)
   assert.doesNotMatch(
     'src/modules/enterprise/application/enterprise-scope.queries.ts',
     allowedTarget,
@@ -1028,7 +932,7 @@ await test('Collaboration consumes public Organization and Enterprise queries', 
   const enterprise = new RegExp(
     boundaries().find((r) => r.name === 'context-enterprise').to.pathNot,
   )
-  assert.match('src/modules/organization/ports/organization-access.ports.ts', enterprise)
+  assert.match('src/modules/organization/contracts.ts', enterprise)
   assert.doesNotMatch('src/modules/organization/domain/organization-team.aggregates.ts', enterprise)
   assert.doesNotMatch(
     'src/modules/collaboration/domain/collaboration-repository.aggregates.ts',
@@ -1061,13 +965,28 @@ await test('workforce has only registered organization and identity dependencies
   assert.ok(!contexts.workforce.owns.includes('pay-policy'))
   assert.ok(contexts.workforce.owns.includes('job-code'))
   assert.ok(!contexts.compensation.owns.includes('job-code'))
-  assert.ok(contexts.compensation.consumes.includes('workforce/job.ports'))
-  assert.deepEqual(contexts.workforce.consumes, [
-    'organization/access.ports',
-    'identity/directory.ports',
-  ])
+  assert.ok(contexts.compensation.consumes.includes('workforce'))
+  assert.deepEqual(contexts.workforce.consumes, ['organization', 'identity'])
   assert.equal(allowed('src/modules/workforce/README.md'), false)
 })
+await test('public entries are explicit named exports and every module has a consumer surface', () => {
+  for (const id of Object.keys(contexts)) {
+    const root = 'src/modules/' + id + '/'
+    const entries = ['contracts.ts', 'ui.ts', 'server.ts'].filter((entry) =>
+      existsSync(root + entry),
+    )
+    assert.ok(entries.length, id)
+    for (const entry of entries) {
+      const path = root + entry
+      assert.ok(allowed(path), path)
+      const code = readFileSync(path, 'utf8')
+      assert.match(code, /^export (?:type )?\{/m, path)
+      assert.doesNotMatch(code, /^export (?:type )?(?:\*|default)/m, path)
+    }
+    assert.equal(allowed(root + 'index.ts'), false)
+  }
+})
+
 await test('registered context files stay flat', () => {
   for (const [layer, file] of [
     ['domain', 'identity-account.aggregates.ts'],

@@ -1,5 +1,5 @@
-import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
-import type { MilestoneTracking } from '../../issues/ports/issues-milestone-tracking.ports'
+import type { AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { MilestoneTracking } from '../../issues/contracts'
 import { uuidV4 } from '../../../shared/primitives/values'
 import type { Grant } from '../domain/automation-grant.aggregates'
 import type { WorkflowStore } from '../domain/automation-workflow.repositories'

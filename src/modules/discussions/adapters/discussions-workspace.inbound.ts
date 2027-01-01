@@ -1,11 +1,11 @@
+import type { AnyRepositoryAccess } from '../../collaboration/contracts'
+import type { UserDirectoryPort } from '../../identity/contracts'
 import type { Requests } from '../../../shared/primitives/schema'
 import type { discussionsApi } from '../application/discussions-api.dtos'
 import type {
   DiscussionDetailView,
   DiscussionListView,
 } from '../application/discussions-workspace.dtos'
-import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
-import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import { discussion } from '../application/discussions-discussion.commands'
 

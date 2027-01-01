@@ -1,3 +1,4 @@
+import type { OrganizationAccess } from '../../organization/contracts'
 import {
   isEnterpriseOwner,
   normalizeEnterprisePolicy,
@@ -8,7 +9,6 @@ import {
 import type { EnterpriseTeamMembership } from '../domain/enterprise-enterprise.aggregates'
 import type { GroupStore } from '../domain/enterprise-enterprise.repositories'
 import type { EnterpriseScope } from '../ports/enterprise-scope.ports'
-import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 
 export async function live(
   repo: GroupStore,

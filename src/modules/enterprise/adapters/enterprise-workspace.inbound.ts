@@ -1,8 +1,8 @@
+import type { UserDirectoryPort } from '../../identity/contracts'
+import type { OrganizationAccess } from '../../organization/contracts'
 import type { Requests } from '../../../shared/primitives/schema'
 import type { enterpriseApi } from '../application/enterprise-api.dtos'
 import type { EnterpriseDetailView } from '../application/enterprise-workspace.dtos'
-import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
-import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 import { enterpriseDetails } from '../application/enterprise-scope.queries'
 import { enterprise } from '../application/enterprise-enterprise.commands'
 

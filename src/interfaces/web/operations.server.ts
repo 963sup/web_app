@@ -1,50 +1,44 @@
-import { jobReader } from '../../modules/workforce/adapters/workforce-position.outbound'
+import { jobReader } from '../../modules/workforce/server'
 import {
   attendanceLocations,
   attendanceSettlementSource,
   attendances,
   completedAttendanceChoices,
-} from '../../modules/attendance/adapters/attendance-record.outbound'
-import { recordAttendance } from '../../modules/attendance/application/attendance-record.services'
-import { anyRepositoryAccess } from '../../modules/collaboration/application/collaboration-repository.queries'
-import { compensations } from '../../modules/compensation/adapters/compensation-record.outbound'
+  recordAttendance,
+} from '../../modules/attendance/server'
+import { anyRepositoryAccess, catalog } from '../../modules/collaboration/server'
 import {
+  compensationRatePort,
+  compensations,
   executeCompensation,
   payView,
-} from '../../modules/compensation/application/compensation-compensation.commands'
-import { compensationRatePort } from '../../modules/compensation/application/compensation-record.services'
-import { scopeQuery } from '../../modules/enterprise/application/enterprise-scope.queries'
-import { wallets } from '../../modules/finance/adapters/finance-wallet.outbound'
+} from '../../modules/compensation/server'
+import { groups, scopeQuery } from '../../modules/enterprise/server'
 import {
+  canIssueContribution,
   financeTransferPort,
   walletOperations,
-} from '../../modules/finance/application/finance-wallet.services'
-import { canIssueContribution } from '../../modules/finance/domain/finance-issuance.policies'
+  wallets,
+} from '../../modules/finance/server'
 import {
+  accounts as accountStore,
   isEligibleAccount,
   loadCurrentAccountView,
-} from '../../modules/identity/application/identity-account.services'
+} from '../../modules/identity/server'
 import {
   accessQuery,
   canManageOrganization,
   organizationAuthority,
-} from '../../modules/organization/application/organization-access.queries'
-import {
-  settlementChoices,
-  settlements,
-} from '../../modules/payroll/adapters/payroll-settlement.outbound'
-import { executePayroll } from '../../modules/payroll/application/payroll-settlement.commands'
+  registry,
+} from '../../modules/organization/server'
+import { executePayroll, settlementChoices, settlements } from '../../modules/payroll/server'
 import { recordAudit, safeAuditId, scopeFromOrg } from '../../platform/audit/record.server'
 import type { AuditSummaryValue } from '../../platform/audit/sink.contract'
 import { digest } from '../../platform/session/session.server'
 import { resolvePrincipal } from '../../platform/session/principal.server'
 import { auditSink } from '../../infrastructure/firebase/audit.server'
 import { firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
-import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
 import { sessions } from '../../infrastructure/firebase/session.server'
-import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
-import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
-import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.outbound'
 import { parseWorkforce, validateWorkforceResult } from './workspace-contract'
 
 function toAuditActionSegment(value: string): string {

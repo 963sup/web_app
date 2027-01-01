@@ -1,38 +1,30 @@
-import { discussionStore } from '../../modules/discussions/adapters/discussions-discussion.outbound'
-import { issueStore } from '../../modules/issues/adapters/issues-issue.outbound'
+import { discussionStore, handleDiscussionsWorkspace } from '../../modules/discussions/server'
+import { handleIssuesWorkspace, issueStore, milestoneTracking } from '../../modules/issues/server'
+import {
+  dispatchManual,
+  dispatchRerun,
+  executeManual,
+  executeRerun,
+  findAssigneeCandidate,
+  listWorkflowNames,
+  listWorkflowRevisions,
+  listWorkflowsView,
+  manageGrant,
+  pending,
+  publishWorkflow,
+  reconcileRun,
+  toggleWorkflow,
+} from '../../modules/automation/server'
+import type { ManualAttempt } from '../../modules/automation/server'
+import { repositoryAssigneeEligibility, workflowApproval } from '../../modules/collaboration/server'
 import type { OutboxWriter } from '../../platform/execution/outbox.contract'
 import { withOutboxTransaction } from './notifications.server'
 import { workspaceContext } from './workspace-context.server'
 import { validateWorkspaceResult } from './workspace-contract'
 import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
 import { repositoryAccess } from './workspace-access.server'
-import {
-  findAssigneeCandidate,
-  listWorkflowNames,
-  listWorkflowRevisions,
-  listWorkflowsView,
-} from '../../modules/automation/application/automation-workflow.queries'
-import {
-  dispatchManual,
-  dispatchRerun,
-  executeManual,
-  executeRerun,
-  manageGrant,
-  pending,
-  publishWorkflow,
-  reconcileRun,
-  toggleWorkflow,
-} from '../../modules/automation/application/automation-workflow.services'
-import type { ManualAttempt } from '../../modules/automation/application/automation-workflow.services'
-import { milestoneTracking } from '../../modules/issues/application/issues-milestone-tracking.services'
 import { actionsStore, enqueueClosure, reconcileManual } from './actions.server'
 import { transactionActivity } from './activity.server'
-import {
-  repositoryAssigneeEligibility,
-  workflowApproval,
-} from '../../modules/collaboration/application/collaboration-repository.queries'
-import { handleDiscussionsWorkspace } from '../../modules/discussions/adapters/discussions-workspace.inbound'
-import { handleIssuesWorkspace } from '../../modules/issues/adapters/issues-workspace.inbound'
 import type { WorkspaceRequest } from './workspace-contract'
 import type { WorkspaceContext, WorkspaceTransaction } from './workspace-context.server'
 

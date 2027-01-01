@@ -26,13 +26,13 @@ pnpm dev
 
 | 目的 | 指令 |
 | --- | --- |
-| 依變更選擇檢查，可附加路徑 | `pnpm agent verify` |
+| 本機依變更檢查，輸入相同可重用上次結果 | `pnpm agent verify` |
 | 建置、靜態檢查、架構與單元測試 | `pnpm check` |
 | Firebase 整合測試 | `pnpm firebase:exec 'pnpm test:integration'` |
 | 瀏覽器測試 | `pnpm test:e2e` |
 | 完整驗證 | `pnpm agent full` |
 
-首次跑瀏覽器測試前執行 `pnpm exec playwright install --with-deps chromium`。完整指令見 [package.json](package.json)。
+只修改模組原始碼時，以 Vitest 相依圖選取相關測試。本機修改整合或瀏覽器測試時，`verify` 會選取對應測試檔。CI 與 `full` 一律完整執行。首次跑瀏覽器測試前執行 `pnpm exec playwright install --with-deps chromium`。完整指令見 [package.json](package.json)。
 
 ## 部署前檢查
 

@@ -1,42 +1,37 @@
-import { compensations } from '../../modules/compensation/adapters/compensation-record.outbound'
+import { assignmentPay, compensations, rosterPay } from '../../modules/compensation/server'
 import {
-  assignmentPay,
-  rosterPay,
-} from '../../modules/compensation/application/compensation-record.services'
-import { setRepositoryStar } from '../../modules/collaboration/application/collaboration-repository.commands'
+  accessibleRepositories,
+  handleCollaborationWorkspace,
+  repositoryDiscovery,
+  setRepositoryStar,
+} from '../../modules/collaboration/server'
 import {
   issueLookup,
+  issueStore,
   issueWorkQuery,
-} from '../../modules/issues/application/issues-issue-access.queries'
-import { notificationStore as notificationRepository } from '../../modules/notifications/adapters/notifications-notification.outbound'
-import { projectCount, projectStore } from '../../modules/project/adapters/project-project.outbound'
+  openIssueCount,
+} from '../../modules/issues/server'
+import {
+  handleNotificationsWorkspace,
+  notificationStore as notificationRepository,
+  repositorySubscriptions,
+} from '../../modules/notifications/server'
+import { handleProjectWorkspace, projectCount, projectStore } from '../../modules/project/server'
 import {
   discussionCount,
   discussionStore,
-} from '../../modules/discussions/adapters/discussions-discussion.outbound'
+  discussionWorkQuery,
+} from '../../modules/discussions/server'
+import { handlePositions, positionStore } from '../../modules/workforce/server'
+import { documentStore, handleDocumentsWorkspace } from '../../modules/documents/server'
+import { affiliatedTeams } from '../../modules/enterprise/server'
+import { handleMyWorkWorkspace } from '../../modules/my-work/server'
+import { grantCandidates, teamNames } from '../../modules/organization/server'
 import { auditSink } from '../../infrastructure/firebase/audit.server'
 import { recordAudit } from '../../platform/audit/record.server'
-import { positionStore } from '../../modules/workforce/adapters/workforce-position.outbound'
-import { handlePositions } from '../../modules/workforce/adapters/workforce-workspace.inbound'
-import { documentStore } from '../../modules/documents/adapters/documents-document.outbound'
-import { handleDocumentsWorkspace } from '../../modules/documents/adapters/documents-workspace.inbound'
-import { issueStore, openIssueCount } from '../../modules/issues/adapters/issues-issue.outbound'
 import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
-import { repositoryDiscovery } from '../../modules/collaboration/application/collaboration-overview.queries'
 import { repositoryAccess } from './workspace-access.server'
-import { handleCollaborationWorkspace } from '../../modules/collaboration/adapters/collaboration-workspace.inbound'
-import { accessibleRepositories } from '../../modules/collaboration/application/collaboration-repository.queries'
-import { discussionWorkQuery } from '../../modules/discussions/application/discussions-discussion-access.queries'
-import { affiliatedTeams } from '../../modules/enterprise/application/enterprise-scope.queries'
-import { handleMyWorkWorkspace } from '../../modules/my-work/adapters/my-work-workspace.inbound'
-import { handleNotificationsWorkspace } from '../../modules/notifications/adapters/notifications-workspace.inbound'
-import { repositorySubscriptions } from '../../modules/notifications/application/notifications-notification.queries'
 import type { WorkspaceRequest } from './workspace-contract'
-import {
-  grantCandidates,
-  teamNames,
-} from '../../modules/organization/application/organization-access.queries'
-import { handleProjectWorkspace } from '../../modules/project/adapters/project-workspace.inbound'
 import type { WorkspaceContext, WorkspaceTransaction } from './workspace-context.server'
 
 export async function dispatchResources(

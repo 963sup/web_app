@@ -1,6 +1,6 @@
-import { useReadReceipt } from '../../modules/notifications/presentation/notifications-read.hooks'
+import { useReadReceipt } from '../../modules/notifications/ui'
+import { DiscussionsDetail } from '../../modules/discussions/ui'
 import { createFileRoute } from '@tanstack/react-router'
-import { DiscussionsDetail } from '../../modules/discussions/presentation/discussions-detail.components'
 import { LoadError } from '../shadcn/load-error'
 import { callWorkspace } from '../web/workspace-api'
 import { useThread } from './-workspace'

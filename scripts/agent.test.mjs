@@ -14,7 +14,7 @@ await test('coalesce shared instructions and combine UI and integration checks',
   )
   assert.equal(result.status, 0, result.stderr)
   assert.equal(result.stdout.split('tests/AGENTS.md').length, 2)
-  assert.match(result.stdout, /Gates: .*test:e2e firebase:exec/)
+  assert.match(result.stdout, /Gates: .*firebase:exec test:e2e/)
 })
 await test('reject sensitive, out-of-tree and ambiguous input before dispatch', () => {
   for (const args of [
@@ -29,17 +29,23 @@ await test('reject sensitive, out-of-tree and ambiguous input before dispatch', 
 await test('shared code uses static and unit gates, config selects all gates', () => {
   assert.match(
     agent('plan', 'src/shared/primitives/handle.ts').stdout,
-    /Gates: typecheck lint check:architecture test\s*$/,
+    /Gates: typecheck lint format:check check:architecture test\s*$/,
   )
-  assert.match(agent('plan', 'package.json').stdout, /Gates: check firebase:exec test:e2e/)
+  assert.match(
+    agent('plan', 'package.json').stdout,
+    /Gates: build typecheck lint format:check check:architecture test/,
+  )
 })
 await test('scope documentation and presentation without starting unrelated services', () => {
   for (const path of ['README.md', 'src/modules/AGENTS.md', 'scripts/agent.mjs'])
     assert.match(agent('plan', path).stdout, /Gates: check:architecture\s*$/)
   const ui = agent('plan', 'src/modules/workforce/presentation')
-  assert.match(ui.stdout, /Gates: typecheck lint check:architecture test test:e2e\s*$/)
+  assert.match(ui.stdout, /Gates: typecheck lint format:check check:architecture test\s*$/)
   assert.doesNotMatch(ui.stdout, /Intent|Policy:/)
-  assert.match(agent('plan', 'src/modules/workforce/adapters').stdout, /Gates: .*firebase:exec/)
+  assert.doesNotMatch(
+    agent('plan', 'src/modules/workforce/adapters').stdout,
+    /firebase:exec|test:e2e/,
+  )
 })
 await test('focus resolves declarations and selects the matching contract', () => {
   const result = agent('focus', 'notification')

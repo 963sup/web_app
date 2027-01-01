@@ -1,3 +1,4 @@
+import type { OrganizationAccess } from '../../organization/contracts'
 import {
   DEFAULT_ENTERPRISE_POLICY,
   addEnterpriseOwner,
@@ -11,7 +12,6 @@ import {
 } from '../domain/enterprise-enterprise.aggregates'
 import { affiliations, enterpriseDetails, live, requesterOwns } from './enterprise-scope.queries'
 import type { GroupStore } from '../domain/enterprise-enterprise.repositories'
-import type { OrganizationAccess } from '../../organization/ports/organization-access.ports'
 
 export type EnterpriseInput = {
   enterprise?: string

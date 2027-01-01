@@ -35,10 +35,12 @@ const forms = {
   relay: (id, path) => 'export {value as ' + id + "} from '" + path + "'",
 }
 const pathFor = (layer, name) => 'src/' + sample[layer].replace('NAME', name) + '.ts'
-const ids = Object.keys(layers)
+// Fixed entry filenames cannot be used as per-form source fixtures.
+const entries = ['ui', 'contracts', 'server']
+const ids = Object.keys(layers).filter((id) => !entries.includes(id))
 
 await test('all layer pairs and import forms match the graph policy', (t) => {
-  assert.deepEqual(Object.keys(sample).sort(), [...ids].sort())
+  assert.deepEqual([...Object.keys(sample), ...entries].sort(), Object.keys(layers).sort())
   const cwd = mkdtempSync(join(tmpdir(), 'web-matrix-'))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   copyFileSync('tsconfig.json', join(cwd, 'tsconfig.json'))
@@ -68,6 +70,18 @@ await test('all layer pairs and import forms match the graph policy', (t) => {
           .join(';\n'),
       )
     }
+  for (const entry of entries) {
+    const target = 'src/modules/orders/' + entry + '.ts'
+    write(target, 'export const value=1; export type Value=number')
+    for (const [form, statement] of Object.entries(forms)) {
+      for (const from of ['wiring', 'interfaces']) {
+        const source = pathFor(from, entry + '-' + form)
+        const permit = layers[from][2].includes(entry)
+        cases.push({ source, target, permit, form, from, to: entry })
+        write(source, statement('surface', '@/' + target.slice(4, -3)))
+      }
+    }
+  }
   function compare(forbidden) {
     writeFileSync(
       join(cwd, 'rules.mjs'),

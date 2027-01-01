@@ -1,13 +1,10 @@
+import { AssistantView, prepare } from '../../modules/ai/ui'
+import type { AssistantLabels, AssistantTask } from '../../modules/ai/ui'
+import { identitySessionQueryOptions } from '../../modules/identity/ui'
 import { Suspense, lazy, useMemo, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { fetchServerSentEvents, useChat } from '@tanstack/ai-react'
-import { AssistantView, prepare } from '../../modules/ai/presentation/ai-assistant.components'
-import type {
-  AssistantLabels,
-  AssistantTask,
-} from '../../modules/ai/presentation/ai-assistant.components'
-import { identitySessionQueryOptions } from '../../modules/identity/presentation/identity-session.query-options'
 import { callWorkspace } from '../web/workspace-api'
 import { sendIdentity } from '../web/identity-login'
 import * as labels from '../i18n/generated/messages.js'

@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
+import type { AnyRepositoryAccess } from '../../collaboration/contracts'
 import type { IssueStore } from '../domain/issues-issue.repositories'
 import { labelCatalog } from '../domain/issues-issue.aggregates'
 

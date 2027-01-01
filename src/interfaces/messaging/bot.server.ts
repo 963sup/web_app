@@ -1,41 +1,35 @@
-import { directoryAccess, repositoryAccess } from '../web/workspace-access.server'
-import { transactionActivity } from '../web/activity.server'
-import { withOutboxTransaction } from '../web/notifications.server'
 import {
   canAccessProjectOwner,
+  project,
+  projectStore,
   requireManagedProject,
-} from '../../modules/project/application/project-project.queries'
-import { project } from '../../modules/project/application/project-project.commands'
-import { discussion } from '../../modules/discussions/application/discussions-discussion.commands'
-import { issueLookup } from '../../modules/issues/application/issues-issue-access.queries'
-import { issue } from '../../modules/issues/application/issues-issue.commands'
+} from '../../modules/project/server'
+import { discussion, discussionStore } from '../../modules/discussions/server'
+import { issue, issueLookup, issueStore } from '../../modules/issues/server'
 import {
   canManageEnterprise,
   canReadEnterprise,
   requireManagedEnterprise,
-} from '../../modules/enterprise/application/enterprise-scope.queries'
-import {
-  hasRepositoryAccess,
-  requireManagedRepository,
-} from '../../modules/collaboration/application/collaboration-repository.queries'
+} from '../../modules/enterprise/server'
+import { hasRepositoryAccess, requireManagedRepository } from '../../modules/collaboration/server'
 import {
   canManageOrganization,
   organizationAuthority,
   requireManagedOrganization,
   teamAuthority,
-} from '../../modules/organization/application/organization-access.queries'
+} from '../../modules/organization/server'
 import {
+  externalIdentity,
   loadActiveBoundAccount,
   registerBotAccount,
-} from '../../modules/identity/application/identity-account.services'
-import { externalIdentity } from '../../modules/identity/domain/identity-external-identity.value-objects'
+} from '../../modules/identity/server'
+import { directoryAccess, repositoryAccess } from '../web/workspace-access.server'
+import { transactionActivity } from '../web/activity.server'
+import { withOutboxTransaction } from '../web/notifications.server'
 import { digest } from '../../platform/session/session.server'
 import type { BotGroupContext } from '../../platform/execution/bot.port'
 import { botHelpText, parseBotCommand } from './bot-command.server'
 import { firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
-import { projectStore } from '../../modules/project/adapters/project-project.outbound'
-import { discussionStore } from '../../modules/discussions/adapters/discussions-discussion.outbound'
-import { issueStore } from '../../modules/issues/adapters/issues-issue.outbound'
 import { botStore } from '../../infrastructure/firebase/bot.server'
 import { sequences as sequenceStore } from '../../infrastructure/firebase/sequence.server'
 

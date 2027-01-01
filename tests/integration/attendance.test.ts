@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
-import { withAttendanceOperations } from '../../src/modules/attendance/infrastructure/attendance-record.di'
-import type { attendanceOperations } from '../../src/modules/attendance/application/attendance-record.services'
+import { attendances } from '../../src/modules/attendance/adapters/attendance-record.outbound'
+import { attendanceOperations } from '../../src/modules/attendance/application/attendance-record.services'
 
 test('one active attendance per account across organizations, atomic segments and denial', async () => {
   expect(process.env.WEB_APP_ENV).toBe('local')
@@ -10,7 +10,9 @@ test('one active attendance per account across organizations, atomic segments an
   const account = crypto.randomUUID()
   const ids = [crypto.randomUUID(), crypto.randomUUID()]
   const run = <T>(fn: (ops: ReturnType<typeof attendanceOperations>) => Promise<T>, allow = true) =>
-    withAttendanceOperations(account, () => () => Promise.resolve(allow), fn)
+    db.runTransaction((tx) =>
+      fn(attendanceOperations(attendances(db, tx), account, () => Promise.resolve(allow))),
+    )
   try {
     await expect(
       run((ops) => ops.clockIn(ids[0], 'org-a', 's1', 'repo-a', 1, 'm1'), false),

@@ -1,10 +1,6 @@
+import { Workflows, useActions } from '../../modules/automation/ui'
+import type { Selection } from '../../modules/automation/ui'
 import { createFileRoute } from '@tanstack/react-router'
-
-import {
-  Workflows,
-  useActions,
-} from '../../modules/automation/presentation/automation-workflows.components'
-import type { Selection } from '../../modules/automation/presentation/automation-workflows.components'
 
 import { callWorkspace } from '../web/workspace-api'
 import { workspaceLoadError } from './-workspace'

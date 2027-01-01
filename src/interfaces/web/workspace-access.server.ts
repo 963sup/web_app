@@ -1,14 +1,12 @@
-import { anyRepositoryAccess } from '../../modules/collaboration/application/collaboration-repository.queries'
-import { scopeQuery } from '../../modules/enterprise/application/enterprise-scope.queries'
-import { isEligibleAccount } from '../../modules/identity/application/identity-account.services'
-import { createUserDirectory } from '../../modules/identity/application/identity-directory.services'
-import { accountId } from '../../modules/identity/domain/identity-account-id.value-objects'
-import { accessQuery } from '../../modules/organization/application/organization-access.queries'
-import { login } from '../../modules/organization/domain/organization-login.value-objects'
-import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.outbound'
-import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
-import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
-import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
+import { anyRepositoryAccess, catalog } from '../../modules/collaboration/server'
+import { groups, scopeQuery } from '../../modules/enterprise/server'
+import {
+  accountId,
+  accounts as accountStore,
+  createUserDirectory,
+  isEligibleAccount,
+} from '../../modules/identity/server'
+import { accessQuery, login, registry } from '../../modules/organization/server'
 
 import type { WorkspaceTransaction } from './workspace-context.server'
 

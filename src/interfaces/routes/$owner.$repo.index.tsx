@@ -1,11 +1,8 @@
-import { PolicyEditor } from '../../modules/attendance/presentation/attendance-panel.components'
+import { PolicyEditor } from '../../modules/attendance/ui'
+import { CollaborationRepositoryOverview } from '../../modules/collaboration/ui'
+import { NotificationWatchersView, RepositoryWatchSettings } from '../../modules/notifications/ui'
 import { useDesktop } from './-appearance'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
-import { CollaborationRepositoryOverview } from '../../modules/collaboration/presentation/collaboration-repository-overview.components'
-import {
-  NotificationWatchersView,
-  RepositoryWatchSettings,
-} from '../../modules/notifications/presentation/notifications-inbox.components'
 import { LoadError } from '../shadcn/load-error'
 import { callWorkspace, postIdentity, sendWorkforce } from '../web/workspace-api'
 import { useWorkspace } from './-workspace'

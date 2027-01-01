@@ -12,7 +12,15 @@ Web、LINE 和 Telegram 共用同一組業務用例。這個模組化單體以�
 | 供應商 SDK、憑證、連線或可觀測性 | [infrastructure](src/infrastructure/) |
 | 至少兩個獨立使用者共享、語意與變更原因一致的純值 | [shared](src/shared/) |
 
-[架構設定](architecture.config.mjs) 登錄模組權責與允許的依賴。查業務規則先看 `contexts`，查伺服器入口看 `serverScopes`，查套件與分層限制看 `external` 和 `layers`。
+[架構設定](architecture.config.mjs) 的 `contexts` 登錄模組權責與依賴。各模組按需明列公開符號，內部直接匯入實作。外部只從以下入口引用。
+
+| 入口 | 使用範圍 |
+| --- | --- |
+| `contracts.ts` | 介面共用的資料格式與驗證器。其他業務模組僅能以 `import type` 引用已登錄的相依模組。 |
+| `server.ts` | 後端組裝交易與用例。 |
+| `ui.ts` | 路由載入畫面元件與互動邏輯。 |
+
+單元和整合測試可直接測試內部實作。端對端測試只經由使用者介面操作。
 
 <a id="seven-scopes"></a>
 
@@ -61,6 +69,9 @@ flowchart TD
 
 | 責任層 | 可引用的內部層 | 可引用的外部套件或範圍 |
 | --- | --- | --- |
+| contracts | ports、dtos、domain | 無 |
+| ui | presentation | 無 |
+| server | application、domain、inputAdapter、outputAdapter、moduleInfra、ports、dtos | 無 |
 | platform | platform、shared | 無 |
 | domain | domain、shared | 無 |
 | dtos | dtos、shared | 無 |
@@ -71,9 +82,9 @@ flowchart TD
 | presentation | presentation、dtos、platform、shared、shadcn | react、react-dom、@tanstack/react-router、@tanstack/react-start、@tanstack/react-query、@tanstack/react-form、@tanstack/react-table、@tanstack/react-pacer、@tanstack/react-hotkeys |
 | moduleInfra | moduleInfra、domain、application、ports、dtos、inputAdapter、outputAdapter、infrastructure、platform、shared | 無 |
 | infrastructure | infrastructure、platform、shared | firebase、@firebase、firebase-admin、@vercel/oidc、google-auth-library、@upstash/redis、@line、grammy、@grammyjs、@tanstack/ai、@tanstack/ai-openai、@upstash/qstash、@opentelemetry |
-| wiring | wiring、application、domain、dtos、ports、inputAdapter、outputAdapter、moduleInfra、infrastructure、platform、shared | 無 |
+| wiring | wiring、contracts、server、infrastructure、platform、shared | 無 |
 | shared | shared | 無 |
 | shadcn | shadcn | react、react-dom、@base-ui/react、class-variance-authority、cn、lucide-react、shadcn、@tanstack/markdown、@tanstack/highlight |
-| interfaces | interfaces、wiring、presentation、dtos、platform、shared、shadcn | @tanstack/ai-react、@tanstack/react-ai-devtools、@tanstack/react-devtools、react、react-dom、@tanstack/react-router、@tanstack/react-start、@tanstack/react-query |
+| interfaces | interfaces、wiring、ui、contracts、platform、shared、shadcn | @tanstack/ai-react、@tanstack/react-ai-devtools、@tanstack/react-devtools、react、react-dom、@tanstack/react-router、@tanstack/react-start、@tanstack/react-query |
 
 <!-- architecture:end -->

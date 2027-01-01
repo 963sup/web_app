@@ -1,5 +1,5 @@
+import { AppearanceSettings } from '../../modules/identity/ui'
 import { createFileRoute } from '@tanstack/react-router'
-import { AppearanceSettings } from '../../modules/identity/presentation/identity-appearance.components'
 import { PageLayout } from './-shell'
 import { useAppearance } from './-appearance'
 

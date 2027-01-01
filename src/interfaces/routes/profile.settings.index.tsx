@@ -1,5 +1,5 @@
+import { IdentitySettingsMenu } from '../../modules/identity/ui'
 import { createFileRoute } from '@tanstack/react-router'
-import { IdentitySettingsMenu } from '../../modules/identity/presentation/identity-settings.components'
 import { PageLayout } from './-shell'
 
 export const Route = createFileRoute('/profile/settings/')({ component: Settings })

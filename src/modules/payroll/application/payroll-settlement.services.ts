@@ -1,6 +1,6 @@
-import type { AttendanceSettlementSource } from '../../attendance/ports/attendance-settlement-source.ports'
-import type { CompensationRatePort } from '../../compensation/ports/compensation-rate.ports'
-import type { FinanceTransferPort } from '../../finance/ports/finance-transfer.ports'
+import type { AttendanceSettlementSource } from '../../attendance/contracts'
+import type { CompensationRatePort } from '../../compensation/contracts'
+import type { FinanceTransferPort } from '../../finance/contracts'
 import {
   decideSettlement,
   paySettlement,

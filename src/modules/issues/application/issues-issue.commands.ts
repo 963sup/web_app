@@ -1,10 +1,10 @@
-import { issueList, issueView } from './issues-issue.queries'
-import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
-import { canonicalSlug, uuidV4 } from '../../../shared/primitives/values'
+import type { UserDirectoryPort } from '../../identity/contracts'
 import type {
   AnyRepositoryAccess,
   RepositoryAssigneeEligibility,
-} from '../../collaboration/ports/collaboration-repository-access.ports'
+} from '../../collaboration/contracts'
+import { issueList, issueView } from './issues-issue.queries'
+import { canonicalSlug, uuidV4 } from '../../../shared/primitives/values'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import type { IssueActivityEvent } from '../domain/issues-issue-activity.events'
 import {

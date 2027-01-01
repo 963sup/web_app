@@ -1,8 +1,5 @@
+import { IssuesList, parseIssuesList } from '../../modules/issues/ui'
 import { createFileRoute } from '@tanstack/react-router'
-import {
-  IssuesList,
-  parseIssuesList,
-} from '../../modules/issues/presentation/issues-list.components'
 import { callWorkspace } from '../web/workspace-api'
 import { LoadError } from '../shadcn/load-error'
 import { useWorkspace } from './-workspace'

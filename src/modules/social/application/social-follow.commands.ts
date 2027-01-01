@@ -1,4 +1,4 @@
-import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
+import type { UserDirectoryPort } from '../../identity/contracts'
 import {
   adjustSocialCounter,
   createFollowEdge,

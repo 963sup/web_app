@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
+import type { AnyRepositoryAccess } from '../../collaboration/contracts'
 import type { DiscussionStore } from '../domain/discussions-discussion.repositories'
 
 export async function discussionList(

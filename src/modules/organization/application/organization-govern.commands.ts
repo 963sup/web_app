@@ -1,5 +1,5 @@
+import type { ReserveOrganizationHandle } from '../../identity/contracts'
 import type { Organization } from '../domain/organization-organization.aggregates'
-import type { ReserveOrganizationHandle } from '../../identity/ports/identity-directory.ports'
 import { uuidV4 } from '../../../shared/primitives/values'
 import { manageTeam } from './organization-team.commands'
 import type { TeamInput } from './organization-team.commands'

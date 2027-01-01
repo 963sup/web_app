@@ -1,4 +1,4 @@
-import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
+import type { AnyRepositoryAccess } from '../../collaboration/contracts'
 import { AutomationError } from '../domain/automation-run.aggregates'
 import type { FailureKind } from '../domain/automation-run.aggregates'
 import type { WorkflowStore } from '../domain/automation-workflow.repositories'

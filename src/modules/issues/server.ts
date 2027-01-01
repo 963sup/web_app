@@ -1,0 +1,5 @@
+export { issueStore, openIssueCount } from './adapters/issues-issue.outbound'
+export { handleIssuesWorkspace } from './adapters/issues-workspace.inbound'
+export { issueLookup, issueWorkQuery } from './application/issues-issue-access.queries'
+export { issue } from './application/issues-issue.commands'
+export { milestoneTracking } from './application/issues-milestone-tracking.services'

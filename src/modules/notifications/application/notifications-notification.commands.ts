@@ -1,10 +1,10 @@
+import type { AnyRepositoryAccess } from '../../collaboration/contracts'
 import {
   filterAccessibleNotifications,
   inboxList,
   unreadNotifications,
 } from './notifications-notification.queries'
 import type { NotificationInput } from './notifications-notification.queries'
-import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import { repositoryId } from '../../../shared/kernel/repository-id'
 import { uuidV4 } from '../../../shared/primitives/values'
 import {

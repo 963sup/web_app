@@ -1,20 +1,20 @@
-import { fanoutAchievementActivity } from '../../modules/achievements/adapters/achievements-fanout.inbound'
-import { achievementStore } from '../../modules/achievements/adapters/achievements-grant.outbound'
-import { channelBindingQuery } from '../../modules/identity/application/identity-channel-binding.queries'
-import { fanoutWorkspaceActivity } from '../../modules/notifications/adapters/notifications-fanout.inbound'
+import { achievementStore, fanoutAchievementActivity } from '../../modules/achievements/server'
+import {
+  accounts as accountStore,
+  channelBindingQuery,
+  isEligibleAccount,
+} from '../../modules/identity/server'
+import {
+  fanoutWorkspaceActivity,
+  notificationStore as notificationRepository,
+} from '../../modules/notifications/server'
+import type { DiscussionActivityEvent } from '../../modules/discussions/contracts'
+import { groups, scopeQuery } from '../../modules/enterprise/server'
+import type { IssueActivityEvent } from '../../modules/issues/contracts'
+import { accessQuery, registry } from '../../modules/organization/server'
+import { catalog, repositoryAssigneeEligibility } from '../../modules/collaboration/server'
 import { outboxWriter as createOutboxWriter } from '../../infrastructure/firebase/outbox.server'
-import type { DiscussionActivityEvent } from '../../modules/discussions/domain/discussions-discussion-activity.events'
-import { scopeQuery } from '../../modules/enterprise/application/enterprise-scope.queries'
-import { isEligibleAccount } from '../../modules/identity/application/identity-account.services'
-import type { IssueActivityEvent } from '../../modules/issues/domain/issues-issue-activity.events'
-import { accessQuery } from '../../modules/organization/application/organization-access.queries'
 import { firebaseTransaction } from '../../infrastructure/firebase/runtime.server'
-import { notificationStore as notificationRepository } from '../../modules/notifications/adapters/notifications-notification.outbound'
-import { groups } from '../../modules/enterprise/adapters/enterprise-enterprise.outbound'
-import { catalog } from '../../modules/collaboration/adapters/collaboration-catalog.outbound'
-import { registry } from '../../modules/organization/adapters/organization-organization.outbound'
-import { accounts as accountStore } from '../../modules/identity/adapters/identity-account.outbound'
-import { repositoryAssigneeEligibility } from '../../modules/collaboration/application/collaboration-repository.queries'
 import { enqueueOutboxEvent } from '../../platform/execution/outbox.server'
 import type { OutboxEvent, OutboxWriter } from '../../platform/execution/outbox.contract'
 

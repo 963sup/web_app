@@ -1,5 +1,5 @@
+import type { AnyRepositoryAccess } from '../../collaboration/contracts'
 import type { MilestoneListView } from './issues-workspace.dtos'
-import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { SequenceStore } from '../../../platform/execution/sequence.contract'
 import {
   createMilestone,

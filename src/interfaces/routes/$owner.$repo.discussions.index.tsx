@@ -1,8 +1,5 @@
+import { DiscussionsList, parseDiscussionsList } from '../../modules/discussions/ui'
 import { createFileRoute } from '@tanstack/react-router'
-import {
-  DiscussionsList,
-  parseDiscussionsList,
-} from '../../modules/discussions/presentation/discussions-list.components'
 import { callWorkspace } from '../web/workspace-api'
 import { LoadError } from '../shadcn/load-error'
 import { useWorkspace } from './-workspace'

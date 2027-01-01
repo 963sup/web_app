@@ -1,5 +1,5 @@
+import { ProjectRepoList } from '../../modules/project/ui'
 import { createFileRoute } from '@tanstack/react-router'
-import { ProjectRepoList } from '../../modules/project/presentation/project-list.components'
 import { callWorkspace } from '../web/workspace-api'
 import { LoadError } from '../shadcn/load-error'
 import { useWorkspace } from './-workspace'

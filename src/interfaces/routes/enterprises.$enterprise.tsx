@@ -1,6 +1,6 @@
+import { EnterpriseDetail } from '../../modules/enterprise/ui'
+import type { EnterpriseSection } from '../../modules/enterprise/ui'
 import { createFileRoute } from '@tanstack/react-router'
-import { EnterpriseDetail } from '../../modules/enterprise/presentation/enterprise-detail.components'
-import type { EnterpriseSection } from '../../modules/enterprise/presentation/enterprise-detail.components'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'
