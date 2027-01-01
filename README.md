@@ -52,7 +52,7 @@ pnpm dev
 | `pnpm dev:firebase` | 啟動本機 `demo-web-app` 模擬器（Auth `19099`、Firestore `18080`、Storage `19199`、UI `14000`；規則預設拒絕所有用戶端讀寫） |
 | `pnpm analyze:knip` | 檢查未使用檔案與依賴（已納入 `pnpm check`；`knip.json` 逐項列管預留套件與間接載入工具） |
 
-- `skills-lock.json` 管理 6 項本地技能；TanStack 套件另透過 `pnpm-workspace.yaml` 提供技能。
+- `skills-lock.json` 管理 6 項本地技能。
 
 ## 伺服器基礎設施與模擬器
 

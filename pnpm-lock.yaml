@@ -214,14 +214,14 @@ importers:
         specifier: ^0.3.1
         version: 0.3.1(@types/react@19.3.3)(react@19.3.1)
       '@tanstack/ai':
-        specifier: 1.16.0
-        version: 1.16.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
+        specifier: 1.17.0
+        version: 1.17.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
       '@tanstack/ai-openai':
         specifier: 1.5.0
-        version: 1.5.0(@tanstack/ai@1.16.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(google-auth-library@11.3.4(supports-color@10.2.2))(undici@8.14.1)(ws@8.23.1)(zod@4.6.7)
+        version: 1.5.0(@tanstack/ai@1.17.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(google-auth-library@11.3.4(supports-color@10.2.2))(undici@8.14.1)(ws@8.23.1)(zod@4.6.7)
       '@tanstack/ai-react':
         specifier: 1.5.0
-        version: 1.5.0(@opentelemetry/api@1.10.0)(@tanstack/ai@1.16.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+        version: 1.5.0(@opentelemetry/api@1.10.0)(@tanstack/ai@1.17.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@tanstack/charts':
         specifier: 1.5.0
         version: 1.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
@@ -372,7 +372,7 @@ importers:
         version: 4.11.0
       firebase-tools:
         specifier: 16.0.1
-        version: 16.0.1(@cfworker/json-schema@4.1.7)(@types/node@26.6.12)(bare-buffer@3.7.4)(supports-color@10.2.2)
+        version: 16.0.1(@cfworker/json-schema@4.5.0)(@types/node@26.6.12)(bare-buffer@3.7.4)(supports-color@10.2.2)
       knip:
         specifier: 6.55.0
         version: 6.55.0
@@ -403,8 +403,8 @@ importers:
 
 packages:
 
-  '@ag-ui/core@1.0.0':
-    resolution: {integrity: sha512-yCRhsQvb4+lmGMrDsi4TOJxqKpm/kb3H64wwL+Z90jNVrkhy17RErfzsNgybfbjNKLM0nenEDYDVJsZHJJSigQ==}
+  '@ag-ui/core@1.0.7':
+    resolution: {integrity: sha512-yN4ArEmnS+Asm9WTOuKIi1XXakaciKa71DlRoYo4PamtrbaEnwfCzqo2lAwcQxl6fxrxGZ2jSWqdMLTMjbh4Xw==}
     peerDependencies:
       zod: ^3.25.18 || ^4.0.0
     peerDependenciesMeta:
@@ -717,8 +717,8 @@ packages:
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
 
-  '@cfworker/json-schema@4.1.7':
-    resolution: {integrity: sha512-X/SpuO5UlfOsqkKSBKSlBUjp7oO22MspkhhqeaoU8aKOF6m8SR5Lue0kX/jujURN4xEvHa0ntWA2V3/DmXqN6w==}
+  '@cfworker/json-schema@4.5.0':
+    resolution: {integrity: sha512-VTqaZ7DGu+01Ii+A9Vrt/n9AiSP/j4OB+/72s9kK579PEcabthcEwvIPtWdiO5ajOopxWde6GjAuonq47Nej+g==}
 
   '@clack/core@0.4.2':
     resolution: {integrity: sha512-NYQfcEy8MWIxrT5Fj8nIVchfRFA26yYKJcvBS7WlUIlw2OmQOY9DhGGXMovyI5J5PpxrCPGkgUi207EBrjpBvg==}
@@ -3030,8 +3030,11 @@ packages:
   '@tanstack/ai-utils@1.2.0':
     resolution: {integrity: sha512-qIq7PMGwo9G6KBxh0XwJeT/LI88exq0ixbq+seMrEW6Mpz3rAOaxcqf6lT5gBndaWG9Ede8QdCzVcmL2dldQDg==}
 
-  '@tanstack/ai@1.16.0':
-    resolution: {integrity: sha512-CYZd/vg7C2KxGbdsc6L6sDoTaSdz6F3g6OeJ1COml+TZ6ysPks65YMHiw4sBSUBDyLOMRXQvz5spZcWPKziftg==}
+  '@tanstack/ai-utils@1.3.0':
+    resolution: {integrity: sha512-EwVhrO7MplXsM+mxeao6VpjKe8mfA9paWEc77gAHChRuoY35/iw75emqk/Yo5kpNWZGxkAKsTOxM1dFIywtD5g==}
+
+  '@tanstack/ai@1.17.0':
+    resolution: {integrity: sha512-wOa5Fnm4XSfYqRjHJjQX/xCEMvsKM47hrrF0eBB0PXQ9ET3F7Jo1FrfbOBV9yNN0oyxQgE0auhdK6vt3wGZ9pA==}
     engines: {node: '>=18'}
     peerDependencies:
       '@opentelemetry/api': '>=1.9.0'
@@ -4853,8 +4856,8 @@ packages:
     resolution: {integrity: sha512-7MptL8U0cqcFdzIzwOTHoilX9x5BrNqye7Z/LuC7kCMRio1EMSyqRK3BEAUD7sXRq4iT4AzTVuZdhgQ2TCvYLg==}
     engines: {node: '>=8.6.0'}
 
-  fast-json-patch@3.1.3:
-    resolution: {integrity: sha512-Z9RYMY9uZEL5cRwwTkYIbavE0fKOnbqptnosQHPMTPr5hZDI4slZr8CRTdDwqwNgvL4e0VVGhKUVSQB7Ip4AKw==}
+  fast-json-patch@3.2.1:
+    resolution: {integrity: sha512-Brt3h3grOafqydLKpK7TClnIHFE9ScO0oLiaic+m3N+3eVDh5JVmpWgusp1HhDOx0P31SfCpXug0syv75zlzCQ==}
 
   fast-json-stable-stringify@2.1.0:
     resolution: {integrity: sha512-lhd/wF+Lk98HZoTCtlVraHtfh5XYijIjalXck7saUtuanSDyLMxnHhSXEDJqHxD7msR8D0uCmqlkwjCV8xvwHw==}
@@ -7439,7 +7442,7 @@ packages:
 
 snapshots:
 
-  '@ag-ui/core@1.0.0(zod@4.6.7)':
+  '@ag-ui/core@1.0.7(zod@4.6.7)':
     optionalDependencies:
       zod: 4.6.7
 
@@ -7778,7 +7781,7 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
-  '@cfworker/json-schema@4.1.7': {}
+  '@cfworker/json-schema@4.5.0': {}
 
   '@clack/core@0.4.2':
     dependencies:
@@ -9243,7 +9246,7 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.7)(supports-color@10.2.2)(zod@4.6.7)':
+  '@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.5.0)(supports-color@10.2.2)(zod@4.6.7)':
     dependencies:
       '@hono/node-server': 2.1.11(hono@4.13.23)
       ajv: 8.20.0
@@ -9263,7 +9266,7 @@ snapshots:
       zod: 4.6.7
       zod-to-json-schema: 3.25.2(zod@4.6.7)
     optionalDependencies:
-      '@cfworker/json-schema': 4.1.7
+      '@cfworker/json-schema': 4.5.0
     transitivePeerDependencies:
       - supports-color
 
@@ -10162,7 +10165,7 @@ snapshots:
 
   '@tanstack/ai-client@1.6.0(@opentelemetry/api@1.10.0)(zod@4.6.7)':
     dependencies:
-      '@tanstack/ai': 1.16.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
+      '@tanstack/ai': 1.17.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
       '@tanstack/ai-event-client': 1.2.0
       '@tanstack/ai-utils': 1.2.0
       '@tanstack/store': 0.11.3
@@ -10190,11 +10193,11 @@ snapshots:
     dependencies:
       '@tanstack/devtools-event-client': 0.4.4
 
-  '@tanstack/ai-openai@1.5.0(@tanstack/ai@1.16.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(google-auth-library@11.3.4(supports-color@10.2.2))(undici@8.14.1)(ws@8.23.1)(zod@4.6.7)':
+  '@tanstack/ai-openai@1.5.0(@tanstack/ai@1.17.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(google-auth-library@11.3.4(supports-color@10.2.2))(undici@8.14.1)(ws@8.23.1)(zod@4.6.7)':
     dependencies:
-      '@tanstack/ai': 1.16.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
+      '@tanstack/ai': 1.17.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
       '@tanstack/ai-utils': 1.2.0
-      '@tanstack/openai-base': 1.5.0(@tanstack/ai@1.16.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(google-auth-library@11.3.4(supports-color@10.2.2))(undici@8.14.1)(ws@8.23.1)(zod@4.6.7)
+      '@tanstack/openai-base': 1.5.0(@tanstack/ai@1.17.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(google-auth-library@11.3.4(supports-color@10.2.2))(undici@8.14.1)(ws@8.23.1)(zod@4.6.7)
       openai: 7.82.1(google-auth-library@11.3.4(supports-color@10.2.2))(undici@8.14.1)(ws@8.23.1)(zod@4.6.7)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'
@@ -10205,9 +10208,9 @@ snapshots:
       - ws
       - zod
 
-  '@tanstack/ai-react@1.5.0(@opentelemetry/api@1.10.0)(@tanstack/ai@1.16.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
+  '@tanstack/ai-react@1.5.0(@opentelemetry/api@1.10.0)(@tanstack/ai@1.17.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
     dependencies:
-      '@tanstack/ai': 1.16.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
+      '@tanstack/ai': 1.17.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
       '@tanstack/ai-client': 1.6.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
       '@tanstack/markdown': 1.2.1(react@19.3.1)
       '@types/react': 19.3.3
@@ -10221,14 +10224,16 @@ snapshots:
 
   '@tanstack/ai-utils@1.2.0': {}
 
-  '@tanstack/ai@1.16.0(@opentelemetry/api@1.10.0)(zod@4.6.7)':
+  '@tanstack/ai-utils@1.3.0': {}
+
+  '@tanstack/ai@1.17.0(@opentelemetry/api@1.10.0)(zod@4.6.7)':
     dependencies:
-      '@ag-ui/core': 1.0.0(zod@4.6.7)
-      '@cfworker/json-schema': 4.1.7
+      '@ag-ui/core': 1.0.7(zod@4.6.7)
+      '@cfworker/json-schema': 4.5.0
       '@standard-schema/spec': 1.1.0
       '@tanstack/ai-event-client': 1.2.0
-      '@tanstack/ai-utils': 1.2.0
-      fast-json-patch: 3.1.3
+      '@tanstack/ai-utils': 1.3.0
+      fast-json-patch: 3.2.1
       partial-json: 0.1.7
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
@@ -10384,9 +10389,9 @@ snapshots:
     dependencies:
       remove-accents: 0.5.0
 
-  '@tanstack/openai-base@1.5.0(@tanstack/ai@1.16.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(google-auth-library@11.3.4(supports-color@10.2.2))(undici@8.14.1)(ws@8.23.1)(zod@4.6.7)':
+  '@tanstack/openai-base@1.5.0(@tanstack/ai@1.17.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(google-auth-library@11.3.4(supports-color@10.2.2))(undici@8.14.1)(ws@8.23.1)(zod@4.6.7)':
     dependencies:
-      '@tanstack/ai': 1.16.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
+      '@tanstack/ai': 1.17.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
       '@tanstack/ai-utils': 1.2.0
       openai: 7.82.1(google-auth-library@11.3.4(supports-color@10.2.2))(undici@8.14.1)(ws@8.23.1)(zod@4.6.7)
     transitivePeerDependencies:
@@ -12154,7 +12159,7 @@ snapshots:
       merge2: 1.4.1
       micromatch: 4.0.8
 
-  fast-json-patch@3.1.3: {}
+  fast-json-patch@3.2.1: {}
 
   fast-json-stable-stringify@2.1.0: {}
 
@@ -12282,14 +12287,14 @@ snapshots:
       - '@firebase/app-compat'
       - supports-color
 
-  firebase-tools@16.0.1(@cfworker/json-schema@4.1.7)(@types/node@26.6.12)(bare-buffer@3.7.4)(supports-color@10.2.2):
+  firebase-tools@16.0.1(@cfworker/json-schema@4.5.0)(@types/node@26.6.12)(bare-buffer@3.7.4)(supports-color@10.2.2):
     dependencies:
       '@electric-sql/pglite': 0.3.16
       '@electric-sql/pglite-tools': 0.2.21(@electric-sql/pglite@0.3.16)
       '@google-cloud/cloud-sql-connector': 1.13.1(supports-color@10.2.2)
       '@google-cloud/pubsub': 6.5.2(supports-color@10.2.2)
       '@inquirer/prompts': 7.10.1(@types/node@26.6.12)
-      '@modelcontextprotocol/sdk': 1.32.2(@cfworker/json-schema@4.1.7)(supports-color@10.2.2)(zod@4.6.7)
+      '@modelcontextprotocol/sdk': 1.32.2(@cfworker/json-schema@4.5.0)(supports-color@10.2.2)(zod@4.6.7)
       abort-controller: 3.0.0
       ajv: 8.20.0
       ajv-formats: 3.0.1
