@@ -80,60 +80,29 @@ export function EnterpriseDetail({
   const busy = change.isPending
   const auditEntries = audit.data
   const auditLoading = audit.isFetching
-  const menuRows: ReadonlyArray<{
+  const menuRows: Array<{
     key: EnterpriseSection
-    label: string
-    hint?: string
     icon: IconName
     tone: IconTone
     count?: number
+    hint?: string
   }> = [
-    {
-      key: 'repos',
-      label: '內部儲存庫',
-      icon: 'book',
-      tone: 'zinc',
-      count: internalRepos.length,
-    },
+    { key: 'repos', icon: 'book', tone: 'zinc', count: internalRepos.length },
     {
       key: 'orgs',
-      label: '所屬組織',
-      hint: pendingCount > 0 ? `${pendingCount} 待核准` : undefined,
       icon: 'building',
       tone: 'amber',
       count: data.links.length,
+      hint: pendingCount > 0 ? `${pendingCount} 待核准` : undefined,
     },
-    {
-      key: 'teams',
-      label: '企業團隊',
-      icon: 'users',
-      tone: 'blue',
-      count: data.teams.length,
-    },
-    ...(data.admin
-      ? [
-          {
-            key: 'owners' as const,
-            label: '企業擁有者',
-            icon: 'lock' as const,
-            tone: 'violet' as const,
-            count: owners.length,
-          },
-          {
-            key: 'policies' as const,
-            label: '治理政策',
-            icon: 'settings' as const,
-            tone: 'amber' as const,
-          },
-          {
-            key: 'audit' as const,
-            label: '稽核紀錄',
-            icon: 'receipt' as const,
-            tone: 'slate' as const,
-          },
-        ]
-      : []),
+    { key: 'teams', icon: 'users', tone: 'blue', count: data.teams.length },
   ]
+  if (data.admin)
+    menuRows.push(
+      { key: 'owners', icon: 'lock', tone: 'violet', count: owners.length },
+      { key: 'policies', icon: 'settings', tone: 'amber' },
+      { key: 'audit', icon: 'receipt', tone: 'slate' },
+    )
 
   return (
     <fieldset disabled={busy} className="grid min-w-0 gap-5">
@@ -198,7 +167,7 @@ export function EnterpriseDetail({
               >
                 <span className="flex items-center gap-3.5 text-sm font-medium">
                   <IconTile name={item.icon} tone={item.tone} />
-                  <span>{item.label}</span>
+                  <span>{sectionTitles[item.key]}</span>
                   {item.hint && (
                     <span className="text-xs font-normal text-muted-foreground">{item.hint}</span>
                   )}

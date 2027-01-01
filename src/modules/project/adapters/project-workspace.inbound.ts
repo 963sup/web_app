@@ -46,32 +46,19 @@ export async function handleProjectWorkspace(
       access,
       actor,
       {
-        action: input.action,
+        ...input,
         ownerKind: resolved.kind,
         ownerId: resolved.targetId,
-        number: input.number,
-        fieldId: input.fieldId,
-        name: input.name,
         kind: input.fieldKind,
-        options: input.options,
-        optionName: input.optionName,
-        iterationTitle: input.iterationTitle,
-        startDate: input.startDate,
-        durationDays: input.durationDays,
       },
       now,
     )
   }
 
-  let issueOwnerKind: string | undefined
-  let issueOwnerId: string | undefined
-  let issueOwnerHandle: string | undefined
-  if (input.action === 'addIssue' && input.issueOwner) {
-    const issueOwner = await directory.resolveOwner(input.issueOwner)
-    issueOwnerKind = issueOwner.kind
-    issueOwnerId = issueOwner.targetId
-    issueOwnerHandle = issueOwner.slug
-  }
+  const issueOwner =
+    input.action === 'addIssue' && input.issueOwner
+      ? await directory.resolveOwner(input.issueOwner)
+      : undefined
   return project(
     projects,
     sequence,
@@ -79,22 +66,12 @@ export async function handleProjectWorkspace(
     lookupIssue,
     actor,
     {
-      action: input.action,
+      ...input,
       ownerKind: resolved.kind,
       ownerId: resolved.targetId,
-      number: input.number,
-      title: input.title,
-      description: input.description,
-      state: input.state,
-      itemId: input.itemId,
-      status: input.status,
-      fieldId: input.fieldId,
-      value: input.value,
-      issueOwnerKind,
-      issueOwnerId,
-      issueOwnerHandle,
-      issueRepo: input.issueRepo,
-      issueNumber: input.issueNumber,
+      issueOwnerKind: issueOwner?.kind,
+      issueOwnerId: issueOwner?.targetId,
+      issueOwnerHandle: issueOwner?.slug,
     },
     now,
   )

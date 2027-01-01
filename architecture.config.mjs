@@ -312,7 +312,6 @@ export const serverScopes = {
     'src/modules/identity/application/identity-directory.services.ts',
     'src/modules/organization/adapters/organization-governance.inbound.ts',
     'src/modules/organization/adapters/organization-organization.outbound.ts',
-    'src/modules/organization/domain/organization-login.value-objects.ts',
     'src/platform/audit/sink.contract.ts',
     'src/platform/authorization/gate.server.ts',
   ],

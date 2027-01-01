@@ -19,7 +19,7 @@ test('ports discriminate identifiers at compile time', () => {
   ] = [false, false]
   expect(cases.filter(Boolean)).toHaveLength(0)
   expect(repositoryId(id)).toBe(id)
-  expect(repositoryId('legacy:organization:org:repo')).toBe('legacy:organization:org:repo')
+  expect(() => repositoryId('legacy:organization:org:repo')).toThrow()
   expect(() => repositoryId('legacy:organization:org:..')).toThrow()
 })
 test('identifiers reject coercion and stored bindings cannot invent an owner', () => {

@@ -31,7 +31,6 @@ import {
   organizationUsers,
   teamNames,
 } from '../../modules/organization/application/organization-access.queries'
-import { login } from '../../modules/organization/domain/organization-login.value-objects'
 import {
   auditSegment,
   recordAudit,
@@ -206,11 +205,7 @@ export async function manage(token: string, raw: unknown) {
       const access = accessQuery(organizations)
       const enterpriseScope = scopeQuery(enterprises, access)
 
-      const directory = createUserDirectory(
-        accounts,
-        async (slug) => (await organizations.load(login(slug))) ?? null,
-      )
-
+      const directory = createUserDirectory(accounts)
       const reserve = organizationHandles(accounts)
       const rawAction =
         'action' in input && typeof input.action === 'string' ? input.action : undefined

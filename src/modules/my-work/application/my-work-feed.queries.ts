@@ -46,17 +46,6 @@ export type MyWorkFeedDeps = {
   directory: Pick<UserDirectoryPort, 'displayUser'>
 }
 
-function createLabelCache(directory: Pick<UserDirectoryPort, 'displayUser'>) {
-  const pending = new Map<string, Promise<string>>()
-  return (uid: string) => {
-    const existing = pending.get(uid)
-    if (existing) return existing
-    const next = directory.displayUser(uid)
-    pending.set(uid, next)
-    return next
-  }
-}
-
 async function resolveUserFacets(
   uids: ReadonlyArray<string>,
   labelFor: (uid: string) => Promise<string>,
@@ -71,7 +60,7 @@ export async function queryMyWorkFeed(
   request: MyWorkFeedRequest,
 ): Promise<MyWorkFeedDto> {
   const repos = await deps.accessibleRepositories()
-  const labelFor = createLabelCache(deps.directory)
+  const labelFor = deps.directory.displayUser
 
   const enriched = await Promise.all(
     repos.map(async (repo: AccessibleRepository) => {

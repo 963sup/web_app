@@ -1,3 +1,5 @@
+import { createUserDirectory } from '../../src/modules/identity/application/identity-directory.services'
+import { handle } from '../../src/shared/primitives/handle'
 import { capabilities } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
 import { describe, expect, test } from 'vitest'
 import type { AccessibleRepository } from '../../src/modules/collaboration/ports/collaboration-repository-access.ports'
@@ -178,12 +180,19 @@ describe('My Work cross-repository aggregation oracle', () => {
       accessibleRepositories: () => Promise.resolve(accessible),
       queryIssues: issueWorkQuery(issues),
       queryDiscussions: discussionWorkQuery(discussions),
-      directory: {
-        displayUser: (uid: string) => {
-          displayCalls += 1
-          return Promise.resolve(labels[uid] ?? uid)
+      directory: createUserDirectory({
+        resolveHandle: () => Promise.resolve(null),
+        load(id) {
+          displayCalls++
+          return Promise.resolve({
+            id,
+            status: 'active',
+            registeredAt: 1,
+            bindings: [],
+            handle: handle(labels[id]),
+          })
         },
-      },
+      }),
     }
 
     const openPage = await queryMyWorkFeed(deps, alice, {
@@ -202,7 +211,7 @@ describe('My Work cross-repository aggregation oracle', () => {
       repo: 'core',
       number: 2,
       archived: true,
-      authorLabel: 'bob',
+      authorLabel: '@bob',
     })
     expect(openPage.nextCursor).toBe('1')
     expect(openPage.facets.labels).toEqual(['architecture', 'bug'])

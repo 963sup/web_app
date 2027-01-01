@@ -12,7 +12,7 @@ import type { IssueActivityEvent } from '../../src/modules/issues/domain/issues-
 import { repositoryId } from '../../src/shared/kernel/repository-id'
 
 const alice = '11111111-1111-4111-8111-111111111111'
-const repoA = repositoryId('legacy:personal:' + alice + ':alpha')
+const repoA = repositoryId('22222222-2222-4222-8222-222222222222')
 
 function memoryAchievementStore(): AchievementStore {
   const grants = new Map<string, AchievementGrant>()

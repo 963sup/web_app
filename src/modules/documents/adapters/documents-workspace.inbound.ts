@@ -35,23 +35,15 @@ export async function handleDocumentsWorkspace(
   now: number,
 ) {
   const { store, access, directory, writeAudit } = deps
-  const labels = new Map<string, string>()
-  async function labelFor(accountId: string) {
-    const cached = labels.get(accountId)
-    if (cached) return cached
-    const resolved = await directory.displayUser(accountId)
-    labels.set(accountId, resolved)
-    return resolved
-  }
   async function formatDocument(document: DocumentRecord) {
     return {
       id: document.id,
       organizationId: document.organizationId,
       title: document.title,
       currentVersion: document.currentVersion,
-      createdByLabel: await labelFor(document.createdByAccountId),
+      createdByLabel: await directory.displayUser(document.createdByAccountId),
       createdAt: document.createdAt,
-      updatedByLabel: await labelFor(document.updatedByAccountId),
+      updatedByLabel: await directory.displayUser(document.updatedByAccountId),
       updatedAt: document.updatedAt,
     }
   }
@@ -62,7 +54,7 @@ export async function handleDocumentsWorkspace(
       version: revision.version,
       title: revision.title,
       content: revision.content,
-      authorLabel: await labelFor(revision.authorAccountId),
+      authorLabel: await directory.displayUser(revision.authorAccountId),
       createdAt: revision.createdAt,
     }
   }
@@ -99,7 +91,7 @@ export async function handleDocumentsWorkspace(
             documentId: rev.documentId,
             version: rev.version,
             title: rev.title,
-            authorLabel: await labelFor(rev.authorAccountId),
+            authorLabel: await directory.displayUser(rev.authorAccountId),
             createdAt: rev.createdAt,
           })),
         ),
@@ -125,12 +117,7 @@ export async function handleDocumentsWorkspace(
         store,
         access,
         actor,
-        {
-          id: crypto.randomUUID(),
-          org: input.org,
-          title: input.title,
-          content: input.content,
-        },
+        { ...input, id: crypto.randomUUID() },
         now,
       )
       writeAudit(
@@ -145,19 +132,7 @@ export async function handleDocumentsWorkspace(
       }
     }
     case 'update': {
-      const outcome = await updateOrganizationDocument(
-        store,
-        access,
-        actor,
-        {
-          org: input.org,
-          documentId: input.documentId,
-          expectedVersion: input.expectedVersion,
-          title: input.title,
-          content: input.content,
-        },
-        now,
-      )
+      const outcome = await updateOrganizationDocument(store, access, actor, input, now)
       if (outcome.kind === 'conflict') return outcome
       writeAudit(
         'document.update',

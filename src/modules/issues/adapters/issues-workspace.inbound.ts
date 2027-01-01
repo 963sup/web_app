@@ -33,15 +33,10 @@ export async function handleIssuesWorkspace(
       sequence,
       repoAccess,
       {
-        action: input.action,
+        ...input,
         kind: resolved.kind,
         ownerId: resolved.targetId,
         name: input.repo,
-        number: input.number,
-        title: input.title,
-        description: input.description,
-        dueOn: input.dueOn,
-        state: input.state,
       },
       now,
       deps.onClose,
@@ -57,17 +52,15 @@ export async function handleIssuesWorkspace(
       repoAccess,
       actor,
       {
-        action: input.action,
+        ...input,
         kind: resolved.kind,
         ownerId: resolved.targetId,
         ownerHandle: resolved.slug,
         name: input.repo,
-        number: input.number,
         targetKind: targetResolved.kind,
         targetOwnerId: targetResolved.targetId,
         targetOwnerHandle: targetResolved.slug,
         targetRepo: input.targetRepo ?? input.repo,
-        targetNumber: input.targetNumber,
       },
       now,
       emitActivity,
@@ -86,46 +79,30 @@ export async function handleIssuesWorkspace(
     repoAccess,
     actor,
     {
+      ...input,
       kind: resolved.kind,
       ownerId: resolved.targetId,
       ownerHandle: resolved.slug,
       name: input.repo,
-      action: input.action,
-      number: input.number,
-      title: input.title,
-      body: input.body,
-      labels: input.labels,
-      color: input.color,
-      description: input.description,
-      state: input.state,
-      reaction: input.reaction,
-      active: input.active,
-      reason: input.reason,
       assignee: resolvedAssignee,
       assignees: resolvedAssignees,
-      milestoneNumber: input.milestoneNumber,
     },
     now,
     { assigneeEligible, emitActivity, resolveMentions: directory.resolveMentions },
   )
   if (input.action === 'list' && 'items' in issueResult) {
     const list = issueResult
-    const labels = new Map<string, string>()
-    const resolveLabel = async (uid: string) => {
-      const cached = labels.get(uid)
-      if (cached) return cached
-      const next = await directory.displayUser(uid)
-      labels.set(uid, next)
-      return next
-    }
     return {
       ...list,
       items: await Promise.all(
         list.items.map(async (item) => ({
           ...item,
-          authorLabel: await resolveLabel(item.author),
+          authorLabel: await directory.displayUser(item.author),
           assigneeEntries: await Promise.all(
-            item.assignees.map(async (uid) => ({ id: uid, label: await resolveLabel(uid) })),
+            item.assignees.map(async (uid) => ({
+              id: uid,
+              label: await directory.displayUser(uid),
+            })),
           ),
         })),
       ),

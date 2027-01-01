@@ -32,19 +32,18 @@ function extractMentionHandles(text?: string): Array<string> {
 }
 
 export function createUserDirectory(
-  accounts: HandleDirectoryStore,
-  lookupOrganization: OrganizationLookupPort,
+  accounts: Pick<HandleDirectoryStore, 'load' | 'resolveHandle'>,
 ): UserDirectoryPort {
-  const labelCache = new Map<string, string>()
-
+  const labels = new Map<string, Promise<string>>()
   return {
-    async displayUser(uid: string) {
+    async displayUser(uid) {
       if (uid === '00000000-0000-4000-8000-000000000001') return 'Actions Bot'
-      const cached = labelCache.get(uid)
+      const cached = labels.get(uid)
       if (cached) return cached
-      const acc = await accounts.load(accountId(uid))
-      const label = acc?.handle ? '@' + acc.handle : uid
-      labelCache.set(uid, label)
+      const label = accounts
+        .load(accountId(uid))
+        .then((acc) => (acc?.handle ? '@' + acc.handle : uid))
+      labels.set(uid, label)
       return label
     },
 
@@ -72,14 +71,6 @@ export function createUserDirectory(
           kind: entry.kind === 'organization' ? ('organization' as const) : ('personal' as const),
           targetId: entry.targetId,
           slug: normalized,
-        }
-      }
-      const legacyOrg = await lookupOrganization(normalized)
-      if (legacyOrg) {
-        return {
-          kind: 'organization' as const,
-          targetId: legacyOrg.org,
-          slug: legacyOrg.org,
         }
       }
       throw Error('Not found')

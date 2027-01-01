@@ -24,26 +24,7 @@ export async function handleNotificationsWorkspace(
   const { notifications, repoAccess, directory } = deps
 
   if (input.op === 'notification') {
-    return notification(
-      notifications,
-      repoAccess,
-      actor,
-      {
-        action: input.action,
-        id: input.id,
-        expectedEvent: input.expectedEvent,
-        ids: input.ids,
-        repositoryId: input.repositoryId,
-        unreadOnly: input.unreadOnly,
-        includeDone: input.includeDone,
-        view: input.view,
-        cursor: input.cursor,
-        term: input.term,
-        limit: input.limit,
-        preferences: input.preferences,
-      },
-      now,
-    )
+    return notification(notifications, repoAccess, actor, input, now)
   }
 
   if (input.action === 'list') {
@@ -55,13 +36,10 @@ export async function handleNotificationsWorkspace(
     repoAccess,
     actor,
     {
-      action: input.action,
+      ...input,
       kind: resolved.kind,
       ownerId: resolved.targetId,
       name: input.repo,
-      threadKind: input.threadKind,
-      threadNumber: input.threadNumber,
-      state: input.state,
     },
     now,
   )
@@ -71,16 +49,11 @@ export async function handleNotificationsWorkspace(
       count: number
       items: Array<{ accountId: string; updatedAt: number }>
     }
-    const labels = new Map<string, string>()
     const items = await Promise.all(
-      watcherResult.items.map(async (item) => {
-        let handle = labels.get(item.accountId)
-        if (!handle) {
-          handle = await directory.displayUser(item.accountId)
-          labels.set(item.accountId, handle)
-        }
-        return { ...item, handle }
-      }),
+      watcherResult.items.map(async (item) => ({
+        ...item,
+        handle: await directory.displayUser(item.accountId),
+      })),
     )
     return { ...watcherResult, items }
   }

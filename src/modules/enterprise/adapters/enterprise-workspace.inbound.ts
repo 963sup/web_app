@@ -40,17 +40,7 @@ export async function handleEnterpriseWorkspace(
     ])
     return { ...detail, owners, internalRepos: groups.flat() } satisfies EnterpriseDetailView
   }
-  const result = await enterprise(
-    enterprises,
-    access,
-    actor,
-    {
-      enterprise: input.enterprise,
-      action,
-      team: input.team,
-    },
-    eligible,
-  )
+  const result = await enterprise(enterprises, access, actor, input, eligible)
   if (action === 'roster' && Array.isArray(result)) {
     return Promise.all(
       (result as Array<{ org: string; user: string }>).map(async (row) => ({

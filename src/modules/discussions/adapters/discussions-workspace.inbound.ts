@@ -31,37 +31,23 @@ export async function handleDiscussionsWorkspace(
     repoAccess,
     actor,
     {
-      action: input.action,
+      ...input,
       kind: resolved.kind,
       ownerId: resolved.targetId,
       ownerHandle: resolved.slug,
       name: input.repo,
-      number: input.number,
-      category: input.category,
-      title: input.title,
-      body: input.body,
-      locked: input.locked,
-      commentId: input.commentId,
     },
     now,
     { emitActivity, resolveMentions: directory.resolveMentions },
   )
   if (input.action === 'list' && 'items' in discussionResult) {
     const list = discussionResult
-    const labels = new Map<string, string>()
-    const resolveLabel = async (uid: string) => {
-      const cached = labels.get(uid)
-      if (cached) return cached
-      const next = await directory.displayUser(uid)
-      labels.set(uid, next)
-      return next
-    }
     return {
       ...list,
       items: await Promise.all(
         list.items.map(async (item) => ({
           ...item,
-          authorLabel: await resolveLabel(item.author),
+          authorLabel: await directory.displayUser(item.author),
         })),
       ),
     } satisfies DiscussionListView

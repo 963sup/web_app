@@ -17,7 +17,7 @@ export function directoryAccess(transaction: WorkspaceTransaction) {
   const organizations = registry(...transaction)
   const eligible = (id: string) => isEligibleAccount(accounts, id)
   const lookupOrg = async (slug: string) => (await organizations.load(login(slug))) ?? null
-  const directory = createUserDirectory(accounts, lookupOrg)
+  const directory = createUserDirectory(accounts)
   const ownerHandle = async (id: string) => (await accounts.load(accountId(id)))?.handle ?? id
 
   return { accounts, organizations, eligible, lookupOrg, directory, ownerHandle }

@@ -1,5 +1,5 @@
 import { repositoryId } from '../../../shared/kernel/repository-id'
-import { invariant, uuidV4 } from '../../../shared/primitives/values'
+import { invariant } from '../../../shared/primitives/values'
 import { repositoryName } from '../domain/collaboration-repository-name.value-objects'
 import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
 import { decodeSubject, encodeSubject } from '../domain/collaboration-grant-subject.value-objects'
@@ -22,9 +22,6 @@ export function restoreRepository(id: string, row: Record<string, unknown>): Rep
       typeof row.description === 'string' &&
       row.description.length <= 500,
   )
-  const legacy = 'legacy:' + id
-  const rid = row.repositoryId === undefined ? legacy : row.repositoryId
-  invariant(typeof rid === 'string' && (rid === legacy || uuidV4(rid) === rid))
   invariant(
     row.internal === undefined ||
       (typeof row.internal === 'string' && owner.startsWith('organization:')),
@@ -41,7 +38,7 @@ export function restoreRepository(id: string, row: Record<string, unknown>): Rep
   return {
     owner,
     name,
-    repositoryId: repositoryId(rid),
+    repositoryId: repositoryId(row.repositoryId),
     description: row.description,
     visibility: visibility(row.internal),
     revision,
