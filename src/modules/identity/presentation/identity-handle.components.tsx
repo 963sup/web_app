@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue } from '@/interfaces/shadcn/input'
+import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
 
 function IdentityHandleForm({
   currentHandle,
@@ -23,9 +23,8 @@ function IdentityHandleForm({
       </label>
       <form
         className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const next = formValue(e.currentTarget, 'handle')
+        onSubmit={submitForm((element) => {
+          const next = formValue(element, 'handle')
           if (busy || !next) return
           if (
             currentHandle &&
@@ -40,7 +39,7 @@ function IdentityHandleForm({
           )
             return
           mutate(next)
-        }}
+        })}
       >
         <Input
           id="profile-handle"

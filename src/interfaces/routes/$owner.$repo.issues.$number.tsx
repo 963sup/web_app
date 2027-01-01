@@ -59,9 +59,7 @@ function IssueDetailPage() {
     <>
       {readError && <p role="alert">無法同步已讀狀態</p>}
       <IssuesDetail
-        owner={owner}
-        repo={repo}
-        data={data}
+        {...{ owner, repo, data }}
         relations={relations.data}
         labelCatalog={issueOptions.data?.labelCatalog ?? {}}
         issueOptions={issueOptions.data?.items ?? []}

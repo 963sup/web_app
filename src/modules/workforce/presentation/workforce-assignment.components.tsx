@@ -1,13 +1,14 @@
-import { availablePositions, parseJob } from '../../../shared/kernel/job-code'
+import type { UseMutationOptions } from '@tanstack/react-query'
+import { levels, parseJob } from '../../../shared/kernel/job-code'
 import { positionsApi } from '../application/workforce-api.dtos'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input } from '@/interfaces/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { NativeSelect, selectOption } from '@/interfaces/shadcn/native-select'
 import type { PositionInput, Roster } from '../application/workforce-api.dtos'
-import { useQuery } from '@tanstack/react-query'
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/interfaces/shadcn/sheet'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Sheet, SheetContent, SheetTitle } from '@/interfaces/shadcn/sheet'
 
 type Quote = NonNullable<Extract<PositionInput, { action: 'assign' }>['quote']>
 export type ReviewPay = (
@@ -21,77 +22,79 @@ const labels = {
   assign: '指派主職',
   transfer: '調職調等',
   end: '結束任職',
+  history: '歷任紀錄',
 }
 type Action = keyof typeof labels
 type ActionProps = {
+  join: boolean
+  submit: (input: PositionInput) => Promise<unknown>
   user: string
   team: string
   org: string
-  family: string
+  positions: Roster['catalog']
+  selected: string | undefined
   view: Roster
-  save: (input: PositionInput) => Promise<void>
+  changes: UseMutationOptions<void, Error, PositionInput>
   reviewPay: ReviewPay
   row: Roster['assignments'][number] | undefined
   label: string
 }
-export function MemberJob(
-  props: ActionProps & { submit: (input: PositionInput) => Promise<unknown> },
-) {
-  const { org, user, view, row, label, team, submit } = props
-  const [intent, choose] = useState<Action | 'menu' | 'history'>()
+export function MemberJob(props: ActionProps) {
+  const { view, row, label, team } = props
+  const [intent, choose] = useState<Action>()
   const local = row?.team === team
   const close = () => choose(undefined)
+  const actions: Array<Action> = props.join ? [] : ['history']
+  if (local) actions.unshift('transfer', 'end')
+  else if (props.positions.length) actions.unshift(row ? 'transfer' : 'assign')
+  const title = (action: Action) =>
+    action === 'transfer' && !local ? (props.join ? '加入並調任' : '調入此團隊') : labels[action]
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span>{local ? row.title + ' · ' + row.jobCode : row ? '主職於 ' + row.team : '未指派'}</span>
+    <div className="flex w-full flex-wrap items-center gap-2 text-sm">
+      <span className="mr-auto">
+        {local
+          ? row.title + ' · ' + row.jobCode
+          : row
+            ? row.team + ' · ' + row.jobCode + ' · ' + row.title
+            : '未指派'}
+      </span>
       {view.canManage && (
-        <Sheet open={!!intent} onOpenChange={(open) => choose(open ? 'menu' : undefined)}>
-          <SheetTrigger render={<Button size="sm" variant="outline" />}>任職管理</SheetTrigger>
-          <SheetContent className="overflow-y-auto p-5">
-            <SheetTitle>
-              {label} · {team}
-            </SheetTitle>
-            {intent === 'history' ? (
-              <History org={org} user={user} submit={submit} />
-            ) : intent && intent !== 'menu' ? (
-              <ActionForm {...props} intent={intent} close={close} />
-            ) : (
-              <div className="grid gap-2">
-                {!row && availablePositions(view.catalog, props.family).length > 0 && (
-                  <Button onClick={() => choose('assign')}>指派主職</Button>
+        <>
+          {actions.map((action) => (
+            <Button
+              key={action}
+              variant={action === 'assign' || action === 'transfer' ? 'default' : 'ghost'}
+              onClick={() => choose(action)}
+            >
+              {title(action)}
+            </Button>
+          ))}
+          <Sheet open={!!intent} onOpenChange={close}>
+            <SheetContent
+              side="bottom"
+              showCloseButton={intent === 'history'}
+              className="overflow-y-auto"
+            >
+              <div className="mx-auto grid w-full max-w-md gap-4 px-5 pb-5 wrap-anywhere">
+                <SheetTitle>
+                  {intent && title(intent)} · {label}
+                </SheetTitle>
+                {intent === 'history' ? (
+                  <History {...props} />
+                ) : (
+                  intent && <ActionForm {...props} intent={intent} close={close} />
                 )}
-                {local && (
-                  <>
-                    <Button onClick={() => choose('transfer')}>調職調等</Button>
-                    <Button variant="outline" onClick={() => choose('end')}>
-                      結束任職
-                    </Button>
-                  </>
-                )}
-                <Button variant="ghost" onClick={() => choose('history')}>
-                  歷任紀錄
-                </Button>
               </div>
-            )}
-          </SheetContent>
-        </Sheet>
+            </SheetContent>
+          </Sheet>
+        </>
       )}
     </div>
   )
 }
-function History({
-  user,
-  org,
-  submit,
-}: {
-  user: string
-  org: string
-  submit: (input: PositionInput) => Promise<unknown>
-}) {
+function History({ user, org, submit }: ActionProps) {
   const history = useQuery({
     queryKey: ['workspace', 'positions-history', org, user],
-    gcTime: 0,
-    retry: false,
     queryFn: async () => {
       const data = await submit({ op: 'positions', org, action: 'history', user })
       if (!positionsApi.positions.history.response(data)) throw Error('Invalid history')
@@ -118,28 +121,20 @@ function History({
     </div>
   )
 }
-function ActionForm({
-  reviewPay,
-  user,
-  team,
-  family,
-  row,
-  org,
-  view,
-  save,
-  intent,
-  close,
-}: ActionProps & {
-  intent: Action
-  close: () => void
-}) {
-  const [status, setStatus] = useState<'idle' | 'busy' | 'error'>('idle')
-  const busy = status === 'busy'
+function ActionForm(
+  props: ActionProps & { intent: Exclude<Action, 'history'>; close: () => void },
+) {
+  const { reviewPay, user, team, positions, row, org, view, changes, intent, close, selected } =
+    props
   const [target, move] = useState(
-    row?.jobCode ?? (availablePositions(view.catalog, family)[0]?.code ?? family + '1') + '1',
+    row?.team === team ? row.jobCode : (selected ?? positions[0].code + '1'),
   )
+  const position = parseJob(target).position
+  const job = positions.find((p) => p.code === position)
+  const { mutate, isPending: busy, isError } = useMutation({ ...changes, onSuccess: close })
+  const reasonLabel = intent === 'transfer' ? '異動原因' : '結束原因'
   const pay =
-    intent === 'assign' || intent === 'transfer'
+    intent !== 'end'
       ? reviewPay({
           user,
           code: target,
@@ -148,89 +143,111 @@ function ActionForm({
           previousRate: view.previousRates?.find((r) => r.user === user)?.rate,
         })
       : null
-  function command(fd: FormData): PositionInput {
-    const base = {
-      op: 'positions' as const,
-      org,
-      user,
-      team,
-      key: crypto.randomUUID(),
-    }
-
-    const value = fd.get('reason')
-    const reason = typeof value === 'string' ? value : ''
-    const quote = pay?.readQuote?.(fd)
-    const change = quote ? { ...base, quote } : base
-    if (intent === 'assign') return { ...change, action: intent, jobCode: target }
-    if (!row) throw Error('Missing assignment')
-    const assignmentId = row.id
-    return intent === 'end'
-      ? { ...base, action: intent, reason, assignmentId }
-      : { ...change, action: intent, jobCode: target, reason, assignmentId }
+  const ending = intent === 'end'
+  const disabled = busy || pay?.blocked || (!ending && (!job || target === row?.jobCode))
+  function save(form: HTMLFormElement) {
+    if (disabled) return
+    const base = { op: 'positions' as const, org, user, team, key: crypto.randomUUID() }
+    const reason = formValue(form, 'reason')
+    if (intent === 'end')
+      return row && mutate({ ...base, action: intent, assignmentId: row.id, reason })
+    const quote = pay?.readQuote?.(new FormData(form))
+    const next = { ...base, jobCode: target, ...(quote && { quote }) }
+    if (intent === 'assign') mutate({ ...next, action: intent })
+    else if (row)
+      mutate({
+        ...next,
+        action: intent,
+        assignmentId: row.id,
+        reason,
+        ...(props.join && { join: true }),
+      })
   }
   return (
-    <form
-      className="grid gap-3"
-      onSubmit={(event) => {
-        event.preventDefault()
-
-        setStatus('busy')
-        void save(command(new FormData(event.currentTarget)))
-          .then(close)
-          .catch(() => setStatus('error'))
-      }}
-    >
-      <strong>{labels[intent]}</strong>
-      {intent !== 'end' && (
-        <>
-          <NativeSelect
-            aria-label="目標職位"
-            value={parseJob(target).position}
-            onChange={(e) => move(e.target.value + '1')}
-          >
-            {availablePositions(view.catalog, family).map((r) => (
-              <NativeSelectOption key={r.code} value={r.code}>
-                {r.code} · {r.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          <NativeSelect aria-label="目標職等" value={target} onChange={(e) => move(e.target.value)}>
-            {Array.from(
-              {
-                length:
-                  view.catalog.find((e) => e.code === parseJob(target).position)?.maxGrade ?? 0,
-              },
-              (_, i) => parseJob(target).position + (i + 1),
-            ).map((v) => (
-              <NativeSelectOption key={v} value={v}>
-                {v}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </>
+    <form className="grid gap-4" onSubmit={submitForm(save)}>
+      <div className="grid gap-2 rounded-xl border p-3" aria-live="polite">
+        {row && (
+          <p>
+            現職　{row.team} · {row.title} · {row.jobCode}
+          </p>
+        )}
+        {!ending && (
+          <p className="font-semibold">
+            新職　{team} · {job?.name} · {target}
+          </p>
+        )}
+        {row && (
+          <p className="text-xs text-muted-foreground">
+            {ending
+              ? '卸任後主職留空，仍是團隊成員。'
+              : props.join
+                ? '同時加入新團隊並取得存取權。原職結束，保留原團隊成員資格。'
+                : '原職同時結束，保留原團隊成員資格。'}
+          </p>
+        )}
+      </div>
+      {!ending && (
+        <fieldset
+          disabled={busy}
+          className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3 [&_label]:grid [&_label]:gap-1 [&_select]:h-11"
+        >
+          <label>
+            職位
+            <NativeSelect
+              className="w-full"
+              aria-label="目標職位"
+              value={position}
+              onChange={(e) => move(e.target.value + '1')}
+            >
+              {positions.map((p) => selectOption(p.code, p.name))}
+            </NativeSelect>
+          </label>
+          <label>
+            職等
+            <NativeSelect
+              className="w-full"
+              aria-label="目標職等"
+              value={target}
+              onChange={(e) => move(e.target.value)}
+            >
+              {levels.slice(0, job?.maxGrade ?? 0).map((grade) => selectOption(position + grade))}
+            </NativeSelect>
+          </label>
+        </fieldset>
       )}
-
       {pay?.notice}
-      {(intent === 'end' || intent === 'transfer') && (
-        <Input
-          name="reason"
-          aria-label={intent === 'transfer' ? '異動原因' : '結束原因'}
-          placeholder={intent === 'transfer' ? '異動原因' : '結束原因'}
-          maxLength={160}
-          required
-        />
+      {row && (
+        <label className="grid gap-1">
+          {reasonLabel}
+          <Input
+            name="reason"
+            aria-label={reasonLabel}
+            className="h-11"
+            disabled={busy}
+            pattern={String.raw`.*\S.*`}
+            maxLength={160}
+            required
+          />
+        </label>
       )}
-      <Button
-        size="sm"
-        type="submit"
-        disabled={busy || pay?.blocked || (intent === 'transfer' && target === row?.jobCode)}
-      >
-        確認
-      </Button>
-      <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={close}>
-        取消
-      </Button>
-      {status === 'error' && <span role="alert">操作未確認，請核對版本與資格。</span>}
+      <div className="flex gap-2 [&_button]:min-h-11">
+        <Button variant="outline" disabled={busy} onClick={close}>
+          取消
+        </Button>
+        <Button
+          className="min-w-0 flex-1 whitespace-normal wrap-anywhere"
+          type="submit"
+          variant={ending ? 'destructive' : 'default'}
+          disabled={disabled}
+        >
+          {ending
+            ? '確認卸任'
+            : row && row.team !== team
+              ? (props.join ? '確認加入並調任 ' : '確認調入 ') + team + ' · ' + target
+              : '確認'}
+        </Button>
+      </div>
+      {isError && <span role="alert">操作未確認，請核對版本與資格。</span>}
     </form>
   )
 }

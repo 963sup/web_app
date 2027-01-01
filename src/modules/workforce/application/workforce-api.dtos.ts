@@ -49,7 +49,7 @@ export const positionsApi = {
     ),
     assign: endpoint({ ...change, jobCode: text, quote }, result),
     transfer: endpoint(
-      { ...change, assignmentId: text, jobCode: text, reason: text, quote },
+      { ...change, join: optional(flag), assignmentId: text, jobCode: text, reason: text, quote },
       result,
     ),
     end: endpoint({ ...change, assignmentId: text, reason: text }, result),

@@ -3,7 +3,7 @@ import { formatRelativeAge } from '@/interfaces/shadcn/format'
 import { Icon } from '@/interfaces/shadcn/icon'
 import type { IconName } from '@/interfaces/shadcn/icon'
 import { Input } from '@/interfaces/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
 import {
   Sheet,
   SheetContent,
@@ -169,11 +169,7 @@ export function MyWorkFeed({
           if (option) onChangeFilters({ [key]: option[0] })
         }}
       >
-        {options.map(([value, text]) => (
-          <NativeSelectOption key={value} value={value}>
-            {text}
-          </NativeSelectOption>
-        ))}
+        {options.map(([value, text]) => selectOption(value, text))}
       </NativeSelect>
     )
   }
@@ -234,7 +230,6 @@ export function MyWorkFeed({
               '解答狀態',
             )}
             <Button
-              type="button"
               size="sm"
               variant={filters.scope === 'created' ? 'secondary' : 'outline'}
               className="h-7 shrink-0 whitespace-nowrap text-xs"
@@ -248,7 +243,6 @@ export function MyWorkFeed({
         )}
 
         <Button
-          type="button"
           size="sm"
           variant={searchOpen || filters.search ? 'secondary' : 'outline'}
           aria-label="搜尋"
@@ -268,7 +262,6 @@ export function MyWorkFeed({
           <SheetTrigger
             render={
               <Button
-                type="button"
                 size="sm"
                 variant={activeCount > 0 ? 'secondary' : 'outline'}
                 className="h-7 shrink-0 gap-1 whitespace-nowrap text-xs"
@@ -315,11 +308,7 @@ export function MyWorkFeed({
                       className="w-full"
                     >
                       <NativeSelectOption value="">全部標籤</NativeSelectOption>
-                      {(issueFacets?.labels ?? []).map((label) => (
-                        <NativeSelectOption key={label} value={label}>
-                          {label}
-                        </NativeSelectOption>
-                      ))}
+                      {(issueFacets?.labels ?? []).map((label) => selectOption(label))}
                     </NativeSelect>
                   </label>
                   <label className="grid gap-1 text-xs text-muted-foreground">
@@ -330,11 +319,9 @@ export function MyWorkFeed({
                       className="w-full"
                     >
                       <NativeSelectOption value="">不限</NativeSelectOption>
-                      {(issueFacets?.assignees ?? []).map((user) => (
-                        <NativeSelectOption key={user.id} value={user.id}>
-                          {user.label}
-                        </NativeSelectOption>
-                      ))}
+                      {(issueFacets?.assignees ?? []).map((user) =>
+                        selectOption(user.id, user.label),
+                      )}
                     </NativeSelect>
                   </label>
                 </>
@@ -360,11 +347,7 @@ export function MyWorkFeed({
                 >
                   <NativeSelectOption value="">不限</NativeSelectOption>
                   {(kind === 'issues' ? issueFacets?.authors : discussionFacets?.authors)?.map(
-                    (user) => (
-                      <NativeSelectOption key={user.id} value={user.id}>
-                        {user.label}
-                      </NativeSelectOption>
-                    ),
+                    (user) => selectOption(user.id, user.label),
                   )}
                 </NativeSelect>
               </label>
@@ -379,7 +362,6 @@ export function MyWorkFeed({
 
               <div className="flex items-center justify-between gap-2 pt-2">
                 <Button
-                  type="button"
                   size="sm"
                   variant="ghost"
                   onClick={() => {
@@ -389,7 +371,7 @@ export function MyWorkFeed({
                 >
                   重設條件
                 </Button>
-                <Button type="button" size="sm" onClick={() => setSheetOpen(false)}>
+                <Button size="sm" onClick={() => setSheetOpen(false)}>
                   完成
                 </Button>
               </div>
@@ -441,13 +423,7 @@ export function MyWorkFeed({
           </div>
           {nextCursor && (
             <div className="flex justify-center">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={loadingMore}
-                onClick={onLoadMore}
-              >
+              <Button variant="outline" size="sm" disabled={loadingMore} onClick={onLoadMore}>
                 {loadingMore ? '載入中...' : '載入更多'}
               </Button>
             </div>

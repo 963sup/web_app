@@ -1,67 +1,72 @@
+import { controls, identity, signedIn } from './fixtures'
 import { expect, test } from '@playwright/test'
 
 test('issue creation is progressive and reuses existing labels', async ({ page }) => {
-  await page.route('**/api/identity', async (route) => {
-    const { action, operation } = route.request().postDataJSON()
-    if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
-    if (action === 'current')
-      return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
+  const ui = controls(page)
+
+  await identity(page, async ({ action, operation }, send) => {
+    if (operation?.op === 'pins') return send({ pins: [] })
+    if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
     if (operation.op === 'issue' && operation.action === 'list')
-      return route.fulfill({
-        json: {
-          repositoryId: 'repo',
-          labelCatalog: { bug: { name: 'bug', color: '#000000', description: 'Fix me' } },
-          canManageLabels: true,
-          canWrite: true,
-          canTriage: true,
-          items: [
-            {
-              id: 'issue-1',
-              number: 1,
-              title: 'Existing issue',
-              state: 'open',
-              labels: ['bug'],
-              authorLabel: 'demo',
-              assigneeEntries: [{ id: 'u', label: 'Mina' }],
-              commentCount: 2,
-              updatedAt: 12,
-              milestoneNumber: null,
-              milestoneTitle: null,
-              createdAt: 1,
-            },
-          ],
-        },
+      return send({
+        repositoryId: 'repo',
+        labelCatalog: { bug: { name: 'bug', color: '#000000', description: 'Fix me' } },
+        canManageLabels: true,
+        canWrite: true,
+        canTriage: true,
+        items: [
+          {
+            id: 'issue-1',
+            number: 1,
+            title: 'Existing issue',
+            state: 'open',
+            labels: ['bug'],
+            authorLabel: 'demo',
+            assigneeEntries: [{ id: 'u', label: 'Mina' }],
+            commentCount: 2,
+            updatedAt: 12,
+            milestoneNumber: null,
+            milestoneTitle: null,
+            createdAt: 1,
+          },
+        ],
       })
     if (operation.op === 'issue' && operation.action === 'create') {
       expect(operation.labels).toBe('bug')
       expect(operation.title).toBe('New issue')
-      return route.fulfill({ json: { number: 2 } })
+      return send({ number: 2 })
     }
-    return route.fulfill({ json: { canWrite: true, canTriage: true, milestones: [] } })
+    return send({ canWrite: true, canTriage: true, milestones: [] })
   })
   await page.goto('/studio/plan/issues')
   await page.getByLabel('指派篩選').selectOption('Mina')
-  await page.getByRole('button', { name: '搜尋議題' }).click()
-  await page.getByRole('searchbox', { name: '搜尋議題' }).fill('Existing')
+  await page.keyboard.press('/')
+  await expect(ui.searchbox('搜尋議題')).toBeFocused()
+  await ui.searchbox('搜尋議題').fill('Existing')
   await expect(page).toHaveURL(/q=Existing/)
   await page.reload()
   await expect(page.getByLabel('指派篩選')).toHaveValue('Mina')
-  await expect(page.getByRole('searchbox', { name: '搜尋議題' })).toHaveValue('Existing')
-  await expect(page.getByRole('link', { name: /Existing issue/ })).toBeVisible()
-  await expect(page.getByRole('link', { name: /Existing issue/ })).toContainText(
-    '留言 2 · 指派 Mina',
-  )
+  await expect(ui.searchbox('搜尋議題')).toHaveValue('Existing')
+  await expect(ui.link(/Existing issue/)).toBeVisible()
+  await expect(ui.link(/Existing issue/)).toContainText('留言 2 · 指派 Mina')
   await expect(page.getByTitle('Fix me')).toHaveCSS('background-color', 'rgb(0, 0, 0)')
   await expect(page.getByTitle('Fix me')).toHaveCSS('color', 'rgb(255, 255, 255)')
+  await page.getByRole('searchbox').fill('missing')
+  await expect(page.getByText('目前沒有符合條件的議題。')).toBeVisible()
+  await ui.button('清除篩選').click()
+  await expect(page.getByLabel('指派篩選')).toHaveValue('')
+  await expect(ui.link(/Existing issue/)).toBeVisible()
   await expect(page.getByPlaceholder(/新增議題標題/)).toHaveCount(0)
-  await page.getByRole('button', { name: '新增議題', exact: true }).click()
+  await ui.button('新增議題', true).click()
   await page.getByPlaceholder(/新增議題標題/).fill('New issue')
-  await page.getByRole('button', { name: 'bug', exact: true }).click()
-  await page.getByRole('button', { name: '建立議題', exact: true }).click()
+  await ui.button('bug', true).click()
+  await ui.button('建立議題', true).click()
   await expect(page.getByPlaceholder(/新增議題標題/)).toHaveCount(0)
 })
 
 test('focused inbox opens the issue, replies and returns to the same filter', async ({ page }) => {
+  const ui = controls(page)
+
   await page.setViewportSize({ width: 360, height: 800 })
   const reactions = [
     { kind: 'thumbsUp', count: 0, active: false },
@@ -84,11 +89,7 @@ test('focused inbox opens the issue, replies and returns to the same filter', as
     createdAt: 1,
     milestoneNumber: null,
   }
-  await page.route('**/api/identity', (route) => {
-    const { action, operation: o } = route.request().postDataJSON()
-    const send = (json: unknown) => route.fulfill({ json })
-    if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
-    if (o?.op === 'pins') return send({ pins: [] })
+  await signedIn(page, ({ operation: o }, send, route) => {
     if (o?.op === 'notification') {
       if (o.action === 'markRead' && o.id === 'n' && o.expectedEvent === 'current') {
         unread = false
@@ -154,7 +155,7 @@ test('focused inbox opens the issue, replies and returns to the same filter', as
   await page.getByRole('link', { name: issue.title }).click()
   await expect(page.getByRole('alert')).toBeVisible()
   await page.goBack()
-  await expect(page.getByRole('button', { name: '未讀 1' })).toBeVisible()
+  await expect(ui.button('未讀 1')).toBeVisible()
   denied = false
   await page.getByRole('link', { name: issue.title }).click()
   await expect(page.getByTitle('Fix me')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
@@ -171,22 +172,24 @@ test('focused inbox opens the issue, replies and returns to the same filter', as
   await page.setViewportSize({ width: 360, height: 800 })
   await expect(vote('愛心 2')).toHaveCount(0)
   await page.getByPlaceholder(/新增留言/).fill('Ready for review')
-  await page.getByRole('button', { name: '送出留言' }).click()
+  await ui.button('送出留言').click()
   await expect(page.getByText('Ready for review', { exact: true })).toBeVisible()
   await page.goBack()
-  await expect(page.getByRole('button', { name: '焦點' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(ui.button('焦點')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('searchbox')).toHaveValue('release')
-  await expect(page.getByRole('button', { name: '標為未讀' })).toBeVisible()
-  await expect(page.getByRole('button', { name: '未讀 0' })).toBeVisible()
+  await expect(ui.button('標為未讀')).toBeVisible()
+  await expect(ui.button('未讀 0')).toBeVisible()
   await page.getByRole('link', { name: issue.title }).click()
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect(vote('愛心 2')).toHaveAttribute('aria-pressed', 'true')
   await page.setViewportSize({ width: 360, height: 800 })
-  await page.getByRole('link', { name: /返回議題列表/ }).click()
-  await expect(page.getByRole('link', { name: /Fix release/ })).toContainText('留言 1')
+  await ui.link(/返回議題列表/).click()
+  await expect(ui.link(/Fix release/)).toContainText('留言 1')
 })
 
 test('issue comment links locate authorized replies across navigation', async ({ page }) => {
+  const ui = controls(page)
+
   await page.setViewportSize({ width: 360, height: 720 })
   const path = '/dev/studio/issues/4'
   const comments = Array.from({ length: 40 }, (_, i) => ({
@@ -196,9 +199,7 @@ test('issue comment links locate authorized replies across navigation', async ({
     body: i === 30 ? '[First reply](#issuecomment-c0)' : 'Reply ' + i,
     createdAt: 1000 + i,
   }))
-  await page.route('**/api/identity', (route) => {
-    const { action, operation: o } = route.request().postDataJSON()
-    const send = (json: unknown) => route.fulfill({ json })
+  await identity(page, ({ action, operation: o }, send, route) => {
     if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
     if (o?.op === 'issue' && o.action === 'view') {
       if (Number(o.number) !== 4) return route.fulfill({ status: 403, json: { error: 'Denied' } })
@@ -229,7 +230,7 @@ test('issue comment links locate authorized replies across navigation', async ({
     return send({ items: [], milestones: [], pins: [] })
   })
   await page.goto(path + '#issuecomment-c30')
-  const target = page.getByRole('link', { name: 'First reply' })
+  const target = ui.link('First reply')
   await expect(target).toBeInViewport({ ratio: 1 })
   await expect(page.locator('a[href="#issuecomment-c30"]')).toBeInViewport()
   await target.click()
@@ -238,7 +239,7 @@ test('issue comment links locate authorized replies across navigation', async ({
   await page.goBack()
   await expect(target).toBeInViewport()
   await page.goto(path + '#issuecomment-missing')
-  await expect(page.getByRole('heading', { name: '#4 Release thread', exact: true })).toBeVisible()
+  await expect(ui.heading('#4 Release thread', true)).toBeVisible()
   await page.goto('/dev/studio/issues/5#issuecomment-c30')
   await expect(page.getByRole('alert')).toBeVisible()
   await expect(target).toHaveCount(0)
@@ -254,9 +255,7 @@ for (const [path, title] of [
       description = '',
       label = '',
       milestone = ''
-    await page.route('**/api/identity', (route) => {
-      const { action, operation: o } = route.request().postDataJSON()
-      const send = (json: unknown) => route.fulfill({ json })
+    await identity(page, ({ action, operation: o }, send) => {
       if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
       if (o?.op === 'issue') {
         if (o.action === 'createLabel' || (o.action === 'editLabel' && o.labels === label)) {
@@ -320,3 +319,41 @@ for (const [path, title] of [
     await expect(page.getByText('尚無' + title)).toBeVisible()
   })
 }
+
+test('project creation preserves a rejected draft and links to the owning organization', async ({
+  page,
+}) => {
+  const ui = controls(page)
+
+  let attempts = 0
+  await page.setViewportSize({ width: 320, height: 740 })
+  await identity(page, ({ operation, action }, send, route) => {
+    if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
+    if (operation?.op === 'project') {
+      expect(operation).toMatchObject({ owner: 'studio', action: 'create', title: 'Release' })
+      return ++attempts === 1 ? route.fulfill({ status: 409, json: {} }) : send({ number: 8 })
+    }
+    if (operation?.op === 'repoProjects')
+      return send({
+        ownerSlug: 'studio',
+        ownerKind: 'organization',
+        canViewOwnerProjects: true,
+        projects: [
+          { number: 7, title: 'Pilot', description: 'May', linkedCount: 3, closed: false },
+        ],
+      })
+    return send({ pins: [] })
+  })
+  await page.goto('/studio/plan/projects')
+  await expect(ui.link(/Pilot/)).toHaveAttribute('href', '/orgs/studio/projects/7')
+  await page.getByText('建立專案 · studio').click()
+  const input = page.getByLabel('專案名稱')
+  await input.fill('Release')
+  const save = ui.button('建立專案')
+  await save.click()
+  await expect(page.getByText(/建立失敗/)).toBeVisible()
+  await expect(input).toHaveValue('Release')
+  await save.click()
+  await expect(page.getByText('已建立專案 #8')).toBeVisible()
+  await expect(input).toHaveValue('')
+})

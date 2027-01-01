@@ -3,7 +3,7 @@ import type { CatalogCommand } from '../application/issues-api.dtos'
 import type { IssueListView, MilestoneListView } from '../application/issues-workspace.dtos'
 import { LabelBadges, LabelFields } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, submitForm } from '@/interfaces/shadcn/input'
 import { Textarea } from '@/interfaces/shadcn/textarea'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -66,9 +66,8 @@ export function IssueCatalog({
         <form
           key={typeof edit === 'string' ? 'label:' + edit : (milestone?.number ?? 'new')}
           className="grid gap-3 rounded-lg border p-3"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = new FormData(e.currentTarget)
+          onSubmit={submitForm((element) => {
+            const form = new FormData(element)
             const field = (name: string) => {
               const v = form.get(name)
               return typeof v === 'string' ? v : ''
@@ -92,7 +91,7 @@ export function IssueCatalog({
                   : { ...values, op: 'milestone', action: 'create', dueOn },
               )
             }
-          }}
+          })}
         >
           <label className="grid gap-1 text-sm">
             {title}名稱
@@ -138,7 +137,7 @@ export function IssueCatalog({
             </Button>
             <Button
               disabled={busy}
-              type="button"
+
               variant="outline"
               onClick={() => setEdit(undefined)}
             >

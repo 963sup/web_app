@@ -24,7 +24,7 @@ import {
 import { Button } from '@/interfaces/shadcn/button'
 import { formatRelativeAge } from '@/interfaces/shadcn/format'
 import { Icon } from '@/interfaces/shadcn/icon'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, submitForm } from '@/interfaces/shadcn/input'
 import { Label } from '@/interfaces/shadcn/label'
 import { MarkdownContent } from '@/interfaces/shadcn/markdown'
 import { Textarea } from '@/interfaces/shadcn/textarea'
@@ -58,11 +58,11 @@ const columns = helper.columns([
   helper.accessor('updatedAt', { header: '更新時間', sortFn: 'basic' }),
 ])
 const empty: Array<DocumentSummaryDto> = []
-const reads = { retry: false, gcTime: 0, refetchOnWindowFocus: false } as const
+
 export function DocumentsPanel({ org, submit }: Source) {
   const [panel, open] = useState<Panel>()
   const list = useQuery({
-    ...reads,
+    refetchOnWindowFocus: false,
     queryKey: ['workspace', 'documents', org, 'list'],
     queryFn: () => submit.list({ op: 'documents', action: 'list', org }),
   })
@@ -166,9 +166,7 @@ export function DocumentsPanel({ org, submit }: Source) {
           className="overflow-y-auto p-5 data-[side=right]:w-full data-[side=right]:sm:max-w-3xl"
         >
           <SheetTitle>組織文件</SheetTitle>
-          {panel?.kind === 'read' && (
-            <ReaderPanel org={org} submit={submit} panel={panel} open={open} />
-          )}
+          {panel?.kind === 'read' && <ReaderPanel {...{ org, submit, panel, open }} />}
           {panel && panel.kind !== 'read' && (
             <Editor
               key={panel.kind === 'edit' ? panel.detail.document.currentVersion : 'create'}
@@ -191,7 +189,7 @@ function History({
   read,
 }: Source & { id: string; read: (id: string, version: number) => void }) {
   const history = useQuery({
-    ...reads,
+    refetchOnWindowFocus: false,
     queryKey: ['workspace', 'documents', org, 'history', id],
     queryFn: () => submit.revisions({ op: 'documents', action: 'revisions', org, documentId: id }),
   })
@@ -219,7 +217,7 @@ function History({
 function ReaderPanel({ org, submit, panel, open }: Source & { panel: Reader; open: Open }) {
   const { id, version } = panel
   const detail = useQuery({
-    ...reads,
+    refetchOnWindowFocus: false,
     queryKey: ['workspace', 'documents', org, 'view', id, version],
     queryFn: () =>
       version === undefined
@@ -333,7 +331,6 @@ function Editor({
     },
   })
   const reload = useMutation({
-    retry: false,
     mutationFn: (documentId: string) =>
       submit.view({ op: 'documents', action: 'view', org, documentId }),
     onSuccess: (latest) => {
@@ -349,10 +346,9 @@ function Editor({
   return (
     <form
       className="grid gap-4"
-      onSubmit={(e) => {
-        e.preventDefault()
+      onSubmit={submitForm(() => {
         if (!busy && !conflict) void form.handleSubmit()
-      }}
+      })}
     >
       <h2>
         {initial ? '編輯文件（基準版本 v' + initial.document.currentVersion + '）' : '建立組織文件'}
@@ -363,7 +359,7 @@ function Editor({
       {conflict && initial && (
         <div role="alert">
           版本衝突：最新版本為 v{conflict}，已保留草稿。載入最新版本會取代草稿。
-          <Button type="button" disabled={busy} onClick={() => reload.mutate(initial.document.id)}>
+          <Button disabled={busy} onClick={() => reload.mutate(initial.document.id)}>
             載入最新版本
           </Button>
         </div>
@@ -379,12 +375,7 @@ function Editor({
           onChange={(e) => form.setFieldValue('title', e.target.value)}
         />
       </Label>
-      <Button
-        type="button"
-        variant="outline"
-        aria-pressed={preview}
-        onClick={() => setPreview(!preview)}
-      >
+      <Button variant="outline" aria-pressed={preview} onClick={() => setPreview(!preview)}>
         {preview ? '繼續編輯' : '預覽'}
       </Button>
       {preview ? (
@@ -407,7 +398,6 @@ function Editor({
           {initial ? '儲存新版本' : '建立文件'}
         </Button>
         <Button
-          type="button"
           variant="ghost"
           disabled={busy}
           onClick={() => open(initial ? { kind: 'read', id: initial.document.id } : undefined)}

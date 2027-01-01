@@ -20,8 +20,6 @@ export function RecommendedRepos({
   const result = useQuery({
     queryKey: ['workspace', 'recommendedRepos', user],
     queryFn: () => load({ op: 'recommendedRepos' }),
-    staleTime: 0,
-    gcTime: 0,
     enabled: typeof window !== 'undefined',
   })
   if (result.isError)
@@ -58,8 +56,6 @@ export function WeeklyTrending({
   const trending = useQuery({
     queryKey: ['workspace', 'weeklyTrending', user],
     queryFn: () => load({ op: 'weeklyTrending' }),
-    staleTime: 0,
-    gcTime: 0,
     enabled: typeof window !== 'undefined',
   })
   return (

@@ -1,23 +1,13 @@
+import { emulator, register } from './fixtures'
 import { expect, test } from 'vitest'
-import { exchange } from '../../src/interfaces/web/identity.server'
 import { workspace } from '../../src/interfaces/web/workspace.server'
 import { manage } from '../../src/interfaces/web/governance.server'
-import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('team hierarchy, scoped authority and departure', async () => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const subject = crypto.randomUUID()
-  const proof = (id = subject) => ({
-    provider: 'firebase' as const,
-    issuer: 'demo',
-    subject: id,
-    proof: crypto.randomUUID(),
-  })
-  const a = await exchange('register', proof(), null)
-  const b = await exchange('register', proof(crypto.randomUUID()), null)
+  const a = await register(subject)
+  const b = await register()
   const org = 'o' + subject.slice(0, 12)
   const other = org + 'x'
   const handle = 'root' + subject.slice(0, 8)

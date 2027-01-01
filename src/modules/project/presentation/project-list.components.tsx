@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import type { OwnerProjectItem, RepoProjectsView } from '../application/project-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue } from '@/interfaces/shadcn/input'
+import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { Link } from '@tanstack/react-router'
 
 export function ProjectRepoList({
@@ -11,9 +11,6 @@ export function ProjectRepoList({
   data: RepoProjectsView
   onCreate: (payload: { title: string; description: string }) => Promise<{ number: number }>
 }) {
-  const { mutate, isPending: busy, isError, data: created } = useMutation({ mutationFn: onCreate })
-  const note = isError ? '建立專案失敗。' : created ? '已建立專案 #' + created.number : ''
-
   if (!data.canViewOwnerProjects) {
     return (
       <p className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
@@ -23,79 +20,16 @@ export function ProjectRepoList({
   }
 
   return (
-    <div className="grid gap-4">
-      <form
-        className="flex flex-wrap gap-2 rounded-xl border border-border bg-card p-4"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const form = e.currentTarget
-          mutate(
-            { title: formValue(form, 'title'), description: formValue(form, 'description') },
-            { onSuccess: () => form.reset() },
-          )
-        }}
-      >
-        <Input
-          name="title"
-          required
-          maxLength={120}
-          placeholder="在擁有者底下建立跨儲存庫專案（支援追蹤多 Repo 議題）"
-          className="min-w-52 flex-1"
-        />
-        <Input name="description" placeholder="簡介（選填）" className="min-w-40 flex-1" />
-        <Button type="submit" size="sm" disabled={busy}>
-          建立專案
-        </Button>
-        {note && <p className="w-full text-xs text-amber-300">{note}</p>}
-      </form>
-
-      {data.projects.length > 0 ? (
-        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-          {data.projects.map((p) => {
-            const content = (
-              <div className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-muted/50">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                      #{p.number}
-                    </span>
-                    <span className="font-medium text-foreground">{p.title}</span>
-                    {p.closed && <span className="text-xs text-muted-foreground">· 已關閉</span>}
-                  </div>
-                  {p.description && (
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">{p.description}</p>
-                  )}
-                </div>
-                <span className="shrink-0 text-xs text-muted-foreground tabular-nums whitespace-nowrap">
-                  關聯 {p.linkedCount} 項
-                </span>
-              </div>
-            )
-            return data.ownerKind === 'organization' ? (
-              <Link
-                key={p.number}
-                to="/orgs/$org/projects/$number"
-                params={{ org: data.ownerSlug, number: String(p.number) }}
-                className="block"
-              >
-                {content}
-              </Link>
-            ) : (
-              <Link
-                key={p.number}
-                to="/users/$owner/projects/$number"
-                params={{ owner: data.ownerSlug, number: String(p.number) }}
-                className="block"
-              >
-                {content}
-              </Link>
-            )
-          })}
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">尚未建立任何專案。</p>
-      )}
-    </div>
+    <>
+      {' '}
+      <h1 className="text-xl font-semibold">專案 · {data.projects.length} 筆</h1>
+      <Projects
+        owner={data.ownerSlug}
+        organization={data.ownerKind === 'organization'}
+        projects={data.projects}
+        create={onCreate}
+      />
+    </>
   )
 }
 
@@ -120,95 +54,134 @@ export function ProjectOwnerSection({
   }) => Promise<unknown>
   onSaved: () => void
 }) {
-  const {
-    mutate: onCreate,
-    isPending: busy,
-    isError,
-  } = useMutation({
-    mutationFn: ({ title, description }: { title: string; description: string }) =>
-      submit({ op: 'project', owner: ownerSlug, action: 'create', title, description }),
-    onSuccess: onSaved,
-  })
-
   return (
-    <section className="grid gap-4">
-      {isError && (
-        <p role="alert" className="text-sm text-destructive">
-          操作失敗，請確認名稱格式及存取權限。
-        </p>
+    <Projects
+      owner={ownerSlug}
+      organization={ownerKind === 'organization'}
+      projects={projects}
+      create={
+        canCreate
+          ? async (fields) => {
+              await submit({ op: 'project', owner: ownerSlug, action: 'create', ...fields })
+              onSaved()
+            }
+          : undefined
+      }
+    />
+  )
+}
+
+type Project = Pick<OwnerProjectItem, 'title' | 'number' | 'closed'> & {
+  description?: string
+  linkedCount?: number
+}
+export function ProjectLinks({
+  owner,
+  organization = false,
+  projects,
+}: {
+  owner: string
+  organization?: boolean
+  projects: ReadonlyArray<Project>
+}) {
+  if (!projects.length) return <p className="text-sm text-muted-foreground">尚無專案。</p>
+  return (
+    <div className="divide-y rounded-xl border bg-card">
+      {projects.map((p) => {
+        const number = String(p.number)
+        const content = (
+          <div className="grid min-h-14 gap-1 px-4 py-3 text-sm hover:bg-muted">
+            <span className="font-medium wrap-anywhere">
+              {p.title} <span className="text-xs text-muted-foreground">#{number}</span>
+            </span>
+            <span className="text-xs text-muted-foreground wrap-anywhere">
+              {[
+                p.closed ? '已關閉' : '進行中',
+                p.linkedCount === undefined ? '' : '關聯 ' + p.linkedCount + ' 項',
+                p.description,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </div>
+        )
+        return organization ? (
+          <Link
+            key={number}
+            className="block"
+            to="/orgs/$org/projects/$number"
+            params={{ org: owner, number }}
+          >
+            {content}
+          </Link>
+        ) : (
+          <Link
+            key={number}
+            className="block"
+            to="/users/$owner/projects/$number"
+            params={{ owner, number }}
+          >
+            {content}
+          </Link>
+        )
+      })}
+    </div>
+  )
+}
+function Projects({
+  create,
+  ...list
+}: Parameters<typeof ProjectLinks>[0] & {
+  create?: (fields: { title: string; description: string }) => Promise<{ number: number } | void>
+}) {
+  const action = useMutation({ mutationFn: create })
+  return (
+    <section className="grid min-w-0 gap-3">
+      {create && (
+        <details className="rounded-xl border bg-card px-4">
+          <summary className="cursor-pointer py-3 text-sm font-medium">
+            建立專案 · {list.owner}
+          </summary>
+          <form
+            className="grid gap-3 pb-4"
+            onSubmit={submitForm((form) => {
+              if (action.isPending) return
+              action.mutate(
+                { title: formValue(form, 'title'), description: formValue(form, 'description') },
+                { onSuccess: () => form.reset() },
+              )
+            })}
+          >
+            <Input
+              name="title"
+              required
+              pattern=".*\S.*"
+              maxLength={120}
+              disabled={action.isPending}
+              aria-label="專案名稱"
+              placeholder="專案名稱"
+            />
+            <Input
+              name="description"
+              aria-label="專案簡介"
+              disabled={action.isPending}
+              placeholder="簡介（選填）"
+            />
+            <Button type="submit" disabled={action.isPending}>
+              建立專案
+            </Button>
+            {action.isError && (
+              <p role="alert" className="text-sm text-destructive">
+                建立失敗，請確認名稱與權限。
+              </p>
+            )}
+          </form>
+        </details>
       )}
-      {projects.length > 0 ? (
-        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-          {projects.map((p) => {
-            const inner = (
-              <>
-                <span className="min-w-0 truncate font-medium text-foreground">
-                  <span className="mr-1.5 font-mono text-xs text-muted-foreground tabular-nums">
-                    #{p.number}
-                  </span>
-                  {p.title}
-                  {p.closed && (
-                    <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                      · 已關閉
-                    </span>
-                  )}
-                </span>
-                {p.description && (
-                  <span className="max-w-[45%] truncate text-xs text-muted-foreground">
-                    {p.description}
-                  </span>
-                )}
-              </>
-            )
-            return ownerKind === 'organization' ? (
-              <Link
-                key={p.number}
-                to="/orgs/$org/projects/$number"
-                params={{ org: ownerSlug, number: String(p.number) }}
-                className="flex min-h-13 items-center justify-between gap-2 px-4 py-2.5 text-sm transition-colors hover:bg-muted/50"
-              >
-                {inner}
-              </Link>
-            ) : (
-              <Link
-                key={p.number}
-                to="/users/$owner/projects/$number"
-                params={{ owner: ownerSlug, number: String(p.number) }}
-                className="flex min-h-13 items-center justify-between gap-2 px-4 py-2.5 text-sm transition-colors hover:bg-muted/50"
-              >
-                {inner}
-              </Link>
-            )
-          })}
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">尚無專案。</p>
+      {action.isSuccess && (
+        <p role="status">已建立專案{action.data ? ' #' + action.data.number : ''}</p>
       )}
-      {canCreate && (
-        <form
-          className="flex flex-wrap gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
-            onCreate({
-              title: formValue(form, 'title'),
-              description: formValue(form, 'description'),
-            })
-            form.reset()
-          }}
-        >
-          <Input
-            name="title"
-            required
-            placeholder="新專案名稱（自動編號 #1, #2…）"
-            className="min-w-44 flex-1"
-          />
-          <Input name="description" placeholder="說明（選填）" className="min-w-44 flex-1" />
-          <Button type="submit" disabled={busy}>
-            建立專案
-          </Button>
-        </form>
-      )}
+      <ProjectLinks {...list} />
     </section>
   )
 }

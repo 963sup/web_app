@@ -1,3 +1,4 @@
+import { emulator } from './fixtures'
 import { outboxStore, outboxWriter } from '../../src/infrastructure/firebase/outbox.server'
 import { enqueueOutboxEvent } from '../../src/platform/execution/outbox.server'
 import { expect, test } from 'vitest'
@@ -28,9 +29,7 @@ test('local Auth and Firestore work while anonymous clients are denied', async (
 }, 30000)
 
 test('rollback leaves no event and expired workers cannot settle a reclaimed event', async () => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toMatch(/:18080$/)
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const store = outboxStore(db)
   const id = crypto.randomUUID()
   const ref = db.collection('outboxEvents').doc(id)

@@ -3,13 +3,19 @@ import type { DiscussionListView } from '../application/discussions-workspace.dt
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import type { IconName } from '@/interfaces/shadcn/icon'
-import { Input, formValue } from '@/interfaces/shadcn/input'
-import { NativeSelect, NativeSelectOption, SelectFilter } from '@/interfaces/shadcn/native-select'
+import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import {
+  NativeSelect,
+  NativeSelectOption,
+  SelectFilter,
+  selectOption,
+} from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
-import { useHotkey } from '@tanstack/react-hotkeys'
+import { ListTools } from '@/interfaces/shadcn/result-group'
 import { useDebouncedValue } from '@tanstack/react-pacer'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
+import { useHotkey } from '@tanstack/react-hotkeys'
 import { formatRelativeAge } from '@/interfaces/shadcn/format'
 
 const categoryLabel: Record<string, string> = {
@@ -60,25 +66,19 @@ export function DiscussionsList({
     body: string
   }) => Promise<{ number: number }>
 }) {
+  const input = useRef<HTMLInputElement>(null)
+  useHotkey('/', (event) => {
+    event.preventDefault()
+    input.current?.focus()
+  })
   const [creating, setCreating] = useState(compose && data.canCreate)
-  const searchInput = filters.q
-  const searching = searchInput !== undefined
-  const setSearchInput = (q: string | null) => setFilters({ ...filters, q: q ?? undefined })
-  const [debouncedSearch] = useDebouncedValue(searchInput ?? '', { wait: 200 })
+  const [debouncedSearch] = useDebouncedValue(filters.q ?? '', { wait: 200 })
   const { filter = 'all', authorFilter = '', unansweredOnly = false } = filters
   const create = useMutation({ mutationFn: onCreate, onSuccess: () => setCreating(false) })
   const busy = create.isPending
-  const searchRef = useRef<HTMLInputElement>(null)
-
-  useHotkey('/', (event) => {
-    event.preventDefault()
-    if (searchRef.current) searchRef.current.focus()
-    else setSearchInput('')
-  })
-
   const authorOptions = [...new Set(data.items.map((item) => item.authorLabel))].sort()
 
-  const normalizedQuery = searching ? debouncedSearch.trim().toLowerCase() : ''
+  const normalizedQuery = filters.q ? debouncedSearch.trim().toLowerCase() : ''
   const visible = data.items.filter((item) => {
     if (filter !== 'all' && item.category !== filter) return false
     if (authorFilter && item.authorLabel !== authorFilter) return false
@@ -89,59 +89,30 @@ export function DiscussionsList({
   })
 
   return (
-    <div className="grid gap-3">
-      <header className="flex min-h-11 items-center justify-between gap-2">
-        <h1 className="text-xl font-bold tracking-tight text-foreground">討論</h1>
-        <div className="flex items-center gap-0.5">
-          <Button
-            type="button"
-            size="icon"
-            variant={searching ? 'secondary' : 'ghost'}
-            aria-label="搜尋討論"
-            className="size-10"
-            onClick={() => setSearchInput(searching ? null : '')}
-          >
-            <Icon name="search" className="size-5" />
-          </Button>
-          <Button
-            type="button"
-            size="icon"
-            disabled={!data.canCreate || busy}
-            variant={creating ? 'secondary' : 'ghost'}
-            aria-label={creating ? '取消發起' : '發起討論'}
-            className="size-10"
-            onClick={() => setCreating((value) => !value)}
-          >
-            <Icon name="plus" className="size-5" />
-          </Button>
-        </div>
-      </header>
-
-      {searching && (
-        <Input
-          ref={searchRef}
-          autoFocus
-          type="search"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          placeholder="搜尋討論標題、建立者或 #編號（按 /）"
-          aria-label="搜尋討論"
-          className="h-9 text-xs"
-        />
-      )}
-
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+    <div className="grid min-w-0 gap-3">
+      <ListTools
+        input={input}
+        count={visible.length}
+        query={filters.q}
+        search={(q) => setFilters({ ...filters, q: q || undefined })}
+        busy={busy}
+        toggle={data.canCreate ? () => setCreating(!creating) : undefined}
+        title="討論"
+        action={creating ? '取消發起' : '發起討論'}
+        reset={
+          filters.q || filter !== 'all' || authorFilter || unansweredOnly
+            ? () => setFilters({})
+            : undefined
+        }
+      >
         <NativeSelect
           aria-label="分類篩選"
           value={filter}
           onChange={(e) => setFilters({ ...filters, filter: e.target.value })}
-          className="h-8 shrink-0 text-xs"
         >
-          {(['all', 'general', 'qna', 'ideas', 'announcements'] as const).map((tab) => (
-            <NativeSelectOption key={tab} value={tab}>
-              {tab === 'all' ? '分類：全部' : categoryLabel[tab]}
-            </NativeSelectOption>
-          ))}
+          {(['all', 'general', 'qna', 'ideas', 'announcements'] as const).map((tab) =>
+            selectOption(tab, tab === 'all' ? '分類：全部' : categoryLabel[tab]),
+          )}
         </NativeSelect>
         <SelectFilter
           label="建立者"
@@ -150,28 +121,26 @@ export function DiscussionsList({
           onChange={(value) => setFilters({ ...filters, authorFilter: value })}
         />
         <Button
-          type="button"
           size="sm"
+          aria-pressed={unansweredOnly}
           variant={unansweredOnly ? 'secondary' : 'outline'}
-          className="h-8 shrink-0 whitespace-nowrap text-xs"
+          className="h-10"
           onClick={() => setFilters({ ...filters, unansweredOnly: !unansweredOnly })}
         >
           未回答
         </Button>
-      </div>
+      </ListTools>
 
       {creating && data.canCreate && (
         <form
           className="grid gap-2 rounded-xl border border-border bg-card p-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
+          onSubmit={submitForm((form) => {
             create.mutate({
               category: formValue(form, 'category'),
               title: formValue(form, 'title'),
               body: formValue(form, 'body'),
             })
-          }}
+          })}
         >
           {compose && (
             <p className="text-sm wrap-anywhere">
@@ -179,7 +148,7 @@ export function DiscussionsList({
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            <NativeSelect name="category" defaultValue="general">
+            <NativeSelect aria-label="討論分類" name="category" defaultValue="general">
               <NativeSelectOption value="general">一般</NativeSelectOption>
               <NativeSelectOption value="qna">問答</NativeSelectOption>
               <NativeSelectOption value="ideas">提案</NativeSelectOption>
@@ -191,7 +160,7 @@ export function DiscussionsList({
               name="title"
               required
               maxLength={200}
-              placeholder="發起新討論標題（獨立編號 #1, #2…）"
+              placeholder="發起新討論標題"
               className="min-w-44 flex-1"
             />
           </div>
@@ -226,7 +195,7 @@ export function DiscussionsList({
                   </span>
                   <span className="shrink-0 tabular-nums">{formatRelativeAge(item.createdAt)}</span>
                 </div>
-                <p className="text-sm font-medium leading-snug text-foreground">
+                <p className="text-sm font-medium leading-snug wrap-anywhere">
                   {item.title}{' '}
                   <span className="font-mono font-normal text-muted-foreground tabular-nums">
                     #{item.number}

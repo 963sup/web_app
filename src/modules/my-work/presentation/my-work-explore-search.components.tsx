@@ -6,22 +6,23 @@ import type { ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { handle } from '../../../shared/primitives/handle'
 
 function resourceTarget(term: string) {
   const path = term.startsWith(location.origin + '/') ? term.slice(location.origin.length) : term
-  const match = /^\/([a-z0-9-]{1,39})\/([-a-z0-9_.]{1,100})(?:\/issues\/([1-9]\d*))?\/?$/i.exec(
-    path,
-  )
+  const match =
+    /^\/([a-z0-9-]{1,39})\/([-a-z0-9_.]{1,100})(?:\/(issues|discussions)\/([1-9]\d*))?\/?$/i.exec(
+      path,
+    )
   if (!match) return null
-  const [, slug, repo, number] = match
+  const [, slug, repo, kind, number] = match
   if (repo === '.' || repo === '..' || (number && !Number.isSafeInteger(Number(number))))
     return null
   try {
     const owner = handle(slug)
     if (['profile', 'ai', 'organizations'].includes(owner)) return null
-    return { owner, repo, number }
+    return { owner, repo, kind, number }
   } catch {
     return null
   }
@@ -61,24 +62,25 @@ export function ExploreSearchHeader({
         <form
           role="search"
           className="flex items-center gap-2 rounded-xl border bg-muted pl-3 pr-1"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const value = new FormData(e.currentTarget).get('q')
-            const term = typeof value === 'string' ? value.trim() : ''
+          onSubmit={submitForm((element) => {
+            const term = formValue(element, 'q')
             if (/^(?:[a-z][a-z0-9+.-]*:\/\/|https?:|javascript:|data:|[/\\])/i.test(term)) {
               const target = resourceTarget(term)
               if (!target) return setInvalid(true)
-              const { owner, repo, number } = target
+              const { owner, repo, kind, number } = target
               if (number)
                 void navigate({
-                  to: '/$owner/$repo/issues/$number',
+                  to:
+                    kind.toLowerCase() === 'discussions'
+                      ? '/$owner/$repo/discussions/$number'
+                      : '/$owner/$repo/issues/$number',
                   params: { owner, repo, number },
                 })
               else void navigate({ to: '/$owner/$repo', params: { owner, repo } })
               return
             }
             void navigate({ search: term ? { q: term.slice(0, 80) } : {} })
-          }}
+          })}
         >
           <Icon name="search" className="size-4 text-muted-foreground" />
           <Input
@@ -86,7 +88,7 @@ export function ExploreSearchHeader({
             type="search"
             name="q"
             aria-label="搜尋工作區"
-            placeholder="搜尋或貼上本站儲存庫、議題網址"
+            placeholder="搜尋或貼上儲存庫、議題、討論網址"
             defaultValue={q}
             onChange={(event) => {
               setInvalid(false)
@@ -98,7 +100,7 @@ export function ExploreSearchHeader({
             搜尋
           </Button>
         </form>
-        {invalid && <p role="alert">僅支援本站儲存庫或議題網址。</p>}
+        {invalid && <p role="alert">僅支援本站儲存庫、議題或討論網址。</p>}
         {q && (
           <Link className="text-sm text-primary wrap-anywhere" to="/explore">
             清除搜尋「{q}」
@@ -122,8 +124,6 @@ export function ActivityFeed<T>({
   const feed = useQuery({
     queryKey: ['workspace', 'activityFeed', user],
     queryFn: load,
-    staleTime: 0,
-    gcTime: 0,
     enabled: typeof window !== 'undefined',
   })
   return (

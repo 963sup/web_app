@@ -68,6 +68,8 @@ export async function settlementChoices(
             timesheetId: value.timesheetId,
             accountId: value.accountId,
             amount: value.amount,
+            startAt: value.startAt,
+            endAt: value.endAt,
             canDecide:
               canApprove &&
               value.approval.status === 'pending' &&

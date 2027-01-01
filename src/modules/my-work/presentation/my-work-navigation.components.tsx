@@ -1,9 +1,9 @@
+import { NativeSelect, selectOption } from '@/interfaces/shadcn/native-select'
 import { QuickCreate } from './my-work-quick-create.components'
 import { Checkbox } from '@/interfaces/shadcn/checkbox'
 import { Button } from '@/interfaces/shadcn/button'
-import { Icon, IconTile } from '@/interfaces/shadcn/icon'
-import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
-import { Separator } from '@/interfaces/shadcn/separator'
+import { Icon } from '@/interfaces/shadcn/icon'
+import type { IconName } from '@/interfaces/shadcn/icon'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
@@ -20,48 +20,6 @@ export function WorkNavigation({
 }) {
   const [note, setNote] = useState('')
   const [editingWork, editWork] = useState(false)
-  const defaults: ReadonlyArray<{
-    key: DomainKey | 'organization' | 'enterprise'
-    label: string
-    icon: IconName
-    tone: IconTone
-    count?: number
-    to?: '/organizations' | '/enterprises'
-  }> = [
-    { key: 'issues', label: '議題', icon: 'circle-dot', tone: 'emerald' },
-    { key: 'discussions', label: '討論', icon: 'message-square', tone: 'violet' },
-    {
-      key: 'projects',
-      label: '專案',
-      icon: 'folder',
-      tone: 'slate',
-      count: counts.projects,
-    },
-    {
-      key: 'repository',
-      label: '儲存庫',
-      icon: 'book',
-      tone: 'zinc',
-      count: counts.repository,
-    },
-    {
-      key: 'organization',
-      label: '組織',
-      icon: 'building',
-      tone: 'amber',
-      count: counts.organization,
-      to: '/organizations',
-    },
-    {
-      key: 'enterprise',
-      label: '企業',
-      icon: 'globe',
-      tone: 'blue',
-      count: counts.enterprise,
-      to: '/enterprises',
-    },
-  ]
-
   const workKey = 'workspace:my-work:' + userId
   const [work, setWork] = useState<{ order: Array<string>; hidden: Array<string> }>(() => {
     try {
@@ -80,9 +38,8 @@ export function WorkNavigation({
     return { order: [], hidden: [] }
   })
   const { hidden } = work
-  const byKey = new Map<string, (typeof defaults)[number]>(defaults.map((item) => [item.key, item]))
-  const workItems = [...new Set([...work.order, ...byKey.keys()])].flatMap(
-    (key) => byKey.get(key) ?? [],
+  const workItems = [...new Set([...work.order, ...Object.keys(workLinks)])].flatMap((key) =>
+    Object.hasOwn(workLinks, key) ? [key as keyof typeof workLinks] : [],
   )
   function saveWork(next: typeof work) {
     setWork(next)
@@ -93,7 +50,7 @@ export function WorkNavigation({
     }
   }
   function move(index: number, step: number) {
-    const order = workItems.map((item) => item.key)
+    const order = [...workItems]
     const [key] = order.splice(index, 1)
     order.splice(index + step, 0, key)
     saveWork({ order, hidden })
@@ -113,114 +70,94 @@ export function WorkNavigation({
       </div>
       <div className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
         {editingWork ? (
-          workItems.map(({ key, label }, index) => (
+          workItems.map((key, index) => (
             <div key={key} className="flex min-h-12 items-center px-3 text-sm">
               <label className="flex min-h-12 flex-1 items-center gap-3">
                 <Checkbox
-                  aria-label={label}
+                  aria-label={workLinks[key].label}
                   checked={!hidden.includes(key)}
                   onCheckedChange={(checked) =>
                     saveWork({
-                      order: workItems.map((item) => item.key),
+                      order: [...workItems],
                       hidden: checked ? hidden.filter((k) => k !== key) : [...hidden, key],
                     })
                   }
                 />
-                {label}
+                {workLinks[key].label}
               </label>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-11"
-                aria-label={'上移 ' + label}
-                disabled={index === 0}
-                onClick={() => move(index, -1)}
-              >
-                ↑
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-11"
-                aria-label={'下移 ' + label}
-                disabled={index === workItems.length - 1}
-                onClick={() => move(index, 1)}
-              >
-                ↓
-              </Button>
+              {[-1, 1].map((step) => (
+                <Button
+                  key={step}
+                  variant="ghost"
+                  size="icon"
+                  className="size-11"
+                  aria-label={(step < 0 ? '上移 ' : '下移 ') + workLinks[key].label}
+                  disabled={index + step < 0 || index + step >= workItems.length}
+                  onClick={() => move(index, step)}
+                >
+                  {step < 0 ? '↑' : '↓'}
+                </Button>
+              ))}
             </div>
           ))
-        ) : workItems.every((item) => hidden.includes(item.key)) ? (
+        ) : workItems.every((key) => hidden.includes(key)) ? (
           <p className="p-3 text-sm">已隱藏所有項目，可編輯以恢復。</p>
         ) : (
           workItems
-            .filter((item) => !hidden.includes(item.key))
-            .map((item, idx) => (
-              <div key={item.key}>
-                {idx > 0 && <Separator inset />}
-                <Button
-                  variant="ghost"
-                  nativeButton={false}
-                  role="link"
-                  render={
-                    item.to ? (
-                      <Link to={item.to} />
-                    ) : (
-                      <Link to="/" search={{ section: item.key as DomainKey }} />
-                    )
-                  }
-                  className="h-12 w-full justify-between rounded-none px-4 font-normal hover:bg-muted/50"
+            .filter((key) => !hidden.includes(key))
+            .map((key) => {
+              const { label, icon } = workLinks[key]
+              const count = key === 'issues' || key === 'discussions' ? undefined : counts[key]
+              return (
+                <Link
+                  key={key}
+                  {...(key === 'organization'
+                    ? { to: '/organizations' as const }
+                    : key === 'enterprise'
+                      ? { to: '/enterprises' as const }
+                      : { to: '/' as const, search: { section: key } })}
+                  className="flex min-h-12 items-center gap-3 border-b px-4 text-sm font-medium last:border-0 hover:bg-muted"
                 >
-                  <span className="flex items-center gap-3.5 text-sm font-medium">
-                    <IconTile name={item.icon} tone={item.tone} />
-                    <span>{item.label}</span>
-                  </span>
-                  <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                    {item.count !== undefined && <span>{item.count}</span>}
-                    <Icon name="chevron-right" className="size-4 text-muted-foreground/70" />
-                  </span>
-                </Button>
-              </div>
-            ))
+                  <Icon name={icon} className="size-4 text-muted-foreground" />
+                  {label}
+                  <span className="ml-auto text-xs text-muted-foreground">{count || ''}</span>
+                  <Icon name="chevron-right" className="size-4 text-muted-foreground" />
+                </Link>
+              )
+            })
         )}
       </div>
-      {unread > 0 && (
-        <Link
-          to="/notifications"
-          className="mt-2 flex min-h-11 items-center gap-2 rounded-lg bg-primary/10 px-3 text-sm font-medium"
-        >
-          <Icon name="bell" className="size-4" />
-          {unread} 則未讀通知
-        </Link>
-      )}
-      <div className="mt-3 grid grid-cols-2 gap-2 text-sm font-medium">
-        <Link
-          className="flex min-h-12 items-center gap-2 rounded-xl border px-3 hover:bg-muted"
-          to="/"
-          search={{ section: 'issues', scope: 'assigned', state: 'open' }}
-        >
-          <Icon name="circle-dot" className="size-4 text-emerald-600" />
+      <nav
+        aria-label="常用篩選"
+        className="mt-2 flex flex-wrap gap-2 text-sm [&_a]:flex [&_a]:min-h-11 [&_a]:flex-auto [&_a]:items-center [&_a]:justify-center [&_a]:gap-2 [&_a]:rounded-lg [&_a]:border [&_a]:px-2 [&_a]:hover:bg-muted"
+      >
+        {unread > 0 && (
+          <Link to="/notifications" className="text-primary">
+            <Icon name="bell" />
+            {unread} 則未讀通知
+          </Link>
+        )}
+        <Link to="/" search={{ section: 'issues', scope: 'assigned', state: 'open' }}>
+          <Icon name="circle-dot" />
           指派給我
         </Link>
-        <Link
-          className="flex min-h-12 items-center gap-2 rounded-xl border px-3 hover:bg-muted"
-          to="/notifications"
-          search={{ filter: 'saved' }}
-        >
-          <Icon name="clock" className="size-4 text-amber-600" />
+        <Link to="/notifications" search={{ filter: 'saved' }}>
+          <Icon name="clock" />
           稍後處理
         </Link>
-      </div>
+      </nav>
     </section>
   )
 }
 
-const domainLabels: Record<DomainKey, string> = {
-  issues: '議題',
-  discussions: '討論',
-  projects: '專案',
-  repository: '儲存庫',
-}
+const workLinks = {
+  issues: { label: '議題', icon: 'circle-dot' },
+  discussions: { label: '討論', icon: 'message-square' },
+  projects: { label: '專案', icon: 'folder' },
+  repository: { label: '儲存庫', icon: 'book' },
+  organization: { label: '組織', icon: 'building' },
+  enterprise: { label: '企業', icon: 'globe' },
+} as const
 
 export function WorkHeader({
   section,
@@ -237,18 +174,14 @@ export function WorkHeader({
     <header className="sticky top-0 z-30 flex bg-background/95 backdrop-blur min-h-11 items-center justify-between gap-2">
       {section ? (
         <div className="flex items-center gap-1.5">
-          <Button
-            variant="ghost"
-            size="icon"
-            nativeButton={false}
-            role="link"
+          <Link
+            to="/"
             aria-label="返回工作區"
-            className="size-11"
-            render={<Link to="/" />}
+            className="grid size-11 place-items-center rounded-lg hover:bg-muted"
           >
             <Icon name="arrow-left" className="size-5" />
-          </Button>
-          <h1 className="text-xl font-semibold tracking-tight">{domainLabels[section]}</h1>
+          </Link>
+          <h1 className="text-xl font-semibold tracking-tight">{workLinks[section].label}</h1>
         </div>
       ) : (
         <h1 className="text-2xl font-bold tracking-tight">首頁</h1>
@@ -257,7 +190,6 @@ export function WorkHeader({
       <div className="flex items-center gap-0.5">
         {children}
         <Button
-          type="button"
           variant="ghost"
           size="icon"
           aria-label="重新整理"
@@ -293,16 +225,24 @@ export const sectionTitles = {
 }
 
 type OwnerSection = keyof typeof sectionTitles
+const related: Array<Array<OwnerSection>> = [
+  ['attendance', 'leave', 'timesheet', 'settlement'],
+  ['teams', 'members', 'positions'],
+  ['settings', 'audit'],
+]
 export function OwnerNavigation({
+  section,
   data,
   owner,
 }: {
+  section: OwnerSection | null
   owner: string
   data: { repos: ReadonlyArray<unknown>; projects: ReadonlyArray<unknown> } & (
     | { kind: 'user' }
     | {
         kind: 'organization'
-        teams: ReadonlyArray<unknown>
+        org: string
+        discussionSource?: string
         salaries?: boolean
         payroll?: boolean
         memberCount?: number
@@ -310,104 +250,215 @@ export function OwnerNavigation({
       }
   )
 }) {
-  const menuRows: Array<{
-    key: OwnerSection
-    icon: IconName
-    tone: IconTone
-    count?: number
-  }> = []
-  menuRows.push(
-    { key: 'repos', icon: 'book', tone: 'zinc', count: data.repos.length },
-    {
-      key: 'projects',
-      icon: 'folder',
-      tone: 'slate',
-      count: data.projects.length,
-    },
-  )
-  if (data.kind === 'organization') {
-    menuRows.push(
-      { key: 'teams', icon: 'users', tone: 'blue', count: data.teams.length },
-      { key: 'members', icon: 'user', tone: 'violet', count: data.memberCount },
-      { key: 'positions', icon: 'users', tone: 'emerald' },
-      { key: 'documents', icon: 'file-text', tone: 'amber' },
-      { key: 'scheduling', icon: 'clock', tone: 'blue' },
-      { key: 'leave', icon: 'clock', tone: 'amber' },
-      { key: 'timesheet', icon: 'clock', tone: 'violet' },
-      { key: 'attendance', icon: 'clock', tone: 'emerald' },
+  const org = data.kind === 'organization' ? data : null
+  if (section) {
+    const pages = related
+      .find((keys) => keys.includes(section))
+      ?.filter((key) => key !== 'settlement' || org?.payroll)
+    if (!org || !pages?.includes(section) || (pages.includes('settings') && !org.canAdmin))
+      return null
+    return (
+      <nav aria-label="相關功能" className="flex rounded-xl bg-muted p-1">
+        {pages.map((key) => (
+          <Link
+            key={key}
+            to="/$owner"
+            params={{ owner }}
+            search={{ section: key }}
+            aria-current={section === key ? 'page' : undefined}
+            className="flex min-h-10 flex-1 items-center justify-center rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-xs"
+          >
+            {sectionTitles[key]}
+          </Link>
+        ))}
+      </nav>
     )
-    if (data.salaries) menuRows.push({ key: 'compensation', icon: 'wallet', tone: 'blue' })
-    if (data.payroll) menuRows.push({ key: 'settlement', icon: 'receipt', tone: 'slate' })
-    if (data.canAdmin)
-      menuRows.push(
-        { key: 'settings', icon: 'settings', tone: 'slate' },
-        { key: 'audit', icon: 'receipt', tone: 'slate' },
-      )
+  }
+  const row = 'flex min-h-12 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-muted'
+  function entry(
+    key: OwnerSection,
+    icon: IconName,
+    title = sectionTitles[key],
+    count?: string | number,
+  ) {
+    const daily = key === 'attendance' || key === 'scheduling' || key === 'leave'
+    return (
+      <Link
+        to="/$owner"
+        params={{ owner }}
+        search={{ section: key }}
+        className={
+          daily
+            ? 'flex min-h-16 flex-col items-center justify-center gap-2 text-sm font-medium hover:bg-muted sm:flex-row'
+            : row
+        }
+      >
+        <Icon
+          name={icon}
+          className={daily ? 'size-5 text-primary' : 'size-4 text-muted-foreground'}
+        />
+        {title}
+        {!daily && (
+          <span className="ml-auto text-xs text-muted-foreground tabular-nums">{count || ''}</span>
+        )}
+        {!daily && <Icon name="chevron-right" className="size-4 text-muted-foreground" />}
+      </Link>
+    )
+  }
+  function group(title: string, children: ReactNode, layout = 'divide-y') {
+    return (
+      <section className="grid gap-2">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <div className={'rounded-xl border bg-card ' + layout}>{children}</div>
+      </section>
+    )
   }
   return (
-    <section
-      aria-label="空間功能"
-      className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border"
-    >
-      {menuRows.map((item, idx) => (
-        <div key={item.key}>
-          {idx > 0 && <Separator inset />}
-          <Button
-            variant="ghost"
-            nativeButton={false}
-            role="link"
-            render={<Link to="/$owner" params={{ owner }} search={{ section: item.key }} />}
-            className="h-14 w-full justify-between rounded-none px-4 font-normal hover:bg-muted/50"
-          >
-            <span className="flex items-center gap-3.5 text-sm font-medium">
-              <IconTile name={item.icon} tone={item.tone} />
-              <span>{sectionTitles[item.key]}</span>
-            </span>
-            <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-              {item.count !== undefined && <span>{item.count}</span>}
-              <Icon name="chevron-right" className="size-4 text-muted-foreground/70" />
-            </span>
-          </Button>
-        </div>
-      ))}
+    <section aria-label="空間功能" className="grid min-w-0 gap-4">
+      {org &&
+        group(
+          '出勤與排班',
+          <>
+            {entry('attendance', 'clock', '出勤與工時')}
+            {entry('scheduling', 'calendar')}
+            {entry('leave', 'leave')}
+          </>,
+          'grid grid-cols-3 divide-x py-2',
+        )}
+      <div className={org ? 'grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3' : 'grid'}>
+        {group(
+          '協作',
+          <>
+            {entry('repos', 'book', undefined, data.repos.length)}
+            {entry('projects', 'folder', undefined, data.projects.length)}
+            {org && entry('documents', 'file-text')}
+            {org?.discussionSource && (
+              <Link
+                to="/$owner/$repo/discussions"
+                params={{ owner: org.org, repo: org.discussionSource }}
+                className={row}
+              >
+                <Icon name="message-square" />
+                組織討論區
+              </Link>
+            )}
+          </>,
+        )}
+        {org &&
+          group(
+            '組織',
+            <>
+              {entry(
+                'teams',
+                'users',
+                '團隊、成員與編制',
+                org.memberCount ? org.memberCount + ' 人' : '',
+              )}
+              {org.canAdmin && entry('settings', 'settings', '組織設定與稽核')}
+            </>,
+          )}
+        {(org?.salaries || org?.payroll) &&
+          group(
+            '薪資與付款',
+            <>
+              {org.salaries && entry('compensation', 'wallet')}
+              {org.payroll && entry('settlement', 'receipt')}
+            </>,
+            'grid grid-flow-col auto-cols-fr divide-x sm:grid-flow-row sm:divide-x-0 sm:divide-y',
+          )}
+      </div>
     </section>
   )
 }
 export function ApprovalQueue({
   tasks,
+  source = 'home',
+  current,
 }: {
+  source?: 'home' | 'inbox'
+  current?: { org: string; section: string }
   tasks?: ReadonlyArray<{
     org: string
-    section: 'leave' | 'timesheet' | 'positions' | 'settlement'
+    section: 'leave' | 'timesheet' | 'compensation' | 'settlement'
     count: number
   }>
 }) {
-  if (!tasks?.length) return null
-  return (
-    <section className="grid gap-2 rounded-xl border p-4" aria-label="待我處理">
-      <h2 className="font-semibold">待我處理</h2>
-      {tasks.map(({ org, section, count }) => (
+  if (!tasks?.length)
+    return current ? (
+      <p role="status" className="rounded-xl border bg-muted/40 p-3 text-sm">
+        目前沒有其他待辦。
+      </p>
+    ) : null
+  const others = tasks.filter((t) => t.org !== current?.org || t.section !== current.section)
+  const total = others.reduce((sum, t) => sum + t.count, 0)
+  const active = tasks.length !== others.length
+  if (current && !others.length) return null
+  const titles = {
+    leave: '請假審批',
+    timesheet: '工時審批',
+    compensation: '薪資政策審批',
+    settlement: '結算審批與付款',
+  }
+  const links = (
+    <div className="divide-y overflow-hidden rounded-xl border bg-card">
+      {others.map(({ org, section, count }) => (
         <Link
           key={org + ':' + section}
           to="/$owner"
           params={{ owner: org }}
-          search={{ section }}
-          className="flex min-h-11 items-center justify-between gap-3 rounded-md px-2 hover:bg-muted"
+          search={
+            section === 'leave' || section === 'timesheet'
+              ? { section, review: true, source }
+              : { section, source }
+          }
+          className="flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-muted"
         >
-          <span>
-            {org} ·{' '}
-            {
-              {
-                leave: '請假審批',
-                timesheet: '工時審批',
-                positions: '薪資政策審批',
-                settlement: '結算審批與付款',
-              }[section]
-            }
+          <span className="min-w-0 flex-1 break-words text-sm font-medium">
+            {titles[section]}
+            <span className="block text-xs text-muted-foreground">{org}</span>
           </span>
-          <strong>{count}</strong>
+          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary tabular-nums">
+            {count} 筆
+          </span>
+          <Icon name="chevron-right" className="size-4 text-muted-foreground" />
         </Link>
       ))}
+    </div>
+  )
+  if (current)
+    return (
+      <details key={String(active)} open={!active} className="grid min-w-0 gap-2">
+        <summary className="cursor-pointer rounded-lg bg-muted px-3 py-3 text-sm font-medium">
+          {active ? '切換待辦' : '繼續處理'} · 其他 {total} 筆
+        </summary>
+        {links}
+      </details>
+    )
+  return (
+    <section className="grid min-w-0 gap-2 lg:col-span-full" aria-label="待我處理">
+      <h2 className="font-semibold">待我處理 · {total} 筆</h2>
+      {links}
     </section>
+  )
+}
+
+export function WorkOrganizationSelect({
+  org,
+  organizations,
+  onChange,
+}: {
+  org: string
+  organizations: ReadonlyArray<{ org: string }>
+  onChange: (org: string) => void
+}) {
+  return (
+    <NativeSelect
+      aria-label="工作組織"
+      value={org}
+      onChange={(e) => onChange(e.target.value)}
+      className="min-w-0 max-w-[60%]"
+    >
+      {organizations.map((o) => selectOption(o.org))}
+    </NativeSelect>
   )
 }

@@ -1,5 +1,4 @@
-import { row } from '@/interfaces/shadcn/result-group'
-import { Icon } from '@/interfaces/shadcn/icon'
+import { MenuRow, row } from '@/interfaces/shadcn/result-group'
 import { Link } from '@tanstack/react-router'
 
 export function EnterpriseResults({ enterprises }: { enterprises: ReadonlyArray<string> }) {
@@ -12,8 +11,7 @@ export function EnterpriseResults({ enterprises }: { enterprises: ReadonlyArray<
           to="/enterprises/$enterprise"
           params={{ enterprise: x }}
         >
-          <Icon name="building" className="size-4" />
-          {x}
+          <MenuRow icon="globe" tone="blue" label={x} />{' '}
         </Link>
       ))}
     </>

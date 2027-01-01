@@ -14,7 +14,7 @@ import {
 export const approvalTasks = list(
   shape({
     org: text,
-    section: one('leave', 'timesheet', 'positions', 'settlement'),
+    section: one('leave', 'timesheet', 'compensation', 'settlement'),
     count: numeric,
   }),
 )

@@ -6,10 +6,11 @@ import { Input, formValue } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption, SelectFilter } from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
 import { useForm, useStore } from '@tanstack/react-form'
-import { useHotkey } from '@tanstack/react-hotkeys'
+import { ListTools } from '@/interfaces/shadcn/result-group'
 import { useDebouncedValue } from '@tanstack/react-pacer'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
+import { useHotkey } from '@tanstack/react-hotkeys'
 import { formatRelativeAge } from '@/interfaces/shadcn/format'
 
 type Filters = {
@@ -55,21 +56,15 @@ export function IssuesList({
     milestoneNumber: number | null
   }) => Promise<{ number: number }>
 }) {
-  const [creating, setCreating] = useState(false)
-  const searchInput = filters.q
-  const searching = searchInput !== undefined
-  const setSearchInput = (q: string | null) => setFilters({ ...filters, q: q ?? undefined })
-  const [debouncedSearch] = useDebouncedValue(searchInput ?? '', { wait: 200 })
-  const { filter = 'open', authorFilter = '', labelFilter = '', assigneeFilter = '' } = filters
-  const [note, setNote] = useState('')
-  const searchRef = useRef<HTMLInputElement>(null)
-
+  const input = useRef<HTMLInputElement>(null)
   useHotkey('/', (event) => {
     event.preventDefault()
-    if (searchRef.current) searchRef.current.focus()
-    else setSearchInput('')
+    input.current?.focus()
   })
-
+  const [creating, setCreating] = useState(false)
+  const [debouncedSearch] = useDebouncedValue(filters.q ?? '', { wait: 200 })
+  const { filter = 'open', authorFilter = '', labelFilter = '', assigneeFilter = '' } = filters
+  const [note, setNote] = useState('')
   const issueForm = useForm({
     defaultValues: {
       title: '',
@@ -104,7 +99,7 @@ export function IssuesList({
     ...new Set(data.items.flatMap((item) => item.assigneeEntries.map((e) => e.label))),
   ].sort()
 
-  const normalizedQuery = searching ? debouncedSearch.trim().toLowerCase() : ''
+  const normalizedQuery = filters.q ? debouncedSearch.trim().toLowerCase() : ''
   const visible = data.items.filter((item) => {
     if (filter !== 'all' && item.state !== filter) return false
     if (labelFilter && !item.labels.includes(labelFilter)) return false
@@ -118,84 +113,26 @@ export function IssuesList({
   const openMilestones = milestones?.assignable ?? []
 
   return (
-    <div className="grid gap-3">
-      <header className="flex min-h-11 items-center justify-between gap-2">
-        <h1 className="text-xl font-bold tracking-tight text-foreground">議題</h1>
-        <Link
-          className="inline-flex min-h-11 items-center text-sm font-semibold text-primary"
-          to="/$owner/$repo/actions"
-          params={{ owner, repo }}
-        >
-          Actions
-        </Link>
-        <div className="flex items-center gap-0.5">
-          <Button
-            type="button"
-            size="icon"
-            variant={searching ? 'secondary' : 'ghost'}
-            aria-label="搜尋議題"
-            className="size-10"
-            onClick={() => setSearchInput(searching ? null : '')}
-          >
-            <Icon name="search" className="size-5" />
-          </Button>
-          {data.canWrite && (
-            <Button
-              type="button"
-              size="icon"
-              variant={creating ? 'secondary' : 'ghost'}
-              aria-label={creating ? '取消新增' : '新增議題'}
-              className="size-10"
-              onClick={() => setCreating((value) => !value)}
-            >
-              <Icon name="plus" className="size-5" />
-            </Button>
-          )}
-        </div>
-      </header>
-      <nav aria-label="議題管理" className="flex gap-4 border-b text-sm font-medium">
-        <Link className="py-3" to="/$owner/$repo/labels" params={{ owner, repo }}>
-          標籤 · {labelOptions.length}
-        </Link>
-        <Link className="py-3" to="/$owner/$repo/milestones" params={{ owner, repo }}>
-          里程碑 · {milestones?.milestones.length ?? 0}
-        </Link>
-      </nav>
-      {workflows.length > 0 && (
-        <nav aria-label="Workflows" className="flex flex-wrap gap-3">
-          {workflows.map((f) => (
-            <Link
-              key={f.id}
-              className="inline-flex min-h-11 items-center text-sm text-primary"
-              to="/$owner/$repo/actions"
-              params={{ owner, repo }}
-              search={{ flow: f.id }}
-            >
-              {f.name}
-            </Link>
-          ))}
-        </nav>
-      )}
-
-      {searching && (
-        <Input
-          ref={searchRef}
-          autoFocus
-          type="search"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          placeholder="搜尋標題、標籤、建立者或 #編號（按 /）"
-          aria-label="搜尋議題"
-          className="h-9 text-xs"
-        />
-      )}
-
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+    <div className="grid min-w-0 gap-3">
+      <ListTools
+        input={input}
+        count={visible.length}
+        query={filters.q}
+        search={(q) => setFilters({ ...filters, q: q || undefined })}
+        busy={busy}
+        toggle={data.canWrite ? () => setCreating(!creating) : undefined}
+        title="議題"
+        action={creating ? '取消新增' : '新增議題'}
+        reset={
+          filters.q || filter !== 'open' || labelFilter || authorFilter || assigneeFilter
+            ? () => setFilters({})
+            : undefined
+        }
+      >
         <NativeSelect
           aria-label="狀態篩選"
           value={filter}
           onChange={(e) => setFilters({ ...filters, filter: e.target.value })}
-          className="h-8 shrink-0 text-xs"
         >
           <NativeSelectOption value="open">開啟中</NativeSelectOption>
           <NativeSelectOption value="closed">已關閉</NativeSelectOption>
@@ -219,7 +156,36 @@ export function IssuesList({
           value={assigneeFilter}
           onChange={(value) => setFilters({ ...filters, assigneeFilter: value })}
         />
-      </div>
+      </ListTools>
+      <nav
+        aria-label="議題管理"
+        className="flex flex-wrap gap-4 border-b text-sm font-medium text-muted-foreground"
+      >
+        <Link className="py-3" to="/$owner/$repo/labels" params={{ owner, repo }}>
+          標籤 · {labelOptions.length}
+        </Link>
+        <Link className="py-3" to="/$owner/$repo/milestones" params={{ owner, repo }}>
+          里程碑 · {milestones?.milestones.length ?? 0}
+        </Link>
+        <Link className="py-3" to="/$owner/$repo/actions" params={{ owner, repo }}>
+          Actions
+        </Link>
+      </nav>
+      {workflows.length > 0 && (
+        <nav aria-label="Workflows" className="flex flex-wrap gap-3">
+          {workflows.map((f) => (
+            <Link
+              key={f.id}
+              className="inline-flex min-h-11 items-center text-sm text-primary"
+              to="/$owner/$repo/actions"
+              params={{ owner, repo }}
+              search={{ flow: f.id }}
+            >
+              {f.name}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {data.canWrite && creating && (
         <form
@@ -247,7 +213,7 @@ export function IssuesList({
                   onChange={(e) => field.handleChange(e.target.value)}
                   required
                   maxLength={200}
-                  placeholder="新增議題標題（自動編號 #1, #2…）"
+                  placeholder="新增議題標題"
                 />
                 {field.state.meta.isTouched && field.state.meta.errors.length > 0 && (
                   <p className="text-xs text-destructive">{field.state.meta.errors[0]}</p>
@@ -320,7 +286,7 @@ export function IssuesList({
               />
               <div className="grid min-w-0 flex-1 gap-1">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="min-w-0 text-sm font-medium leading-snug text-foreground">
+                  <p className="min-w-0 text-sm font-medium leading-snug wrap-anywhere">
                     {item.title}{' '}
                     <span className="font-mono font-normal text-muted-foreground tabular-nums">
                       #{item.number}

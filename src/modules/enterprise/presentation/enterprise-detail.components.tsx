@@ -9,10 +9,10 @@ import { formatRelativeAge } from '@/interfaces/shadcn/format'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
 import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
-import { Input, formValue } from '@/interfaces/shadcn/input'
-import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/interfaces/shadcn/item'
-import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
-import { Separator } from '@/interfaces/shadcn/separator'
+import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { MenuRow, row } from '@/interfaces/shadcn/result-group'
+import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
+import { ConfirmAction } from '@/interfaces/shadcn/sheet'
 import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -59,67 +59,47 @@ export function EnterpriseDetail({
   onLoadCandidates: (team: string, org: string) => Promise<unknown>
   onLoadAudit: () => Promise<Array<EnterpriseAuditEntry>>
 }) {
-  const [pendingDetach, setPendingDetach] = useState<string | null>(null)
   const internalRepos = data.internalRepos ?? []
   const owners = data.owners ?? []
-  const activeOrgs = data.links.filter((l) => l.active)
-  const pendingCount = data.links.length - activeOrgs.length
+  const pendingCount = data.links.filter((l) => !l.active).length
   const audit = useQuery({
     queryKey: ['workspace', 'enterprise-audit', slug, data.admin],
     queryFn: onLoadAudit,
     enabled: section === 'audit' && data.admin,
-    gcTime: 0,
-    staleTime: 0,
   })
-  const change = useMutation({
-    mutationFn: onMutate,
-    retry: false,
-    onMutate: () => setPendingDetach(null),
-  })
-  const act = change.mutate
-  const busy = change.isPending
-  const auditEntries = audit.data
-  const auditLoading = audit.isFetching
-  const menuRows: Array<{
-    key: EnterpriseSection
-    icon: IconName
-    tone: IconTone
-    count?: number
-    hint?: string
-  }> = [
-    { key: 'repos', icon: 'book', tone: 'zinc', count: internalRepos.length },
-    {
-      key: 'orgs',
-      icon: 'building',
-      tone: 'amber',
-      count: data.links.length,
-      hint: pendingCount > 0 ? `${pendingCount} 待核准` : undefined,
-    },
-    { key: 'teams', icon: 'users', tone: 'blue', count: data.teams.length },
-  ]
-  if (data.admin)
-    menuRows.push(
-      { key: 'owners', icon: 'lock', tone: 'violet', count: owners.length },
-      { key: 'policies', icon: 'settings', tone: 'amber' },
-      { key: 'audit', icon: 'receipt', tone: 'slate' },
+  const { mutate: act, isPending: busy, isError, reset } = useMutation({ mutationFn: onMutate })
+  const { data: auditEntries, isFetching: auditLoading } = audit
+  function menuEntry(
+    key: EnterpriseSection,
+    icon: IconName,
+    tone: IconTone,
+    count?: number,
+    hint?: string,
+  ) {
+    return (
+      <Link
+        className={row}
+        to="/enterprises/$enterprise"
+        params={{ enterprise: slug }}
+        search={{ section: key }}
+      >
+        <MenuRow label={sectionTitles[key]} {...{ icon, tone, count, hint }} />
+      </Link>
     )
-
+  }
   return (
     <fieldset disabled={busy} className="grid min-w-0 gap-5">
       {section ? (
         <header className="flex items-center gap-1.5 border-b border-border pb-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            nativeButton={false}
-            role="link"
+          <Link
+            className="grid size-11 place-items-center rounded-lg hover:bg-muted"
             aria-label="返回企業總覽"
-            className="size-11"
-            render={<Link to="/enterprises/$enterprise" params={{ enterprise: slug }} />}
-            onClick={() => change.reset()}
+            to="/enterprises/$enterprise"
+            params={{ enterprise: slug }}
+            onClick={() => reset()}
           >
             <Icon name="arrow-left" className="size-5" />
-          </Button>
+          </Link>
           <div className="min-w-0">
             <p className="truncate text-xs text-muted-foreground">{data.name}</p>
             <h1 className="text-xl font-semibold tracking-tight">{sectionTitles[section]}</h1>
@@ -138,78 +118,51 @@ export function EnterpriseDetail({
         </header>
       )}
 
-      {change.isError && (
+      {isError && (
         <p role="alert" className="text-sm text-destructive">
           無法完成操作，請確認代號、申請狀態與管理權限。
         </p>
       )}
 
       {section === null && (
-        <section
-          aria-label="企業功能"
-          className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border"
-        >
-          {menuRows.map((item, idx) => (
-            <div key={item.key}>
-              {idx > 0 && <Separator inset />}
-              <Button
-                variant="ghost"
-                nativeButton={false}
-                role="link"
-                render={
-                  <Link
-                    to="/enterprises/$enterprise"
-                    params={{ enterprise: slug }}
-                    search={{ section: item.key }}
-                  />
-                }
-                className="h-14 w-full justify-between rounded-none px-4 font-normal hover:bg-muted/50"
-              >
-                <span className="flex items-center gap-3.5 text-sm font-medium">
-                  <IconTile name={item.icon} tone={item.tone} />
-                  <span>{sectionTitles[item.key]}</span>
-                  {item.hint && (
-                    <span className="text-xs font-normal text-muted-foreground">{item.hint}</span>
-                  )}
-                </span>
-                <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                  {item.count !== undefined && <span>{item.count}</span>}
-                  <Icon name="chevron-right" className="size-4 text-muted-foreground/70" />
-                </span>
-              </Button>
-            </div>
-          ))}
+        <section aria-label="企業功能" className="divide-y rounded-xl border bg-card">
+          {menuEntry('repos', 'book', 'zinc', internalRepos.length)}
+          {menuEntry(
+            'orgs',
+            'building',
+            'amber',
+            data.links.length,
+            pendingCount ? pendingCount + ' 待核准' : undefined,
+          )}
+          {menuEntry('teams', 'users', 'blue', data.teams.length)}
+          {data.admin && (
+            <>
+              {menuEntry('owners', 'lock', 'violet', owners.length)}
+              {menuEntry('policies', 'settings', 'amber')}
+              {menuEntry('audit', 'receipt', 'slate')}
+            </>
+          )}
         </section>
       )}
-
       {section === 'repos' && (
         <section className="grid gap-3">
           {internalRepos.length > 0 ? (
-            <div className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-              <ItemGroup className="gap-0">
-                {internalRepos.map((repo, idx) => (
-                  <div key={repo.owner + '/' + repo.name}>
-                    {idx > 0 && <Separator inset />}
-                    <Item
-                      render={
-                        <Link to="/$owner/$repo" params={{ owner: repo.owner, repo: repo.name }} />
-                      }
-                      className="min-h-14 rounded-none px-4"
-                    >
-                      <IconTile name="book" tone="zinc" />
-                      <ItemContent>
-                        <ItemTitle>
-                          {repo.owner}/{repo.name}
-                        </ItemTitle>
-                        <ItemDescription>
-                          {repo.description || '企業內共用儲存庫 · 唯讀'}
-                        </ItemDescription>
-                      </ItemContent>
-                      <Icon name="chevron-right" className="text-muted-foreground/70" />
-                    </Item>
-                  </div>
-                ))}
-              </ItemGroup>
+            <div className="divide-y rounded-xl border bg-card">
+              {internalRepos.map(({ owner, name, description }) => (
+                <Link
+                  className={row}
+                  key={owner + '/' + name}
+                  to="/$owner/$repo"
+                  params={{ owner, repo: name }}
+                >
+                  <MenuRow
+                    icon="book"
+                    tone="zinc"
+                    label={owner + '/' + name}
+                    hint={description || '企業內共用儲存庫 · 唯讀'}
+                  />
+                </Link>
+              ))}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -223,64 +176,52 @@ export function EnterpriseDetail({
         <section className="grid gap-3">
           {data.links.length > 0 ? (
             <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-              {data.links.map((l) => (
-                <div
-                  key={l.org}
-                  className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
-                >
-                  <Link
-                    to="/$owner"
-                    params={{ owner: l.org }}
-                    className="font-medium text-foreground hover:underline"
+              {[...data.links]
+                .sort((a, b) => Number(a.active) - Number(b.active))
+                .map((l) => (
+                  <div
+                    key={l.org}
+                    className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
                   >
-                    {l.org}
-                    <span className="ml-2 text-xs font-normal text-muted-foreground">
-                      · {l.active ? '已歸屬' : '待核准'}
-                    </span>
-                  </Link>
-                  <div className="flex items-center gap-2">
-                    {l.canApprove && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => act({ action: 'approve', org: l.org, id: l.id ?? '' })}
-                      >
-                        核准歸屬
-                      </Button>
-                    )}
-                    {l.canDetach &&
-                      (pendingDetach === l.org ? (
-                        <div className="flex items-center gap-1.5">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => act({ action: 'detach', org: l.org, id: l.id ?? '' })}
-                          >
-                            {l.active ? '確認解除' : '確認取消'}
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setPendingDetach(null)}
-                          >
-                            返回
-                          </Button>
-                        </div>
-                      ) : (
+                    <Link
+                      to="/$owner"
+                      params={{ owner: l.org }}
+                      className="font-medium text-foreground hover:underline"
+                    >
+                      {l.org}
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">
+                        · {l.active ? '已歸屬' : '待核准'}
+                      </span>
+                    </Link>
+                    <div className="flex items-center gap-2">
+                      {l.canApprove && (
                         <Button
-                          type="button"
                           size="sm"
-                          variant="outline"
-                          onClick={() => setPendingDetach(l.org)}
+                          onClick={() => act({ action: 'approve', org: l.org, id: l.id ?? '' })}
                         >
-                          {l.active ? '解除歸屬' : '取消申請'}
+                          核准歸屬
                         </Button>
-                      ))}
+                      )}
+                      {l.canDetach && (
+                        <ConfirmAction
+                          key={l.id}
+                          label={l.active ? '解除歸屬' : '取消申請'}
+                          subject={
+                            l.active
+                              ? l.org +
+                                ' 將離開 ' +
+                                data.name +
+                                '。該組織的儲存庫將轉為私人，並撤銷企業團隊授權及相關成員席位。'
+                              : '取消 ' + l.org + ' 加入 ' + data.name + ' 的申請，之後須重新申請。'
+                          }
+                          cancel={l.active ? '保留歸屬' : '保留申請'}
+                          disabled={busy}
+                          confirm={() => act({ action: 'detach', org: l.org, id: l.id ?? '' })}
+                        />
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -291,196 +232,100 @@ export function EnterpriseDetail({
       )}
 
       {section === 'teams' && (
-        <EnterpriseTeams
-          data={data}
-          slug={slug}
-          act={act}
-          onLoadRoster={onLoadRoster}
-          onLoadCandidates={onLoadCandidates}
-        />
+        <EnterpriseTeams {...{ data, slug, act, onLoadRoster, onLoadCandidates }} />
       )}
-      {section === 'owners' && (
-        <section className="grid gap-4">
-          {data.admin ? (
-            <>
-              <form
-                className="grid gap-2 sm:grid-cols-[1fr_auto]"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const form = e.currentTarget
-                  const target = formValue(form, 'target')
-                  if (!target) return
-                  act({ action: 'addOwner', target }, { onSuccess: () => form.reset() })
-                }}
-              >
-                <Input name="target" required placeholder="輸入帳號 @handle 或帳號 ID 新增擁有者" />
-                <Button type="submit" size="sm">
-                  新增擁有者
-                </Button>
-              </form>
-
-              {owners.length > 0 ? (
-                <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-                  {owners.map((owner) => (
-                    <div
-                      key={owner.user}
-                      className="flex min-h-12 items-center justify-between gap-2 px-4 py-2"
-                    >
-                      <span className="text-sm font-medium">{owner.label}</span>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={!owner.canRemove}
-                        onClick={() => act({ action: 'removeOwner', target: owner.user })}
-                      >
-                        移除
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">尚無擁有者資料。</p>
-              )}
-              {owners.some((owner) => !owner.canRemove) && (
-                <p className="text-xs text-muted-foreground">企業至少須保留一名有效擁有者。</p>
-              )}
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">只有企業擁有者可管理擁有者名單。</p>
-          )}
-        </section>
+      {!data.admin && (section === 'owners' || section === 'audit' || section === 'policies') && (
+        <p role="alert">只有企業擁有者可使用此功能。</p>
       )}
-
-      {section === 'policies' && (
+      {section === 'owners' && data.admin && (
         <section className="grid gap-4">
-          {data.admin ? (
+          <form
+            className="grid gap-2 sm:grid-cols-[1fr_auto]"
+            onSubmit={submitForm((form) => {
+              const target = formValue(form, 'target')
+              if (!target) return
+              act({ action: 'addOwner', target }, { onSuccess: () => form.reset() })
+            })}
+          >
+            <Input name="target" required placeholder="輸入帳號 @handle 或帳號 ID 新增擁有者" />
+            <Button type="submit" size="sm">
+              新增擁有者
+            </Button>
+          </form>
+
+          {owners.length > 0 ? (
             <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
-                <div className="grid gap-0.5">
-                  <span className="font-medium">允許企業內可見儲存庫</span>
-                  <span className="text-xs text-muted-foreground">
-                    關閉後立即停用內部儲存庫建立與跨組織唯讀存取。
-                  </span>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={data.policy?.allowInternalRepositories !== false ? 'outline' : 'default'}
-                  disabled={busy}
-                  onClick={() =>
-                    act({
-                      action: 'policy',
-                      allowInternalRepositories: data.policy?.allowInternalRepositories === false,
-                    })
-                  }
+              {owners.map((owner) => (
+                <div
+                  key={owner.user}
+                  className="flex min-h-12 items-center justify-between gap-2 px-4 py-2"
                 >
-                  {data.policy?.allowInternalRepositories !== false
-                    ? '已允許（停用）'
-                    : '已停用（允許）'}
-                </Button>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
-                <div className="grid gap-0.5">
-                  <span className="font-medium">允許外部協作者</span>
-                  <span className="text-xs text-muted-foreground">
-                    關閉後組織儲存庫不得授予非成員直接存取權。
-                  </span>
+                  <span className="text-sm font-medium">{owner.label}</span>
+                  <ConfirmAction
+                    label="移除"
+                    subject={owner.label + ' 將失去 ' + data.name + ' 的企業管理權限。'}
+                    disabled={busy || !owner.canRemove}
+                    confirm={() => act({ action: 'removeOwner', target: owner.user })}
+                  />
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={data.policy?.allowOutsideCollaborators !== false ? 'outline' : 'default'}
-                  disabled={busy}
-                  onClick={() =>
-                    act({
-                      action: 'policy',
-                      allowOutsideCollaborators: data.policy?.allowOutsideCollaborators === false,
-                    })
-                  }
-                >
-                  {data.policy?.allowOutsideCollaborators !== false
-                    ? '已允許（停用）'
-                    : '已停用（允許）'}
-                </Button>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
-                <div className="grid gap-0.5">
-                  <span className="font-medium">組織預設儲存庫權限上限</span>
-                  <span className="text-xs text-muted-foreground">
-                    下屬組織的預設成員權限將受此上限約束。
-                  </span>
-                </div>
-                <NativeSelect
-                  value={data.policy?.maxBasePermission ?? 'write'}
-                  disabled={busy}
-                  onChange={(event) =>
-                    act({
-                      action: 'policy',
-                      maxBasePermission: event.target.value,
-                    })
-                  }
-                >
-                  <NativeSelectOption value="none">無預設權限</NativeSelectOption>
-                  <NativeSelectOption value="read">唯讀上限</NativeSelectOption>
-                  <NativeSelectOption value="write">寫入上限</NativeSelectOption>
-                </NativeSelect>
-              </div>
+              ))}
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">只有企業擁有者可修改治理政策。</p>
+            <p className="text-sm text-muted-foreground">尚無擁有者資料。</p>
+          )}
+          {owners.some((owner) => !owner.canRemove) && (
+            <p className="text-xs text-muted-foreground">企業至少須保留一名有效擁有者。</p>
           )}
         </section>
       )}
 
-      {section === 'audit' && (
+      {section === 'policies' &&
+        data.admin &&
+        (data.policy ? (
+          <Policy key={JSON.stringify(data.policy)} policy={data.policy} save={act} />
+        ) : (
+          <p role="alert">無法讀取目前政策，請重新整理。</p>
+        ))}
+      {section === 'audit' && data.admin && (
         <section className="grid gap-3">
-          {data.admin ? (
-            <>
-              <div className="flex items-center justify-end">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={auditLoading}
-                  onClick={() => void audit.refetch()}
+          <Button
+            className="justify-self-end"
+            size="sm"
+            variant="outline"
+            disabled={auditLoading}
+            onClick={() => void audit.refetch()}
+          >
+            <Icon name="refresh-cw" className="size-3.5" />
+            重新整理
+          </Button>
+          {audit.isError ? (
+            <p role="alert">無法載入稽核紀錄。</p>
+          ) : auditEntries && auditEntries.length > 0 ? (
+            <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+              {auditEntries.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
                 >
-                  <Icon name="refresh-cw" className="size-3.5" />
-                  重新整理
-                </Button>
-              </div>
-              {audit.isError ? (
-                <p role="alert">無法載入稽核紀錄。</p>
-              ) : auditEntries && auditEntries.length > 0 ? (
-                <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-                  {auditEntries.map((entry) => (
-                    <div
-                      key={entry.id}
-                      className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
-                    >
-                      <div className="grid min-w-0 gap-0.5">
-                        <span className="font-medium">
-                          {auditActionLabels[entry.action] ?? entry.action}
-                        </span>
-                        <span className="truncate text-xs text-muted-foreground">
-                          {entry.actorLabel} · {entry.targetId}
-                          {entry.summary.org ? ` · 組織 ${String(entry.summary.org)}` : ''}
-                        </span>
-                      </div>
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {formatRelativeAge(entry.occurredAtMs)}
-                      </span>
-                    </div>
-                  ))}
+                  <div className="grid min-w-0 gap-0.5">
+                    <span className="font-medium">
+                      {auditActionLabels[entry.action] ?? entry.action}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {entry.actorLabel} · {entry.targetId}
+                      {entry.summary.org ? ` · 組織 ${String(entry.summary.org)}` : ''}
+                    </span>
+                  </div>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {formatRelativeAge(entry.occurredAtMs)}
+                  </span>
                 </div>
-              ) : (
-                !auditLoading && (
-                  <p className="text-sm text-muted-foreground">目前尚無任何企業治理稽核紀錄。</p>
-                )
-              )}
-            </>
+              ))}
+            </div>
           ) : (
-            <p className="text-sm text-muted-foreground">只有企業擁有者可檢視稽核紀錄。</p>
+            !auditLoading && (
+              <p className="text-sm text-muted-foreground">目前尚無任何企業治理稽核紀錄。</p>
+            )
           )}
         </section>
       )}
@@ -488,6 +333,76 @@ export function EnterpriseDetail({
   )
 }
 
+function Policy({
+  policy,
+  save,
+}: {
+  policy: NonNullable<EnterpriseDetailView['policy']>
+  save: (payload: Record<string, string | boolean>) => void
+}) {
+  const [draft, set] = useState(policy)
+  function option(key: keyof typeof policy, title: string, hint?: string) {
+    const permission = key === 'maxBasePermission'
+    return (
+      <label className="grid gap-1">
+        <span className="font-medium">{title}</span>
+        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+        <NativeSelect
+          className="w-full [&_select]:h-11"
+          aria-label={title}
+          value={String(draft[key])}
+          onChange={({ target: { value } }) =>
+            set({ ...draft, [key]: permission ? value : value === 'true' })
+          }
+        >
+          {permission ? (
+            <>
+              {selectOption('none', '無預設權限')}
+              {selectOption('read', '唯讀上限')}
+              {selectOption('write', '寫入上限')}
+            </>
+          ) : (
+            <>
+              {selectOption('true', '允許')}
+              {selectOption('false', '禁止')}
+            </>
+          )}
+        </NativeSelect>
+      </label>
+    )
+  }
+  const changes = Object.entries(draft).filter(([k, v]) => policy[k as keyof typeof policy] !== v)
+  return (
+    <form
+      className="grid gap-5 text-sm"
+      onSubmit={submitForm(() => {
+        if (changes.length) save({ action: 'policy', ...Object.fromEntries(changes) })
+      })}
+    >
+      {option(
+        'allowInternalRepositories',
+        '企業內共享儲存庫',
+        '禁止後，無法建立內部儲存庫，跨組織唯讀存取也會停用。',
+      )}
+      {option(
+        'allowOutsideCollaborators',
+        '外部協作者',
+        '禁止後，組織儲存庫不能直接授權給非成員。',
+      )}
+      {option('maxBasePermission', '組織預設儲存庫權限上限')}
+      <div className="flex gap-2">
+        <Button type="submit" disabled={!changes.length}>
+          儲存政策{changes.length ? '（' + changes.length + ' 項）' : ''}
+        </Button>
+        {!!changes.length && (
+          <Button variant="ghost" onClick={() => set(policy)}>
+            取消
+          </Button>
+        )}
+      </div>
+    </form>
+  )
+}
 function EnterpriseTeams({
   slug,
   data,
@@ -508,14 +423,10 @@ function EnterpriseTeams({
     queryKey: ['workspace', 'enterprise-roster', slug, team, data.admin],
     queryFn: () => onLoadRoster(team),
     enabled: !!team,
-    gcTime: 0,
-    staleTime: 0,
   })
   const people = useQuery<Array<EnterpriseTeamCandidate>>({
     queryKey: ['workspace', 'enterprise-candidates', slug, team, memberOrg, data.admin],
     enabled: data.admin && !!team && !!memberOrg,
-    gcTime: 0,
-    staleTime: 0,
     queryFn: async () => {
       const rows = await onLoadCandidates(team, memberOrg)
       if (!readCandidates(rows)) throw Error('Invalid candidates')
@@ -523,12 +434,7 @@ function EnterpriseTeams({
     },
   })
   function updateTeam(payload: Record<string, string | boolean>) {
-    act(payload, {
-      onSuccess: () => {
-        setMemberOrg('')
-        void members.refetch()
-      },
-    })
+    act(payload, { onSuccess: () => setMemberOrg('') })
   }
   const busy = members.isFetching || people.isFetching
   const roster = members.data ?? []
@@ -541,13 +447,11 @@ function EnterpriseTeams({
       {data.admin && (
         <form
           className="grid gap-2 sm:grid-cols-[1fr_auto]"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
+          onSubmit={submitForm((form) => {
             const name = formValue(form, 'team').toLowerCase()
             if (!name) return
             act({ action: 'createTeam', team: name }, { onSuccess: () => form.reset() })
-          }}
+          })}
         >
           <Input name="team" required placeholder="新企業團隊代號（英數與連字號）" />
           <Button type="submit" size="sm">
@@ -560,7 +464,6 @@ function EnterpriseTeams({
         {data.teams.map((t) => (
           <Button
             key={t}
-            type="button"
             size="sm"
             variant={t === team ? 'default' : 'outline'}
             onClick={() => {
@@ -575,14 +478,10 @@ function EnterpriseTeams({
         {!data.teams.length && <p className="text-sm text-muted-foreground">尚無企業團隊。</p>}
       </div>
 
-      {members.isError && (
+      {(members.isError || people.isError) && (
         <p role="alert">
-          無法載入企業團隊成員。<Button onClick={() => void members.refetch()}>重試</Button>
-        </p>
-      )}
-      {people.isError && (
-        <p role="alert">
-          無法載入可加入的成員。<Button onClick={() => void people.refetch()}>重試</Button>
+          無法載入{members.isError ? '團隊' : '可加入的'}成員。
+          <Button onClick={() => void (members.isError ? members : people).refetch()}>重試</Button>
         </p>
       )}
       {team && members.isSuccess && (
@@ -594,16 +493,14 @@ function EnterpriseTeams({
           {data.admin && (
             <form
               className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const form = e.currentTarget
+              onSubmit={submitForm((form) => {
                 updateTeam({
                   action: 'add',
                   team,
                   org: formValue(form, 'org'),
                   target: formValue(form, 'target'),
                 })
-              }}
+              })}
             >
               <NativeSelect
                 name="org"
@@ -613,11 +510,7 @@ function EnterpriseTeams({
                 onChange={(event) => setMemberOrg(event.target.value)}
               >
                 <NativeSelectOption value="">選擇組織</NativeSelectOption>
-                {activeOrgs.map((l) => (
-                  <NativeSelectOption key={l.org} value={l.org}>
-                    {l.org}
-                  </NativeSelectOption>
-                ))}
+                {activeOrgs.map((l) => selectOption(l.org))}
               </NativeSelect>
               <NativeSelect
                 name="target"
@@ -627,11 +520,7 @@ function EnterpriseTeams({
                 disabled={!memberOrg || !candidates.length}
               >
                 <NativeSelectOption value="">選擇成員</NativeSelectOption>
-                {candidates.map((c) => (
-                  <NativeSelectOption key={c.user} value={c.user}>
-                    {c.label}
-                  </NativeSelectOption>
-                ))}
+                {candidates.map((c) => selectOption(c.user, c.label))}
               </NativeSelect>
               <Button type="submit" size="sm" disabled={!memberOrg || !candidates.length}>
                 加入企業團隊
@@ -650,16 +539,14 @@ function EnterpriseTeams({
                     {m.org} · {m.label ?? m.user}
                   </span>
                   {data.admin && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
+                    <ConfirmAction
+                      label="移出"
+                      subject={'將 ' + (m.label ?? m.user) + ' 從企業團隊 ' + team + ' 移出。'}
+                      disabled={busy}
+                      confirm={() =>
                         updateTeam({ action: 'drop', team, org: m.org, target: m.user })
                       }
-                    >
-                      移出
-                    </Button>
+                    />
                   )}
                 </div>
               ))}

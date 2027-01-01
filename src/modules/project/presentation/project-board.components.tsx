@@ -1,10 +1,11 @@
+import { ConfirmAction } from '@/interfaces/shadcn/sheet'
 import { skipToken, useMutation, useQuery } from '@tanstack/react-query'
 import { ProjectFields } from './project-fields.components'
 import type { BoardCommand } from '../application/project-api.dtos'
 import type { ProjectFieldView, ProjectView } from '../application/project-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue } from '@/interfaces/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
 import {
   Table,
   TableBody,
@@ -17,9 +18,9 @@ import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 
 const columns = [
-  { key: 'todo', label: '待辦 Todo' },
-  { key: 'in_progress', label: '進行中 In Progress' },
-  { key: 'done', label: '完成 Done' },
+  { key: 'todo', label: '待辦' },
+  { key: 'in_progress', label: '進行中' },
+  { key: 'done', label: '完成' },
 ] as const
 
 function formatFieldDisplay(field: ProjectFieldView, value: string | number | undefined): string {
@@ -47,25 +48,43 @@ export function ProjectBoard({
   loadIssues: (owner: string, repo: string) => Promise<Array<{ number: number; title: string }>>
   onMutate: (payload: BoardCommand) => Promise<void>
 }) {
-  const [adding, setAdding] = useState<'draft' | 'issue' | null>(null)
-  const [external, setExternal] = useState(false)
-  const [repoIndex, setRepoIndex] = useState('')
-  const [viewMode, setViewMode] = useState<'board' | 'table'>('board')
-  const chosen = repoIndex ? repositories[Number(repoIndex)] : undefined
+  const [adding, setAdding] = useState<'draft' | 'issue' | 'external'>()
+  const [repo, setRepo] = useState('')
+  const [table, setTable] = useState(false)
+  const chosen =
+    adding === 'issue' ? repositories.find((r) => r.owner + '/' + r.name === repo) : undefined
   const issues = useQuery({
     queryKey: ['workspace', 'project-issues', chosen?.owner, chosen?.name],
     queryFn: chosen ? () => loadIssues(chosen.owner, chosen.name) : skipToken,
-    gcTime: 0,
-    staleTime: 0,
   })
-  const issueChoices = issues.data ?? []
-  const [note, setNote] = useState('')
-  const { mutate, isPending } = useMutation({
-    mutationFn: onMutate,
-    onMutate: () => setNote(''),
-    onError: () => setNote('操作失敗，請確認格式、週期不重疊與存取權限。'),
-  })
-  const busy = isPending || issues.isFetching
+  const issueChoices = (issues.data ?? []).filter(
+    (issue) =>
+      !data.items.some(
+        ({ issueRef: ref }) =>
+          ref &&
+          ref.ownerHandle === chosen?.owner &&
+          ref.repo === chosen.name &&
+          ref.number === issue.number,
+      ),
+  )
+  const { mutate, isPending: busy, isError } = useMutation({ mutationFn: onMutate })
+  function save(payload: BoardCommand, form: HTMLFormElement) {
+    if (!busy) mutate(payload, { onSuccess: () => form.reset() })
+  }
+  function itemTitle({ title, issueRef: ref, redacted }: ProjectView['items'][number]) {
+    if (redacted) return <span className="italic text-muted-foreground">{title}</span>
+    return ref ? (
+      <Link
+        to="/$owner/$repo/issues/$number"
+        params={{ owner: ref.ownerHandle, repo: ref.repo, number: String(ref.number) }}
+        className="font-medium text-primary hover:underline"
+      >
+        {ref.ownerHandle}/{ref.repo}#{ref.number} · {title}
+      </Link>
+    ) : (
+      title
+    )
+  }
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -86,29 +105,20 @@ export function ProjectBoard({
           )}
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 rounded-lg bg-muted/60 p-1 text-xs">
-            <Button
-              type="button"
-              size="sm"
-              variant={viewMode === 'board' ? 'default' : 'ghost'}
-              className="h-7 whitespace-nowrap"
-              onClick={() => setViewMode('board')}
-            >
-              看板
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={viewMode === 'table' ? 'default' : 'ghost'}
-              className="h-7 whitespace-nowrap"
-              onClick={() => setViewMode('table')}
-            >
-              表格
-            </Button>
+          <div role="group" aria-label="顯示方式" className="flex rounded-lg bg-muted p-1">
+            {[false, true].map((next) => (
+              <Button
+                key={String(next)}
+                aria-pressed={table === next}
+                variant={table === next ? 'default' : 'ghost'}
+                onClick={() => setTable(next)}
+              >
+                {next ? '表格' : '看板'}
+              </Button>
+            ))}
           </div>
           {data.nextState && (
             <Button
-              type="button"
               size="sm"
               variant="outline"
               disabled={busy}
@@ -127,149 +137,140 @@ export function ProjectBoard({
       </div>
 
       {data.canWrite && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            aria-pressed={adding === 'draft'}
-            onClick={() => setAdding(adding === 'draft' ? null : 'draft')}
-          >
-            新增草稿
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            aria-pressed={adding === 'issue'}
-            onClick={() => setAdding(adding === 'issue' ? null : 'issue')}
-          >
-            連結既有議題
-          </Button>
-        </div>
-      )}
-      {data.canWrite && adding && (
-        <div className="grid gap-3 rounded-xl border border-border bg-card p-4">
-          {adding === 'draft' && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {(['draft', 'issue'] as const).map((mode) => {
+              const open = mode === adding || (mode === 'issue' && adding === 'external')
+              return (
+                <Button
+                  key={mode}
+                  disabled={busy}
+                  aria-expanded={open}
+                  variant={mode === 'draft' ? 'default' : 'outline'}
+                  onClick={() => setAdding(open ? undefined : mode)}
+                >
+                  {mode === 'draft' ? '新增草稿' : '連結既有議題'}
+                </Button>
+              )
+            })}
+          </div>
+          {adding && (
             <form
-              className="flex gap-2"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const form = e.currentTarget
-                mutate({ action: 'addDraft', title: formValue(form, 'title') })
-                form.reset()
-              }}
-            >
-              <Input
-                name="title"
-                required
-                maxLength={120}
-                placeholder="新增草稿項目"
-                className="min-w-0 flex-1"
-              />
-              <Button type="submit" size="sm" disabled={busy}>
-                加入
-              </Button>
-            </form>
-          )}
-          {adding === 'issue' && (
-            <form
-              className="grid gap-2"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const form = e.currentTarget
-                if (external) {
-                  const match = /^([^/\s]+)\/([^#\s]+)#(\d+)$/.exec(formValue(form, 'externalRef'))
-                  if (!match) {
-                    setNote('請使用 owner/repo#編號')
-                    return
-                  }
-                  mutate({
-                    action: 'addIssue',
-                    issueOwner: match[1],
-                    issueRepo: match[2],
-                    issueNumber: Number(match[3]),
-                  })
+              key={adding}
+              className="grid gap-3 rounded-xl border bg-card p-4"
+              onSubmit={submitForm((form) => {
+                if (adding === 'draft')
+                  return save({ action: 'addDraft', title: formValue(form, 'title') }, form)
+                const ref =
+                  adding === 'external'
+                    ? formValue(form, 'externalRef')
+                    : repo + '#' + formValue(form, 'issueNumber')
+                const match = /^([^/\s]+)\/([^#/\s]+)#([1-9]\d*)$/.exec(ref)
+                if (!match) return
+                const issueNumber = Number(match[3])
+                if (
+                  adding === 'issue' &&
+                  (!chosen || !issueChoices.some((issue) => issue.number === issueNumber))
+                )
                   return
-                }
-                const number = Number(formValue(form, 'issueNumber'))
-                if (!chosen || !issueChoices.some((issue) => issue.number === number)) return
-                mutate({
-                  action: 'addIssue',
-                  issueOwner: chosen.owner,
-                  issueRepo: chosen.name,
-                  issueNumber: number,
-                })
-                form.reset()
-              }}
+                save(
+                  { action: 'addIssue', issueOwner: match[1], issueRepo: match[2], issueNumber },
+                  form,
+                )
+              })}
             >
-              <Button type="button" variant="ghost" onClick={() => setExternal((value) => !value)}>
-                {external ? '選擇目前範圍儲存庫' : '連結其他儲存庫'}
-              </Button>
-              {external ? (
-                <Input name="externalRef" required placeholder="owner/repo#編號" />
+              {adding === 'draft' ? (
+                <Input
+                  name="title"
+                  aria-label="草稿標題"
+                  required
+                  pattern=".*\S.*"
+                  disabled={busy}
+                  maxLength={120}
+                  placeholder="新增草稿項目"
+                />
               ) : (
                 <>
-                  <NativeSelect
-                    aria-label="選擇儲存庫"
-                    value={repoIndex}
+                  {adding === 'external' ? (
+                    <Input
+                      name="externalRef"
+                      aria-label="議題位置"
+                      required
+                      disabled={busy}
+                      pattern="[^\/\s]+/[^#\/\s]+#[1-9]\d*"
+                      title="請使用 owner/repo#編號"
+                      placeholder="owner/repo#編號"
+                    />
+                  ) : (
+                    <>
+                      <NativeSelect
+                        aria-label="選擇儲存庫"
+                        required
+                        value={chosen ? repo : ''}
+                        disabled={busy}
+                        onChange={(e) => setRepo(e.target.value)}
+                        className="w-full"
+                      >
+                        <NativeSelectOption value="">選擇儲存庫</NativeSelectOption>
+                        {repositories
+                          .map((r) => r.owner + '/' + r.name)
+                          .map((name) => selectOption(name))}
+                      </NativeSelect>
+                      {chosen &&
+                        (issues.isError ? (
+                          <Button variant="outline" onClick={() => void issues.refetch()}>
+                            重試載入議題
+                          </Button>
+                        ) : issues.isPending || !issueChoices.length ? (
+                          <p role="status">{issues.isPending ? '載入中…' : '沒有可連結的議題。'}</p>
+                        ) : (
+                          <NativeSelect
+                            key={repo}
+                            name="issueNumber"
+                            aria-label="選擇議題"
+                            required
+                            disabled={busy}
+                            className="w-full"
+                          >
+                            <NativeSelectOption value="">選擇議題</NativeSelectOption>
+                            {issueChoices.map((issue) => (
+                              <NativeSelectOption key={issue.number} value={issue.number}>
+                                #{issue.number} {issue.title}
+                              </NativeSelectOption>
+                            ))}
+                          </NativeSelect>
+                        ))}
+                    </>
+                  )}
+                  <Button
                     disabled={busy}
-                    onChange={(event) => setRepoIndex(event.target.value)}
-                    className="w-full"
+                    variant="ghost"
+                    onClick={() => setAdding(adding === 'issue' ? 'external' : 'issue')}
                   >
-                    <NativeSelectOption value="">選擇儲存庫</NativeSelectOption>
-                    {repositories.map((repo, index) => (
-                      <NativeSelectOption key={repo.owner + '/' + repo.name} value={String(index)}>
-                        {repo.owner}/{repo.name}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                  <NativeSelect
-                    key={repoIndex}
-                    name="issueNumber"
-                    aria-label="選擇議題"
-                    required
-                    defaultValue=""
-                    disabled={busy || !issueChoices.length}
-                    className="w-full"
-                  >
-                    <NativeSelectOption value="">選擇議題</NativeSelectOption>
-                    {issueChoices
-                      .filter(
-                        (issue) =>
-                          !data.items.some(
-                            (item) =>
-                              item.issueRef &&
-                              item.issueRef.ownerHandle === chosen?.owner &&
-                              item.issueRef.repo === chosen.name &&
-                              item.issueRef.number === issue.number,
-                          ),
-                      )
-                      .map((issue) => (
-                        <NativeSelectOption key={issue.number} value={issue.number}>
-                          #{issue.number} {issue.title}
-                        </NativeSelectOption>
-                      ))}
-                  </NativeSelect>
+                    {adding === 'external' ? '選擇目前範圍儲存庫' : '連結其他儲存庫'}
+                  </Button>
                 </>
               )}
               <Button
                 type="submit"
-                disabled={busy}
-                className="rounded bg-secondary px-3 py-1.5 text-sm text-foreground hover:bg-accent"
+                disabled={
+                  busy ||
+                  (adding === 'issue' && (!chosen || issues.isError || !issueChoices.length))
+                }
               >
-                連結議題
+                {adding === 'draft' ? '加入' : '連結議題'}
               </Button>
             </form>
           )}
-        </div>
+          <ProjectFields fields={data.fields} {...{ busy, mutate, save }} />
+        </>
       )}
-
-      {data.canWrite && <ProjectFields fields={data.fields} busy={busy} mutate={mutate} />}
-
-      {(note || issues.isError) && (
-        <p className="text-sm text-amber-300">{note || '無法載入議題。'}</p>
+      {isError && (
+        <p role="alert" className="text-sm text-destructive">
+          操作失敗，請確認格式、週期與存取權限。
+        </p>
       )}
-
-      {viewMode === 'board' ? (
+      {!table ? (
         <div className="grid gap-4 md:grid-cols-3">
           {columns.map((col) => (
             <section
@@ -284,26 +285,7 @@ export function ProjectBoard({
                     key={item.id}
                     className="grid gap-2 rounded-lg border border-border bg-card p-3 text-sm"
                   >
-                    {item.issueRef && !item.redacted ? (
-                      <Link
-                        to="/$owner/$repo/issues/$number"
-                        params={{
-                          owner: item.issueRef.ownerHandle,
-                          repo: item.issueRef.repo,
-                          number: String(item.issueRef.number),
-                        }}
-                        className="font-medium text-sky-300 hover:underline"
-                      >
-                        {item.issueRef.ownerHandle}/{item.issueRef.repo}#{item.issueRef.number} ·{' '}
-                        {item.title}
-                      </Link>
-                    ) : (
-                      <span
-                        className={item.redacted ? 'italic text-muted-foreground' : 'font-medium'}
-                      >
-                        {item.title}
-                      </span>
-                    )}
+                    {itemTitle(item)}
                     {!item.redacted && data.fields.length > 0 && (
                       <p className="text-xs text-muted-foreground">
                         {data.fields
@@ -321,12 +303,11 @@ export function ProjectBoard({
                           .filter((c) => c.key !== col.key)
                           .map((target) => (
                             <Button
-                              type="button"
                               size="sm"
                               variant="outline"
                               key={target.key}
                               disabled={busy}
-                              className="h-7 px-2 text-xs"
+                              className="min-h-10 px-2 text-xs"
                               onClick={() =>
                                 mutate({
                                   action: 'moveItem',
@@ -335,19 +316,15 @@ export function ProjectBoard({
                                 })
                               }
                             >
-                              → {target.label.split(' ')[0]}
+                              → {target.label}
                             </Button>
                           ))}
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
+                        <ConfirmAction
+                          label="移除"
                           disabled={busy}
-                          className="h-7 px-2 text-xs text-destructive hover:text-destructive"
-                          onClick={() => mutate({ action: 'removeItem', itemId: item.id })}
-                        >
-                          移除
-                        </Button>
+                          subject={'從專案移除「' + item.title + '」？'}
+                          confirm={() => mutate({ action: 'removeItem', itemId: item.id })}
+                        />
                       </div>
                     )}
                   </div>
@@ -369,17 +346,13 @@ export function ProjectBoard({
                 ))}
               </TableRow>
             </TableHeader>
-            <TableBody className="divide-y divide-slate-800">
+            <TableBody>
               {data.items.map((item) => (
                 <TableRow key={item.id}>
-                  <TableCell className="px-3 py-2 font-medium">
-                    {item.redacted ? (
-                      <span className="italic text-muted-foreground">{item.title}</span>
-                    ) : (
-                      item.title
-                    )}
+                  <TableCell className="min-w-36 whitespace-normal break-words">
+                    {itemTitle(item)}
                   </TableCell>
-                  <TableCell className="px-3 py-2 text-foreground">{item.status}</TableCell>
+                  <TableCell>{columns.find((c) => c.key === item.status)?.label}</TableCell>
                   {data.fields.map((field) => (
                     <TableCell key={field.id} className="px-3 py-2">
                       {item.redacted ? (
@@ -387,6 +360,7 @@ export function ProjectBoard({
                       ) : data.canWrite &&
                         (field.kind === 'single_select' || field.kind === 'iteration') ? (
                         <NativeSelect
+                          aria-label={item.title + ' · ' + field.name}
                           disabled={busy}
                           value={String(item.fieldValues[field.id] ?? '')}
                           onChange={(e) =>
@@ -400,17 +374,13 @@ export function ProjectBoard({
                           className="h-7 text-xs"
                         >
                           <NativeSelectOption value="">—</NativeSelectOption>
-                          {field.kind === 'single_select'
-                            ? field.options.map((opt) => (
-                                <NativeSelectOption key={opt.id} value={opt.id}>
-                                  {opt.name}
-                                </NativeSelectOption>
-                              ))
-                            : field.iterations.map((cy) => (
-                                <NativeSelectOption key={cy.id} value={cy.id}>
-                                  {cy.title}
-                                </NativeSelectOption>
-                              ))}
+                          {(field.kind === 'single_select' ? field.options : field.iterations).map(
+                            (option) =>
+                              selectOption(
+                                option.id,
+                                'name' in option ? option.name : option.title,
+                              ),
+                          )}
                         </NativeSelect>
                       ) : (
                         <span className="text-foreground">

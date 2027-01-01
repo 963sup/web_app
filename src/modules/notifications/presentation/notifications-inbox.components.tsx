@@ -6,7 +6,7 @@ import type {
   WatchersView,
 } from '../application/notifications-workspace.dtos'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, submitForm } from '@/interfaces/shadcn/input'
 import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
 import { Button } from '@/interfaces/shadcn/button'
 import { Checkbox } from '@/interfaces/shadcn/checkbox'
@@ -112,25 +112,25 @@ export function NotificationsInbox({
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex w-full gap-1 rounded-xl bg-muted p-1">
+        <div className="flex w-full flex-wrap gap-1 rounded-xl bg-muted p-1">
           {(['focused', 'unread', 'all', 'saved', 'done'] as const).map((v) => (
             <Button
               key={v}
-              type="button"
+
               variant={filter === v ? 'default' : 'ghost'}
               aria-pressed={filter === v}
-              className="min-h-10 min-w-0 flex-1 px-1 text-xs"
+              className="min-h-10 min-w-fit flex-1 px-1 text-xs"
               onClick={() => onFilterChange(v)}
             >
-              {v === 'focused'
-                ? '焦點'
-                : v === 'unread'
-                  ? '未讀 ' + inbox.unreadCount
-                  : v === 'all'
-                    ? '待處理'
-                    : v === 'saved'
-                      ? '稍後處理'
-                      : '已完成'}
+              {
+                {
+                  focused: '焦點',
+                  unread: '未讀 ' + inbox.unreadCount,
+                  all: '待處理',
+                  saved: '稍後處理',
+                  done: '已完成',
+                }[v]
+              }
             </Button>
           ))}
         </div>
@@ -142,11 +142,10 @@ export function NotificationsInbox({
         <form
           role="search"
           className="flex w-full items-center gap-2 rounded-xl border bg-muted/40 pl-3 pr-1"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const value = new FormData(e.currentTarget).get('term')
+          onSubmit={submitForm((element) => {
+            const value = new FormData(element).get('term')
             if (typeof value === 'string') onFilterChange(filter, value.trim())
-          }}
+          })}
         >
           <Icon name="search" className="size-4" />
           <Input
@@ -170,7 +169,6 @@ export function NotificationsInbox({
         )}
         {!term && (filter === 'unread' || filter === 'all') && inbox.unreadCount > 0 && (
           <Button
-            type="button"
             size="sm"
             variant="outline"
             disabled={busy}
@@ -340,7 +338,6 @@ export function NotificationsInbox({
               {!item.done && (
                 <div className="ml-auto flex flex-wrap justify-end gap-1 [&_button]:min-h-11">
                   <Button
-                    type="button"
                     variant="ghost"
                     size="sm"
                     disabled={busy}
@@ -351,7 +348,6 @@ export function NotificationsInbox({
                     {item.saved ? '取消稍後處理' : '稍後處理'}
                   </Button>
                   <Button
-                    type="button"
                     size="sm"
                     variant="ghost"
                     disabled={busy}
@@ -362,7 +358,6 @@ export function NotificationsInbox({
                     {item.unread ? '已讀' : '標為未讀'}
                   </Button>
                   <Button
-                    type="button"
                     size="sm"
                     variant="ghost"
                     disabled={busy}
@@ -389,7 +384,7 @@ export function RepositoryWatchSettings({
   state: SubscriptionState
   onChange: (state: NonNullable<SubscriptionState>) => Promise<void>
 }) {
-  const change = useMutation({ mutationFn: onChange, retry: false })
+  const change = useMutation({ mutationFn: onChange })
   return (
     <div className="grid gap-1">
       <NativeSelect
@@ -425,11 +420,10 @@ export function ThreadSubscriptionButton({
   nextThread: 'watching' | 'ignored' | null
   onToggle: (nextState: 'watching' | 'ignored') => Promise<void>
 }) {
-  const toggle = useMutation({ mutationFn: onToggle, retry: false })
+  const toggle = useMutation({ mutationFn: onToggle })
   return (
     <>
       <Button
-        type="button"
         size="sm"
         variant={state === 'watching' ? 'secondary' : 'outline'}
         disabled={toggle.isPending || !nextThread}

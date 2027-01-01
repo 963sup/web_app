@@ -1,3 +1,4 @@
+import { controls, home, identity, settlement, signedIn, studio } from './fixtures'
 import { expect, test } from '@playwright/test'
 
 const roleSettings = {
@@ -16,6 +17,8 @@ const roleSettings = {
 test('organization workforce uses existing transport and hides owner actions from members', async ({
   page,
 }) => {
+  const ui = controls(page)
+
   let owner = true,
     submitted = false
   const catalog = [
@@ -31,79 +34,66 @@ test('organization workforce uses existing transport and hides owner actions fro
       maxGrade: 9,
     })),
   ])
-  await page.route('**/api/identity', async (route) => {
-    const { action, operation } = route.request().postDataJSON()
-    if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
-    if (action === 'current')
-      return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
+  await identity(page, async ({ action, operation }, send) => {
+    if (operation?.op === 'pins') return send({ pins: [] })
+    if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
     if (operation?.op === 'positions')
-      return route.fulfill({
-        json: {
-          canManage: owner,
-          catalog,
-          teams: [],
+      return send({
+        canManage: owner,
+        catalog,
+        teams: [],
 
-          assignments: [],
-          departments: [],
-        },
+        assignments: [],
+        departments: [],
       })
     if (action === 'workspace')
-      return route.fulfill({
-        json: {
-          kind: 'organization',
-          org: 'studio',
-          name: 'Studio',
+      return send(
+        studio({
           role: owner ? 'owner' : 'member',
           canAdmin: owner,
           payroll: owner,
           salaries: owner,
-          repos: [],
-          teams: [],
-          projects: [],
-        },
-      })
-    if (action === 'manage' && operation?.op === 'roleSettings')
-      return route.fulfill({ json: roleSettings })
+        }),
+      )
+    if (action === 'manage' && operation?.op === 'roleSettings') return send(roleSettings)
     expect(action).toBe('workforce')
     if (operation.action === 'view')
-      return route.fulfill({
-        json: {
-          activeLocationPolicy: null,
-          attendance: null,
-          settlementRows: [],
-          approvedTimesheets: [],
-          members: [
-            {
-              id: 'member',
-              label: '小明',
-              job: { title: '技師', jobCode: 'ENG11' },
-            },
+      return send({
+        activeLocationPolicy: null,
+        attendance: null,
+        settlementRows: [],
+        approvedTimesheets: [],
+        members: [
+          {
+            id: 'member',
+            label: '小明',
+            job: { title: '技師', jobCode: 'ENG11' },
+          },
+        ],
+        catalog,
+        policy: {
+          id: 'p',
+          requestedBy: 'boss',
+          previous: '',
+          bases: [
+            { family: 'ENG', positionBps: 2500, gradeBps: 500, base: 20 },
+            { family: 'HSE', positionBps: 2500, gradeBps: 500, base: 30 },
           ],
-          catalog,
-          policy: {
-            id: 'p',
-            requestedBy: 'boss',
-            previous: '',
+          rates: [{ jobCode: 'ENG11', rate: 20 }],
+        },
+        pay: [{ accountId: 'member', assignmentId: 'job', rate: 20, jobCode: 'ENG11' }],
+        pendingPolicies: [
+          {
+            id: 'pending',
+            requestedBy: 'second',
+            previous: 'p',
             bases: [
-              { family: 'ENG', positionBps: 2500, gradeBps: 500, base: 20 },
+              { family: 'ENG', positionBps: 2500, gradeBps: 500, base: 18 },
               { family: 'HSE', positionBps: 2500, gradeBps: 500, base: 30 },
             ],
-            rates: [{ jobCode: 'ENG11', rate: 20 }],
+            rates: [{ jobCode: 'ENG11', rate: 18 }],
           },
-          pay: [{ accountId: 'member', assignmentId: 'job', rate: 20, jobCode: 'ENG11' }],
-          pendingPolicies: [
-            {
-              id: 'pending',
-              requestedBy: 'second',
-              previous: 'p',
-              bases: [
-                { family: 'ENG', positionBps: 2500, gradeBps: 500, base: 18 },
-                { family: 'HSE', positionBps: 2500, gradeBps: 500, base: 30 },
-              ],
-              rates: [{ jobCode: 'ENG11', rate: 18 }],
-            },
-          ],
-        },
+        ],
       })
     if (operation.action === 'decidePolicy') {
       expect(operation).toMatchObject({
@@ -113,7 +103,7 @@ test('organization workforce uses existing transport and hides owner actions fro
         reason: 'confirmed',
         review: [{ accountId: 'member', rate: 20, assignmentId: 'job' }],
       })
-      return route.fulfill({ json: { id: 'pending' } })
+      return send({ id: 'pending' })
     }
     expect(operation).toEqual({
       action: 'proposePolicy',
@@ -125,54 +115,57 @@ test('organization workforce uses existing transport and hides owner actions fro
       ],
     })
     submitted = true
-    return route.fulfill({ json: { id: 'proposal-1' } })
+    return send({ id: 'proposal-1' })
   })
   await page.goto('/studio')
-  await page.getByRole('link', { name: /^組織設定/ }).click()
-  await page.getByRole('button', { name: 'Member privileges' }).click()
-  await expect(page.getByLabel('Base permissions')).toBeVisible()
+  await ui.link(/^組織設定/).click()
+  await ui.button('預設權限').click()
+  await expect(page.getByLabel('成員預設儲存庫權限')).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: '關閉', exact: true }).click()
-  await page.getByRole('link', { name: '返回空間總覽' }).click()
-  await expect(page.getByRole('link', { name: /^薪資帶/ })).toHaveCount(0)
-  await page.getByRole('link', { name: /^編制/ }).click()
-  await expect(page.getByRole('button', { name: /^ENG[1-9]{2} ·/ })).toHaveCount(81)
-  await page.getByRole('button', { name: /^ENG32 ·/ }).click()
+  await ui.link('返回空間總覽').click()
+  await expect(ui.link(/^薪資帶/)).toHaveCount(0)
+  await ui.link(/^團隊、成員/).click()
+  await ui.link(/^編制/).click()
+  await expect(ui.button(/^ENG[1-9]{2} ·/)).toHaveCount(81)
+  await ui.button(/^ENG32 ·/).click()
   const fx = page.getByLabel('ENG32 公式')
-  await page.getByRole('button', { name: /^ENG32 ·/ }).click()
+  await ui.button(/^ENG32 ·/).click()
   const inline = page.getByLabel('ENG32 行內公式')
   await inline.fill('68000')
   await inline.press('Enter')
   await expect(fx).toHaveValue('68000')
   await page.getByRole('tab', { name: /工安部/ }).click()
-  await expect(page.getByRole('button', { name: /^HSE[1-9]{2} ·/ })).toHaveCount(81)
+  await expect(ui.button(/^HSE[1-9]{2} ·/)).toHaveCount(81)
   await expect(page.getByLabel('HSE 基薪')).toHaveValue('30')
   await page.getByLabel('職位增幅 (%)').fill('35')
   await page.getByRole('tab', { name: /工程部/ }).click()
-  await page.getByRole('button', { name: /^ENG32 ·/ }).click()
+  await ui.button(/^ENG32 ·/).click()
   await expect(page.getByLabel('職位增幅 (%)')).toHaveValue('25')
   await expect(fx).toHaveValue('68000')
-  await page.getByRole('button', { name: /^ENG32 ·/ }).click()
+  await ui.button(/^ENG32 ·/).click()
   await inline.fill('70000')
   await inline.press('Escape')
   await expect(fx).toHaveValue('68000')
   await fx.fill('=ENG32')
   await expect(page.getByRole('alert')).toContainText('循環引用')
-  await expect(page.getByRole('button', { name: '提出薪資政策' })).toBeDisabled()
+  await expect(ui.button('提出薪資政策')).toBeDisabled()
   await fx.fill('=ENG11 * 2')
-  await expect(page.getByRole('button', { name: /^ENG32 ·/ })).toContainText('40')
-  await page.getByRole('button', { name: '還原', exact: true }).click()
+  await expect(ui.button(/^ENG32 ·/)).toContainText('40')
+  await ui.button('還原', true).click()
   await page.getByLabel('ENG 基薪').fill('21')
-  await page.getByRole('button', { name: '提出薪資政策' }).click()
+  await ui.button('提出薪資政策').click()
   await expect(page.getByText(/薪資政策已送審/)).toBeVisible()
+  await expect(page.getByLabel('審核理由')).toHaveCount(0)
+  await ui.link('前往薪酬審核政策').click()
   await expect(page.getByText(/差額 -2/)).toBeVisible()
   await page.getByLabel('審核理由').fill('confirmed')
-  await page.getByRole('button', { name: '確認並立即生效' }).click()
+  await ui.button('確認並立即生效').click()
   await expect(page.getByText('請填寫降薪同意紀錄編號。')).toBeVisible()
   await page.getByPlaceholder('同意紀錄編號').fill('A12')
-  await page.getByRole('button', { name: '確認並立即生效' }).click()
+  await ui.button('確認並立即生效').click()
   await expect(page.getByText('審核完成。')).toBeVisible()
-  await page.getByRole('link', { name: '返回空間總覽' }).click()
-  await page.getByRole('link', { name: /^薪酬/ }).click()
+  await ui.link('返回空間總覽').click()
+  await ui.link(/^薪酬/).click()
   await page.getByLabel('成員', { exact: true }).selectOption('member')
   await expect(page.getByText('技師 · ENG11')).toBeVisible()
   await expect(page.getByLabel('職等', { exact: true })).toHaveCount(0)
@@ -184,84 +177,69 @@ test('organization workforce uses existing transport and hides owner actions fro
   await expect(page.getByLabel('成員', { exact: true })).toHaveCount(0)
   await page.goto('/studio?section=positions')
   await page.reload()
-  await expect(page.getByRole('button', { name: '薪資矩陣' })).toHaveCount(0)
+  await expect(ui.button('薪資矩陣')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: '編制', level: 1 })).toBeVisible()
-  await expect(
-    page.getByRole('button', { name: /提出薪資政策|確認並立即生效|建立職等/ }),
-  ).toHaveCount(0)
-  await page.getByRole('link', { name: '返回空間總覽' }).click()
+  await expect(ui.button(/提出薪資政策|確認並立即生效|建立職等/)).toHaveCount(0)
+  await ui.link('返回空間總覽').click()
   await expect(page.getByRole('heading', { name: 'Studio', level: 1 })).toBeVisible()
-  await expect(page.getByRole('link', { name: /^薪資帶/ })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: /^組織設定/ })).toHaveCount(0)
+  await expect(ui.link(/^薪資帶/)).toHaveCount(0)
+  await expect(ui.link(/^組織設定/)).toHaveCount(0)
   await page.goto('/studio?section=settings')
   await expect(page.getByRole('alert')).toContainText('僅組織管理員')
-  await expect(page.getByRole('button', { name: 'Member privileges' })).toHaveCount(0)
-  await expect(page.getByLabel('Base permissions')).toHaveCount(0)
-  await page.getByRole('link', { name: '返回空間總覽' }).click()
-  await page.getByRole('link', { name: /^出勤/ }).click()
-  await expect(page.getByRole('button', { name: '上班打卡' })).toBeVisible()
+  await expect(ui.button('預設權限')).toHaveCount(0)
+  await expect(page.getByLabel('成員預設儲存庫權限')).toHaveCount(0)
+  await ui.link('返回空間總覽').click()
+  await ui.link(/^出勤/).click()
+  await expect(ui.button('上班打卡')).toBeVisible()
 })
 
 test('settlement uses selected approved timesheet and never asks for an internal ID', async ({
   page,
 }) => {
-  await page.route('**/api/identity', async (route) => {
-    const { action, operation } = route.request().postDataJSON()
-    if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
-    if (action === 'current')
-      return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
-    if (action === 'workspace')
-      return route.fulfill({
-        json: {
-          kind: 'organization',
-          org: 'studio',
-          name: 'Studio',
-          role: 'owner',
-          canAdmin: true,
-          payroll: true,
-          salaries: true,
-          repos: [],
-          teams: [],
-          projects: [],
-        },
-      })
+  const ui = controls(page)
+
+  await identity(page, async ({ action, operation }, send) => {
+    if (operation?.op === 'pins') return send({ pins: [] })
+    if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
+    if (action === 'workspace') return send(studio({ payroll: true, salaries: true }))
     if (operation.action === 'payrollView')
-      return route.fulfill({
-        json: {
-          activeLocationPolicy: null,
-          attendance: null,
-          members: [],
-          catalog: [],
-          settlementRows: [],
-          approvedTimesheets: [{ id: 'sheet-1', label: '@member', startAt: 1000, endAt: 2000 }],
-        },
+      return send({
+        settlementRows: [
+          settlement('review', '@chen', 3200, 'review'),
+          settlement('payment', '@kai', 4800, 'pay'),
+        ],
+        approvedTimesheets: [{ id: 'sheet-1', label: '@member', startAt: 1000, endAt: 2000 }],
       })
     expect(operation).toEqual({
       action: 'proposeSettlement',
       organizationId: 'studio',
       timesheetId: 'sheet-1',
     })
-    return route.fulfill({ json: { id: 'sheet-1' } })
+    return send({ id: 'sheet-1' })
   })
   await page.goto('/studio')
-  await page.getByRole('link', { name: /^結算/ }).click()
-  await page.getByRole('button', { name: '提出結算', exact: true }).click()
+  await ui.link(/^結算/).click()
+  await expect(ui.button('審核結算')).toBeVisible()
+  await ui.button('待付 · 1').click()
+  await ui.button('付款結算').click()
+  await expect(page.getByRole('dialog')).toContainText('@kai · 4800')
+  await ui.button('取消', true).click()
+  await ui.button('可提出 · 1').click()
+  await ui.button('提出結算', true).click()
   await expect(page.getByRole('dialog')).toContainText('@member')
-  await page.getByRole('button', { name: '確認提出結算' }).click()
+  await ui.button('確認提出結算').click()
   await expect(page.getByText('提出結算完成')).toBeVisible()
 })
 
 test('owner selects one discussion source and a member opens its existing discussions', async ({
   page,
 }) => {
+  const ui = controls(page)
+
   await page.setViewportSize({ width: 360, height: 780 })
   let source = '',
     owner = true
-  await page.route('**/api/identity', (route) => {
-    const { action, operation: o } = route.request().postDataJSON()
-    const send = (json: unknown) => route.fulfill({ json })
-    if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
-    if (o?.op === 'pins') return send({ pins: [] })
+  await signedIn(page, ({ action, operation: o }, send) => {
     if (action === 'manage' && o?.op === 'roleSettings') return send(roleSettings)
     if (action === 'manage') {
       expect(o).toEqual({ op: 'discussionSource', org: 'studio', target: 'app' })
@@ -277,23 +255,20 @@ test('owner selects one discussion source and a member opens its existing discus
         canModerate: false,
         archived: false,
       })
-    return send({
-      kind: 'organization',
-      org: 'studio',
-      name: 'Studio',
-      role: owner ? 'owner' : 'member',
-      canAdmin: owner,
-      payroll: owner,
-      salaries: owner,
-      repos: [{ name: 'app', permission: owner ? 'admin' : 'read' }],
-      discussionSource: source,
-      teams: [],
-      projects: [],
-    })
+    return send(
+      studio({
+        role: owner ? 'owner' : 'member',
+        canAdmin: owner,
+        payroll: owner,
+        salaries: owner,
+        repos: [{ name: 'app', permission: owner ? 'admin' : 'read' }],
+        discussionSource: source,
+      }),
+    )
   })
   await page.goto('/studio')
-  const link = page.getByRole('link', { name: '組織討論區' })
-  await page.getByRole('link', { name: /^組織設定/ }).click()
+  const link = ui.link('組織討論區')
+  await ui.link(/^組織設定/).click()
   const select = page.getByLabel('組織討論來源')
   await expect(select).toHaveCount(0)
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -302,38 +277,33 @@ test('owner selects one discussion source and a member opens its existing discus
   await expect(select).toHaveValue('app')
   await page.setViewportSize({ width: 360, height: 780 })
   await expect(select).toHaveCount(0)
-  await page.getByRole('link', { name: '返回空間總覽' }).click()
+  await ui.link('返回空間總覽').click()
   await expect(link).toHaveAttribute('href', '/studio/app/discussions')
   owner = false
   await page.reload()
   await link.click()
   await expect(page).toHaveURL(/\/studio\/app\/discussions$/)
-  await expect(page.getByRole('heading', { name: '討論', exact: true })).toBeVisible()
+  await expect(ui.heading('討論', true)).toBeVisible()
 })
 
 test('member follows an organization, opens a new discussion in Explore and unfollows', async ({
   page,
 }) => {
+  const ui = controls(page)
+
   await page.setViewportSize({ width: 360, height: 780 })
   let following = false
-  await page.route('**/api/identity', (route) => {
-    const { action, operation: o } = route.request().postDataJSON()
-    const send = (json: unknown) => route.fulfill({ json })
-    if (action === 'current') return send({ userId: 'demo', providers: ['line'] })
-    if (o?.op === 'pins') return send({ pins: [] })
+  await signedIn(page, ({ operation: o }, send) => {
     if (o?.op === 'owner')
-      return send({
-        kind: 'organization',
-        org: 'studio',
-        name: 'Studio',
-        role: 'member',
-        canAdmin: false,
-        following,
-        discussionSource: 'app',
-        repos: [{ name: 'app', permission: 'read' }],
-        teams: [],
-        projects: [],
-      })
+      return send(
+        studio({
+          role: 'member',
+          canAdmin: false,
+          following,
+          discussionSource: 'app',
+          repos: [{ name: 'app', permission: 'read' }],
+        }),
+      )
     if (o?.op === 'followOrganization') {
       expect(o.org).toBe('studio')
       following = o.active
@@ -354,14 +324,7 @@ test('member follows an organization, opens a new discussion in Explore and unfo
             ]
           : [],
       })
-    if (o?.op === 'home')
-      return send({
-        organizations: [],
-        personalProjects: [],
-        personalRepos: [],
-        sharedRepos: [],
-        enterprises: [],
-      })
+    if (o?.op === 'home') return send(home())
     if (o?.op === 'discussion')
       return send({
         discussion: {
@@ -386,7 +349,7 @@ test('member follows an organization, opens a new discussion in Explore and unfo
   await toggle('追蹤').click()
   await expect(toggle('追蹤中')).toBeVisible()
   await page.goto('/explore')
-  await page.getByRole('link', { name: /Launch/ }).click()
+  await ui.link(/Launch/).click()
   await expect(page).toHaveURL(/\/studio\/app\/discussions\/3$/)
   await expect(page.getByText('Topic body')).toBeVisible()
   await page.goto('/studio')
@@ -397,6 +360,8 @@ test('member follows an organization, opens a new discussion in Explore and unfo
 })
 
 test('team members own assignments and the grid derives active headcount', async ({ page }) => {
+  const ui = controls(page)
+
   const familyRevision = 1,
     gradeRank = 9
   let revision = 0
@@ -420,9 +385,7 @@ test('team members own assignments and the grid derives active headcount', async
           })),
         ]
       : []
-  await page.route('**/api/identity', async (route) => {
-    const { action, operation } = route.request().postDataJSON()
-    const reply = (json: object) => route.fulfill({ json })
+  await identity(page, async ({ action, operation }, reply, route) => {
     if (action === 'current') return reply({ userId: 'demo', providers: ['line'] })
     if (operation?.op === 'pins') return reply({ pins: [] })
     if (operation?.op === 'team')
@@ -493,13 +456,13 @@ test('team members own assignments and the grid derives active headcount', async
           ],
           departments: family ? [{ team, code: 'ENG' }] : [],
           assignments:
-            revision === 1 || revision === 2
+            revision === 1 || revision === 2 || revision === 4
               ? [
                   {
                     user: 'person',
-                    team,
+                    team: revision === 4 ? 'ops' : team,
                     id: 'job' + revision,
-                    jobCode: revision === 1 ? 'ENG32' : 'ENG31',
+                    jobCode: revision === 4 ? 'OPS32' : revision === 1 ? 'ENG32' : 'ENG31',
                     title,
                     label: '小明',
                   },
@@ -509,6 +472,16 @@ test('team members own assignments and the grid derives active headcount', async
           teams: family ? [] : ['platform'],
         })
       expect(operation).toMatchObject({ user: 'person', team })
+      if (revision === 4) {
+        expect(operation).toMatchObject({
+          action: 'transfer',
+          assignmentId: 'job4',
+          jobCode: 'ENG32',
+          reason: '轉任',
+        })
+        revision = 1
+        return reply({ revision: 5 })
+      }
       if (operation.action === 'assign') {
         expect(operation).toMatchObject({
           jobCode: 'ENG32',
@@ -543,49 +516,44 @@ test('team members own assignments and the grid derives active headcount', async
           rates: [{ jobCode: 'ENG32', rate: 65625 }],
         },
       })
-    return reply({
-      kind: 'organization',
-      org: 'studio',
-      name: 'Studio',
-      role: 'owner',
-      canAdmin: true,
-      payroll: true,
-      salaries: true,
-      repos: [],
-      teams: [
-        {
-          team: 'platform',
-          parent: '',
-          role: null,
-          owner: true,
-          ...(family ? { code: 'ENG', name: familyName } : {}),
-        },
-      ],
-      projects: [],
-    })
+    return reply(
+      studio({
+        payroll: true,
+        salaries: true,
+        teams: [
+          {
+            team: 'platform',
+            parent: '',
+            role: null,
+            owner: true,
+            ...(family ? { code: 'ENG', name: familyName } : {}),
+          },
+        ],
+      }),
+    )
   })
   await page.goto('/studio?section=teams')
-  await page.getByRole('link', { name: /啟用編制/ }).click()
+  await ui.link(/啟用編制/).click()
 
-  await expect(page.getByLabel('組織團隊', { exact: true })).toHaveValue('platform')
-  await page.getByLabel('團隊名稱').fill('研發')
-  await page.getByLabel('團隊代碼').fill('eng')
-  await page.getByRole('button', { name: '建立 9 × 9 矩陣' }).click()
-  await page.getByRole('button', { name: '編輯 ENG3 職稱' }).click()
+  await expect(ui.heading('為 platform 啟用編制')).toBeVisible()
+  await expect(page.getByRole('combobox', { name: '組織團隊' })).toHaveCount(0)
+  await page.getByLabel('編制名稱').fill('研發')
+  await page.getByLabel('職位代碼前綴').fill('eng')
+  await ui.button('啟用編制').click()
+  await ui.button('編輯 ENG3 職稱').click()
   await page.getByRole('textbox', { name: 'ENG3' }).fill('軟體工程師')
-  await page.getByRole('button', { name: '儲存職稱' }).click()
-  await expect(page.getByRole('button', { name: '編輯 ENG3 職稱' })).toContainText('軟體工程師')
+  await ui.button('儲存職稱').click()
+  await expect(ui.button('編輯 ENG3 職稱')).toContainText('軟體工程師')
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.getByRole('button', { name: /^ENG32 ·/ }).click()
-  await expect(page.getByRole('button', { name: /^ENG32 ·/ })).toContainText('65,625')
+  await ui.button(/^ENG32 ·/).click()
+  await expect(ui.button(/^ENG32 ·/)).toContainText('65,625')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await expect(button('新增名額')).toHaveCount(0)
-  await page.getByRole('link', { name: /團隊成員與任職/ }).click()
-  await button('任職管理').click()
+  await ui.link(/團隊成員與任職/).click()
   await button('指派主職').click()
   await expect(page.getByLabel('任職成員')).toHaveCount(0)
-  await page.getByLabel('目標職位').selectOption('ENG3')
-  await page.getByLabel('目標職等').selectOption('ENG32')
+  await expect(page.getByLabel('目標職位')).toHaveValue('ENG3')
+  await expect(page.getByLabel('目標職等')).toHaveValue('ENG32')
   await button('確認').click()
   await expect(page.getByRole('alert')).toContainText('操作未確認')
   await expect(page.getByLabel('目標職等')).toHaveValue('ENG32')
@@ -596,14 +564,12 @@ test('team members own assignments and the grid derives active headcount', async
     true,
   )
   await page.goto('/studio?section=positions')
-  await page.getByRole('button', { name: 'ENG32 · 1 人' }).click()
+  await ui.button('ENG32 · 1 人').click()
   await expect(page.getByText('小明', { exact: true })).toBeVisible()
-  await page.getByRole('link', { name: /團隊成員與任職/ }).click()
-  await button('任職管理').click()
+  await ui.link(/團隊成員與任職/).click()
   await button('歷任紀錄').click()
   await expect(page.getByText(/未結案 首次指派/)).toBeVisible()
   await page.keyboard.press('Escape')
-  await button('任職管理').click()
   await button('調職調等').click()
   await page.getByLabel('目標職等').selectOption('ENG31')
   await page.getByLabel('降薪同意紀錄編號').fill('discarded')
@@ -618,22 +584,29 @@ test('team members own assignments and the grid derives active headcount', async
   await page.getByLabel('降薪同意紀錄編號').fill('HR-01')
   await button('確認').click()
   await expect(page.getByText('軟體工程師 · ENG31', { exact: true })).toBeVisible()
-  await button('任職管理').click()
   await button('結束任職').click()
   await page.getByLabel('結束原因').fill('離任')
-  await button('確認').click()
+  await button('確認卸任').click()
   await expect(button('移出')).toBeEnabled()
   await page.goto('/studio?section=positions')
   await expect(button('ENG31 · 0 人')).toBeVisible()
   await expect(button('ENG32 · 0 人')).toBeVisible()
+  revision = 4
+  await button('ENG32 · 0 人').click()
+  await ui.link(/團隊成員與任職/).click()
+  await button('調入此團隊').click()
+  await page.getByLabel('異動原因').fill('轉任')
+  await button('確認調入 platform · ENG32').click()
+  await expect(button('移出')).toBeDisabled()
+  await expect(page.getByText('軟體工程師 · ENG32', { exact: true })).toBeVisible()
 })
 
 test('members can see colleagues sharing a grade but cannot appoint or see pay', async ({
   page,
 }) => {
-  await page.route('**/api/identity', async (route) => {
-    const { action, operation } = route.request().postDataJSON()
-    const reply = (json: object) => route.fulfill({ json })
+  const ui = controls(page)
+
+  await identity(page, async ({ action, operation }, reply) => {
     if (action === 'current') return reply({ userId: 'member', providers: ['line'] })
     if (operation?.op === 'pins') return reply({ pins: [] })
     if (operation?.op === 'team')
@@ -671,58 +644,57 @@ test('members can see colleagues sharing a grade but cannot appoint or see pay',
           title: '工程師',
         })),
       })
-    return reply({
-      kind: 'organization',
-      org: 'studio',
-      name: 'Studio',
-      role: 'member',
-      canAdmin: false,
-      repos: [],
-      teams: [],
-      projects: [],
-    })
+    return reply(studio({ role: 'member', canAdmin: false }))
   })
   await page.goto('/studio?section=positions')
-  await page.getByRole('button', { name: 'ENG32 · 2 人' }).click()
+  await ui.button('ENG32 · 2 人').click()
   await expect(page.getByText('小華', { exact: true })).toBeVisible()
   await expect(page.getByLabel('ENG32 公式')).toHaveCount(0)
-  await page.getByRole('link', { name: /團隊成員與任職/ }).click()
+  await ui.link(/團隊成員與任職/).click()
   await expect(page.getByText('工程師 · ENG32')).toBeVisible()
-  await expect(page.getByRole('button', { name: '任職管理' })).toHaveCount(0)
+  await expect(ui.button(/指派主職|調入此團隊|調職調等|結束任職|歷任紀錄/)).toHaveCount(0)
 })
 
 test('team schedule, leave review and automatic mobile time records', async ({ page }) => {
+  const ui = controls(page)
+
+  await page.setViewportSize({ width: 320, height: 800 })
+  const today = Date.now()
+  let reviewed = false
   const calls: Array<Record<string, unknown>> = []
   const window = { startAt: 1719907200123, endAt: 1719910800123 }
-  await page.route('**/api/identity', async (route) => {
-    const { action, operation } = route.request().postDataJSON()
-    if (action === 'current')
-      return route.fulfill({ json: { userId: 'demo', providers: ['line'] } })
-    if (operation?.op === 'pins') return route.fulfill({ json: { pins: [] } })
-    if (action === 'workspace')
-      return route.fulfill({
-        json: {
-          kind: 'organization',
-          org: 'studio',
-          name: 'Studio',
-          role: 'owner',
-          canAdmin: true,
-          payroll: true,
-          salaries: true,
-          repos: [],
-          teams: [],
-          projects: [],
-        },
+  await signedIn(page, async ({ action, operation }, send) => {
+    if (operation?.op === 'approvalQueue')
+      return send({
+        approvals: [
+          ...(reviewed ? [] : [{ org: 'studio', section: 'leave', count: 2 }]),
+          { org: 'studio', section: 'settlement', count: 1 },
+        ],
       })
+    const approvals = reviewed ? [] : [{ org: 'studio', section: 'leave', count: 1 }]
+    if (operation?.op === 'notification') return send({ items: [], unreadCount: 0, approvals })
+    if (operation?.op === 'home') return send(home({ approvals }))
+    if (action === 'workspace') return send(studio({ payroll: true, salaries: true }))
     if (operation?.action === 'timeView')
-      return route.fulfill({
-        json: {
-          members:
-            operation.section === 'scheduling'
-              ? [{ accountId: 'staff', team: 'eng', label: '@member' }]
-              : [],
-          rows:
-            operation.section === 'leave'
+      return send({
+        members:
+          operation.section === 'scheduling'
+            ? [{ accountId: 'staff', team: 'eng', label: '@member' }]
+            : [],
+        rows:
+          operation.section === 'scheduling'
+            ? ['eng', 'ops'].map((detail, i) => ({
+                detail,
+                id: detail,
+                label: '@staff',
+                startAt: today,
+                endAt: today + 3600000,
+                status: i ? 'away' : 'planned',
+                canDecide: false,
+                canCancel: true,
+                canCorrect: false,
+              }))
+            : operation.section === 'leave' && !reviewed
               ? [
                   {
                     ...window,
@@ -734,7 +706,18 @@ test('team schedule, leave review and automatic mobile time records', async ({ p
                     canCorrect: false,
                     canDecide: true,
                   },
-                ]
+                ].concat([
+                  {
+                    ...window,
+                    id: 'other',
+                    label: '@second',
+                    detail: '事假',
+                    status: 'pending',
+                    canCancel: false,
+                    canCorrect: false,
+                    canDecide: true,
+                  },
+                ])
               : operation.section === 'timesheet'
                 ? [
                     {
@@ -759,32 +742,103 @@ test('team schedule, leave review and automatic mobile time records', async ({ p
                     },
                   ]
                 : [],
-        },
       })
+    if (operation?.action === 'decideLeave') reviewed = true
     calls.push(operation)
-    return route.fulfill({ json: { id: 'ok' } })
+    return send({ id: 'ok' })
   })
   await page.goto('/studio?section=scheduling')
+  await expect(page.getByText('週班表 · 2 班')).toBeVisible()
+  const conflictDay = ui.button(/有假期衝突/).first()
+  await conflictDay.click()
+  await expect(conflictDay).toHaveAttribute('aria-pressed', 'true')
+  await ui.button('全部日期').click()
+  await expect(ui.heading('全部日期 · 2 班')).toBeVisible()
+  await ui.button('週檢視').click()
+  await expect(conflictDay).toHaveAttribute('aria-pressed', 'false')
+  await conflictDay.click()
+  await ui.button('假期衝突 · 1').click()
+  await expect(conflictDay).toHaveAttribute('aria-pressed', 'false')
+  await expect(ui.heading('假期衝突 · 1 班')).toBeVisible()
+  await expect(page.getByText('@staff · eng')).toHaveCount(0)
+  await expect(page.getByText('@staff · ops')).toBeVisible()
+  await ui.button('取消排班', true).click()
+  await ui.button('保留班次').click()
+  expect(calls).toEqual([])
+  await ui.button('下週').click()
+  await ui.button('本週').click()
+  await page.getByLabel('團隊', { exact: true }).selectOption('eng')
+  await expect(page.getByText('週班表 · 1 班')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await ui.button(/安排班次/).click()
   await page.getByLabel('團隊與成員').selectOption({ label: 'eng · @member' })
   await page.getByLabel('開始', { exact: true }).fill('2035-07-01T09:00')
   await page.getByLabel('結束', { exact: true }).fill('2035-07-01T18:00')
-  await page.getByRole('button', { name: '新增排班' }).click()
+  await ui.button('新增排班').click()
   await expect(page.getByText('已更新', { exact: true })).toBeVisible()
   expect(calls.pop()).toMatchObject({ action: 'planShift', accountId: 'staff', team: 'eng' })
   await page.goto('/studio?section=leave')
+  await expect(page.getByLabel('假別')).toBeVisible()
+  await expect(page.getByLabel('審核理由')).toHaveCount(0)
+  await page.getByLabel('假別').fill('特休')
+  await page.getByLabel('給薪方式').selectOption('yes')
+  await page.getByLabel('開始', { exact: true }).fill('2035-07-01T18:00')
+  await page.getByLabel('結束', { exact: true }).fill('2035-07-01T09:00')
+  await ui.button('送出請假').click()
+  await expect(page.getByLabel('結束', { exact: true })).toBeFocused()
+  await ui.button(/待我審批/).click()
+  await page.getByLabel('審核理由').fill('確認時段')
+  await page.getByLabel('審核理由').press('Enter')
+  await ui.button('下一筆').click()
+  await expect(page.getByLabel('選擇待審申請')).toHaveValue('other')
+  await expect(page.getByLabel('審核理由')).toHaveValue('')
+  await ui.button('上一筆').click()
+  await expect(page.getByLabel('審核理由')).toHaveValue('確認時段')
+  expect(calls).toEqual([])
+  await ui.button('申請與紀錄').click()
+  await expect(page.getByLabel('假別')).toHaveValue('特休')
+  await expect(page.getByLabel('給薪方式')).toHaveValue('yes')
+  await ui.button('8 小時', true).click()
+  await expect(ui.button('8 小時', true)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('結束', { exact: true })).toHaveValue('2035-07-02T02:00')
+  await expect(page.getByText(/· 8 小時/)).toBeVisible()
+  await ui.button('送出請假').click()
+  await expect(page.getByText('請假申請已送出，等待審核。')).toBeVisible()
+  expect(calls.pop()).toMatchObject({ action: 'requestLeave', category: '特休', paid: true })
+  await ui.button(/待我審批/).click()
+  await expect(page.getByLabel('審核理由')).toHaveValue('確認時段')
+  await page.goto('/')
+  await ui.link(/請假審批/).click()
+  await expect(page.getByLabel('審核理由')).toBeVisible()
+  await expect(page.getByLabel('假別')).toHaveCount(0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/notifications')
+  await expect(ui.region('待我處理')).toHaveCount(1)
+  await ui.link(/請假審批/).click()
+  await expect(page).toHaveURL(/review=true/)
+  await page.reload()
   await page.getByLabel('審核理由').fill('確認')
-  await page.getByRole('button', { name: '核准', exact: true }).click()
-  await expect(page.getByText('已更新', { exact: true })).toBeVisible()
+  await ui.button('核准', true).click()
+  await expect(page.getByText('已核准請假申請。', { exact: true })).toBeVisible()
   expect(calls.pop()).toMatchObject({ action: 'decideLeave', status: 'approved', id: 'l' })
   await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByText('本組織目前沒有待審的請假申請。')).toBeVisible()
+  await expect(ui.link(/結算審批與付款/)).toBeVisible()
+  await expect(ui.link('返回收件匣')).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/notifications/)
+  await expect(page.getByText('目前沒有通知。')).toBeVisible()
+  await expect(ui.region('待我處理')).toHaveCount(0)
   await page.goto('/studio?section=timesheet')
   await expect(page.getByText('本人 · 出勤')).toBeVisible()
   await expect(page.getByText('已核准', { exact: true })).toBeVisible()
   await expect(page.locator('input[type=datetime-local]')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '送出工時' })).toHaveCount(0)
+  await expect(ui.button('送出工時')).toHaveCount(0)
   await page.getByLabel('補登理由').fill('忘記打卡')
-  await page.getByRole('button', { name: '申請補登整班' }).press('Enter')
-  await expect(page.getByText('已更新', { exact: true })).toBeVisible()
+  await page.getByLabel('補登理由').press('Enter')
+  expect(calls).toEqual([])
+  await ui.button('申請補登整班').press('Enter')
+  await expect(page.getByText('補登申請已送出，等待審核。', { exact: true })).toBeVisible()
   expect(calls.pop()).toEqual({
     action: 'requestCorrection',
     id: 'miss',

@@ -113,6 +113,7 @@ const readActivity = either(
   }),
 )
 const webApi = {
+  approvalQueue: { '': endpoint({}, shape({ approvals: approvalTasks })) },
   home: { '': endpoint({}, readHomeSummary) },
   owner: { '': endpoint({ owner: text }, readOwnerView) },
   activityFeed: { '': endpoint({}, shape({ items: list(readActivity) })) },
@@ -207,6 +208,21 @@ const readWorkforceView = shape({
 })
 
 const workforce = {
+  workday: endpoint(
+    { organizationId: text },
+    shape(
+      {
+        clockInAt: either(nil, numeric),
+        elsewhere: flag,
+        shift: either(
+          nil,
+          shape({ startAt: numeric, endAt: numeric, team: text, away: flag }, true),
+        ),
+        missing: numeric,
+      },
+      true,
+    ),
+  ),
   view: endpoint({ organizationId: text }, readWorkforceView),
   ...attendanceEndpoints,
   ...compensationEndpoints,

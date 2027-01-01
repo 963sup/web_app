@@ -1,8 +1,8 @@
-import { ProjectBoard } from '../../modules/project/ui'
 import { createFileRoute } from '@tanstack/react-router'
+import { useProject } from './-project'
+import { ProjectBoard } from '../../modules/project/ui'
 import { callWorkspace } from '../web/workspace-api'
 import { PageLayout } from './-shell'
-import { useWorkspace } from './-workspace'
 
 export const Route = createFileRoute('/users/$owner/projects/$number')({
   component: UserProjectPage,
@@ -10,31 +10,14 @@ export const Route = createFileRoute('/users/$owner/projects/$number')({
 
 function UserProjectPage() {
   const { owner, number } = Route.useParams()
-  const { data, loading, error, reload } = useWorkspace('project:' + owner + ':' + number, () =>
-    callWorkspace({ op: 'project', owner, action: 'view', number }),
-  )
-
-  const home = useWorkspace('owner:' + owner, () => callWorkspace({ op: 'owner', owner: owner }))
+  const { data, loading, error, crumbs, reload, ...board } = useProject(owner, number)
   return (
-    <PageLayout
-      crumbs={[{ label: owner, to: '/' + owner }, { label: '專案' }]}
-      loading={loading}
-      error={error}
-    >
+    <PageLayout {...{ crumbs, loading, error }}>
       {data && (
         <ProjectBoard
+          key={data.project.id}
           data={data}
-          repositories={(home.data?.repos ?? []).map((repo) => ({ owner: owner, name: repo.name }))}
-          loadIssues={async (issueOwner, repo) =>
-            (
-              await callWorkspace({
-                op: 'issue',
-                owner,
-                repo,
-                action: 'list',
-              })
-            ).items
-          }
+          {...board}
           onMutate={async (payload) => {
             await callWorkspace({ op: 'project', owner, number, ...payload })
             reload()

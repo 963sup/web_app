@@ -48,9 +48,7 @@ function DiscussionDetailPage() {
     <>
       {readError && <p role="alert">無法同步已讀狀態</p>}
       <DiscussionsDetail
-        owner={owner}
-        repo={repo}
-        data={data}
+        {...{ owner, repo, data }}
         onMutate={async (payload) => {
           await callWorkspace({
             op: 'discussion',

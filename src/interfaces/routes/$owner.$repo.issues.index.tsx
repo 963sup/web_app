@@ -35,9 +35,7 @@ function IssuesListPage() {
       setFilters={(next) =>
         void navigate({ search: { ...next }, replace: true, resetScroll: false })
       }
-      owner={owner}
-      repo={repo}
-      data={data}
+      {...{ owner, repo, data }}
       milestones={milestones.data}
       workflows={names.error ? [] : (names.data?.flows ?? [])}
       onCreateIssue={async (payload) => {

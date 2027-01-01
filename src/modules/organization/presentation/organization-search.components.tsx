@@ -1,4 +1,4 @@
-import { Group, row } from '@/interfaces/shadcn/result-group'
+import { Group, MenuRow, row } from '@/interfaces/shadcn/result-group'
 import type { organizationApi } from '../application/organization-api.dtos'
 import type { Value } from '../../../shared/primitives/schema'
 import { Button } from '@/interfaces/shadcn/button'
@@ -6,13 +6,23 @@ import { Icon } from '@/interfaces/shadcn/icon'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 
-export function OrganizationResults({ orgs }: { orgs: ReadonlyArray<{ org: string }> }) {
+export function OrganizationResults({
+  orgs,
+  roles,
+}: {
+  orgs: ReadonlyArray<{ org: string; role?: string }>
+  roles?: Record<string, string>
+}) {
   return (
     <>
       {orgs.map((x) => (
         <Link key={'org:' + x.org} className={row} to="/$owner" params={{ owner: x.org }}>
-          <Icon name="users" className="size-4" />
-          {x.org}
+          <MenuRow
+            icon="building"
+            tone="amber"
+            label={x.org}
+            hint={roles && x.role ? (roles[x.role] ?? x.role) : undefined}
+          />{' '}
         </Link>
       ))}
     </>

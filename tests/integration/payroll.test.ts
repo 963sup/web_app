@@ -1,5 +1,5 @@
+import { emulator } from './fixtures'
 import { expect, test } from 'vitest'
-import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 import { wallets } from '../../src/modules/finance/adapters/finance-wallet.outbound'
 import { financeTransferPort } from '../../src/modules/finance/application/finance-wallet.services'
 import { createWallet, walletId } from '../../src/modules/finance/domain/finance-wallet.aggregates'
@@ -10,10 +10,7 @@ import { settlementOperations } from '../../src/modules/payroll/application/payr
 test('aborted payroll rolls back both wallets and concurrent retries pay once', async ({
   onTestFinished,
 }) => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const id = crypto.randomUUID()
   const org = { kind: 'organization', organizationId: id } as const
   const account = { kind: 'account', accountId: id } as const

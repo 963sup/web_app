@@ -166,7 +166,6 @@ export function Login({
           <section aria-label="登入帳號" className="grid gap-2.5">
             {availableProviders.map((p, index) => (
               <Button
-                type="button"
                 variant={index === 0 ? 'default' : 'outline'}
                 className="h-12 w-full rounded-xl font-medium"
                 key={p}
@@ -195,7 +194,6 @@ export function Login({
             <CardContent className="grid gap-2.5">
               {availableProviders.map((p) => (
                 <Button
-                  type="button"
                   variant="outline"
                   className="h-11 w-full"
                   key={p}
@@ -207,7 +205,7 @@ export function Login({
               ))}
               <Button
                 variant="destructive"
-                type="button"
+
                 className="h-11 w-full"
                 disabled={busy}
                 onClick={() => run()}

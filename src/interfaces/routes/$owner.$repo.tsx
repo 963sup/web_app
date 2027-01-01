@@ -10,9 +10,9 @@ function RepoLayout() {
 
   if (isHub) {
     return (
-      <main className="mx-auto grid w-full max-w-5xl min-w-0 gap-5 px-4 py-3 text-foreground sm:px-6 sm:py-5">
+      <div className="mx-auto grid w-full max-w-5xl min-w-0 gap-5 px-4 py-3 text-foreground sm:px-6 sm:py-5">
         <Outlet />
-      </main>
+      </div>
     )
   }
 

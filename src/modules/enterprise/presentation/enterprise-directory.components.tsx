@@ -1,12 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { readAffiliationCandidates } from '../application/enterprise-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Icon, IconTile } from '@/interfaces/shadcn/icon'
-import { Input, formValue } from '@/interfaces/shadcn/input'
-import { Item, ItemContent, ItemGroup, ItemTitle } from '@/interfaces/shadcn/item'
-import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
-import { Separator } from '@/interfaces/shadcn/separator'
-import { Link } from '@tanstack/react-router'
+import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { EnterpriseResults } from './enterprise-search.components'
+import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
 import { useState } from 'react'
 
 /** GitHub-style enterprise directory: primary tap enters `/enterprises/$enterprise` directly. */
@@ -36,8 +33,6 @@ export function EnterpriseDirectory({
   const candidates = useQuery({
     queryKey: ['workspace', 'affiliationCandidates', userId],
     enabled: mode === 'request',
-    staleTime: 0,
-    gcTime: 0,
     queryFn: async () => {
       const rows = await onLoadOrgCandidates()
       if (!readAffiliationCandidates(rows)) throw Error('Invalid candidates')
@@ -46,120 +41,93 @@ export function EnterpriseDirectory({
   })
   const orgCandidates = candidates.isError ? [] : (candidates.data ?? [])
   const change = useMutation({ mutationFn: onMutate, onSuccess: () => setMode(null) })
-  const busy = candidates.isFetching || change.isPending
-  const note = change.isError
-    ? '無法完成操作，請確認代號格式、所屬權限與歸屬狀態。'
-    : change.isSuccess
-      ? change.variables.action === 'create'
-        ? '已建立企業'
-        : '已送出組織歸屬申請'
-      : ''
+  const busy = change.isPending
+  function toggle(next: 'request' | 'create', label: string) {
+    return (
+      <Button
+        disabled={busy}
+        variant={mode === next ? 'secondary' : 'outline'}
+        onClick={() => {
+          change.reset()
+          setMode(mode === next ? null : next)
+        }}
+      >
+        {mode === next ? '取消' : label}
+      </Button>
+    )
+  }
+  function save(form: HTMLFormElement) {
+    const enterprise = formValue(form, 'enterprise').toLowerCase()
+    const field = creating ? 'name' : 'org'
+    const value = formValue(form, field)
+    if (mode && enterprise && value && !busy)
+      change.mutate({ action: mode, enterprise, [field]: value })
+  }
   return (
     <div className="grid min-w-0 gap-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">企業</h1>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === 'request' ? 'default' : 'outline'}
-            onClick={() => {
-              if (mode !== 'request') change.reset()
-              setMode(mode === 'request' ? null : 'request')
-            }}
-          >
-            申請組織歸屬
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === 'create' ? 'secondary' : 'outline'}
-            onClick={() => setMode(creating ? null : 'create')}
-          >
-            {mode === 'create' ? '取消' : '新增企業'}
-          </Button>
+          {toggle('request', '申請組織歸屬')}
+          {toggle('create', '新增企業')}
         </div>
       </div>
-
-      {note && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {note}
+      {change.isError && <p role="alert">操作失敗，請確認企業代號與權限後重試。</p>}
+      {change.isSuccess && (
+        <p role="status">
+          {change.variables.action === 'create' ? '已建立企業' : '已送出組織歸屬申請'}
         </p>
       )}
-
-      {mode === 'create' && (
-        <form
-          className="grid gap-2 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
-            const enterprise = formValue(form, 'slug').toLowerCase()
-            const name = formValue(form, 'name')
-            if (!enterprise || !name) return
-            change.mutate({ action: 'create', enterprise, name }, { onSettled: () => form.reset() })
-          }}
-        >
-          <Input name="slug" required maxLength={39} placeholder="企業代號（英數與連字號）" />
-          <Input name="name" required maxLength={100} placeholder="企業名稱" />
-          <Button type="submit" disabled={busy}>
-            建立企業
-          </Button>
-        </form>
-      )}
-
-      {mode === 'request' && (
-        <form
-          className="grid gap-2 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
-            const enterprise = formValue(form, 'enterprise').toLowerCase()
-            const org = formValue(form, 'org')
-            if (!enterprise || !org) return
-            change.mutate({ action: 'request', enterprise, org }, { onSettled: () => form.reset() })
-          }}
-        >
-          <Input name="enterprise" required placeholder="目標企業代號" />
-          {orgCandidates.length > 0 ? (
-            <NativeSelect name="org" aria-label="選擇組織" required defaultValue="">
-              <NativeSelectOption value="">選擇要歸屬的組織</NativeSelectOption>
-              {orgCandidates.map((org) => (
-                <NativeSelectOption key={org} value={org}>
-                  {org}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          ) : (
-            <Input name="org" required placeholder="尚無可歸屬組織（需為未歸屬組織的擁有者）" />
-          )}
-          <Button type="submit" disabled={busy || orgCandidates.length === 0}>
-            送出申請
-          </Button>
-        </form>
-      )}
-
+      {mode &&
+        (creating || orgCandidates.length ? (
+          <form
+            key={mode}
+            className="grid gap-2 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]"
+            onSubmit={submitForm(save)}
+          >
+            <Input
+              name="enterprise"
+              required
+              maxLength={39}
+              disabled={busy}
+              aria-label="企業代號"
+              placeholder={creating ? '企業代號（英數與連字號）' : '目標企業代號'}
+            />
+            {creating ? (
+              <Input name="name" required maxLength={100} disabled={busy} placeholder="企業名稱" />
+            ) : (
+              <NativeSelect
+                className="w-full"
+                name="org"
+                disabled={busy}
+                aria-label="選擇組織"
+                required
+                defaultValue=""
+              >
+                <NativeSelectOption value="">選擇要歸屬的組織</NativeSelectOption>
+                {orgCandidates.map((org) => selectOption(org))}
+              </NativeSelect>
+            )}
+            <Button type="submit" disabled={busy}>
+              {creating ? '建立企業' : '送出申請'}
+            </Button>
+          </form>
+        ) : candidates.isFetching ? (
+          <p role="status">查詢可申請的組織…</p>
+        ) : candidates.isError ? (
+          <p role="alert">
+            讀取組織失敗。<Button onClick={() => void candidates.refetch()}>重試</Button>
+          </p>
+        ) : (
+          <p role="status">沒有可申請的組織。只有尚未歸屬企業的組織擁有者可以申請。</p>
+        ))}
       {enterprises.length > 0 ? (
-        <div className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-          <ItemGroup className="gap-0">
-            {enterprises.map((slug, idx) => (
-              <div key={slug}>
-                {idx > 0 && <Separator inset />}
-                <Item
-                  render={<Link to="/enterprises/$enterprise" params={{ enterprise: slug }} />}
-                  className="min-h-14 rounded-none px-4"
-                >
-                  <IconTile name="globe" tone="blue" />
-                  <ItemContent>
-                    <ItemTitle>{slug}</ItemTitle>
-                  </ItemContent>
-                  <Icon name="chevron-right" className="text-muted-foreground/70" />
-                </Item>
-              </div>
-            ))}
-          </ItemGroup>
+        <div className="divide-y rounded-xl border bg-card">
+          <EnterpriseResults enterprises={enterprises} />{' '}
         </div>
       ) : (
-        !loading && (
+        !loading &&
+        !mode && (
           <p className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">
             尚未加入任何企業。可點擊上方「新增企業」建立，或「申請組織歸屬」加入既有企業。
           </p>

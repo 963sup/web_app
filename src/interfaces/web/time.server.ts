@@ -15,7 +15,7 @@ import {
   reviewException,
 } from '../../modules/timesheet/server'
 import type { Section, TimeCommand, TimeView } from '../../modules/timesheet/contracts'
-import { attendanceWindows } from '../../modules/attendance/server'
+import { attendanceWindows, attendances } from '../../modules/attendance/server'
 import { loadCurrentAccountView } from '../../modules/identity/server'
 import { decideApproval } from '../../shared/kernel/approval'
 import { overlaps } from '../../shared/kernel/work-period'
@@ -77,6 +77,54 @@ export async function timeRecords(
         scopes: line.scopes ?? (scope ? await scope(line, plans) : []),
       })),
   )
+}
+
+/** Scope every source to the authenticated member, including for managers. */
+export async function personalWorkday(
+  [db, tx]: WorkspaceTransaction,
+  context: Context,
+  actor: string,
+  organizationId: string,
+  now: number,
+) {
+  const org = context.access.scope(organizationId)
+  const revision = await (await context.business(org)).current(actor)
+  if (!revision) throw Error('Denied')
+  const [active, work, plans, leave, reviews] = await Promise.all([
+    attendances(db, tx).active(actor),
+    attendanceWindows(db, tx, org, actor),
+    shifts(db, tx, org).list(actor),
+    absences(db, tx, org).list(actor),
+    exceptions(db, tx, org).list(actor),
+  ])
+  const current = (item: WorkPeriod) =>
+    item.accountId === actor && item.membershipRevision === revision
+  const next = plans
+    .filter((s) => current(s) && !s.cancelled && s.endAt > now)
+    .sort((a, b) => a.startAt - b.startAt)
+    .at(0)
+  const missing = deriveTime(org, now, work, plans, leave, reviews).filter(
+    (r) => current(r) && r.status === 'missing',
+  ).length
+  return {
+    clockInAt:
+      active?.organizationId === org && active.membershipRevision === revision
+        ? active.clockInAt
+        : null,
+    elsewhere:
+      !!active && (active.organizationId !== org || active.membershipRevision !== revision),
+    shift: next
+      ? {
+          startAt: next.startAt,
+          endAt: next.endAt,
+          team: next.team,
+          away: leave.some(
+            (l) => current(l) && l.approval.status === 'approved' && overlaps(l, next),
+          ),
+        }
+      : null,
+    missing,
+  }
 }
 
 export async function timeOperation(
@@ -323,7 +371,7 @@ export async function pendingWork(
           const count = (await compensations(...transaction).policies(org)).filter(
             (p) => p.approval.status === 'pending' && p.approval.requestedBy !== actor,
           ).length
-          if (count) tasks.push({ org, section: 'positions', count })
+          if (count) tasks.push({ org, section: 'compensation', count })
         }
         if (rights.can('payroll.approve') || rights.can('finance.pay')) {
           const count = (await settlementChoices(...transaction, org, actor, rights.can)).filter(

@@ -38,6 +38,7 @@ function dispatch(
   >,
 ) {
   switch (input.op) {
+    case 'approvalQueue':
     case 'home':
     case 'owner':
     case 'activityFeed':

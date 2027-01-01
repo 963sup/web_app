@@ -4,16 +4,7 @@ import type { FinanceTransferPort } from '../../finance/contracts'
 import type { SettlementAuthorization, SettlementStore } from '../ports/payroll-settlement.ports'
 import { settlementOperations } from './payroll-settlement.services'
 
-export type PayrollCommand =
-  | { action: 'proposeSettlement'; organizationId: string; timesheetId: string }
-  | {
-      action: 'decideSettlement'
-      organizationId: string
-      timesheetId: string
-      status: 'approved' | 'rejected'
-      reason: string
-    }
-  | { action: 'paySettlement'; organizationId: string; timesheetId: string }
+import type { PayrollCommand } from './payroll-api.dtos'
 
 function str(value: string) {
   if (!value.trim() || value.length > 2000) throw Error('Invalid input')

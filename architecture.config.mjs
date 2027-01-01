@@ -512,7 +512,12 @@ export function allowed(path, registry = contexts) {
   if (path.startsWith('tests/'))
     return (
       testFiles.test(path) ||
-      ['tests/contracts/architecture.test.mjs', 'tests/contracts/matrix.test.mjs'].includes(path)
+      [
+        'tests/contracts/architecture.test.mjs',
+        'tests/contracts/matrix.test.mjs',
+        'tests/e2e/fixtures.ts',
+        'tests/integration/fixtures.ts',
+      ].includes(path)
     )
   if (path.startsWith('src/modules/')) {
     const parts = path.split('/')

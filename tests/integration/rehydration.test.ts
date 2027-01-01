@@ -1,3 +1,4 @@
+import { emulator } from './fixtures'
 import { membershipStore } from '../../src/modules/membership/server'
 import { enterpriseTeams, teamDirectory } from '../../src/modules/team/server'
 import { accounts } from '../../src/modules/identity/adapters/identity-account.outbound'
@@ -9,8 +10,7 @@ import { expect, test } from 'vitest'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('malformed snapshots are rejected before use in four contexts', async () => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const user = crypto.randomUUID(),
     org = 'z' + user.slice(0, 8),
     owner = 'organization:' + org

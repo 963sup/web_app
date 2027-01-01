@@ -1,3 +1,4 @@
+import { WorkspacePicker } from './-shell'
 import { ProfileStars } from '../../modules/collaboration/ui'
 import { AchievementBadgesStrip, achievementsListQueryOptions } from '../../modules/achievements/ui'
 import { IdentityProfile, Login } from '../../modules/identity/ui'
@@ -16,7 +17,7 @@ export const Route = createFileRoute('/profile/')({ component: Profile })
 
 function Profile() {
   return (
-    <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-5 sm:px-6 sm:py-6">
+    <div className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-5 sm:px-6 sm:py-6">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">我的</h1>
         <Link
@@ -32,7 +33,7 @@ function Profile() {
         send={sendIdentity}
         panel={(account) => <ProfileBody key={account.userId} account={account} />}
       />
-    </main>
+    </div>
   )
 }
 
@@ -84,9 +85,14 @@ function ProfileBody({ account }: { account: LoginAccount }) {
       selfSlug={selfSlug}
       handle={handle}
       providers={account.providers}
-      organizations={organizations}
-      enterprises={enterprises}
       personalRepos={personalRepos}
+      picker={
+        <WorkspacePicker
+          mobile
+          userId={account.userId}
+          personal={{ slug: selfSlug, label: handle ? '@' + handle : '我的帳號' }}
+        />
+      }
       personalRepoCount={ready ? personalRepos.length : undefined}
       personalProjectCount={ready ? personalProjects.length : undefined}
       organizationCount={ready ? organizations.length : undefined}

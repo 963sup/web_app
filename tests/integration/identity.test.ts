@@ -1,11 +1,10 @@
+import { emulator } from './fixtures'
 import { botAccount } from '../../src/interfaces/messaging/bot-account.server'
 import { expect, test } from 'vitest'
-import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 import { current, exchange, logout } from '../../src/interfaces/web/identity.server'
 
 test('atomic ownership, one-use proofs, revocation and suspension', async () => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const sub = crypto.randomUUID()
   const input = { provider: 'firebase' as const, issuer: 'demo-web-app', subject: sub }
   const proof = () => ({ ...input, proof: crypto.randomUUID() })

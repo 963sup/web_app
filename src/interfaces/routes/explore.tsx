@@ -42,7 +42,7 @@ function Directory({ account }: { account: LoginAccount }) {
   const home = useWorkspace('home:' + account.userId, () => callWorkspace({ op: 'home' }))
   const { repos, projects, orgs, enterprises, empty } = exploreMatches(home.data, q)
   return (
-    <main className="mx-auto grid max-w-5xl min-w-0 gap-6 px-4 py-5 sm:p-6">
+    <div className="mx-auto grid max-w-5xl min-w-0 gap-6 px-4 py-5 sm:p-6">
       <ExploreSearchHeader
         key={q}
         q={q}
@@ -97,6 +97,6 @@ function Directory({ account }: { account: LoginAccount }) {
           </>
         )}
       </div>
-    </main>
+    </div>
   )
 }

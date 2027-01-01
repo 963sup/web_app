@@ -14,4 +14,4 @@ export {
 export type { DomainKey } from './presentation/my-work-navigation.components'
 export { useMyWorkPage } from './presentation/my-work-page.components'
 export { WorkResults } from './presentation/my-work-search.components'
-export { ApprovalQueue } from './presentation/my-work-navigation.components'
+export { ApprovalQueue, WorkOrganizationSelect } from './presentation/my-work-navigation.components'

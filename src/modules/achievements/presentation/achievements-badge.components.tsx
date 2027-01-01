@@ -61,7 +61,6 @@ export function AchievementBadgesStrip({
         {badges.map((badge) => (
           <Button
             key={badge.slug}
-            type="button"
             variant="ghost"
             size="icon-sm"
             aria-label={badge.title}
@@ -119,7 +118,6 @@ export function AchievementBadgesStrip({
               </div>
 
               <Button
-                type="button"
                 variant="outline"
                 className="w-full max-w-xs gap-2"
                 onClick={() => void shareBadge(active)}

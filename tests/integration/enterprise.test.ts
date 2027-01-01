@@ -1,25 +1,15 @@
+import { emulator, register } from './fixtures'
 import { expect, test } from 'vitest'
-import { exchange } from '../../src/interfaces/web/identity.server'
 import { workforceOperation } from '../../src/interfaces/web/operations.server'
 import { manage } from '../../src/interfaces/web/governance.server'
 import { workspace } from '../../src/interfaces/web/workspace.server'
-import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('enterprise isolation, approval, teams, withdrawal and re-affiliation', async () => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const subject = crypto.randomUUID()
-  const proof = (id = subject) => ({
-    provider: 'firebase' as const,
-    issuer: 'demo',
-    subject: id,
-    proof: crypto.randomUUID(),
-  })
-  const a = await exchange('register', proof(), null)
-  const b = await exchange('register', proof(crypto.randomUUID()), null)
-  const c = await exchange('register', proof(crypto.randomUUID()), null)
+  const a = await register(subject)
+  const b = await register()
+  const c = await register()
   const org = 'o' + subject.slice(0, 12)
   const other = org + 'x'
 
@@ -54,28 +44,17 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
       team: 'ops',
       name: 'Group',
     })
-  const repo = async (token: string, action: string, target = '', level = 'read') =>
-    manage(token, {
-      op: 'repository',
-      ...(['grant', 'team', 'enterpriseTeam', 'unenterprise', 'unteam', 'revoke'].includes(action)
-        ? await (async () => {
-            const v = (await manage(token, {
-              op: 'repository',
-              action: 'view',
-              kind: 'organization',
-              ownerId: org,
-              name: 'plan',
-            })) as { repositoryId: string; revision: number }
-            return { repositoryId: v.repositoryId, revision: v.revision }
-          })()
-        : {}),
-      action,
-      kind: 'organization',
-      ownerId: org,
-      name: 'plan',
-      target,
-      level,
-    })
+  const plan = { op: 'repository', kind: 'organization', ownerId: org, name: 'plan' }
+  async function repo(token: string, action: string, target = '', level = 'read') {
+    const input = { ...plan, action, target, level }
+    if (!['grant', 'team', 'enterpriseTeam', 'unenterprise', 'unteam', 'revoke'].includes(action))
+      return manage(token, input)
+    const { repositoryId, revision } = (await manage(token, { ...plan, action: 'view' })) as {
+      repositoryId: string
+      revision: number
+    }
+    return manage(token, { ...input, repositoryId, revision })
+  }
   const resource = { owner: org, repo: 'plan' }
   const reads = [
     { op: 'repo', ...resource },
@@ -400,19 +379,9 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     })
     await expect(repo(b.token, 'view')).rejects.toThrow('Denied')
     await expect(details(b.token)).resolves.toMatchObject({ internalRepos: [] })
-    const move = (await manage(a.token, {
-      op: 'enterprise',
-      action: 'request',
-      enterprise: second,
-      org,
-    })) as { id: string }
-    await manage(c.token, {
-      op: 'enterprise',
-      action: 'approve',
-      enterprise: second,
-      org,
-      id: move.id,
-    })
+    const affiliation = { op: 'enterprise', enterprise: second, org }
+    const { id } = (await manage(a.token, { ...affiliation, action: 'request' })) as { id: string }
+    await manage(c.token, { ...affiliation, action: 'approve', id })
     await expect(repo(c.token, 'view')).rejects.toThrow('Denied')
     await repo(a.token, 'visibility', 'internal')
     await expect(repo(c.token, 'view')).resolves.toMatchObject({ permission: 'read' })
@@ -420,13 +389,7 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     await repositoryReads(b.token, false)
     await expect(repo(b.token, 'view')).rejects.toThrow('Denied')
     await expect(ent(a.token, 'detach', org, first)).rejects.toThrow()
-    await manage(c.token, {
-      op: 'enterprise',
-      action: 'detach',
-      enterprise: second,
-      org,
-      id: move.id,
-    })
+    await manage(c.token, { ...affiliation, action: 'detach', id })
     await expect(repo(c.token, 'view')).rejects.toThrow('Denied')
     await link(a.token, org)
     await checkStaffing()

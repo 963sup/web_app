@@ -192,7 +192,6 @@ export function Shortcuts({
     queryKey,
     queryFn: async () => decodePins(await request('list')),
     enabled: !mutation.isPending && (pathname === '/' || current !== null),
-    gcTime: 0,
     refetchOnMount: 'always',
     refetchOnReconnect: 'always',
     refetchOnWindowFocus: 'always',

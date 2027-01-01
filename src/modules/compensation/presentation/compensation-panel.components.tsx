@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { InputHTMLAttributes, ReactNode } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input } from '@/interfaces/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import { Input, formValue } from '@/interfaces/shadcn/input'
+import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
 
 import { calculateGrid } from '../../../shared/kernel/job-code'
 import type {
@@ -16,10 +17,13 @@ type Grid = {
   code: string
   render: (cell?: (id: string) => ReactNode, editor?: ReactNode) => ReactNode
 }
-type PayProps = { canAdmin: boolean; organizationId: string; loadView: () => Promise<View> } & (
-  | { mode: 'personal' }
-  | { mode: 'matrix'; grid: Grid; submitAction: (payload: PayCommand) => Promise<unknown> }
-)
+type PayProps = {
+  canAdmin: boolean
+  organizationId: string
+  loadView: () => Promise<View>
+  submitAction: (payload: PayCommand) => Promise<unknown>
+  grid?: Grid
+}
 export function CompensationPanel(props: PayProps) {
   if (!props.canAdmin) return <p role="alert">沒有查看薪酬的權限。</p>
   return <PayView {...props} />
@@ -35,8 +39,6 @@ function PayView(props: PayProps) {
     queryKey: key,
     queryFn: loadView,
     refetchOnMount: 'always',
-    gcTime: 0,
-    retry: false,
   })
   if (isError)
     return (
@@ -44,21 +46,12 @@ function PayView(props: PayProps) {
         <div role="alert">
           無法讀取薪酬。<Button onClick={() => void refetch()}>重試</Button>
         </div>
-        {props.mode === 'matrix' && props.grid.render()}
+        {props.grid?.render()}
       </>
     )
   if (!view) return <p>載入中…</p>
 
-  return props.mode === 'matrix' ? (
-    <SalaryMatrix
-      grid={props.grid}
-      view={view}
-      organizationId={organizationId}
-      submitAction={props.submitAction}
-    />
-  ) : (
-    <PersonalPay view={view} />
-  )
+  return <SalaryMatrix {...props} view={view} />
 }
 function PersonalPay({ view }: { view: View }) {
   const [user, select] = useState('')
@@ -68,11 +61,7 @@ function PersonalPay({ view }: { view: View }) {
       <h2>個人薪酬 · 每小時 Contribution</h2>
       <NativeSelect aria-label="成員" value={user} onChange={(e) => select(e.target.value)}>
         <NativeSelectOption value="">選擇成員</NativeSelectOption>
-        {view.members.map((m) => (
-          <NativeSelectOption key={m.id} value={m.id}>
-            {m.label}
-          </NativeSelectOption>
-        ))}
+        {view.members.map((m) => selectOption(m.id, m.label))}
       </NativeSelect>
       {user &&
         (current ? (
@@ -83,31 +72,21 @@ function PersonalPay({ view }: { view: View }) {
         ) : (
           <p>無有效任職</p>
         ))}
-      <p>時薪由核准政策和任職代碼決定。請至編制調職或審核政策。</p>
+      <p>時薪由核准政策和任職代碼決定。調任請至目標團隊的成員名單。薪資政策需另行審核。</p>
     </section>
   )
 }
-function SalaryMatrix({
-  grid,
-  view,
-  organizationId,
-  submitAction,
-}: {
-  grid: Grid
-  view: View
-  organizationId: string
-  submitAction: (payload: PayCommand) => Promise<unknown>
-}) {
+function SalaryMatrix({ grid, view, organizationId, submitAction }: PayProps & { view: View }) {
   const client = useQueryClient()
-  const key = ['workspace', 'workforce', organizationId]
-
   const [message, notify] = useState('')
   const mutation = useMutation({
     mutationFn: submitAction,
-    retry: false,
     onSettled: async () => {
       await Promise.all([
-        client.invalidateQueries({ queryKey: key }),
+        ...['approvalQueue', 'home', 'inbox'].map((k) =>
+          client.invalidateQueries({ queryKey: ['workspace', k] }),
+        ),
+        client.invalidateQueries({ queryKey: ['workspace', 'workforce', organizationId] }),
         client.invalidateQueries({ queryKey: ['workspace', 'positions', organizationId] }),
       ])
     },
@@ -133,15 +112,15 @@ function SalaryMatrix({
   const labels = new Map(view.members.map((m) => [m.id, m.label]))
   return (
     <section className="grid min-w-0 gap-4">
-      {view.canPropose !== false ? (
+      {!grid ? (
+        <PersonalPay view={view} />
+      ) : view.canPropose !== false ? (
         <PolicyForm
           key={policy?.id ?? 'initial'}
           grid={grid}
           bases={bases}
           org={organizationId}
-          policy={policy}
-          busy={busy}
-          submit={submit}
+          {...{ policy, busy, submit }}
         />
       ) : (
         grid.render()
@@ -151,103 +130,104 @@ function SalaryMatrix({
           {message}
         </p>
       )}
-      {view.pendingPolicies?.map((v) => {
-        const changes = review.map((r) => ({
-          ...r,
-          next: v.rates.find((t) => t.jobCode === r.jobCode)?.rate ?? 0,
-        }))
-        const cuts = changes.some((r) => r.next < r.rate)
-        const stale =
-          bases.length !== v.bases.length ||
-          bases.some((b) => !v.bases.some((row) => row.family === b.code)) ||
-          v.previous !== (policy?.id ?? '') ||
-          changes.some((r) => !r.next)
-        return (
-          <form
-            key={v.id + JSON.stringify(review)}
-            className="grid gap-2 rounded-lg border p-4"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const data = new FormData(e.currentTarget)
-              const decision = e.nativeEvent.submitter?.getAttribute('value')
-              if (decision !== 'approve' && decision !== 'reject') return
-              const approve = decision === 'approve'
-              const ref = data.get('consent'),
-                reason = data.get('reason')
-              if (typeof reason !== 'string') return
-              const consent = typeof ref === 'string' ? ref.trim() : ''
-              if (approve && cuts && !consent) {
-                notify('請填寫降薪同意紀錄編號。')
-                return
-              }
-              void submit({
-                action: 'decidePolicy',
-                organizationId,
-                id: v.id,
-                status: approve ? 'approved' : 'rejected',
-                reason,
-                review: [...review],
-                consent,
-              })
-            }}
-          >
-            <strong>待審核 · {v.requestedBy}</strong>
-            <p>
-              {v.bases
-                .map(
-                  (b) =>
-                    b.family +
-                    ' ' +
-                    b.base +
-                    ' · 職位 +' +
-                    b.positionBps / 100 +
-                    '% · 職等 +' +
-                    b.gradeBps / 100 +
-                    '%',
-                )
-                .join('、')}
-            </p>
-            <details>
-              <summary className="cursor-pointer">檢視提案費率與公式</summary>
-              {v.bases.flatMap((b) =>
-                (b.overrides ?? []).map((o) => (
-                  <p key={o.code} className="font-mono">
-                    {o.code} · {o.formula}
+      {grid && !!view.pendingPolicies?.length && (
+        <Link
+          className="text-primary underline"
+          to="/$owner"
+          params={{ owner: organizationId }}
+          search={{ section: 'compensation' }}
+        >
+          前往薪酬審核政策
+        </Link>
+      )}
+      {!grid &&
+        view.pendingPolicies?.map((v) => {
+          const changes = review.map((r) => ({
+            ...r,
+            next: v.rates.find((t) => t.jobCode === r.jobCode)?.rate ?? 0,
+          }))
+          const cuts = changes.some((r) => r.next < r.rate)
+          const stale =
+            bases.length !== v.bases.length ||
+            bases.some((b) => !v.bases.some((row) => row.family === b.code)) ||
+            v.previous !== (policy?.id ?? '') ||
+            changes.some((r) => !r.next)
+          return (
+            <form
+              key={v.id + JSON.stringify(review)}
+              className="grid gap-2 rounded-lg border p-4"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const decision = e.nativeEvent.submitter?.getAttribute('value')
+                if (decision !== 'approve' && decision !== 'reject') return
+                const approve = decision === 'approve'
+                const consent = formValue(e.currentTarget, 'consent')
+                const reason = formValue(e.currentTarget, 'reason')
+                if (approve && cuts && !consent) {
+                  notify('請填寫降薪同意紀錄編號。')
+                  return
+                }
+                void submit({
+                  action: 'decidePolicy',
+                  organizationId,
+                  id: v.id,
+                  status: approve ? 'approved' : 'rejected',
+                  reason,
+                  review: [...review],
+                  consent,
+                })
+              }}
+            >
+              <strong>待審核 · {v.requestedBy}</strong>
+              <p>
+                {v.bases
+                  .map(
+                    (b) =>
+                      `${b.family} ${b.base} · 職位 +${b.positionBps / 100}% · 職等 +${b.gradeBps / 100}%`,
+                  )
+                  .join('、')}
+              </p>
+              <details>
+                <summary className="cursor-pointer">檢視提案費率與公式</summary>
+                {v.bases.flatMap((b) =>
+                  (b.overrides ?? []).map((o) => (
+                    <p key={o.code} className="font-mono">
+                      {o.code} · {o.formula}
+                    </p>
+                  )),
+                )}
+                {v.rates.map((r) => (
+                  <p key={r.jobCode}>
+                    {r.jobCode} · {r.rate}
                   </p>
-                )),
-              )}
-              {v.rates.map((r) => (
-                <p key={r.jobCode}>
-                  {r.jobCode} · {r.rate}
+                ))}
+              </details>
+              {changes.map((r) => (
+                <p key={r.accountId}>
+                  {labels.get(r.accountId)} · {r.jobCode} · {r.rate || '未核定'} → {r.next}（差額{' '}
+                  {r.next - r.rate}）
                 </p>
               ))}
-            </details>
-            {changes.map((r) => (
-              <p key={r.accountId}>
-                {labels.get(r.accountId)} · {r.jobCode} · {r.rate || '未核定'} → {r.next}（差額{' '}
-                {r.next - r.rate}）
-              </p>
-            ))}
-            {stale ? (
-              <p>基準已變動，請駁回後重新提案。</p>
-            ) : (
-              cuts && (
-                <label>
-                  此案包含降薪。請確認所有受影響成員的必要同意。
-                  <Input name="consent" placeholder="同意紀錄編號" />
-                </label>
-              )
-            )}
-            <Input name="reason" required aria-label="審核理由" placeholder="審核理由" />
-            <Button value="approve" type="submit" disabled={busy || stale}>
-              確認並立即生效
-            </Button>
-            <Button type="submit" variant="outline" value="reject" disabled={busy}>
-              駁回
-            </Button>
-          </form>
-        )
-      })}
+              {stale ? (
+                <p>基準已變動，請駁回後重新提案。</p>
+              ) : (
+                cuts && (
+                  <label>
+                    此案包含降薪。請確認所有受影響成員的必要同意。
+                    <Input name="consent" placeholder="同意紀錄編號" />
+                  </label>
+                )
+              )}
+              <Input name="reason" required aria-label="審核理由" placeholder="審核理由" />
+              <Button value="approve" type="submit" disabled={busy || stale}>
+                確認並立即生效
+              </Button>
+              <Button type="submit" variant="outline" value="reject" disabled={busy}>
+                駁回
+              </Button>
+            </form>
+          )
+        })}
     </section>
   )
 }
@@ -274,29 +254,17 @@ function PolicyForm({
 }) {
   const { family, code } = grid
   function initial(): Draft {
-    return {
-      position: Object.fromEntries(
-        bases.map((b) => [
-          b.code,
-          String((policy?.bases.find((v) => v.family === b.code)?.positionBps ?? 2500) / 100),
-        ]),
-      ),
-      grade: Object.fromEntries(
-        bases.map((b) => [
-          b.code,
-          String((policy?.bases.find((v) => v.family === b.code)?.gradeBps ?? 500) / 100),
-        ]),
-      ),
-      amounts: Object.fromEntries(
-        bases.map((b) => [
-          b.code,
-          String(policy?.bases.find((v) => v.family === b.code)?.base ?? ''),
-        ]),
-      ),
-      formulas: Object.fromEntries(
-        (policy?.bases ?? []).flatMap((b) => (b.overrides ?? []).map((o) => [o.code, o.formula])),
-      ),
+    const values: Draft = { position: {}, grade: {}, amounts: {}, formulas: {} }
+    const byFamily = new Map(policy?.bases.map((b) => [b.family, b]))
+    for (const { code: id } of bases) {
+      const b = byFamily.get(id)
+      values.position[id] = String((b?.positionBps ?? 2500) / 100)
+      values.grade[id] = String((b?.gradeBps ?? 500) / 100)
+      values.amounts[id] = String(b?.base ?? '')
     }
+    for (const b of byFamily.values())
+      for (const o of b.overrides ?? []) values.formulas[o.code] = o.formula
+    return values
   }
   const [sent, setSent] = useState('')
   const beforeEdit = useRef('')
@@ -340,16 +308,21 @@ function PolicyForm({
     }
   }
   const active = policy?.rates.find((r) => r.jobCode === code)?.rate
-  const placeholder =
-    '=BASE' +
-    ' × (1 + ' +
-    draft.position[family] +
-    '%)^' +
-    (Number(code.at(-2)) - 1) +
-    ' × (1 + ' +
-    draft.grade[family] +
-    '%)^' +
-    (Number(code.at(-1)) - 1)
+  const factor = (percent: string, index: number) =>
+    `(1 + ${percent}%)^${Number(code.at(index)) - 1}`
+  const formulaInput: InputHTMLAttributes<HTMLInputElement> = {
+    placeholder: `=BASE × ${factor(draft.position[family], -2)} × ${factor(draft.grade[family], -1)}`,
+    maxLength: 120,
+    onFocus: (e) => {
+      beforeEdit.current = e.target.value
+    },
+    onChange: (e) => change(e.target.value),
+    onKeyDown: (e) => {
+      if (e.nativeEvent.isComposing) return
+      if (e.key === 'Escape') change(beforeEdit.current)
+      if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur()
+    },
+  }
   function change(value: string) {
     set({ ...draft, formulas: { ...formulas, [code]: value } })
   }
@@ -388,19 +361,9 @@ function PolicyForm({
         <Input
           key={code}
           aria-label={code + ' 公式'}
-          maxLength={120}
           className="min-w-0 flex-1 bg-background font-mono"
           value={formulas[code] ?? ''}
-          placeholder={placeholder}
-          onFocus={(e) => {
-            beforeEdit.current = e.target.value
-          }}
-          onChange={(e) => change(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return
-            if (e.key === 'Escape') change(beforeEdit.current)
-            if (e.key === 'Enter') e.currentTarget.blur()
-          }}
+          {...formulaInput}
         />
         <Button size="sm" variant="ghost" disabled={!formulas[code]} onClick={() => change('')}>
           還原
@@ -435,25 +398,10 @@ function PolicyForm({
         <Input
           aria-label={code + ' 行內公式'}
           key={code}
-          ref={(node) => {
-            if (node) node.focus()
-          }}
+          autoFocus
           className="h-11 rounded-none font-mono text-xs"
-          placeholder={placeholder}
-          maxLength={120}
           defaultValue={formulas[code] ?? ''}
-          onFocus={(e) => {
-            beforeEdit.current = e.target.value
-          }}
-          onChange={(e) => change(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return
-            if (e.key === 'Escape') {
-              change(beforeEdit.current)
-              e.currentTarget.blur()
-            }
-            if (e.key === 'Enter') e.currentTarget.blur()
-          }}
+          {...formulaInput}
         />,
       )}
       <div className="flex flex-wrap items-center gap-2 text-sm">

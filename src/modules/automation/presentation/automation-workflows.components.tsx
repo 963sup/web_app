@@ -9,8 +9,9 @@ import type {
 } from '../application/automation-workspace.dtos'
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
+import { ConfirmAction } from '@/interfaces/shadcn/sheet'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, submitForm } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 
 /** URL search state for selecting a workflow, run, or management mode on the Actions page. */
@@ -133,19 +134,19 @@ function persistedSummary(run: Run): string {
   return '無法完成檢查或寫入，請確認權限及來源'
 }
 
-function ReconcilePanel({
-  run,
-  owner,
-  repo,
-  busy,
-  submit,
-}: {
-  run: Run
-  owner: string
-  repo: string
+type Controls = Pick<Props, 'owner' | 'repo'> & {
   busy: boolean
   submit: (command: WorkflowCommand) => Promise<void>
-}) {
+}
+type WorkflowControls = Controls &
+  Pick<Props, 'send'> & {
+    link: (search: Selection) => {
+      to: '/$owner/$repo/actions'
+      params: Pick<Props, 'owner' | 'repo'>
+      search: Selection
+    }
+  }
+function ReconcilePanel({ run, owner, repo, busy, submit }: Controls & { run: Run }) {
   const [note, setNote] = useState('')
   const [issueText, setIssueText] = useState('')
   const trimmedIssue = issueText.trim()
@@ -195,7 +196,6 @@ function ReconcilePanel({
       </label>
       <div className="flex flex-wrap gap-2">
         <Button
-          type="button"
           disabled={busy || invalidIssue}
           onClick={() =>
             void submit({
@@ -210,7 +210,6 @@ function ReconcilePanel({
           確認已完成寫入
         </Button>
         <Button
-          type="button"
           variant="outline"
           disabled={busy}
           onClick={() =>
@@ -237,20 +236,9 @@ function RunSummary({
   hasSourceRun,
   link,
   submit,
-}: {
-  run: Run
-  owner: string
-  repo: string
-  busy: boolean
-  hasSourceRun: boolean
-  link: (next: Selection) => {
-    to: '/$owner/$repo/actions'
-    params: { owner: string; repo: string }
-    search: Selection
-  }
-  submit: (command: WorkflowCommand) => Promise<void>
-}) {
-  const [confirmingRerun, setConfirmingRerun] = useState(false)
+}: Controls & Pick<WorkflowControls, 'link'> & { run: Run; hasSourceRun: boolean }) {
+  const rerun = () =>
+    void submit({ action: 'rerun', sourceRunId: run.id, requestId: crypto.randomUUID() })
   const result = run.result
   const summary = persistedSummary(run)
   const headingState = runStateLabel(run)
@@ -264,59 +252,21 @@ function RunSummary({
           {run.attempt > 1 ? ' · 第 ' + run.attempt + ' 次嘗試' : ''}
           {duration ? ' · ' + duration : ''}
         </h2>
-        {run.canRerun && !confirmingRerun && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={() => {
-              if (run.event) {
-                setConfirmingRerun(true)
-              } else {
-                void submit({
-                  action: 'rerun',
-                  sourceRunId: run.id,
-                  requestId: crypto.randomUUID(),
-                })
-              }
-            }}
-          >
-            重跑此流程
-          </Button>
-        )}
+        {run.canRerun &&
+          (run.event ? (
+            <ConfirmAction
+              label="重跑此流程"
+              accept="確認手動重跑"
+              subject={`你將以自己的權限手動執行 v${run.flow.revision}，不沿用原本的自動寫入授權。`}
+              confirm={rerun}
+              disabled={busy}
+            />
+          ) : (
+            <Button variant="outline" disabled={busy} onClick={rerun}>
+              重跑此流程
+            </Button>
+          ))}
       </div>
-      {confirmingRerun && (
-        <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
-          <p>
-            此次重跑將改由你本人手動執行，並沿用原流程版本（v{run.flow.revision}
-            ），不會沿用先前的自動授權批准。
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setConfirmingRerun(false)
-                void submit({
-                  action: 'rerun',
-                  sourceRunId: run.id,
-                  requestId: crypto.randomUUID(),
-                })
-              }}
-            >
-              確認手動重跑
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => setConfirmingRerun(false)}
-            >
-              取消
-            </Button>
-          </div>
-        </div>
-      )}
       <p>
         {run.flow.name} · 第 {run.flow.revision} 版 ·{' '}
         <Link
@@ -358,9 +308,7 @@ function RunSummary({
           {run.reason}
         </p>
       )}
-      {run.canReconcile && (
-        <ReconcilePanel run={run} owner={owner} repo={repo} busy={busy} submit={submit} />
-      )}
+      {run.canReconcile && <ReconcilePanel {...{ run, owner, repo, busy, submit }} />}
       {(run.conclusion || run.status === 'needs_reconciliation') && (
         <>
           <h3 className="font-semibold">執行摘要</h3>
@@ -414,18 +362,9 @@ function WorkflowForm({
   setBusy,
   setError,
   submit,
-}: {
+}: WorkflowControls & {
   data: ActionsView
-  owner: string
-  repo: string
   editing?: Flow
-  busy: boolean
-  link: (next: Selection) => {
-    to: '/$owner/$repo/actions'
-    params: { owner: string; repo: string }
-    search: Selection
-  }
-  send: SendCommand
   setBusy: (value: boolean) => void
   setError: (value: string) => void
   submit: (command: WorkflowCommand) => Promise<void>
@@ -456,8 +395,7 @@ function WorkflowForm({
   return (
     <form
       className={cardClass}
-      onSubmit={(e) => {
-        e.preventDefault()
+      onSubmit={submitForm(() => {
         void submit({
           ...(editing
             ? { action: 'edit' as const, id: editing.id, generation: editing.generation }
@@ -468,7 +406,7 @@ function WorkflowForm({
           closed,
           assignees: people.map((person) => person.id),
         })
-      }}
+      })}
     >
       <h2 className="font-semibold">
         {editing ? '編輯流程' : '設定流程'} · {owner}/{repo}
@@ -505,7 +443,6 @@ function WorkflowForm({
         <legend>觸發條件</legend>
         <p className="text-sm text-muted-foreground">手動執行（預設啟用）</p>
         <Button
-          type="button"
           variant={closed ? 'default' : 'outline'}
           aria-pressed={closed}
           onClick={() => setClosed(!closed)}
@@ -524,7 +461,6 @@ function WorkflowForm({
           <div className="flex flex-wrap gap-2">
             {people.map((person) => (
               <Button
-                type="button"
                 key={person.id}
                 variant="outline"
                 onClick={() => setPeople(people.filter((item) => item.id !== person.id))}
@@ -552,7 +488,6 @@ function WorkflowForm({
             }}
           />
           <Button
-            type="button"
             variant="outline"
             disabled={busy || !term.trim() || people.length >= 10}
             onClick={() => void findPerson()}
@@ -562,7 +497,6 @@ function WorkflowForm({
         </div>
         {candidate && (
           <Button
-            type="button"
             disabled={people.some((person) => person.id === candidate.id) || people.length >= 10}
             onClick={() => {
               setPeople([...people, candidate])
@@ -578,7 +512,6 @@ function WorkflowForm({
         <legend>標籤（選填，最多 10 個）</legend>
         {[...new Set([...data.labels, ...selected])].map((label) => (
           <Button
-            type="button"
             variant={selected.includes(label) ? 'default' : 'outline'}
             aria-pressed={selected.includes(label)}
             key={label}
@@ -638,32 +571,20 @@ function WorkflowDetail({
   send,
   submit,
   dispatch,
-}: {
+}: WorkflowControls & {
   flow: Flow
-  owner: string
-  repo: string
   canWrite: boolean
   mode: Selection['mode']
-  busy: boolean
   preview: boolean
   request: string
   setPreview: (value: boolean) => void
   setRequest: (value: string) => void
-  link: (next: Selection) => {
-    to: '/$owner/$repo/actions'
-    params: { owner: string; repo: string }
-    search: Selection
-  }
-  send: SendCommand
-  submit: (command: WorkflowCommand) => Promise<void>
   dispatch: (target: Pick<Flow, 'id' | 'revision'>, read: boolean, key: string) => void
 }) {
   const [showHistory, toggle] = useState(false)
   const revisions = useQuery({
     queryKey: ['workspace', 'workflow-revisions', owner, repo, flow.id, flow.revision],
     enabled: showHistory,
-    gcTime: 0,
-    retry: false,
     queryFn: async () => {
       const answer = await send({ action: 'revisions', id: flow.id })
       if (answer.error || !answer.revisions) throw Error(answer.error ?? '無法讀取版本歷史')
@@ -915,15 +836,14 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
     })
   }
 
+  const controls = { owner, repo, link, submit, busy, send }
   const invalid = invalidSelection(search, flow, run, canWrite, initialVersion)
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 break-words px-3 py-4">
       <header className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-bold">
-          <Link {...link({})}>自動化流程</Link>
-        </h1>
-        {canWrite && flows.length > 0 && !mode && !run && (
+        <h1 className="text-xl font-bold">自動化流程</h1>
+        {canWrite && flows.length > 0 && !mode && !run && !flow && (
           <Button nativeButton={false} render={<Link {...link({ mode: 'new' })} />}>
             新增流程
           </Button>
@@ -958,10 +878,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
             ← {run.flow.name}
           </Link>
           <RunSummary
-            run={run}
-            owner={owner}
-            repo={repo}
-            busy={busy}
+            {...{ run, owner, repo, busy }}
             hasSourceRun={!!run.rerunOf && runs.some((item) => item.id === run.rerunOf)}
             link={link}
             submit={submit}
@@ -983,28 +900,14 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
           )}
         </>
       ) : mode === 'configure' || editing ? (
-        <WorkflowForm
-          data={data}
-          owner={owner}
-          repo={repo}
-          editing={editing}
-          busy={busy}
-          link={link}
-          send={send}
-          setBusy={setBusy}
-          setError={setError}
-          submit={submit}
-        />
+        <WorkflowForm {...controls} {...{ data, editing, setBusy, setError }} />
       ) : mode === 'new' || (!flows.length && canWrite) ? (
         <section className={cardClass}>
           <h2 className="font-bold">建立自動化流程</h2>
-          <h3 className="font-medium">{TEMPLATE_TITLE}</h3>
           <p className="text-sm">
-            手動執行或在里程碑關閉時自動檢查未結工作；若仍有未結工作，正式執行最多建立一張追蹤單。
+            手動檢查里程碑，或在里程碑關閉時自動檢查。若還有未結議題，正式執行最多建立一張追蹤單。
           </p>
-          <p className="text-sm text-muted-foreground">
-            需要寫入權限 · 預覽僅讀取議題 · 正式執行會建立追蹤議題
-          </p>
+          <p className="text-sm text-muted-foreground">預覽只讀取議題。正式執行需要寫入權限。</p>
           <div className="flex flex-wrap gap-2">
             <Button nativeButton={false} render={<Link {...link({ mode: 'configure' })} />}>
               設定流程
@@ -1020,36 +923,30 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
         <p className="text-sm text-muted-foreground">尚無自動化流程。</p>
       ) : (
         <>
-          <h2 className="font-semibold">流程清單</h2>
-          <nav className="divide-y rounded-xl border">
-            <Link className={rowClass} {...link({})}>
-              <span>全部流程</span>
-              <span className="text-muted-foreground">{flows.length} 個</span>
-            </Link>
-            {flows.map((item) => (
-              <Link key={item.id} className={rowClass} {...link({ flow: item.id })}>
-                <span className={flow === item ? 'font-bold' : ''}>{item.name}</span>
-                <span className="text-muted-foreground">{item.enabled ? '啟用中' : '已停用'}</span>
+          {flow ? (
+            <>
+              <Link
+                className="inline-flex min-h-10 items-center text-sm text-primary"
+                {...link({})}
+              >
+                ← 全部流程
               </Link>
-            ))}
-          </nav>
-          {flow && (
-            <WorkflowDetail
-              flow={flow}
-              owner={owner}
-              repo={repo}
-              canWrite={canWrite}
-              mode={mode}
-              busy={busy}
-              preview={preview}
-              request={request}
-              setPreview={setPreview}
-              setRequest={setRequest}
-              link={link}
-              send={send}
-              submit={submit}
-              dispatch={dispatch}
-            />
+              <WorkflowDetail
+                {...controls}
+                {...{ flow, canWrite, mode, preview, request, setPreview, setRequest, dispatch }}
+              />
+            </>
+          ) : (
+            <nav aria-label="流程清單" className="divide-y rounded-xl border">
+              {flows.map((item) => (
+                <Link key={item.id} className={rowClass} {...link({ flow: item.id })}>
+                  <span>{item.name}</span>
+                  <span className="text-muted-foreground">
+                    {item.enabled ? '啟用中' : '已停用'}
+                  </span>
+                </Link>
+              ))}
+            </nav>
           )}
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-semibold">執行紀錄</h2>
@@ -1065,7 +962,7 @@ export function Workflows({ data, owner, repo, search, send, go, reload }: Props
                 {filterOptions.map((option) => (
                   <Button
                     key={option.id}
-                    type="button"
+
                     size="sm"
                     variant={runFilter === option.id ? 'default' : 'outline'}
                     aria-pressed={runFilter === option.id}

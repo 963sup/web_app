@@ -1,7 +1,8 @@
+import { ConfirmAction } from '@/interfaces/shadcn/sheet'
 import type { BoardCommand } from '../application/project-api.dtos'
 import type { ProjectView } from '../application/project-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue } from '@/interfaces/shadcn/input'
+import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { useState } from 'react'
 
@@ -9,9 +10,11 @@ export function ProjectFields({
   fields,
   busy,
   mutate,
+  save,
 }: {
   fields: ProjectView['fields']
   busy: boolean
+  save: (payload: BoardCommand, form: HTMLFormElement) => void
   mutate: (payload: BoardCommand) => void
 }) {
   const [fieldKind, setFieldKind] = useState('single_select')
@@ -23,26 +26,27 @@ export function ProjectFields({
       <div className="mt-3 grid gap-3">
         <form
           className="flex flex-wrap gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
+          onSubmit={submitForm((form) => {
             const rawOptions = formValue(form, 'options')
-            mutate({
-              op: 'projectField',
-              action: 'create',
-              name: formValue(form, 'name'),
-              fieldKind: formValue(form, 'fieldKind'),
-              options: rawOptions
-                ? rawOptions
-                    .split(',')
-                    .map((s) => s.trim())
-                    .filter(Boolean)
-                : undefined,
-            })
-            form.reset()
-          }}
+            save(
+              {
+                op: 'projectField',
+                action: 'create',
+                name: formValue(form, 'name'),
+                fieldKind: formValue(form, 'fieldKind'),
+                options: rawOptions
+                  ? rawOptions
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean)
+                  : undefined,
+              },
+              form,
+            )
+          })}
         >
           <Input
+            disabled={busy}
             name="name"
             required
             maxLength={60}
@@ -50,6 +54,7 @@ export function ProjectFields({
             className="min-w-36 flex-1"
           />
           <NativeSelect
+            disabled={busy}
             name="fieldKind"
             value={fieldKind}
             onChange={(event) => setFieldKind(event.target.value)}
@@ -62,6 +67,7 @@ export function ProjectFields({
           </NativeSelect>
           {fieldKind === 'single_select' && (
             <Input
+              disabled={busy}
               name="options"
               placeholder="單選初始選項（逗號分隔）"
               className="min-w-36 flex-1"
@@ -82,76 +88,69 @@ export function ProjectFields({
                 {field.name}{' '}
                 <span className="font-normal text-muted-foreground">({field.kind})</span>
               </span>
-              <Button
-                type="button"
+              <ConfirmAction
+                label="刪除欄位"
+                subject={'刪除「' + field.name + '」？'}
                 disabled={busy}
-                onClick={() => mutate({ op: 'projectField', action: 'delete', fieldId: field.id })}
-                className="text-rose-300 hover:underline"
-              >
-                刪除
-              </Button>
+                confirm={() => mutate({ op: 'projectField', action: 'delete', fieldId: field.id })}
+              />
             </div>
-            {field.kind === 'iteration' && (
+            {(field.kind === 'iteration' || field.kind === 'single_select') && (
               <form
-                className="flex flex-wrap gap-1.5"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const form = e.currentTarget
-                  mutate({
-                    op: 'projectField',
-                    action: 'addIteration',
-                    fieldId: field.id,
-                    iterationTitle: formValue(form, 'iterationTitle'),
-                    startDate: Date.parse(formValue(form, 'startDate')),
-                    durationDays: Number(formValue(form, 'durationDays')),
-                  })
-                  form.reset()
-                }}
+                className="flex flex-wrap gap-2"
+                onSubmit={submitForm((form) => {
+                  const common = { op: 'projectField' as const, fieldId: field.id }
+                  save(
+                    field.kind === 'iteration'
+                      ? {
+                          ...common,
+                          action: 'addIteration',
+                          iterationTitle: formValue(form, 'iterationTitle'),
+                          startDate: Date.parse(formValue(form, 'startDate')),
+                          durationDays: Number(formValue(form, 'durationDays')),
+                        }
+                      : {
+                          ...common,
+                          action: 'addOption',
+                          optionName: formValue(form, 'optionName'),
+                        },
+                    form,
+                  )
+                })}
               >
-                <Input
-                  name="iterationTitle"
-                  required
-                  placeholder="週期名稱（如 Sprint 1）"
-                  className="min-w-28 flex-1"
-                />
-                <Input name="startDate" type="date" required />
-                <Input
-                  name="durationDays"
-                  type="number"
-                  min={1}
-                  max={365}
-                  defaultValue={14}
-                  required
-                  className="w-20"
-                />
-                <Button type="submit" size="sm" variant="secondary" disabled={busy}>
-                  新增週期
-                </Button>
-              </form>
-            )}
-            {field.kind === 'single_select' && (
-              <form
-                className="flex gap-1.5"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const form = e.currentTarget
-                  mutate({
-                    op: 'projectField',
-                    action: 'addOption',
-                    fieldId: field.id,
-                    optionName: formValue(form, 'optionName'),
-                  })
-                  form.reset()
-                }}
-              >
-                <Input
-                  name="optionName"
-                  required
-                  placeholder="新增選項"
-                  className="min-w-28 flex-1"
-                />
-                <Button type="submit" size="sm" variant="secondary" disabled={busy}>
-                  加入選項
+                {field.kind === 'iteration' ? (
+                  <>
+                    <Input disabled={busy} name="iterationTitle" required placeholder="週期名稱" />
+                    <Input
+                      disabled={busy}
+                      name="startDate"
+                      aria-label="開始日期"
+                      type="date"
+                      required
+                    />
+                    <Input
+                      disabled={busy}
+                      name="durationDays"
+                      aria-label="週期天數"
+                      type="number"
+                      min={1}
+                      max={365}
+                      defaultValue={14}
+                      required
+                      className="w-20"
+                    />
+                  </>
+                ) : (
+                  <Input
+                    disabled={busy}
+                    name="optionName"
+                    required
+                    placeholder="新增選項"
+                    className="min-w-28 flex-1"
+                  />
+                )}
+                <Button type="submit" variant="secondary" disabled={busy}>
+                  {field.kind === 'iteration' ? '新增週期' : '加入選項'}
                 </Button>
               </form>
             )}

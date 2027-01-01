@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/interfaces/shadcn/button'
 import { readRoleSettings } from '../application/organization-workspace.dtos'
 import { OrganizationRoles } from './organization-roles.components'
-import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
 
 type Post = (body: { action: 'manage'; operation: object }) => Promise<unknown>
 export function OrganizationSettings({
@@ -54,11 +54,7 @@ export function OrganizationSettings({
             }
           >
             <NativeSelectOption value="">未設定</NativeSelectOption>
-            {data.repos.map((repo) => (
-              <NativeSelectOption key={repo.name} value={repo.name}>
-                {repo.name}
-              </NativeSelectOption>
-            ))}
+            {data.repos.map((repo) => selectOption(repo.name))}
           </NativeSelect>
         </label>
       )}
@@ -75,7 +71,6 @@ function AccessSettings({ org, postIdentity }: { org: string; postIdentity: Post
       if (!readRoleSettings(data)) throw Error('Invalid roles')
       return data
     },
-    staleTime: 0,
   })
   if (query.isError)
     return (

@@ -191,6 +191,8 @@ await test('paths and ownership fail closed', () => {
     'src/interfaces/web/bootstrap.client.ts',
     'tests/oracles/order.test.ts',
     'tests/e2e/cart/checkout.spec.ts',
+    'tests/e2e/fixtures.ts',
+    'tests/integration/fixtures.ts',
     'tests/unit/orders/place.test.ts',
     'src/modules/AGENTS.md',
     'src/interfaces/routes/-shell.tsx',

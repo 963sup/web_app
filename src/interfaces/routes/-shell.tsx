@@ -1,9 +1,182 @@
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
-import { Link, useRouter } from '@tanstack/react-router'
+import { Link, useParams, useRouter } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useContext, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
+
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/interfaces/shadcn/sheet'
+import { Input } from '@/interfaces/shadcn/input'
+import { LoadError } from '@/interfaces/shadcn/load-error'
+import { useWorkspace } from './-workspace'
+import { callWorkspace } from '../web/workspace-api'
+import { isUuid } from '../../shared/primitives/values'
+
+type PersonalSpace = { slug: string; label: string }
+export function WorkspacePicker({
+  userId,
+  mobile,
+  personal,
+}: {
+  userId: string
+  mobile: boolean
+  personal?: PersonalSpace
+}) {
+  const [open, setOpen] = useState(false)
+  const { owner, org, enterprise } = useParams({ strict: false })
+  const slug = enterprise ?? org ?? owner
+  const current = slug && !isUuid(slug) ? slug : '工作區'
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger
+        render={
+          <Button
+            variant="ghost"
+            aria-label={
+              personal ? personal.label + ' 切換空間' : mobile ? '切換工作空間' : undefined
+            }
+            className={
+              personal
+                ? 'min-h-11 w-fit max-w-full px-0 text-xl font-semibold'
+                : mobile
+                  ? 'h-13 min-w-0 flex-col gap-0.5 px-0 text-xs text-muted-foreground'
+                  : 'mb-5 h-14 w-full justify-start gap-3 rounded-xl border bg-card px-3 shadow-xs'
+            }
+          />
+        }
+      >
+        {!personal && <Icon name="layers" className="size-4.5" />}
+        {personal ? (
+          <span className="truncate">{personal.label}</span>
+        ) : mobile ? (
+          '空間'
+        ) : (
+          <span className="grid min-w-0 flex-1 text-left">
+            <span className="truncate font-semibold">{current}</span>
+            <span className="text-xs text-muted-foreground">切換工作空間</span>
+          </span>
+        )}
+        {(personal || !mobile) && <Icon name="chevron-down" />}
+      </SheetTrigger>
+      <SheetContent side={mobile ? 'bottom' : 'left'} className="gap-4 sm:pt-3">
+        <SheetHeader>
+          <SheetTitle>{personal ? '切換空間' : '切換工作空間'}</SheetTitle>
+          <SheetDescription>搜尋組織或企業，選擇要進入的空間。</SheetDescription>
+        </SheetHeader>
+        <WorkspaceChoices personal={personal} userId={userId} close={() => setOpen(false)} />
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+function WorkspaceChoices({
+  userId,
+  close,
+  personal,
+}: {
+  userId: string
+  close: () => void
+  personal?: PersonalSpace
+}) {
+  const [term, setTerm] = useState('')
+  const { owner, org, enterprise } = useParams({ strict: false })
+  const { data, loading, error, reload } = useWorkspace('home:' + userId, () =>
+    callWorkspace({ op: 'home' }),
+  )
+  const query = term.trim().toLowerCase()
+  const matches = (name: string) => name.toLowerCase().includes(query)
+  const roles = new Map(
+    data?.organizations.map((o) => [o.org, o.role === 'owner' ? '擁有者' : '成員']),
+  )
+  const organizations = [...roles.keys()].filter(matches)
+  const companies = data?.enterprises.filter(matches) ?? []
+  const row = 'flex min-h-12 items-center gap-3 rounded-lg px-3 text-sm hover:bg-muted'
+  return (
+    <>
+      <div className="px-4">
+        <Input
+          type="search"
+          aria-label="搜尋工作空間"
+          placeholder="搜尋組織或企業"
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          className="h-10"
+        />
+      </div>
+      <div className="grid min-h-0 gap-3 overflow-y-auto px-4 pb-4">
+        {personal && !query && (
+          <Link className={row} to="/$owner" params={{ owner: personal.slug }} onClick={close}>
+            <Icon name="user" />
+            {personal.label} · 個人空間
+          </Link>
+        )}
+        {loading && <p role="status">載入中…</p>}
+        {error && <LoadError message={error} actionLabel="重新載入" onAction={reload} />}
+        {data && !organizations.length && !companies.length && (
+          <p role="status" className="px-3 text-sm text-muted-foreground">
+            {query ? '找不到相符的空間。' : '尚未加入組織或企業。'}
+          </p>
+        )}
+        {(
+          [
+            ['組織', organizations],
+            ['企業', companies],
+          ] as const
+        ).map(([label, names]) => {
+          const company = label === '企業'
+          const active = company ? enterprise : enterprise ? undefined : (org ?? owner)
+          return (
+            names.length > 0 && (
+              <section key={label}>
+                <h3 className="px-3 text-xs font-medium text-muted-foreground">{label}</h3>
+                {names.map((name) => (
+                  <Link
+                    key={name}
+                    aria-description={company ? undefined : roles.get(name)}
+                    aria-current={active === name ? 'page' : undefined}
+                    {...(company
+                      ? { to: '/enterprises/$enterprise' as const, params: { enterprise: name } }
+                      : { to: '/$owner' as const, params: { owner: name } })}
+                    onClick={close}
+                    className={row}
+                  >
+                    <Icon name={company ? 'globe' : 'building'} />
+                    <span className="min-w-0 flex-1 wrap-anywhere">{name}</span>
+                    {!company && (
+                      <span aria-hidden="true" className="text-xs text-muted-foreground">
+                        {roles.get(name)}
+                      </span>
+                    )}
+                    {active === name && (
+                      <span aria-hidden="true" className="text-xs text-primary">
+                        目前所在
+                      </span>
+                    )}
+                  </Link>
+                ))}
+              </section>
+            )
+          )
+        })}
+        <div className="flex gap-2 border-t pt-3">
+          <Link className={row} to="/organizations" onClick={close}>
+            組織目錄
+          </Link>
+          <Link className={row} to="/enterprises" onClick={close}>
+            企業目錄
+          </Link>
+        </div>
+      </div>
+    </>
+  )
+}
 
 /** Slot context supplied by __root.tsx so PageLayout renders Pin without importing modules. */
 export const PinSlotContext = createContext<ReactNode>(null)
@@ -15,46 +188,39 @@ const destinations = [
   { to: '/profile', label: '我的', icon: 'user' },
 ] as const
 
-function Navigation({ mobile = false }: { mobile?: boolean }) {
+function Navigation({ mobile, userId }: { mobile: boolean; userId: string }) {
+  const picker = <WorkspacePicker key={userId} mobile={mobile} userId={userId} />
   return (
     <nav
       aria-label={mobile ? '行動主導航' : '桌面主導航'}
-      className={mobile ? 'grid grid-cols-4 gap-1' : 'grid gap-1.5'}
+      className={mobile ? 'grid grid-cols-5 gap-0.5' : 'grid gap-1.5'}
     >
+      {!mobile && picker}
       {destinations.map(({ to, label, icon }) => (
-        <Button
+        <Link
           key={to}
-          variant="ghost"
-          nativeButton={false}
-          role="link"
-          render={
-            <Link
-              to={to}
-              activeOptions={{ exact: to !== '/profile', includeSearch: false }}
-              activeProps={{ 'aria-current': 'page' }}
-            />
-          }
+          to={to}
+          activeOptions={{ exact: to !== '/profile', includeSearch: false }}
+          activeProps={{ 'aria-current': 'page' }}
           className={
             mobile
-              ? 'group h-13 w-full flex-col gap-0.5 rounded-xl text-xs font-medium text-muted-foreground hover:bg-transparent data-[status=active]:bg-transparent data-[status=active]:text-foreground'
-              : 'h-10 w-full justify-start gap-2.5 px-3 text-muted-foreground data-[status=active]:bg-accent data-[status=active]:text-accent-foreground'
+              ? 'group flex items-center justify-center h-13 w-full flex-col gap-0.5 rounded-xl text-xs font-medium text-muted-foreground hover:bg-transparent data-[status=active]:bg-transparent data-[status=active]:text-foreground'
+              : 'flex items-center rounded-lg text-sm font-medium hover:bg-muted h-10 w-full justify-start gap-2.5 px-3 text-muted-foreground data-[status=active]:bg-accent data-[status=active]:text-accent-foreground'
           }
         >
-          {mobile ? (
-            <>
-              <span className="inline-flex h-7 w-14 items-center justify-center rounded-full transition-colors duration-150 group-data-[status=active]:bg-primary/18 group-data-[status=active]:text-primary">
-                <Icon name={icon} className="size-4.5" />
-              </span>
-              <span className="whitespace-nowrap">{label}</span>
-            </>
-          ) : (
-            <>
-              <Icon name={icon} className="size-4" />
-              <span className="whitespace-nowrap">{label}</span>
-            </>
-          )}
-        </Button>
+          <span
+            className={
+              mobile
+                ? 'inline-flex h-7 w-14 items-center justify-center rounded-full group-data-[status=active]:bg-primary/18 group-data-[status=active]:text-primary'
+                : undefined
+            }
+          >
+            <Icon name={icon} className={mobile ? 'size-4.5' : 'size-4'} />
+          </span>
+          {label}
+        </Link>
       ))}
+      {mobile && picker}
     </nav>
   )
 }
@@ -68,12 +234,16 @@ function watchNetwork(update: () => void) {
   }
 }
 export function AppShell({
-  authenticated,
+  userId,
+  desktop,
   children,
 }: {
-  authenticated: boolean
+  userId?: string
+  desktop: boolean
   children: ReactNode
 }) {
+  const authenticated = Boolean(userId)
+
   const client = useQueryClient()
   const online = useSyncExternalStore(
     watchNetwork,
@@ -101,15 +271,15 @@ export function AppShell({
           : 'min-h-dvh bg-background text-foreground'
       }
     >
-      {authenticated && (
-        <aside className="sticky top-0 hidden h-dvh border-r border-border bg-sidebar p-4 text-sidebar-foreground md:block">
-          <Link
-            to="/"
-            className="mb-6 block px-3 text-base font-semibold tracking-tight whitespace-nowrap"
-          >
-            工作區
-          </Link>
-          <Navigation />
+      <a
+        href="#main-content"
+        className="fixed top-2 left-2 z-50 -translate-y-[150%] rounded-lg bg-primary px-4 py-3 font-semibold text-primary-foreground focus:translate-y-0"
+      >
+        跳至主要內容
+      </a>
+      {userId && desktop && (
+        <aside className="sticky top-0 hidden h-dvh overflow-y-auto border-r border-border bg-sidebar p-4 text-sidebar-foreground md:block">
+          <Navigation userId={userId} mobile={false} />
         </aside>
       )}
       <div
@@ -138,7 +308,9 @@ export function AppShell({
             {status.includes('失敗') && <Button onClick={() => void refresh()}>重試</Button>}
           </div>
         )}
-        <div
+        <main
+          id="main-content"
+          tabIndex={-1}
           className="min-w-0"
           onTouchStart={(e) => {
             const t = e.touches[0]
@@ -177,11 +349,11 @@ export function AppShell({
           }}
         >
           {children}
-        </div>
+        </main>
       </div>
-      {authenticated && (
+      {userId && !desktop && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 px-2 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md md:hidden">
-          <Navigation mobile />
+          <Navigation mobile userId={userId} />
         </div>
       )}
     </div>
@@ -209,6 +381,14 @@ export function Tools({ topic }: { topic?: string }) {
     </div>
   )
 }
+const topics = [
+  [/\/projects\//, '專案風險'],
+  [/^\/enterprises\//, '企業審批'],
+  [/\/issues/, '議題分析'],
+  [/\/discussions/, '討論摘要'],
+  [/\/actions/, '自動化流程'],
+  [/^\/notifications$/, '整理通知'],
+] as const
 type Crumb = { label: string; to?: string }
 
 export function PageLayout({
@@ -223,6 +403,7 @@ export function PageLayout({
   children?: ReactNode
 }) {
   const router = useRouter()
+  const path = router.state.location.pathname
   const pinSlot = useContext(PinSlotContext)
 
   return (
@@ -232,7 +413,7 @@ export function PageLayout({
           aria-label="頁面路徑"
           className="mx-auto flex min-h-7 max-w-5xl items-center gap-2 text-sm whitespace-nowrap"
         >
-          <div className="flex flex-1 items-center gap-2 overflow-x-auto">
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto p-1.5">
             <Link
               to="/"
               className="shrink-0 font-medium text-muted-foreground transition-colors hover:text-foreground"
@@ -266,33 +447,20 @@ export function PageLayout({
               )
             })}
           </div>
-          {!router.state.location.pathname.startsWith('/profile/') && (
+          {!path.startsWith('/profile/') && (
             <>
-              {' '}
               {pinSlot}
-              <Tools
-                topic={
-                  router.state.location.pathname.includes('/projects/')
-                    ? '專案風險'
-                    : router.state.location.pathname.startsWith('/enterprises/')
-                      ? '企業審批'
-                      : router.state.location.pathname.includes('/issues')
-                        ? '議題分析'
-                        : router.state.location.pathname.includes('/discussions')
-                          ? '討論摘要'
-                          : router.state.location.pathname.includes('/actions')
-                            ? '自動化流程'
-                            : router.state.location.pathname === '/notifications'
-                              ? '整理通知'
-                              : '工作規劃'
-                }
-              />
+              <Tools topic={topics.find(([pattern]) => pattern.test(path))?.[1] ?? '工作規劃'} />
             </>
           )}
         </nav>
       </header>
       <div className="mx-auto grid max-w-5xl min-w-0 gap-4 px-4 py-4 sm:gap-5 sm:p-6">
-        {loading && <p className="text-sm text-muted-foreground">載入中…</p>}
+        {loading && (
+          <p role="status" className="text-sm text-muted-foreground">
+            載入中…
+          </p>
+        )}
         {error && (
           <p
             role="alert"

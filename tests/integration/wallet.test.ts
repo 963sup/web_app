@@ -1,14 +1,12 @@
+import { emulator } from './fixtures'
 import { issueContribution } from '../../src/interfaces/web/operations.server'
 import { expect, test } from 'vitest'
-import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 import { walletOperations, wallets } from '../../src/modules/finance/server'
 import type { WalletAuthorization } from '../../src/modules/finance/ports/finance-wallet.ports'
 import { walletId } from '../../src/modules/finance/domain/finance-wallet.aggregates'
 
 test('wallet uniqueness, issuance, atomic transfer, replay and denial', async () => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toMatch(/^(localhost|127[.]0[.]0[.]1):18080$/)
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const id = crypto.randomUUID()
   const platform = { kind: 'platform' } as const
   const account = { kind: 'account', accountId: id } as const
@@ -70,8 +68,7 @@ test('trusted issuance rejects an unverified session', async () => {
 })
 
 test('concurrent reservations cannot overcommit a wallet and spending is replay safe', async () => {
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const id = crypto.randomUUID()
   const org = { kind: 'organization', organizationId: id } as const
   const account = { kind: 'account', accountId: id } as const

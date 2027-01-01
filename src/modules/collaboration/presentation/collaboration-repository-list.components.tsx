@@ -4,9 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { RepositoryForm } from './collaboration-create.components'
 import type { CreateRepository } from './collaboration-create.components'
 import type { OwnerRepoItem, RepoLinkItem } from '../application/collaboration-workspace.dtos'
-import { Icon, IconTile } from '@/interfaces/shadcn/icon'
-import { Item, ItemContent, ItemDescription, ItemTitle } from '@/interfaces/shadcn/item'
-import { Separator } from '@/interfaces/shadcn/separator'
+import { MenuRow, row } from '@/interfaces/shadcn/result-group'
 import { Link } from '@tanstack/react-router'
 
 export const permissionLabels: Record<string, string> = {
@@ -37,23 +35,7 @@ export function CollaborationOwnerReposSection({
     <section className="grid gap-4">
       {repos.length > 0 ? (
         <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-          {repos.map((r) => (
-            <Link
-              key={r.name}
-              to="/$owner/$repo"
-              params={{ owner: ownerSlug, repo: r.name }}
-              className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-muted/50"
-            >
-              <span className="flex min-w-0 items-center gap-3">
-                <IconTile name="book" tone="zinc" />
-                <span className="truncate font-medium text-foreground">{r.name}</span>
-              </span>
-              <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                <span>{permissionLabels[r.permission] ?? r.permission}</span>
-                <Icon name="chevron-right" className="size-4 text-muted-foreground/70" />
-              </span>
-            </Link>
-          ))}
+          <CollaborationRepoLinks repos={repos.map((r) => ({ ...r, owner: ownerSlug }))} compact />
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">尚無儲存庫。</p>
@@ -66,27 +48,29 @@ export function CollaborationOwnerReposSection({
 }
 
 /** Reusable flat hairline repository list linking to repository overview. */
-export function CollaborationRepoLinks({ repos }: { repos: ReadonlyArray<RepoLinkItem> }) {
+export function CollaborationRepoLinks({
+  repos,
+  compact,
+}: {
+  repos: ReadonlyArray<RepoLinkItem>
+  compact?: boolean
+}) {
   return (
     <>
-      {repos.map((r, idx) => (
-        <div key={r.owner + '/' + r.name}>
-          {idx > 0 && <Separator inset />}
-          <Item
-            size="sm"
-            className="min-h-14 rounded-none px-4"
-            render={<Link to="/$owner/$repo" params={{ owner: r.owner, repo: r.name }} />}
-          >
-            <IconTile name="book" tone="zinc" />
-            <ItemContent>
-              <ItemTitle>
-                {r.owner}/{r.name}
-              </ItemTitle>
-              <ItemDescription>{permissionLabels[r.permission] ?? r.permission}</ItemDescription>
-            </ItemContent>
-            <Icon name="chevron-right" className="text-muted-foreground/70" />
-          </Item>
-        </div>
+      {repos.map((r) => (
+        <Link
+          className={row}
+          key={r.owner + '/' + r.name}
+          to="/$owner/$repo"
+          params={{ owner: r.owner, repo: r.name }}
+        >
+          <MenuRow
+            icon="book"
+            tone="zinc"
+            label={compact ? r.name : r.owner + '/' + r.name}
+            hint={permissionLabels[r.permission] ?? r.permission}
+          />
+        </Link>
       ))}
     </>
   )
@@ -104,7 +88,6 @@ export function ProfileStars({
     queryKey: ['workspace', 'stars', user],
     queryFn: load,
     enabled: open,
-    staleTime: 0,
   })
   return (
     <>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, submitForm } from '@/interfaces/shadcn/input'
 import { MarkdownContent } from '@/interfaces/shadcn/markdown'
 import { Textarea } from '@/interfaces/shadcn/textarea'
 
@@ -112,7 +112,7 @@ export function AssistantView({
   }
 
   return (
-    <main className="mx-auto grid min-w-0 max-w-2xl gap-5 p-6">
+    <div className="mx-auto grid min-w-0 max-w-2xl gap-5 p-6">
       <h1 className="text-xl font-semibold">AI 助手</h1>
       <p className="text-sm text-muted-foreground">
         每次只處理當前問題，請勿輸入機密資料。送出前請確認內容可提供給外部模型。
@@ -202,10 +202,9 @@ export function AssistantView({
       )}
       <form
         className="grid gap-3"
-        onSubmit={(e) => {
-          e.preventDefault()
+        onSubmit={submitForm(() => {
           void submit()
-        }}
+        })}
       >
         <label htmlFor="prompt">你的問題</label>
         <Textarea
@@ -221,7 +220,7 @@ export function AssistantView({
         </Button>
       </form>
       {devtools}
-    </main>
+    </div>
   )
 }
 

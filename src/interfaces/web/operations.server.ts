@@ -1,5 +1,5 @@
 import { readOnce } from '../../shared/primitives/snapshot'
-import { timeOperation, timeRecords } from './time.server'
+import { personalWorkday, timeOperation, timeRecords } from './time.server'
 
 import { repositoryAccess } from './workspace-access.server'
 import { jobReader } from '../../modules/workforce/server'
@@ -168,6 +168,8 @@ export async function workforceOperation(token: string, input: unknown) {
           )
           return result
         }
+        case 'workday':
+          return personalWorkday([db, tx], context, actor, row.organizationId, now)
         case 'timeView':
         case 'planShift':
         case 'cancelShift':

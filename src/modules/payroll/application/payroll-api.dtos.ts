@@ -1,4 +1,5 @@
-import type { Value } from '../../../shared/primitives/schema'
+import { interval } from '../../../shared/kernel/work-period'
+import type { Commands, Value } from '../../../shared/primitives/schema'
 import { endpoint, flag, list, numeric, one, shape, text } from '../../../shared/primitives/schema'
 
 const settlement = { organizationId: text, timesheetId: text }
@@ -10,9 +11,16 @@ const change = shape({ id: text })
 
 const payrollView = shape({
   settlementRows: list(
-    shape({ timesheetId: text, label: text, amount: numeric, canDecide: flag, canPay: flag }),
+    shape({
+      ...interval,
+      timesheetId: text,
+      label: text,
+      amount: numeric,
+      canDecide: flag,
+      canPay: flag,
+    }),
   ),
-  approvedTimesheets: list(shape({ id: text, label: text, startAt: numeric, endAt: numeric })),
+  approvedTimesheets: list(shape({ id: text, label: text, ...interval })),
 })
 export const payrollEndpoints = {
   payrollView: endpoint({ organizationId: text }, payrollView),
@@ -22,3 +30,8 @@ export const payrollEndpoints = {
 }
 
 export type PayrollViewProjection = Value<typeof payrollView>
+
+export type PayrollCommand = Exclude<
+  Commands<typeof payrollEndpoints, never>,
+  { action: 'payrollView' }
+>

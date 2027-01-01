@@ -9,7 +9,7 @@ import type {
 } from '../application/issues-workspace.dtos'
 import { IssueLabels, LabelBadges } from './issues-labels.components'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue } from '@/interfaces/shadcn/input'
+import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { MarkdownContent } from '@/interfaces/shadcn/markdown'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
@@ -68,7 +68,6 @@ export function IssuesDetail({
     if (!removeAction) return null
     return (
       <Button
-        type="button"
         disabled={busy}
         onClick={() =>
           ref &&
@@ -154,7 +153,6 @@ export function IssuesDetail({
             <>
               {data.canWrite && (
                 <Button
-                  type="button"
                   size="sm"
                   variant="outline"
                   disabled={busy}
@@ -164,7 +162,6 @@ export function IssuesDetail({
                 </Button>
               )}
               <Button
-                type="button"
                 size="sm"
                 variant="outline"
                 disabled={busy}
@@ -193,7 +190,6 @@ export function IssuesDetail({
                 <span>{entry.label}</span>
                 {data.canTriage && (
                   <Button
-                    type="button"
                     size="sm"
                     variant="ghost"
                     disabled={busy}
@@ -212,14 +208,12 @@ export function IssuesDetail({
           {data.canTriage && (
             <form
               className="flex gap-1.5"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const form = e.currentTarget
+              onSubmit={submitForm((form) => {
                 const target = formValue(form, 'assignee')
                 if (!target) return
                 act({ action: 'assign', assignee: target })
                 form.reset()
-              }}
+              })}
             >
               <Input
                 name="assignee"
@@ -264,16 +258,14 @@ export function IssuesDetail({
       {editing && data.canWrite ? (
         <form
           className="grid gap-2 rounded-xl border border-border bg-card p-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
+          onSubmit={submitForm((form) => {
             act({
               action: 'edit',
               title: formValue(form, 'title'),
               body: formValue(form, 'body'),
               labels: formValue(form, 'labels'),
             })
-          }}
+          })}
         >
           <Input name="title" required maxLength={200} defaultValue={current.title} />
           <Textarea name="body" rows={4} defaultValue={current.body} />
@@ -336,9 +328,7 @@ export function IssuesDetail({
           {relations.canWrite && (
             <form
               className="flex flex-wrap gap-1.5 pt-1"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const form = e.currentTarget
+              onSubmit={submitForm((form) => {
                 const parsed = parseIssueRef(formValue(form, 'target'), owner, repo)
                 if (!parsed) {
                   setNote('格式請輸入 #編號 或 owner/repo#編號')
@@ -348,7 +338,7 @@ export function IssuesDetail({
                   formValue(form, 'relAction') === 'addBlockedBy' ? 'addBlockedBy' : 'addSubIssue'
                 act({ op: 'issueRelation', action: relAction, ...parsed })
                 form.reset()
-              }}
+              })}
             >
               <NativeSelect
                 aria-label="議題範圍"
@@ -424,12 +414,10 @@ export function IssuesDetail({
         {data.canComment && (
           <form
             className="grid gap-2 rounded-xl border border-border bg-card p-4"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const form = e.currentTarget
+            onSubmit={submitForm((form) => {
               act({ action: 'comment', body: formValue(form, 'body') })
               form.reset()
-            }}
+            })}
           >
             <Textarea name="body" required rows={3} placeholder="新增留言…（支援 @handle 提及）" />
             <div>

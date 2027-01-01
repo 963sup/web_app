@@ -4,30 +4,8 @@ import { XIcon } from 'lucide-react'
 import { Button } from './button'
 import { cn } from './utils'
 
-function Sheet({ ...props }: SheetPrimitive.Root.Props) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
-}
-
-function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
-  return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />
-}
-
-function SheetPortal({ ...props }: SheetPrimitive.Portal.Props) {
-  return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />
-}
-
-function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
-  return (
-    <SheetPrimitive.Backdrop
-      data-slot="sheet-overlay"
-      className={cn(
-        'fixed inset-0 z-50 bg-black/50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs',
-        className,
-      )}
-      {...props}
-    />
-  )
-}
+const Sheet = SheetPrimitive.Root
+const SheetTrigger = SheetPrimitive.Trigger
 
 function SheetContent({
   className,
@@ -40,8 +18,11 @@ function SheetContent({
   showCloseButton?: boolean
 }) {
   return (
-    <SheetPortal>
-      <SheetOverlay />
+    <SheetPrimitive.Portal>
+      <SheetPrimitive.Backdrop
+        data-slot="sheet-overlay"
+        className="fixed inset-0 z-50 bg-black/50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs"
+      />
       <SheetPrimitive.Popup
         data-slot="sheet-content"
         data-side={side}
@@ -58,14 +39,16 @@ function SheetContent({
         {showCloseButton && (
           <SheetPrimitive.Close
             data-slot="sheet-close"
-            render={<Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" />}
+            render={
+              <Button variant="ghost" className="absolute top-1 right-1 size-11" size="icon" />
+            }
           >
             <XIcon />
             <span className="sr-only">關閉</span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Popup>
-    </SheetPortal>
+    </SheetPrimitive.Portal>
   )
 }
 
@@ -73,7 +56,7 @@ function SheetHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="sheet-header"
-      className={cn('flex flex-col gap-0.5 px-4 pt-2', className)}
+      className={cn('flex flex-col gap-0.5 ps-4 pe-14 pt-2', className)}
       {...props}
     />
   )
@@ -100,3 +83,48 @@ function SheetDescription({ className, ...props }: SheetPrimitive.Description.Pr
 }
 
 export { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescription }
+
+export function ConfirmAction({
+  label,
+  subject,
+  confirm,
+  disabled,
+  accept = '確認' + label,
+  cancel = '取消',
+}: {
+  label: string
+  subject: string
+  confirm: () => void
+  disabled?: boolean
+  accept?: string
+  cancel?: string
+}) {
+  return (
+    <Sheet>
+      <SheetTrigger
+        disabled={disabled}
+        render={<Button variant="outline" className="min-h-10 px-3" />}
+      >
+        {label}
+      </SheetTrigger>
+      <SheetContent side="bottom" className="overflow-y-auto" showCloseButton={false}>
+        <div className="mx-auto grid w-full max-w-md gap-3 px-5 pb-6">
+          <SheetTitle>{label}</SheetTitle>
+          <SheetDescription className="text-sm wrap-anywhere">{subject}</SheetDescription>
+          <div className="flex flex-wrap gap-2">
+            <SheetPrimitive.Close render={<Button variant="outline" className="min-h-11 flex-1" />}>
+              {cancel}
+            </SheetPrimitive.Close>
+            <SheetPrimitive.Close
+              disabled={disabled}
+              render={<Button variant="destructive" className="min-h-11 flex-1" />}
+              onClick={confirm}
+            >
+              {accept}
+            </SheetPrimitive.Close>
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}

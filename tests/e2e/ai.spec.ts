@@ -1,8 +1,11 @@
+import { controls, home, identity } from './fixtures'
 import { expect, test } from '@playwright/test'
 
 test.use({ locale: 'zh-TW' })
 
 test('AI assistant sends a question and shows an offline response', async ({ page }) => {
+  const ui = controls(page)
+
   await page.route('**/api/identity', (route) =>
     route.fulfill({
       json:
@@ -28,9 +31,9 @@ test('AI assistant sends a question and shows an offline response', async ({ pag
     })
   })
   await page.goto('/ai')
-  await expect(page.getByRole('navigation', { name: '桌面主導航' })).toBeVisible()
+  await expect(ui.navigation('桌面主導航')).toBeVisible()
   await page.getByLabel('你的問題').fill('測試問題')
-  await page.getByRole('button', { name: '送出' }).click()
+  await ui.button('送出').click()
   await expect(page.getByText('模擬回覆')).toBeVisible()
 })
 
@@ -44,63 +47,42 @@ test('six workspace drafts require review and never call the model automatically
     calls++
     return route.abort()
   })
-  await page.route('**/api/identity', (route) => {
-    const { action, operation: o } = route.request().postDataJSON()
-    if (o?.op === 'pins') return route.fulfill({ json: { pins: [] } })
+  await identity(page, ({ action, operation: o }, send, route) => {
+    if (o?.op === 'pins') return send({ pins: [] })
     if (action === 'current')
-      return route.fulfill({
-        json:
-          route.request().postDataJSON().operation?.op === 'pins'
-            ? { pins: [] }
-            : { userId: 'demo', providers: [] },
-      })
+      return send(
+        route.request().postDataJSON().operation?.op === 'pins'
+          ? { pins: [] }
+          : { userId: 'demo', providers: [] },
+      )
     if (o.op === 'notification')
-      return route.fulfill({
-        json: { unreadCount: 1, items: [{ title: 'Review release', reason: 'mention' }] },
-      })
+      return send({ unreadCount: 1, items: [{ title: 'Review release', reason: 'mention' }] })
     if (o.op === 'myWork')
-      return route.fulfill({
-        json: {
-          kind: o.kind,
-          items: [
-            { repo: 'docs', number: 2, title: 'Release', assigneeLabels: [], commentCount: 0 },
-          ],
-        },
+      return send({
+        kind: o.kind,
+        items: [{ repo: 'docs', number: 2, title: 'Release', assigneeLabels: [], commentCount: 0 }],
       })
     if (o.op === 'project')
-      return route.fulfill({
-        json: {
-          risk: {
-            visible: 1,
-            open: 1,
-            conflicts: 0,
-            closedWithOpen: true,
-            samples: [{ status: 'todo', title: 'Review' }],
-          },
-          project: { title: 'Q1', closed: true },
-          items: [
-            { status: 'todo', title: 'Secret', redacted: true },
-            { status: 'todo', title: 'Review', redacted: false },
-          ],
+      return send({
+        risk: {
+          visible: 1,
+          open: 1,
+          conflicts: 0,
+          closedWithOpen: true,
+          samples: [{ status: 'todo', title: 'Review' }],
         },
+        project: { title: 'Q1', closed: true },
+        items: [
+          { status: 'todo', title: 'Secret', redacted: true },
+          { status: 'todo', title: 'Review', redacted: false },
+        ],
       })
     if (o.op === 'enterprise')
-      return route.fulfill({
-        json: {
-          admin,
-          links: [{ org: 'studio', active: false, canApprove: admin, id: 'private-key' }],
-        },
+      return send({
+        admin,
+        links: [{ org: 'studio', active: false, canApprove: admin, id: 'private-key' }],
       })
-    if (o.op === 'home')
-      return route.fulfill({
-        json: {
-          personalRepos: [{ name: 'release-notes' }],
-          sharedRepos: [],
-          organizations: [],
-          enterprises: [],
-          personalProjects: [],
-        },
-      })
+    if (o.op === 'home') return send(home({ personalRepos: [{ name: 'release-notes' }] }))
     return route.abort()
   })
   await page.goto('/ai')

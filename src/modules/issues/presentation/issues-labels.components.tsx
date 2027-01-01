@@ -71,7 +71,6 @@ export function LabelFields({ label }: { label?: LabelCatalog[string] }) {
           onChange={(e) => setColor(e.target.value)}
         />
         <Button
-          type="button"
           variant="outline"
           onClick={() =>
             setColor(
@@ -106,7 +105,7 @@ export function IssueLabels({
         {choices.map((label) => (
           <Button
             key={label}
-            type="button"
+
             variant={selected.includes(label) ? 'default' : 'outline'}
             aria-pressed={selected.includes(label)}
             disabled={!selected.includes(label) && selected.length >= 10}

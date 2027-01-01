@@ -12,10 +12,10 @@
 
 ### shadcn/ui 與設計基礎
 
-[components.json](components.json) 指定 Base UI、`base-nova`、Neutral、Lucide 與 CSS 變數。[全域樣式](src/interfaces/styles/globals.css) 定義主題，[本地元件](src/interfaces/shadcn) 由專案維護。以下按用途列出與 [官方目錄](https://ui.shadcn.com/docs/components) 同名的 12 個元件。
+[components.json](components.json) 指定 Base UI、`base-nova`、Neutral、Lucide 與 CSS 變數。[全域樣式](src/interfaces/styles/globals.css) 定義主題，[本地元件](src/interfaces/shadcn) 由專案維護。以下按用途列出與 [官方目錄](https://ui.shadcn.com/docs/components) 同名的 11 個元件。
 
 - 輸入與操作用 Button、Checkbox、Input、Label、Native Select、Textarea。
-- 身分與內容用 Avatar、Card、Item、Separator。
+- 身分與內容用 Avatar、Card、Separator。導覽列由 TanStack Router 的 Link 搭配本地 MenuRow 組成。
 - 側邊詳情用 Sheet，表格標記用 Table。需要欄列模型時再搭配 TanStack Table。
 
 | 套件 | 採用狀態 | 用途與範圍 |

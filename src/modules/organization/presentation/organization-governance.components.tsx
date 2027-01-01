@@ -1,13 +1,16 @@
 import { readInvites, readMembers } from '../application/organization-workspace.dtos'
 import type { InviteRow, MemberRow } from '../application/organization-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Icon, IconTile } from '@/interfaces/shadcn/icon'
-import { Input, formValue } from '@/interfaces/shadcn/input'
-import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/interfaces/shadcn/item'
-import { Separator } from '@/interfaces/shadcn/separator'
-import { Link } from '@tanstack/react-router'
+import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { OrganizationResults } from './organization-search.components'
 import { useMemo, useState } from 'react'
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/interfaces/shadcn/sheet'
+import {
+  ConfirmAction,
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from '@/interfaces/shadcn/sheet'
 import {
   Table,
   TableBody,
@@ -67,7 +70,6 @@ export function OrganizationDirectory({
   const inbox = useQuery({
     queryKey: ['workspace', 'organization-invites', userId],
     enabled: false,
-    gcTime: 0,
     queryFn: async () => {
       const page = await post({ op: 'inbox', cursor: '' })
       if (!readInvites(page)) throw Error('Invalid inbox')
@@ -105,7 +107,6 @@ export function OrganizationDirectory({
         <h1 className="text-2xl font-semibold tracking-tight">組織</h1>
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            type="button"
             size="sm"
             variant={showInbox ? 'default' : 'outline'}
             onClick={() => {
@@ -122,7 +123,6 @@ export function OrganizationDirectory({
             收到的邀請
           </Button>
           <Button
-            type="button"
             size="sm"
             variant={creating ? 'secondary' : 'outline'}
             onClick={() => setCreating(!creating)}
@@ -141,14 +141,12 @@ export function OrganizationDirectory({
       {creating && (
         <form
           className="grid gap-2 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
+          onSubmit={submitForm((form) => {
             change.mutate(
               { op: 'create', org: formValue(form, 'org'), name: formValue(form, 'name') },
               { onSettled: () => form.reset() },
             )
-          }}
+          })}
         >
           <Input name="org" required maxLength={39} placeholder="組織代號（英數與連字號）" />
           <Input name="name" required maxLength={100} placeholder="組織名稱" />
@@ -179,7 +177,7 @@ export function OrganizationDirectory({
                       {(['accept', 'decline'] as const).map((op) => (
                         <Button
                           key={op}
-                          type="button"
+
                           size="sm"
                           variant={op === 'decline' ? 'outline' : 'default'}
                           disabled={busy}
@@ -202,25 +200,8 @@ export function OrganizationDirectory({
       )}
 
       {organizations.length > 0 ? (
-        <div className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
-          <ItemGroup className="gap-0">
-            {organizations.map((o, idx) => (
-              <div key={o.org}>
-                {idx > 0 && <Separator inset />}
-                <Item
-                  render={<Link to="/$owner" params={{ owner: o.org }} />}
-                  className="min-h-14 rounded-none px-4"
-                >
-                  <IconTile name="building" tone="amber" />
-                  <ItemContent>
-                    <ItemTitle>{o.org}</ItemTitle>
-                    <ItemDescription>{roleLabels[o.role] ?? o.role}</ItemDescription>
-                  </ItemContent>
-                  <Icon name="chevron-right" className="text-muted-foreground/70" />
-                </Item>
-              </div>
-            ))}
-          </ItemGroup>
+        <div className="divide-y rounded-xl border bg-card">
+          <OrganizationResults orgs={organizations} roles={roleLabels} />{' '}
         </div>
       ) : (
         !loading && (
@@ -258,11 +239,8 @@ export function OrganizationMembersPanel({
   onMutated?: () => void
   post: GovernancePost
 }) {
-  const [pending, confirm] = useState<MemberChange | null>(null)
   const members = useInfiniteQuery({
     queryKey: ['workspace', 'members', org, canAdmin],
-    gcTime: 0,
-    retry: false,
     initialPageParam: '',
     queryFn: async ({ pageParam }) => {
       const page = await post({ op: 'members', org, cursor: pageParam })
@@ -272,16 +250,29 @@ export function OrganizationMembersPanel({
     getNextPageParam: (page) => (page.length === 25 ? org + '_' + page[24].userId : undefined),
   })
   const change = useMutation({
-    retry: false,
     mutationFn: async (action: MemberChange) => {
       await post({ ...action, org, id: '' })
       if (action.op === 'remove') onMutated?.()
-      confirm(null)
       await members.refetch()
     },
   })
   const data = useMemo(() => members.data?.pages.flat() ?? [], [members.data])
-  const list = useTable({ features, columns, data, getRowId: (m) => m.userId })
+  const [term, search] = useState('')
+  const visible = useMemo(
+    () =>
+      data.filter((m) =>
+        [m.label, titles?.get(m.userId), roleLabels[m.role]].some((v) =>
+          v?.toLowerCase().includes(term.trim().toLowerCase()),
+        ),
+      ),
+    [data, term, titles],
+  )
+  const list = useTable({
+    features,
+    columns,
+    data: term.trim() ? visible : data,
+    getRowId: (m) => m.userId,
+  })
   const busy = change.isPending || members.isFetching
   return (
     <fieldset disabled={busy} className="grid min-w-0 gap-4">
@@ -297,6 +288,17 @@ export function OrganizationMembersPanel({
           </Sheet>
         )}
       </header>
+      {!!data.length && (
+        <Input
+          type="search"
+          className="h-11"
+          aria-label="搜尋已載入成員"
+          placeholder={'搜尋已載入的 ' + data.length + ' 人、職稱或角色'}
+          value={term}
+          onChange={(e) => search(e.target.value)}
+        />
+      )}
+      {term.trim() && !visible.length && <p role="status">已載入的成員中沒有符合結果。</p>}
       {members.isError ? (
         <p role="alert">
           無法讀取成員。<Button onClick={() => void members.refetch()}>重試</Button>
@@ -323,47 +325,38 @@ export function OrganizationMembersPanel({
             {list.getRowModel().rows.map(({ original: m }) => (
               <TableRow key={m.userId}>
                 <TableCell className="whitespace-normal break-all">
-                  {m.label ?? m.userId}
+                  {m.label ?? '未設定名稱'}
                   {titles?.has(m.userId) ? ' · ' + titles.get(m.userId) : ''}
                 </TableCell>
                 <TableCell>{roleLabels[m.role] ?? m.role}</TableCell>
                 <TableCell>
                   {m.canRemove && (
                     <div className="flex flex-wrap gap-2">
-                      {pending?.target === m.userId ? (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => change.mutate(pending)}
-                          >
-                            確認
-                          </Button>
-                          <Button size="sm" variant="outline" onClick={() => confirm(null)}>
-                            取消
-                          </Button>
-                        </>
-                      ) : (
-                        <>
-                          {m.roleAction && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() =>
-                                m.roleAction && confirm({ op: m.roleAction, target: m.userId })
+                      {([m.roleAction, 'remove'] as const).map(
+                        (op) =>
+                          op && (
+                            <ConfirmAction
+                              key={op}
+                              label={
+                                op === 'remove'
+                                  ? '移除'
+                                  : op === 'member'
+                                    ? '降為成員'
+                                    : '升為擁有者'
                               }
-                            >
-                              {m.roleAction === 'member' ? '降為成員' : '升為擁有者'}
-                            </Button>
-                          )}
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => confirm({ op: 'remove', target: m.userId })}
-                          >
-                            移除
-                          </Button>
-                        </>
+                              subject={
+                                (m.label ?? '未設定名稱') +
+                                ' · ' +
+                                org +
+                                ' · ' +
+                                roleLabels[m.role] +
+                                ' → ' +
+                                (op === 'remove' ? '移出組織' : roleLabels[op])
+                              }
+                              disabled={busy}
+                              confirm={() => change.mutate({ op, target: m.userId })}
+                            />
+                          ),
                       )}
                     </div>
                   )}
@@ -385,12 +378,9 @@ export function OrganizationMembersPanel({
   )
 }
 function Invitations({ org, post }: { org: string; post: GovernancePost }) {
-  const [pending, confirm] = useState<string>()
   const sent = useInfiniteQuery({
     queryKey: ['workspace', 'sent', org],
     initialPageParam: '',
-    gcTime: 0,
-    retry: false,
     queryFn: async ({ pageParam }) => {
       const page = await post({ op: 'sent', org, cursor: pageParam })
       if (!readInvites(page)) throw Error('Invalid invites')
@@ -404,9 +394,7 @@ function Invitations({ org, post }: { org: string; post: GovernancePost }) {
   })
   const change = useMutation({
     mutationFn: post,
-    retry: false,
     onSuccess: async () => {
-      confirm(undefined)
       await sent.refetch()
     },
   })
@@ -415,13 +403,11 @@ function Invitations({ org, post }: { org: string; post: GovernancePost }) {
     <fieldset className="grid gap-4" disabled={change.isPending || sent.isFetching}>
       <form
         className="grid gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const form = e.currentTarget
+        onSubmit={submitForm((form) => {
           const target = formValue(form, 'target')
           if (target)
             change.mutate({ op: 'invite', org, target }, { onSuccess: () => form.reset() })
-        }}
+        })}
       >
         <Input name="target" required placeholder="邀請對象的 @代號 或帳號 ID" />
         <Button type="submit">邀請成員</Button>
@@ -438,27 +424,14 @@ function Invitations({ org, post }: { org: string; post: GovernancePost }) {
           <span>
             {i.label ?? i.target ?? i.id} · {formatInviteStatus(i)}
           </span>
-          {i.canRevoke &&
-            (pending === i.id ? (
-              <>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  onClick={() =>
-                    change.mutate({ op: 'revoke', org, id: i.id, target: i.target ?? '' })
-                  }
-                >
-                  確認撤銷
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => confirm(undefined)}>
-                  取消
-                </Button>
-              </>
-            ) : (
-              <Button size="sm" variant="destructive" onClick={() => confirm(i.id)}>
-                撤銷
-              </Button>
-            ))}
+          {i.canRevoke && (
+            <ConfirmAction
+              label="撤銷"
+              subject={'撤銷 ' + org + ' 對 ' + (i.label ?? i.target ?? '這位使用者') + ' 的邀請。'}
+              disabled={change.isPending || sent.isFetching}
+              confirm={() => change.mutate({ op: 'revoke', org, id: i.id, target: i.target ?? '' })}
+            />
+          )}
         </div>
       ))}
       {sent.hasNextPage && <Button onClick={() => void sent.fetchNextPage()}>載入更多</Button>}

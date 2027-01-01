@@ -1,3 +1,4 @@
+import { emulator, register } from './fixtures'
 import { membershipStore } from '../../src/modules/membership/server'
 import { teamDirectory } from '../../src/modules/team/server'
 import { expect, test } from 'vitest'
@@ -9,22 +10,18 @@ import { createOrganization } from '../../src/modules/organization/application/o
 import { current, exchange } from '../../src/interfaces/web/identity.server'
 import { changeStatus, manage } from '../../src/interfaces/web/governance.server'
 import { workforceOperation } from '../../src/interfaces/web/operations.server'
-import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('transactional membership and account lifecycle', async () => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const subject = crypto.randomUUID()
-  const proof = (id = subject) => ({
+  const proof = () => ({
     provider: 'firebase' as const,
     issuer: 'demo',
-    subject: id,
+    subject,
     proof: crypto.randomUUID(),
   })
-  const a = await exchange('register', proof(), null)
-  const b = await exchange('register', proof(crypto.randomUUID()), null)
+  const a = await register(subject)
+  const b = await register()
   const idsToClean = [a.userId, b.userId]
   const org = 'o' + subject.slice(0, 12)
   const run = (token: string, op: string, target = '', id = '') =>
@@ -282,9 +279,7 @@ test('transactional membership and account lifecycle', async () => {
 }, 60000)
 
 test('canonical user and organization claims compete; aborted creation leaves all three documents absent', async () => {
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
-  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const slug = 'race' + crypto.randomUUID().replaceAll('-', '')
   const { token, userId } = await exchange(
     'register',

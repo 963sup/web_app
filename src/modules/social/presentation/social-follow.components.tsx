@@ -51,7 +51,6 @@ export function SocialFollowButton({
 }) {
   return (
     <Button
-      type="button"
       size="sm"
       variant={isFollowing ? 'outline' : 'default'}
       disabled={busy}

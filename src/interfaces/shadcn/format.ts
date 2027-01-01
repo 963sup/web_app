@@ -24,3 +24,17 @@ export function formatRelativeAge(createdAt: number, now = Date.now()): string {
   if (diffMo < 12) return `${diffMo}mo`
   return `${Math.floor(diffDay / 365)}y`
 }
+
+const period = new Intl.DateTimeFormat('zh-TW', {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+export function workPeriod({ startAt, endAt }: { startAt: number; endAt: number }) {
+  const hours = Number(((endAt - startAt) / 3600000).toFixed(2))
+  return `${period.formatRange(startAt, endAt)} · ${hours} 小時`
+}

@@ -13,6 +13,7 @@ function workspaceQueryKey(key: string) {
 export function createWorkspaceQueryClient() {
   return new QueryClient({
     defaultOptions: {
+      mutations: { retry: false },
       queries: {
         retry: false,
         staleTime: 0,

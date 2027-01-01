@@ -3,9 +3,9 @@ import { Icon, IconTile } from '@/interfaces/shadcn/icon'
 
 const items = [
   ['/profile/settings/account', '帳號', '設定或變更個人代號', 'user'],
-  ['/profile/settings/security', '帳號安全', '登入方式、裝置、登出', 'settings'],
-  ['/profile/settings/notifications', '通知設定', '接收管道、通知篩選', 'bell'],
-  ['/profile/settings/appearance', '外觀與偏好', '顯示模式、減少動態效果', 'globe'],
+  ['/profile/settings/security', '帳號安全', '管理登入方式或登出裝置', 'settings'],
+  ['/profile/settings/notifications', '通知設定', '選擇通知管道與接收內容', 'bell'],
+  ['/profile/settings/appearance', '外觀與偏好', '設定這台裝置的主題與動態效果', 'globe'],
 ] as const
 
 /** Navigation menu for personal account, security, notification, and appearance settings. */
@@ -15,6 +15,7 @@ export function IdentitySettingsMenu() {
       aria-label="個人設定"
       className="mx-auto w-full max-w-2xl divide-y overflow-hidden rounded-xl border bg-card"
     >
+      <h1 className="px-4 py-3 text-lg font-semibold">個人設定</h1>
       {items.map(([to, title, subtitle, icon]) => (
         <Link
           key={to}

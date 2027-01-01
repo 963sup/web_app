@@ -24,7 +24,7 @@ import type { WorkspaceContext, WorkspaceTransaction } from './workspace-context
 export async function dispatchOverview(
   transaction: WorkspaceTransaction,
   { actor, now }: WorkspaceContext,
-  input: Extract<WorkspaceRequest, { op: 'home' | 'owner' | 'activityFeed' }>,
+  input: Extract<WorkspaceRequest, { op: 'approvalQueue' | 'home' | 'owner' | 'activityFeed' }>,
 ) {
   const { op } = input
   const context = repositoryAccess(transaction, actor)
@@ -41,6 +41,18 @@ export async function dispatchOverview(
     ownerHandle,
   } = context
 
+  if (op === 'approvalQueue') {
+    const orgs = await memberships(organizations, actor)
+    return {
+      approvals: await pendingWork(
+        transaction,
+        context,
+        actor,
+        now,
+        orgs.map((o) => o.org),
+      ),
+    }
+  }
   if (op === 'home') {
     const projects = projectStore(...transaction)
     const notifications = notificationRepository(...transaction)

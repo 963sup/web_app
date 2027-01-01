@@ -1,3 +1,4 @@
+import { emulator } from './fixtures'
 import { expect, test, vi } from 'vitest'
 import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 import { reserveUsage } from '../../src/infrastructure/firebase/ai-usage.server'
@@ -78,9 +79,7 @@ test.each([
 )
 
 test('failed daily settlement rolls back monthly debit; concurrent retries settle exactly once', async () => {
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
-  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const date = new Date().toISOString().slice(0, 10)
   const ledger = db.collection('aiReservations')
   const month = ledger.doc(date.slice(0, 7))

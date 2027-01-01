@@ -1,26 +1,12 @@
+import { emulator, register } from './fixtures'
 import { expect, test } from 'vitest'
 import { clearBotGroup, executeBotMessage } from '../../src/interfaces/messaging/bot.server'
 import { workspace } from '../../src/interfaces/web/workspace.server'
 import { exchange } from '../../src/interfaces/web/identity.server'
 import { manage } from '../../src/interfaces/web/governance.server'
-import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('Web, LINE and Telegram share repository authorization, replay isolation and project redaction', async () => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
-  const db = connectFirebase('demo-web-app').firestore
-  const register = () =>
-    exchange(
-      'register',
-      {
-        provider: 'firebase',
-        issuer: 'demo',
-        subject: crypto.randomUUID(),
-        proof: crypto.randomUUID(),
-      },
-      null,
-    )
+  const db = emulator()
   const a = await register(),
     b = await register()
   const owner = a.userId,

@@ -1,33 +1,23 @@
+import { emulator, register } from './fixtures'
 import { workspace } from '../../src/interfaces/web/workspace.server'
 import type { GrantView } from '../../src/modules/authorization/application/authorization-business.dtos'
 import { workforceOperation } from '../../src/interfaces/web/operations.server'
 import { expect, test } from 'vitest'
-import { exchange } from '../../src/interfaces/web/identity.server'
 
 import { manage } from '../../src/interfaces/web/governance.server'
-import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('delegation scopes, approval pools, live revocation and rejoining', async () => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const subject = crypto.randomUUID()
-  const proof = (id = subject) => ({
-    provider: 'firebase' as const,
-    issuer: 'demo',
-    subject: id,
-    proof: crypto.randomUUID(),
-  })
-  const a = await exchange('register', proof(), null)
-  const b = await exchange('register', proof(crypto.randomUUID()), null)
+  const a = await register(subject)
+  const b = await register()
   const org = 'o' + subject.slice(0, 12)
   const other = org + 'x'
 
   const run = (token: string, action: string, body: object = {}, organizationId = org) =>
     workforceOperation(token, { action, organizationId, ...body })
 
-  const c = await exchange('register', proof(crypto.randomUUID()), null)
+  const c = await register()
   const join = async (user: typeof b) => {
     const { id } = (await manage(a.token, { op: 'invite', org, target: user.userId })) as {
       id: string
@@ -77,6 +67,15 @@ test('delegation scopes, approval pools, live revocation and rejoining', async (
     ).rejects.toThrow('Stale grants')
     await change({ ...hr, permission: 'scheduling.manage' })
     await run(c.token, 'planShift', shift('eng', upcoming))
+    await expect(run(b.token, 'workday')).resolves.toEqual({
+      clockInAt: null,
+      elsewhere: false,
+      missing: 0,
+      shift: { team: 'eng', startAt: upcoming, endAt: upcoming + 3600000, away: false },
+    })
+    await expect(run(a.token, 'workday')).resolves.toMatchObject({ shift: null, missing: 0 })
+    await expect(run(c.token, 'workday', { accountId: b.userId })).rejects.toThrow()
+    await expect(run(b.token, 'workday', {}, other)).rejects.toThrow()
     await expect(run(c.token, 'planShift', shift('hse', upcoming + 3600000))).rejects.toThrow()
     await run(a.token, 'planShift', shift('hse', upcoming + 3600000))
     const leave = async (startAt: number, endAt: number) =>
@@ -100,11 +99,17 @@ test('delegation scopes, approval pools, live revocation and rejoining', async (
     await expect(workspace(c.token, { op: 'home' })).resolves.toMatchObject({
       approvals: [{ org, section: 'leave', count: 1 }],
     })
+    await expect(workspace(c.token, { op: 'approvalQueue' })).resolves.toMatchObject({
+      approvals: [{ org, section: 'leave', count: 1 }],
+    })
     await team('promote', 'hr', c)
     await expect(team('add', 'hr', b, c.token)).rejects.toThrow()
     await team('drop', 'hr', c)
     await expect(approve(one.id)).rejects.toThrow()
     await expect(queue()).resolves.toMatchObject({ approvals: [] })
+    await expect(workspace(c.token, { op: 'approvalQueue' })).resolves.toMatchObject({
+      approvals: [],
+    })
     await team('delete', 'hr')
     await team('create', 'hr')
     await team('add', 'hr', c)
@@ -185,6 +190,7 @@ test('delegation scopes, approval pools, live revocation and rejoining', async (
     )
     await manage(a.token, { op: 'remove', org, target: c.userId })
     await expect(approve(none.id)).rejects.toThrow()
+    await expect(run(c.token, 'workday')).rejects.toThrow()
     await join(c)
     await expect(approve(none.id)).rejects.toThrow()
     await expect(run(c.token, 'payrollView')).rejects.toThrow()

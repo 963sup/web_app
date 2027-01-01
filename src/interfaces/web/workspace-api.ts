@@ -32,3 +32,4 @@ async function send<T>(
   if (!response.ok) throw Error('Denied')
   return response.json() as Promise<T>
 }
+export const loadApprovalQueue = () => callWorkspace({ op: 'approvalQueue' })

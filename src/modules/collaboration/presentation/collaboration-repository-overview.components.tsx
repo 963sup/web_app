@@ -1,13 +1,13 @@
 import { useMutation } from '@tanstack/react-query'
 import { permissionLabels } from './collaboration-repository-list.components'
 import type { RepoDetailView } from '../application/collaboration-workspace.dtos'
-import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
+import { ConfirmAction } from '@/interfaces/shadcn/sheet'
 import { Button } from '@/interfaces/shadcn/button'
-import { Icon, IconTile } from '@/interfaces/shadcn/icon'
+import { Icon } from '@/interfaces/shadcn/icon'
 import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
-import { Input, formValue } from '@/interfaces/shadcn/input'
-import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
-import { Separator } from '@/interfaces/shadcn/separator'
+import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
+import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
+import { MenuRow, row } from '@/interfaces/shadcn/result-group'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
@@ -26,7 +26,7 @@ export function CollaborationRepositoryOverview({
   onMutate: (payload: Record<string, string | number | undefined>) => Promise<void>
 }) {
   const organization = data.ownerKind === 'organization'
-  const [pendingArchive, setPendingArchive] = useState(false)
+  const params = { owner: data.ownerHandle, repo: data.name }
   const [pendingTransfer, setPendingTransfer] = useState<{
     targetKind: 'personal' | 'organization'
     targetOwnerId: string
@@ -39,9 +39,7 @@ export function CollaborationRepositoryOverview({
     reset,
   } = useMutation({
     mutationFn: onMutate,
-    retry: false,
     onMutate: () => {
-      setPendingArchive(false)
       setPendingTransfer(null)
     },
   })
@@ -53,21 +51,16 @@ export function CollaborationRepositoryOverview({
   if (section === 'settings' || (section === 'access' && canAccess)) {
     return (
       <div className="grid gap-5">
-        <header className="flex min-h-11 items-center gap-2 border-b border-border pb-2.5">
-          <Button
-            variant="ghost"
-            size="icon"
-            nativeButton={false}
-            role="link"
+        <header className="flex min-h-11 items-center gap-2 border-b pb-2.5">
+          <Link
+            className="grid size-11 place-items-center rounded-lg hover:bg-muted"
             aria-label="返回儲存庫"
-            className="size-11"
-            render={
-              <Link to="/$owner/$repo" params={{ owner: data.ownerHandle, repo: data.name }} />
-            }
+            to="/$owner/$repo"
+            params={params}
             onClick={() => reset()}
           >
-            <Icon name="arrow-left" className="size-5" />
-          </Button>
+            <Icon name="arrow-left" />
+          </Link>
           <div className="min-w-0">
             <p className="truncate text-xs text-muted-foreground">
               {data.ownerHandle}/{data.name}
@@ -100,7 +93,6 @@ export function CollaborationRepositoryOverview({
               <AccessPaths paths={data.accessPaths} />
               {nextVisibility && (
                 <Button
-                  type="button"
                   size="sm"
                   variant="outline"
                   disabled={busy}
@@ -123,13 +115,12 @@ export function CollaborationRepositoryOverview({
             {data.canWrite && (
               <form
                 className="flex gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault()
+                onSubmit={submitForm((element) => {
                   act({
                     action: 'edit',
-                    description: formValue(e.currentTarget, 'description'),
+                    description: formValue(element, 'description'),
                   })
-                }}
+                })}
               >
                 <Input
                   name="description"
@@ -146,7 +137,7 @@ export function CollaborationRepositoryOverview({
         )}
 
         {section === 'settings' && workplaceSlot}
-        {section === 'access' && <RepositoryAccess data={data} busy={busy} act={act} />}
+        {section === 'access' && <RepositoryAccess {...{ data, busy, act }} />}
 
         {section === 'settings' && archiveAction && (
           <section className="grid gap-4">
@@ -158,12 +149,11 @@ export function CollaborationRepositoryOverview({
                 </p>
                 <form
                   className="flex flex-wrap gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    const targetOwnerId = formValue(e.currentTarget, 'targetOwnerId')
+                  onSubmit={submitForm((element) => {
+                    const targetOwnerId = formValue(element, 'targetOwnerId')
                     if (!targetOwnerId) return
                     setPendingTransfer({ targetKind: transferKind, targetOwnerId })
-                  }}
+                  })}
                 >
                   <NativeSelect
                     value={transferKind}
@@ -193,22 +183,19 @@ export function CollaborationRepositoryOverview({
                       {pendingTransfer.targetOwnerId}？
                     </span>
                     <Button
-                      type="button"
                       size="sm"
                       variant="destructive"
                       disabled={busy}
                       onClick={() =>
                         act({
                           action: 'transfer',
-                          targetKind: pendingTransfer.targetKind,
-                          targetOwnerId: pendingTransfer.targetOwnerId,
+                          ...pendingTransfer,
                         })
                       }
                     >
                       確認移轉
                     </Button>
                     <Button
-                      type="button"
                       size="sm"
                       variant="ghost"
                       disabled={busy}
@@ -232,38 +219,18 @@ export function CollaborationRepositoryOverview({
                     : '轉為唯讀狀態，封鎖新增與修改操作。'}
                 </span>
               </div>
-              {pendingArchive ? (
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={isArchived ? 'default' : 'destructive'}
-                    disabled={busy}
-                    onClick={() => act({ action: archiveAction })}
-                  >
-                    {isArchived ? '確認解除封存' : '確認封存'}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => setPendingArchive(false)}
-                  >
-                    取消
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => setPendingArchive(true)}
-                >
-                  {isArchived ? '解除封存' : '封存'}
-                </Button>
-              )}
+              <ConfirmAction
+                key={archiveAction}
+                label={isArchived ? '解除封存' : '封存'}
+                subject={
+                  data.ownerHandle +
+                  '/' +
+                  data.name +
+                  (isArchived ? ' 將恢復寫入。' : ' 將變成唯讀。')
+                }
+                disabled={busy}
+                confirm={() => act({ action: archiveAction })}
+              />
             </div>
           </section>
         )}
@@ -271,75 +238,34 @@ export function CollaborationRepositoryOverview({
     )
   }
 
-  const menuRows: ReadonlyArray<{
-    key: 'issues' | 'discussions' | 'actions' | 'projects' | 'access' | 'settings'
-    label: string
-    icon: IconName
-    tone: IconTone
-    count?: number
-  }> = [
-    {
-      key: 'issues',
-      label: '議題',
-      icon: 'circle-dot',
-      tone: 'emerald',
-      count: data.counts.issues,
-    },
-    {
-      key: 'discussions',
-      label: '討論',
-      icon: 'message-square',
-      tone: 'violet',
-      count: data.counts.discussions,
-    },
-    { key: 'actions', label: 'Actions', icon: 'zap', tone: 'blue' },
-    { key: 'projects', label: '專案', icon: 'folder', tone: 'slate', count: data.counts.projects },
-    ...(canAccess
-      ? ([
-          {
-            key: 'access',
-            label: accessLabel,
-            icon: 'users',
-            tone: 'blue',
-            count: data.grants.length,
-          },
-        ] as const)
-      : []),
-    ...(canManage
-      ? ([{ key: 'settings', label: '設定', icon: 'settings', tone: 'zinc' }] as const)
-      : []),
-  ]
-
+  function entry(
+    key: 'issues' | 'discussions' | 'actions' | 'projects' | 'access' | 'settings',
+    label: string,
+    icon: IconName,
+    tone: IconTone,
+    count?: number,
+  ) {
+    const target =
+      key === 'access' || key === 'settings'
+        ? { to: '/$owner/$repo' as const, params, search: { section: key } }
+        : { to: `/$owner/$repo/${key}` as const, params }
+    return (
+      <Link {...target} className={row}>
+        <MenuRow {...{ icon, tone, label, count }} />
+      </Link>
+    )
+  }
   return (
     <div className="grid min-w-0 gap-5">
-      <header className="flex min-h-11 items-center justify-between gap-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          nativeButton={false}
-          role="link"
-          aria-label="返回擁有者空間"
-          className="size-11"
-          render={<Link to="/$owner" params={{ owner: data.ownerHandle }} />}
-        >
-          <Icon name="arrow-left" className="size-5" />
-        </Button>
-      </header>
-
-      <section className="grid gap-3 px-0.5">
+      <section className="grid gap-3">
         <Link
           to="/$owner"
-          params={{ owner: data.ownerHandle }}
-          className="flex w-fit items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          params={params}
+          className="flex min-h-11 w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
         >
-          <Avatar className="size-6">
-            <AvatarFallback className="text-[10px] font-semibold">
-              {data.ownerHandle.slice(0, 2).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
-          <span className="truncate font-medium">{data.ownerHandle}</span>
+          <Icon name="arrow-left" />
+          {data.ownerHandle}
         </Link>
-
         <h1 className="text-2xl font-bold tracking-tight text-foreground">{data.name}</h1>
 
         {data.description && <p className="text-sm text-foreground/90">{data.description}</p>}
@@ -363,7 +289,7 @@ export function CollaborationRepositoryOverview({
           </span>
           <Link
             to="/$owner/$repo"
-            params={{ owner: data.ownerHandle, repo: data.name }}
+            params={params}
             search={{ section: 'watchers' }}
             className="hidden md:inline-flex items-center gap-1 hover:text-foreground hover:underline tabular-nums"
           >
@@ -384,64 +310,17 @@ export function CollaborationRepositoryOverview({
         {subscriptionSlot && <div className="pt-1">{subscriptionSlot}</div>}
       </section>
 
-      <section
-        aria-label="儲存庫功能"
-        className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border"
-      >
-        {menuRows.map((item, idx) => (
-          <div key={item.key}>
-            {idx > 0 && <Separator inset />}
-            <Button
-              variant="ghost"
-              nativeButton={false}
-              role="link"
-              render={
-                item.key === 'issues' ? (
-                  <Link
-                    to="/$owner/$repo/issues"
-                    params={{ owner: data.ownerHandle, repo: data.name }}
-                  />
-                ) : item.key === 'discussions' ? (
-                  <Link
-                    to="/$owner/$repo/discussions"
-                    params={{ owner: data.ownerHandle, repo: data.name }}
-                  />
-                ) : item.key === 'actions' ? (
-                  <Link
-                    to="/$owner/$repo/actions"
-                    params={{ owner: data.ownerHandle, repo: data.name }}
-                  />
-                ) : item.key === 'projects' ? (
-                  <Link
-                    to="/$owner/$repo/projects"
-                    params={{ owner: data.ownerHandle, repo: data.name }}
-                  />
-                ) : (
-                  <Link
-                    to="/$owner/$repo"
-                    params={{ owner: data.ownerHandle, repo: data.name }}
-                    search={{ section: item.key }}
-                  />
-                )
-              }
-              className="h-14 w-full justify-between rounded-none px-4 font-normal hover:bg-muted/50"
-            >
-              <span className="flex items-center gap-3.5 text-sm font-medium">
-                <IconTile name={item.icon} tone={item.tone} />
-                <span>{item.label}</span>
-              </span>
-              <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                {item.count !== undefined && <span>{item.count}</span>}
-                <Icon name="chevron-right" className="size-4 text-muted-foreground/70" />
-              </span>
-            </Button>
-          </div>
-        ))}
-      </section>
+      <nav aria-label="儲存庫功能" className="divide-y overflow-hidden rounded-xl border bg-card">
+        {entry('issues', '議題', 'circle-dot', 'emerald', data.counts.issues)}
+        {entry('discussions', '討論', 'message-square', 'violet', data.counts.discussions)}
+        {entry('projects', '專案', 'folder', 'slate', data.counts.projects)}
+        {entry('actions', '自動化流程', 'zap', 'blue')}
+        {canAccess && entry('access', accessLabel, 'users', 'blue', data.grants.length)}
+        {canManage && entry('settings', '設定', 'settings', 'zinc')}
+      </nav>
     </div>
   )
 }
-
 function RepositoryAccess({
   data,
   busy,
@@ -457,6 +336,15 @@ function RepositoryAccess({
     level?: string
     label?: string
   } | null>(null)
+  function plan(g: RepoDetailView['grants'][number], level?: string) {
+    setGrantType(null)
+    setChange({
+      action: level ? g.changeAction : g.removeAction,
+      target: g.target,
+      label: g.label,
+      level,
+    })
+  }
   const organization = data.ownerKind === 'organization'
   const [grantType, setGrantType] = useState<'grant' | 'team' | 'enterpriseTeam' | null>(null)
   function grantButton(type: NonNullable<typeof grantType>, label: string) {
@@ -476,20 +364,27 @@ function RepositoryAccess({
     )
   }
 
-  const roleOptions = data.grantLevels.map((role) => (
-    <NativeSelectOption key={role} value={role}>
-      {permissionLabels[role]}
-    </NativeSelectOption>
-  ))
+  const { members, teams, enterpriseTeams } = data.grantChoices
+  const choices =
+    grantType === 'grant'
+      ? members
+      : (grantType === 'team' ? teams : enterpriseTeams).map((team) => ({
+          userId: team,
+          label: team,
+        }))
+  const roleOptions = data.grantLevels.map((role) => selectOption(role, permissionLabels[role]))
 
   return (
     <section className="grid gap-3 border-b border-border pb-5">
       {organization && (
         <details className="text-sm">
-          <summary className="cursor-pointer py-2">繼承來源 · 基本權限 {data.base}</summary>
+          <summary className="cursor-pointer py-2">
+            組織授權 · 成員預設 {permissionLabels[data.base ?? ''] ?? '無'}
+          </summary>
           {data.sources.map((s) => (
             <p key={s.kind + s.target + s.level}>
-              {s.kind === 'team' ? 'Team' : '個人'} · {s.target} · All-repository {s.level}
+              {s.kind === 'team' ? '團隊繼承' : '直接分配'} · {s.target} · 全庫
+              {permissionLabels[s.level]}
             </p>
           ))}
           <Link
@@ -505,10 +400,11 @@ function RepositoryAccess({
       {change && (
         <section className="rounded-lg border p-3 text-sm">
           <p>
-            {data.name} · {change.label ?? change.target} → {change.level ?? '移除直接授權'}
+            {data.name} · {change.label ?? change.target} →{' '}
+            {change.level ? permissionLabels[change.level] : '移除直接授權'}
             。其他繼承來源維持不變。
           </p>
-          {change.level === 'admin' && <p>Admin 可管理本庫存取及政策允許的敏感操作。</p>}
+          {change.level === 'admin' && <p>管理者可管理本庫存取及政策允許的敏感操作。</p>}
           <Button
             disabled={busy}
             onClick={() => {
@@ -540,36 +436,22 @@ function RepositoryAccess({
               className="flex min-h-12 items-center justify-between gap-2 px-4 py-2"
             >
               <span className="min-w-0 truncate">
-                {g.type} · {g.label} · {permissionLabels[g.level] ?? g.level}
+                {pathLabels[g.type] ?? '團隊'} · {g.label}
               </span>
               <NativeSelect
                 aria-label={'變更 ' + g.label + ' 的角色'}
                 disabled={busy}
                 value={g.level}
-                onChange={(e) =>
-                  setChange({
-                    action: g.changeAction,
-                    target: g.target,
-                    label: g.label,
-                    level: e.target.value,
-                  })
-                }
+                onChange={(e) => plan(g, e.target.value)}
               >
                 {roleOptions}
               </NativeSelect>
               <Button
-                type="button"
                 size="sm"
                 variant="ghost"
                 disabled={busy}
                 className="shrink-0 text-destructive hover:text-destructive"
-                onClick={() =>
-                  setChange({
-                    label: g.label,
-                    action: g.removeAction,
-                    target: g.target,
-                  })
-                }
+                onClick={() => plan(g)}
               >
                 移除
               </Button>
@@ -588,20 +470,18 @@ function RepositoryAccess({
         <form
           key={grantType}
           className="flex flex-wrap gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
+          onSubmit={submitForm((form) => {
+            const target = formValue(form, 'target')
+            const label = choices.find((c) => c.userId === target)?.label
+            if (organization && !label) return
             setChange({
               action: grantType,
-              target: formValue(form, 'target'),
-              label: organization
-                ? form.querySelector<HTMLSelectElement>('select[name=target]')?.selectedOptions[0]
-                    ?.text
-                : undefined,
+              target,
+              label: organization ? label : target,
               level: formValue(form, 'level'),
             })
             setGrantType(null)
-          }}
+          })}
         >
           {!organization ? (
             <Input name="target" required placeholder="協作者 @handle" className="min-w-0 flex-1" />
@@ -614,28 +494,19 @@ function RepositoryAccess({
               className="w-full"
             >
               <NativeSelectOption value="">
-                {grantType === 'grant' ? '選擇成員' : '選擇團隊'}
+                {!choices.length
+                  ? '沒有可新增的對象'
+                  : grantType === 'grant'
+                    ? '選擇成員'
+                    : '選擇團隊'}
               </NativeSelectOption>
-              {grantType === 'grant'
-                ? data.grantChoices.members.map(({ userId, label }) => (
-                    <NativeSelectOption key={userId} value={userId}>
-                      {label}
-                    </NativeSelectOption>
-                  ))
-                : (grantType === 'team'
-                    ? data.grantChoices.teams
-                    : data.grantChoices.enterpriseTeams
-                  ).map((team) => (
-                    <NativeSelectOption key={team} value={team}>
-                      {team}
-                    </NativeSelectOption>
-                  ))}
+              {choices.map(({ userId: value, label }) => selectOption(value, label))}
             </NativeSelect>
           )}
           <NativeSelect aria-label="儲存庫角色" name="level">
             {roleOptions}
           </NativeSelect>
-          <Button type="submit" size="sm" disabled={busy}>
+          <Button type="submit" size="sm" disabled={busy || (organization && !choices.length)}>
             授權
           </Button>
         </form>

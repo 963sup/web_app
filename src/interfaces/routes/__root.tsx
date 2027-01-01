@@ -25,9 +25,9 @@ export const Route = createRootRoute({
 
 function NotFound() {
   return (
-    <main className="grid min-h-[60dvh] place-items-center bg-background p-6 text-foreground">
+    <div className="grid min-h-[60dvh] place-items-center bg-background p-6 text-foreground">
       <div className="grid justify-items-center gap-3 text-center">
-        <p className="text-lg font-semibold">找不到此頁面</p>
+        <h1 className="text-lg font-semibold">找不到此頁面</h1>
         <Link
           to="/"
           className="rounded bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/80"
@@ -35,7 +35,7 @@ function NotFound() {
           返回首頁
         </Link>
       </div>
-    </main>
+    </div>
   )
 }
 
@@ -43,7 +43,7 @@ function SessionShell() {
   const desktop = useDesktop()
   const session = useQuery(identitySessionQueryOptions(() => sendIdentity('current')))
   return (
-    <AppShell authenticated={Boolean(session.data?.userId)}>
+    <AppShell userId={session.data?.userId} desktop={desktop}>
       {session.data?.userId ? (
         <Shortcuts
           desktop={desktop}

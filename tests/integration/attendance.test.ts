@@ -1,12 +1,10 @@
+import { emulator } from './fixtures'
 import { expect, test } from 'vitest'
-import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 import { attendances } from '../../src/modules/attendance/adapters/attendance-record.outbound'
 import { attendanceOperations } from '../../src/modules/attendance/application/attendance-record.services'
 
 test('one active attendance per account across organizations, atomic segments and denial', async () => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toMatch(/^(localhost|127[.]0[.]0[.]1):18080$/)
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const account = crypto.randomUUID()
   const ids = [crypto.randomUUID(), crypto.randomUUID()]
   const run = <T>(fn: (ops: ReturnType<typeof attendanceOperations>) => Promise<T>, allow = true) =>

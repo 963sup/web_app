@@ -1,27 +1,12 @@
+import { emulator, register } from './fixtures'
 import { processClosure } from '../../src/interfaces/web/actions.server'
 import type { OutboxEvent } from '../../src/platform/execution/outbox.contract'
 import { expect, test } from 'vitest'
-import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
-import { exchange } from '../../src/interfaces/web/identity.server'
 import { manage } from '../../src/interfaces/web/governance.server'
 import { workspace } from '../../src/interfaces/web/workspace.server'
 
 test('repository operations combine direct, all-repository, parent team and policy sources', async () => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
-  const db = connectFirebase('demo-web-app').firestore
-  const register = () =>
-    exchange(
-      'register',
-      {
-        provider: 'firebase',
-        issuer: 'demo',
-        subject: crypto.randomUUID(),
-        proof: crypto.randomUUID(),
-      },
-      null,
-    )
+  const db = emulator()
   const a = await register(),
     b = await register(),
     c = await register()

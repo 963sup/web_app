@@ -1,5 +1,5 @@
+import { emulator } from './fixtures'
 import { expect, test } from 'vitest'
-import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 import { documentStore } from '../../src/modules/documents/adapters/documents-document.outbound'
 import {
   createOrganizationDocument,
@@ -13,9 +13,7 @@ import { revisionKey } from '../../src/modules/documents/domain/documents-docume
 import type { MembershipReader } from '../../src/modules/membership/contracts'
 
 test('documents create atomically and concurrent updates serialize without losing history', async () => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toMatch(/^(localhost|127[.]0[.]0[.]1):18080$/)
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const id = crypto.randomUUID()
   const org = 'doc-org-' + id.slice(0, 8)
   const otherOrg = 'doc-other-' + id.slice(0, 8)

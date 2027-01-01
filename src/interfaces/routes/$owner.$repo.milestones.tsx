@@ -18,9 +18,7 @@ function CatalogPage() {
   return (
     <IssueCatalog
       key={owner + '/' + repo}
-      owner={owner}
-      repo={repo}
-      data={data}
+      {...{ owner, repo, data }}
       save={async (payload) => {
         await callWorkspace({ owner, repo, ...payload })
         invalidate()

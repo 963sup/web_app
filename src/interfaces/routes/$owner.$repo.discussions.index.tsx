@@ -33,10 +33,7 @@ function DiscussionsListPage() {
         void navigate({ search: { ...next, compose }, replace: true, resetScroll: false })
       }
       key={data.repositoryId + String(compose)}
-      compose={compose}
-      owner={owner}
-      repo={repo}
-      data={data}
+      {...{ compose, owner, repo, data }}
       onCreate={async (payload) => {
         const res = await callWorkspace({
           op: 'discussion',

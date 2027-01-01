@@ -1,8 +1,8 @@
 import { useMutation } from '@tanstack/react-query'
 import type { PublicProfile } from '../application/identity-workspace.dtos'
-import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import { NativeSelect, selectOption } from '@/interfaces/shadcn/native-select'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, submitForm } from '@/interfaces/shadcn/input'
 import { Textarea } from '@/interfaces/shadcn/textarea'
 import { Label } from '@/interfaces/shadcn/label'
 import { useState } from 'react'
@@ -51,10 +51,9 @@ export function PublicEditor({
   return (
     <form
       className="grid gap-4 px-4 pb-6"
-      onSubmit={(e) => {
-        e.preventDefault()
+      onSubmit={submitForm((element) => {
         if (busy) return
-        const data = new FormData(e.currentTarget)
+        const data = new FormData(element)
         function get(key: string) {
           const v = data.get(key)
           return typeof v === 'string' ? v.trim() : ''
@@ -69,7 +68,7 @@ export function PublicEditor({
           location: get('location'),
           website: get('website'),
         })
-      }}
+      })}
     >
       <fieldset className="grid gap-4" disabled={busy}>
         <fieldset className="grid gap-2">
@@ -79,11 +78,7 @@ export function PublicEditor({
             value={statusEmoji}
             onChange={(e) => setEmoji(e.target.value)}
           >
-            {['', '🎯', '🌴', '🏠', '🤒'].map((v) => (
-              <NativeSelectOption key={v} value={v}>
-                {v || '無表情'}
-              </NativeSelectOption>
-            ))}
+            {['', '🎯', '🌴', '🏠', '🤒'].map((v) => selectOption(v, v || '無表情'))}
           </NativeSelect>
           <Input
             aria-label="狀態訊息"
@@ -92,7 +87,6 @@ export function PublicEditor({
             onChange={(e) => setMessage(e.target.value)}
           />
           <Button
-            type="button"
             variant="outline"
             onClick={() => {
               setEmoji('')
@@ -107,7 +101,7 @@ export function PublicEditor({
           {['', '🌿', '🌊', '🌙', '🦊', '🚀', '⛰️'].map((v, i) => (
             <Button
               key={v}
-              type="button"
+
               aria-pressed={v === avatar}
               aria-label={['姓名縮寫', '葉子', '海浪', '月亮', '狐狸', '火箭', '山峰'][i]}
               variant={v === avatar ? 'default' : 'outline'}

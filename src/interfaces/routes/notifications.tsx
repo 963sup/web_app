@@ -43,7 +43,7 @@ function NotificationsPage() {
   return (
     <PageLayout crumbs={[{ label: '收件匣' }]} loading={inbox.loading} error={inbox.error}>
       {!cursor && !term && (filter === 'unread' || filter === 'all') && (
-        <ApprovalQueue tasks={inbox.data?.approvals} />
+        <ApprovalQueue source="inbox" tasks={inbox.data?.approvals} />
       )}
       {inbox.data && (
         <NotificationsInbox
@@ -61,9 +61,6 @@ function NotificationsPage() {
             invalidate('home')
           }}
         />
-      )}
-      {!cursor && !term && (filter === 'unread' || filter === 'all') && (
-        <ApprovalQueue tasks={inbox.data?.approvals} />
       )}
       {inbox.data && (cursor || inbox.data.nextCursor) && (
         <nav aria-label="收件匣分頁" className="flex items-center justify-between text-sm">

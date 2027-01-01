@@ -24,8 +24,10 @@ export function reviewAssignmentPay({
     },
     notice: (
       <div key={JSON.stringify([user, code, previousRate, rate, policyId])}>
-        <p>
-          {code} 每小時 {previousRate || '未核定'} → {rate}（差額 {rate - previousRate}）
+        <p className="rounded-lg bg-muted p-3 text-sm tabular-nums" aria-live="polite">
+          {previousRate
+            ? `每小時 ${previousRate} → ${rate}（差額 ${rate - previousRate}）`
+            : '預計時薪 · ' + rate.toLocaleString('zh-TW')}
         </p>
         {rate < previousRate && (
           <label>

@@ -1,24 +1,14 @@
+import { emulator, register } from './fixtures'
 import { workforceOperation } from '../../src/interfaces/web/operations.server'
 import { expect, test } from 'vitest'
-import { exchange } from '../../src/interfaces/web/identity.server'
 
 import { manage } from '../../src/interfaces/web/governance.server'
-import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('time isolation, overlap races, independent approval and settlement', async () => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const subject = crypto.randomUUID()
-  const proof = (id = subject) => ({
-    provider: 'firebase' as const,
-    issuer: 'demo',
-    subject: id,
-    proof: crypto.randomUUID(),
-  })
-  const a = await exchange('register', proof(), null)
-  const b = await exchange('register', proof(crypto.randomUUID()), null)
+  const a = await register(subject)
+  const b = await register()
   const org = 'o' + subject.slice(0, 12)
   const other = org + 'x'
 
@@ -195,7 +185,7 @@ test('time isolation, overlap races, independent approval and settlement', async
     await expect(run(a.token, 'payrollView')).resolves.toMatchObject({
       approvedTimesheets: [],
       settlementRows: expect.arrayContaining([
-        expect.objectContaining({ timesheetId: sheet.id, amount: 250 }),
+        expect.objectContaining({ ...p, timesheetId: sheet.id, amount: 250 }),
         expect.objectContaining({ timesheetId: worked, amount: 250 }),
       ]),
     })

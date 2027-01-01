@@ -1,9 +1,11 @@
+import { ConfirmAction } from '@/interfaces/shadcn/sheet'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import type { OwnerTeamItem, TeamView } from '../application/team-api.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
-import { Input, formValue } from '@/interfaces/shadcn/input'
+import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
+import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { Link } from '@tanstack/react-router'
 
 export function OrganizationTeamDetail({
@@ -14,11 +16,13 @@ export function OrganizationTeamDetail({
   onMutate,
 }: {
   team: string
-  renderJob: (id: string, label: string) => ReactNode
+  renderJob: (id: string, label: string, join?: boolean) => ReactNode
   occupied: (id: string) => boolean
   data: TeamView | null
   onMutate: (action: string, target: string) => Promise<void>
 }) {
+  const [targetId, select] = useState('')
+  const candidate = data?.candidates.find((m) => m.userId === targetId)
   const {
     mutate: act,
     isPending: busy,
@@ -29,52 +33,42 @@ export function OrganizationTeamDetail({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">{team}</h1>
         {data?.canDelete && (
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
+          <ConfirmAction
+            label="刪除空團隊"
+            subject={team + ' 將從組織中刪除。'}
             disabled={busy}
-            onClick={() => act(['delete', ''])}
-          >
-            刪除空團隊
-          </Button>
+            confirm={() => act(['delete', ''])}
+          />
         )}
       </div>
       {isError && (
         <p className="text-sm text-amber-300">操作失敗，請確認目標帳號已加入組織且您具管理權限。</p>
       )}
-      {data?.canManage && (
-        <form
-          className="flex gap-2 rounded-xl border border-border bg-card p-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
-            act(['add', formValue(form, 'target')])
-            form.reset()
-          }}
-        >
-          <NativeSelect
-            name="target"
-            aria-label="選擇成員"
-            required
-            defaultValue=""
-            className="min-w-0 flex-1"
-          >
-            <NativeSelectOption value="">選擇成員</NativeSelectOption>
-            {data.candidates.map((member) => (
-              <NativeSelectOption key={member.userId} value={member.userId}>
-                {member.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          <Button
-            type="submit"
-            disabled={busy || !data.candidates.length}
-            className="rounded bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
-          >
-            加入團隊
-          </Button>
-        </form>
+      {data?.canManage && data.candidates.length > 0 && (
+        <div className="grid gap-3 rounded-xl border bg-card p-4">
+          <div className="flex gap-2">
+            <NativeSelect
+              disabled={busy}
+              aria-label="選擇成員"
+              value={candidate?.userId ?? ''}
+              onChange={(e) => select(e.target.value)}
+              className="min-w-0 flex-1"
+            >
+              <NativeSelectOption value="">選擇組織成員</NativeSelectOption>
+              {data.candidates.map((member) => selectOption(member.userId, member.label))}
+            </NativeSelect>
+            <Button
+              variant="outline"
+              disabled={busy || !candidate}
+              onClick={() =>
+                candidate && act(['add', candidate.userId], { onSuccess: () => select('') })
+              }
+            >
+              加入團隊
+            </Button>
+          </div>
+          {candidate && !busy && renderJob(candidate.userId, candidate.label, true)}
+        </div>
       )}
       {data?.roster.length ? (
         <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
@@ -91,29 +85,24 @@ export function OrganizationTeamDetail({
               </span>
               {renderJob(m.userId, m.label)}
               {m.canDrop && (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {m.roleAction && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
+                    <ConfirmAction
+                      label={m.roleAction === 'demote' ? '降為成員' : '升為維護者'}
                       disabled={busy}
-                      onClick={() => m.roleAction && act([m.roleAction, m.userId])}
-                    >
-                      {m.roleAction === 'demote' ? '降為成員' : '升為維護者'}
-                    </Button>
+                      subject={team + ' · ' + m.label}
+                      confirm={() => m.roleAction && act([m.roleAction, m.userId])}
+                    />
                   )}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="text-destructive hover:text-destructive"
+                  <ConfirmAction
+                    label="移出"
                     disabled={busy || occupied(m.userId)}
-                    title={occupied(m.userId) ? '請先結束任職' : undefined}
-                    onClick={() => act(['drop', m.userId])}
-                  >
-                    移出
-                  </Button>
+                    subject={'將 ' + m.label + ' 移出 ' + team + ' 團隊。'}
+                    confirm={() => act(['drop', m.userId])}
+                  />
+                  {occupied(m.userId) && (
+                    <span className="text-xs text-muted-foreground">請先結束任職</span>
+                  )}
                 </div>
               )}
             </div>
@@ -156,7 +145,7 @@ export function OrganizationOwnerTeamsSection({
   })
 
   return (
-    <section className="grid gap-4">
+    <section className="grid min-w-0 gap-4">
       {isError && (
         <p role="alert" className="text-sm text-destructive">
           操作失敗，請確認名稱格式及存取權限。
@@ -168,11 +157,14 @@ export function OrganizationOwnerTeamsSection({
       {teams.length > 0 ? (
         <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
           {teams.map((t) => (
-            <div key={t.team} className="flex items-center justify-between gap-2 pr-4">
+            <div
+              key={t.team}
+              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+            >
               <Link
                 to="/orgs/$org/teams/$team"
                 params={{ org, team: t.team }}
-                className="flex min-h-13 items-center justify-between gap-2 px-4 py-2.5 text-sm transition-colors hover:bg-muted/50"
+                className="grid min-h-11 min-w-0 flex-1 gap-1 text-sm wrap-anywhere hover:underline"
               >
                 <span className="font-medium text-foreground">
                   {t.name && <strong>{t.name} · </strong>}
@@ -190,12 +182,12 @@ export function OrganizationOwnerTeamsSection({
               </Link>
               {(t.code || canAdmin) && (
                 <Link
-                  className="text-sm font-medium text-primary hover:underline"
+                  className="inline-flex min-h-11 items-center text-sm text-primary hover:underline"
                   to="/$owner"
                   params={{ owner: org }}
                   search={{ section: 'positions', team: t.team }}
                 >
-                  {t.code ? t.code + ' · 編制與薪資矩陣' : '啟用編制'} →
+                  {t.code ? t.code + ' · 查看編制' : '啟用編制'} →
                 </Link>
               )}
             </div>
@@ -206,32 +198,35 @@ export function OrganizationOwnerTeamsSection({
       )}
       {canAdmin && (
         <form
-          className="flex flex-wrap gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
-            onCreate({
-              team: formValue(form, 'team'),
-              parent: formValue(form, 'parent'),
-            })
-            form.reset()
-          }}
+          className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-3"
+          onSubmit={submitForm((form) => {
+            onCreate(
+              {
+                team: formValue(form, 'team'),
+                parent: formValue(form, 'parent'),
+              },
+              { onSuccess: () => form.reset() },
+            )
+          })}
         >
           <Input
             name="team"
             required
+            aria-label="新團隊代號"
             placeholder="新團隊代號（如 platform）"
-            className="min-w-40 flex-1"
+            disabled={busy}
+            className="h-10"
           />
-          <NativeSelect name="parent" aria-label="上層團隊" className="min-w-36 flex-1">
-            <NativeSelectOption value="">無（頂層）</NativeSelectOption>
-            {teams.map((team) => (
-              <NativeSelectOption key={team.team} value={team.team}>
-                {team.team}
-              </NativeSelectOption>
-            ))}
+          <NativeSelect
+            name="parent"
+            disabled={busy}
+            aria-label="上層團隊"
+            className="w-full [&_select]:h-10"
+          >
+            <NativeSelectOption value="">不設上層團隊</NativeSelectOption>
+            {teams.map((team) => selectOption(team.team))}
           </NativeSelect>
-          <Button type="submit" disabled={busy}>
+          <Button className="min-h-10" type="submit" disabled={busy}>
             建立團隊
           </Button>
         </form>

@@ -4,11 +4,11 @@ import type {
   LocationPolicyDto,
 } from '../application/attendance-api.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { Label } from '@/interfaces/shadcn/label'
-import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
 import { useState } from 'react'
-import type { FormEvent } from 'react'
+import { Link } from '@tanstack/react-router'
 
 type LocationSample = {
   latitude: number
@@ -45,6 +45,7 @@ function availableActions(view: AttendanceViewProjection | null, org: string): A
   return view.attendance.organizationId === org ? ['transferAttendance', 'clockOut'] : ['clockOut']
 }
 export function AttendancePanel({
+  initialAction,
   organizationId,
   canAdmin,
   repositories,
@@ -54,6 +55,7 @@ export function AttendancePanel({
   resolveAddress,
   submitAction,
 }: {
+  initialAction?: 'clockIn' | 'clockOut'
   organizationId: string
   canAdmin: boolean
   repositories: ReadonlyArray<{ name: string; permission: string }>
@@ -85,13 +87,12 @@ export function AttendancePanel({
   })
   const queries = useQueryClient()
   const onReload = () => void refetch()
-  const [choice, setAction] = useState<ActionKey | ''>('')
-  const available = availableActions(view, organizationId)
+  const [choice, setAction] = useState<ActionKey | ''>(initialAction ?? '')
+  const available = availableActions(viewError ? null : view, organizationId)
   const selected = choice && available.includes(choice) ? choice : ''
   const writable = repositories.filter((repo) => ['write', 'admin'].includes(repo.permission))
 
   const change = useMutation({
-    retry: false,
     mutationFn: async ({
       action,
       repositoryName,
@@ -114,35 +115,34 @@ export function AttendancePanel({
         if (!view?.attendance) throw Error('Denied')
         await submitAction({ action, organizationId: view.attendance.organizationId, ...evidence })
       } else await submitAction({ action, repositoryName, ...evidence })
-      return labels[action] + '完成'
+      return action === 'clockOut' ? view?.attendance?.organizationId : undefined
     },
-    onSuccess: () => {
+    onSuccess: async (owner) => {
       setAction('')
-      for (const key of ['time', 'payroll'])
-        void queries.invalidateQueries({ queryKey: ['workspace', key, organizationId] })
-      onReload()
+      await Promise.all([
+        refetch(),
+        ...[
+          ['workday'],
+          ['time', owner ?? organizationId],
+          ['payroll', owner ?? organizationId],
+        ].map((key) => queries.invalidateQueries({ queryKey: ['workspace', ...key] })),
+      ])
     },
   })
   const busy = change.isPending
-  const result = change.data
   const error =
     change.error instanceof LocationFailure
       ? change.error.message
       : change.isError
         ? '操作失敗，請確認資料、權限及目前狀態。'
         : ''
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!selected || busy) return
-    const form = new FormData(event.currentTarget)
-    const rawRepo = form.get('repositoryName')
-    const repositoryName = typeof rawRepo === 'string' ? rawRepo.trim() : ''
-    change.mutate({ action: selected, repositoryName })
+  function submit(form: HTMLFormElement) {
+    if (selected && !busy && !viewError)
+      change.mutate({ action: selected, repositoryName: formValue(form, 'repositoryName') })
   }
-
   return (
     <section className="grid gap-5">
-      <p role="status" className="text-xs text-muted-foreground tabular-nums">
+      <p role="status" className="text-sm font-medium tabular-nums">
         {viewError
           ? '無法載入資料'
           : !view
@@ -163,35 +163,39 @@ export function AttendancePanel({
           {error}
         </p>
       )}
-      {result && (
-        <p
+      {change.isSuccess && (
+        <div
           role="status"
-          className="rounded-lg border border-border bg-muted/60 px-3.5 py-2.5 text-sm"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3 text-sm"
         >
-          {result}
-        </p>
-      )}
-
-      {viewError && (
-        <div>
-          <Button type="button" variant="outline" size="sm" onClick={onReload}>
-            重新載入
-          </Button>
+          <span>{labels[change.variables.action]}完成</span>
+          {change.data && (
+            <Link
+              className="py-2 font-medium text-primary underline"
+              to="/$owner"
+              params={{ owner: change.data }}
+              search={{ section: 'timesheet' }}
+            >
+              核對 {change.data} 工時 →
+            </Link>
+          )}
         </div>
       )}
-
-      {available.length > 0 && (
+      {viewError && (
+        <Button variant="outline" onClick={onReload}>
+          重新載入
+        </Button>
+      )}
+      {!selected && available.length > 0 && (
         <div className="flex flex-wrap gap-2" aria-label="出勤操作">
           {available.map((key) => (
             <Button
               key={key}
-              type="button"
-              variant={selected === key ? 'default' : 'outline'}
-              aria-pressed={selected === key}
+              variant={key === 'transferAttendance' ? 'outline' : 'default'}
               disabled={busy}
               className="h-10 shrink-0 px-4 whitespace-nowrap"
               onClick={() => {
-                setAction((prev) => (prev === key ? '' : key))
+                setAction(key)
                 change.reset()
               }}
             >
@@ -205,12 +209,11 @@ export function AttendancePanel({
         <form
           key={selected}
           className="grid gap-3 rounded-lg border border-border bg-muted/30 p-4"
-          onSubmit={(event) => submit(event)}
+          onSubmit={submitForm(submit)}
         >
           <div className="flex items-center justify-between gap-2">
-            <h4 className="text-sm font-semibold">{labels[selected]}</h4>
+            <h4 className="text-lg font-semibold">{labels[selected]}</h4>
             <Button
-              type="button"
               variant="ghost"
               size="sm"
               disabled={busy}
@@ -221,54 +224,50 @@ export function AttendancePanel({
             </Button>
           </div>
 
-          {selected !== 'clockOut' && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Label className="grid gap-1.5">
-                <span>場域名稱</span>
+          <p className="text-sm text-muted-foreground">
+            {selected === 'clockOut'
+              ? '確認後會結束「' + view?.attendance?.organizationId + '」本次出勤。'
+              : selected === 'clockIn'
+                ? '選擇本次上班的工作場域。'
+                : '確認後會切換到所選場域。'}
+            {selected !== 'clockOut'
+              ? '若場域要求定位，確認時會取得目前位置。'
+              : view?.activeLocationPolicy && view.activeLocationPolicy.mode !== 'unrestricted'
+                ? '確認時需要取得目前位置。'
+                : ''}
+          </p>
+          {selected !== 'clockOut' &&
+            (writable.length ? (
+              <Label className="grid">
+                場域名稱
                 <NativeSelect
                   name="repositoryName"
                   required
-                  disabled={busy || !writable.length}
+                  disabled={busy}
                   defaultValue={writable.length === 1 ? writable[0].name : ''}
                   className="w-full"
                 >
                   <NativeSelectOption value="">選擇工作場域</NativeSelectOption>
-                  {writable.map((repo) => (
-                    <NativeSelectOption key={repo.name} value={repo.name}>
-                      {repo.name}
-                    </NativeSelectOption>
-                  ))}
+                  {writable.map((repo) => selectOption(repo.name))}
                 </NativeSelect>
               </Label>
-            </div>
-          )}
-
-          {selected !== 'clockOut' && !writable.length && (
-            <p className="text-xs text-muted-foreground">
-              尚未有可寫入的組織儲存庫作為工作場域，請先於「儲存庫」建立或取得寫入權限。
-            </p>
-          )}
-
-          <div>
-            <Button
-              className="h-10 shrink-0 px-4 whitespace-nowrap"
-              disabled={busy || (selected !== 'clockOut' && !writable.length)}
-              type="submit"
-            >
-              {busy ? '處理中' : '確認' + labels[selected]}
-            </Button>
-          </div>
+            ) : (
+              <p role="status">目前沒有可打卡的工作場域，請先取得組織儲存庫的寫入權限。</p>
+            ))}
+          <Button
+            className="h-11 sm:justify-self-start"
+            disabled={busy || (selected !== 'clockOut' && !writable.length)}
+            type="submit"
+          >
+            {busy ? '處理中' : '確認' + labels[selected]}
+          </Button>
         </form>
       )}
 
       {canAdmin && (
         <PolicyEditor
           key={organizationId}
-          organizationId={organizationId}
-          writable={writable}
-          loadPolicy={loadPolicy}
-          configurePolicy={configurePolicy}
-          resolveAddress={resolveAddress}
+          {...{ organizationId, writable, loadPolicy, configurePolicy, resolveAddress }}
         />
       )}
     </section>
@@ -301,13 +300,10 @@ export function PolicyEditor({
     queryKey,
     queryFn: () => loadPolicy(policyRepo),
     enabled: !!policyRepo,
-    gcTime: 0,
-    staleTime: 0,
   })
   const policy = draft ?? read.data
   const lookup = useMutation({
     gcTime: 0,
-    retry: false,
     mutationFn: (address: string) => resolveAddress(policyRepo, address),
     onSuccess: ({ latitude, longitude }) => {
       if (policy) setPolicy({ ...policy, latitude, longitude })
@@ -370,11 +366,7 @@ export function PolicyEditor({
             }}
           >
             <NativeSelectOption value="">選擇場域</NativeSelectOption>
-            {writable.map((repo) => (
-              <NativeSelectOption key={repo.name} value={repo.name}>
-                {repo.name}
-              </NativeSelectOption>
-            ))}
+            {writable.map((repo) => selectOption(repo.name))}
           </NativeSelect>
         )}
 
@@ -444,7 +436,6 @@ export function PolicyEditor({
                     查詢會將地址傳送至 Google Maps。請核對結果，再儲存圍欄。
                   </p>
                   <Button
-                    type="button"
                     variant="outline"
                     disabled={busy || !policy.address?.trim()}
                     onClick={() => {
@@ -460,7 +451,6 @@ export function PolicyEditor({
                 </div>
                 <div className="grid gap-1.5">
                   <Button
-                    type="button"
                     variant="outline"
                     disabled={busy || !!policy.address}
                     onClick={() => {
@@ -492,7 +482,6 @@ export function PolicyEditor({
             )}
             <div className="sm:col-span-2">
               <Button
-                type="button"
                 disabled={
                   busy ||
                   invalidFence ||

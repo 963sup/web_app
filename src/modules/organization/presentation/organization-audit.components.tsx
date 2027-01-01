@@ -61,9 +61,6 @@ export function OrganizationAuditPanel({
     queryKey: ['workspace', 'organization-audit', org, canAdmin],
     queryFn: () => onLoad({ op: 'audit', scopeKind: 'organization', scopeId: org }),
     enabled: canAdmin && typeof window !== 'undefined',
-    gcTime: 0,
-    staleTime: 0,
-    retry: false,
   })
   if (!canAdmin) {
     return <p className="text-sm text-muted-foreground">只有組織擁有者可檢視稽核紀錄。</p>
@@ -72,13 +69,7 @@ export function OrganizationAuditPanel({
   return (
     <section className="grid gap-3">
       <div className="flex items-center justify-end">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={loading}
-          onClick={() => void refresh()}
-        >
+        <Button size="sm" variant="outline" disabled={loading} onClick={() => void refresh()}>
           <Icon name="refresh-cw" className="size-3.5" />
           重新整理
         </Button>

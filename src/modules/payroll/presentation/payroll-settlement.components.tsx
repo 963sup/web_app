@@ -1,29 +1,46 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
-import type { PayrollViewProjection, payrollEndpoints } from '../application/payroll-api.dtos'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type {
+  PayrollCommand as Command,
+  PayrollViewProjection,
+} from '../application/payroll-api.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { Label } from '@/interfaces/shadcn/label'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { useState } from 'react'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/interfaces/shadcn/table'
+import { workPeriod } from '@/interfaces/shadcn/format'
 import { Sheet, SheetContent, SheetTitle } from '@/interfaces/shadcn/sheet'
-import type { Commands } from '../../../shared/primitives/schema'
 
-type Command = Commands<Omit<typeof payrollEndpoints, 'payrollView'>, never>
 const labels = {
   proposeSettlement: '提出結算',
   decideSettlement: '審核結算',
   paySettlement: '付款結算',
 }
-type Entry = { timesheetId: string; label: string; action: Command['action'] }
+type Entry = {
+  timesheetId: string
+  label: string
+  action: Command['action']
+  startAt: number
+  endAt: number
+  amount?: number
+}
+const stages = [
+  ['decideSettlement', '待審'],
+  ['paySettlement', '待付'],
+  ['proposeSettlement', '可提出'],
+] as const
 
+function details(row: Entry) {
+  return (
+    <span className="grid min-w-0 gap-1 text-balance wrap-anywhere">
+      <strong className="text-base">
+        {row.label}
+        {row.amount !== undefined && ' · ' + row.amount}
+      </strong>
+      <span className="text-sm text-muted-foreground tabular-nums">{workPeriod(row)}</span>
+    </span>
+  )
+}
 export function PayrollSettlementPanel({
   organizationId,
   canAdmin,
@@ -35,37 +52,27 @@ export function PayrollSettlementPanel({
   loadView: () => Promise<PayrollViewProjection>
   submitAction: (command: Command) => Promise<unknown>
 }) {
+  const client = useQueryClient()
+  const [stage, setStage] = useState<Command['action']>()
   const view = useQuery({
     queryKey: ['workspace', 'payroll', organizationId],
     queryFn: loadView,
-    enabled: typeof window !== 'undefined',
+    enabled: canAdmin && typeof window !== 'undefined',
   })
   const [entry, select] = useState<Entry | null>(null)
   const change = useMutation({
     mutationFn: submitAction,
     onSuccess: async () => {
       select(null)
-      await view.refetch()
+      await Promise.all([
+        view.refetch(),
+        ...['approvalQueue', 'home', 'inbox'].map((k) =>
+          client.invalidateQueries({ queryKey: ['workspace', k] }),
+        ),
+      ])
     },
   })
-  const rows: Array<Entry> = []
-  for (const a of view.data?.approvedTimesheets ?? []) {
-    rows.push({
-      action: 'proposeSettlement',
-      timesheetId: a.id,
-      label:
-        a.label +
-        ' · ' +
-        new Date(a.startAt).toLocaleString('zh-TW') +
-        ' – ' +
-        new Date(a.endAt).toLocaleTimeString('zh-TW'),
-    })
-  }
-  for (const s of view.data?.settlementRows ?? []) {
-    const item = { timesheetId: s.timesheetId, label: s.label + ' · ' + s.amount }
-    if (s.canDecide) rows.push({ ...item, action: 'decideSettlement' })
-    if (s.canPay) rows.push({ ...item, action: 'paySettlement' })
-  }
+  if (!canAdmin) return <p role="status">目前沒有結算操作權限。</p>
   if (view.isError)
     return (
       <p role="alert">
@@ -73,109 +80,124 @@ export function PayrollSettlementPanel({
       </p>
     )
   if (!view.data) return <p role="status">載入中…</p>
+  const rows: Array<Entry> = view.data.approvedTimesheets.map(({ id, ...sheet }) => ({
+    ...sheet,
+    timesheetId: id,
+    action: 'proposeSettlement',
+  }))
+  for (const row of view.data.settlementRows) {
+    if (row.canDecide) rows.push({ ...row, action: 'decideSettlement' })
+    if (row.canPay) rows.push({ ...row, action: 'paySettlement' })
+  }
+  const selected =
+    stage ??
+    stages.find(([action]) => rows.some((r) => r.action === action))?.[0] ??
+    'decideSettlement'
+  const visible = rows.filter((r) => r.action === selected)
+  const current =
+    entry &&
+    visible.some(
+      (r) =>
+        r.timesheetId === entry.timesheetId &&
+        r.label === entry.label &&
+        r.amount === entry.amount &&
+        r.startAt === entry.startAt &&
+        r.endAt === entry.endAt,
+    )
+  const busy = change.isPending
+  function save(form: HTMLFormElement) {
+    if (!entry || busy || !current) return
+    const { action, timesheetId } = entry
+    const base = { organizationId, timesheetId }
+    if (action !== 'decideSettlement') return change.mutate({ ...base, action })
+    const status = formValue(form, 'status'),
+      reason = formValue(form, 'reason')
+    if (reason && (status === 'approved' || status === 'rejected'))
+      change.mutate({ ...base, action, status, reason })
+  }
   return (
-    <section className="grid gap-4">
-      <p role="status">
-        可結算 {view.data.approvedTimesheets.length} · 待審{' '}
-        {view.data.settlementRows.filter((s) => s.canDecide).length} · 待付{' '}
-        {view.data.settlementRows.filter((s) => s.canPay).length}
-      </p>
+    <section className="grid min-w-0 gap-4">
+      <div className="grid grid-cols-3 gap-2" role="group" aria-label="結算階段">
+        {stages.map(([action, title]) => (
+          <Button
+            className="h-11 min-w-0 px-1"
+            key={action}
+            aria-pressed={action === selected}
+            variant={action === selected ? 'default' : 'outline'}
+            onClick={() => {
+              change.reset()
+              setStage(action)
+            }}
+          >
+            {title} · {rows.filter((r) => r.action === action).length}
+          </Button>
+        ))}
+      </div>
       {change.isSuccess && <p role="status">{labels[change.variables.action]}完成</p>}
-      {canAdmin && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>核准工時與結算</TableHead>
-              <TableHead>操作</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.action + row.timesheetId}>
-                <TableCell className="whitespace-normal">{row.label}</TableCell>
-                <TableCell>
-                  <Button
-                    variant="outline"
-                    disabled={change.isPending}
-                    onClick={() => {
-                      change.reset()
-                      select(row)
-                    }}
-                  >
-                    {labels[row.action]}
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-            {!rows.length && (
-              <TableRow>
-                <TableCell colSpan={2}>目前沒有可選擇的資料或待審批項目。</TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+      {visible.length ? (
+        <ul className="divide-y rounded-xl border bg-card">
+          {visible.map((row) => (
+            <li className="flex items-center justify-between gap-3 p-4" key={row.timesheetId}>
+              {details(row)}
+              <Button
+                className="min-h-11"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  change.reset()
+                  setStage(row.action)
+                  select(row)
+                }}
+              >
+                {labels[row.action]}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p role="status">此階段沒有待處理項目。</p>
       )}
-      {canAdmin && entry && (
+      {entry && (
         <Sheet
           open
           onOpenChange={(open) => {
-            if (!open && !change.isPending) select(null)
+            if (!open && !busy) select(null)
           }}
         >
-          <SheetContent className="p-5">
-            <SheetTitle>{labels[entry.action]}</SheetTitle>
-            <p>{entry.label}</p>
+          <SheetContent side="bottom" showCloseButton={false} className="overflow-y-auto">
             <form
-              className="grid gap-4"
-              onSubmit={(event) => {
-                event.preventDefault()
-                if (change.isPending) return
-                const base = { organizationId, timesheetId: entry.timesheetId }
-                if (entry.action !== 'decideSettlement') {
-                  change.mutate({ ...base, action: entry.action })
-                  return
-                }
-                const form = new FormData(event.currentTarget)
-                const status = form.get('status')
-                const reason = form.get('reason')
-                if (typeof reason !== 'string' || !reason.trim()) return
-                if (status === 'approved' || status === 'rejected')
-                  change.mutate({
-                    ...base,
-                    action: entry.action,
-                    status,
-                    reason: reason.trim(),
-                  })
-              }}
+              className="mx-auto grid w-full max-w-md gap-4 px-5 pb-5 [&_input]:h-11 [&_select]:h-11"
+              onSubmit={submitForm(save)}
             >
+              <SheetTitle>{labels[entry.action]}</SheetTitle>
+              <div className="rounded-xl border p-3">{details(entry)}</div>
+              {entry.action === 'paySettlement' && <p>請核對人員、時段與金額，再確認付款。</p>}
+              {!current && <p role="alert">結算資料已變更，請關閉後重新選擇。</p>}
               {entry.action === 'decideSettlement' && (
-                <>
-                  <Label>
-                    理由
-                    <Input name="reason" required pattern=".*\S.*" />
-                  </Label>
-                  <Label>
-                    決定
-                    <NativeSelect name="status" required defaultValue="">
+                <fieldset disabled={busy} className="grid gap-3">
+                  <Label className="grid">
+                    審核決定
+                    <NativeSelect className="w-full" name="status" required defaultValue="">
                       <NativeSelectOption value="">選擇審批決定</NativeSelectOption>
                       <NativeSelectOption value="approved">核准</NativeSelectOption>
                       <NativeSelectOption value="rejected">駁回</NativeSelectOption>
                     </NativeSelect>
                   </Label>
-                </>
+                  <Label className="grid">
+                    理由
+                    <Input name="reason" required maxLength={2000} pattern=".*\S.*" />
+                  </Label>
+                </fieldset>
               )}
               {change.isError && <p role="alert">操作失敗，請確認資料、權限及目前狀態。</p>}
-              <Button disabled={change.isPending} type="submit">
-                確認{labels[entry.action]}
-              </Button>
-              <Button
-                disabled={change.isPending}
-                type="button"
-                variant="outline"
-                onClick={() => select(null)}
-              >
-                取消
-              </Button>
+              <div className="flex gap-2 [&_button]:min-h-11">
+                <Button variant="outline" disabled={busy} onClick={() => select(null)}>
+                  取消
+                </Button>
+                <Button className="flex-1" disabled={busy || !current} type="submit">
+                  確認{labels[entry.action]}
+                </Button>
+              </div>
             </form>
           </SheetContent>
         </Sheet>

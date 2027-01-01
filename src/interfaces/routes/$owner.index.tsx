@@ -13,7 +13,7 @@ import {
   CollaborationOwnerReposSection,
   FeaturedRepositories,
 } from '../../modules/collaboration/ui'
-import { OwnerNavigation, sectionTitles } from '../../modules/my-work/ui'
+import { ApprovalQueue, OwnerNavigation, sectionTitles } from '../../modules/my-work/ui'
 import { MemberTitles, PositionsPanel } from '../../modules/workforce/ui'
 import { DocumentsPanel } from '../../modules/documents/ui'
 import { TimePanel } from '../../modules/timesheet/ui'
@@ -24,12 +24,13 @@ import { ProjectOwnerSection } from '../../modules/project/ui'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { callWorkspace, postIdentity, sendWorkforce } from '../web/workspace-api'
+import { callWorkspace, loadApprovalQueue, postIdentity, sendWorkforce } from '../web/workspace-api'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 import { useDesktop } from './-appearance'
 import { isUuid } from '../../shared/primitives/values'
 import { PageLayout } from './-shell'
 
+const clockActions = { in: 'clockIn', out: 'clockOut' } as const
 type OwnerSection = keyof typeof sectionTitles
 function isTimeSection(s: OwnerSection | null) {
   return s === 'scheduling' || s === 'leave' || s === 'timesheet'
@@ -42,7 +43,14 @@ const manageIdentity = (operation: Record<string, string | number>) =>
 export const Route = createFileRoute('/$owner/')({
   validateSearch: (
     search: Record<string, unknown>,
-  ): { section?: OwnerSection; achievement?: string; team?: string } => {
+  ): {
+    section?: OwnerSection
+    achievement?: string
+    team?: string
+    source?: 'home' | 'inbox'
+    review?: boolean
+    clock?: 'in' | 'out'
+  } => {
     const value = typeof search.section === 'string' ? search.section : undefined
     const achievement =
       typeof search.achievement === 'string' && search.achievement.trim()
@@ -51,6 +59,17 @@ export const Route = createFileRoute('/$owner/')({
     return {
       ...(value && validSections.has(value) ? { section: value as OwnerSection } : {}),
       ...(value === 'positions' && typeof search.team === 'string' ? { team: search.team } : {}),
+      ...((value === 'leave' || value === 'timesheet') && search.review === true
+        ? { review: true }
+        : {}),
+      ...(value === 'attendance' && (search.clock === 'in' || search.clock === 'out')
+        ? { clock: search.clock }
+        : {}),
+      ...(value &&
+      ['leave', 'timesheet', 'compensation', 'settlement'].includes(value) &&
+      (search.source === 'home' || search.source === 'inbox')
+        ? { source: search.source }
+        : {}),
       ...(achievement ? { achievement } : {}),
     }
   },
@@ -61,7 +80,7 @@ function OwnerPage() {
   const navigate = Route.useNavigate()
   const desktop = useDesktop()
   const { owner } = Route.useParams()
-  const { section = null, achievement, team } = Route.useSearch()
+  const { section = null, achievement, team, review, clock, source } = Route.useSearch()
   const invalidateWorkspace = useInvalidateWorkspace()
   const { data, loading, error, reload } = useWorkspace('owner:' + owner, () =>
     callWorkspace({ op: 'owner', owner }),
@@ -92,31 +111,23 @@ function OwnerPage() {
   const canCreate = !!data?.canCreateRepository
   const canCreateProject = !!data?.canCreateProject
   const loadWorkforce = () => sendWorkforce({ action: 'view', organizationId: orgSlug })
+  const pay = {
+    organizationId: orgSlug,
+    canAdmin: data?.kind === 'organization' && !!data.salaries,
+    loadView: loadWorkforce,
+    submitAction: sendWorkforce,
+  }
   const crumbs = [
     ...(data?.kind === 'organization' ? [{ label: '組織', to: '/organizations' }] : []),
     ...(section ? [{ label: displaySlug, to: '/' + slug }] : []),
   ]
 
   return (
-    <PageLayout crumbs={crumbs} loading={loading} error={error}>
+    <PageLayout {...{ crumbs, loading, error }}>
       {data && (
         <div className="grid min-w-0 gap-5">
           {section ? (
-            <header className="flex items-center gap-2 border-b border-border pb-3">
-              <Button
-                variant="ghost"
-                size="icon"
-                nativeButton={false}
-                role="link"
-                aria-label="返回空間總覽"
-                render={<Link to="/$owner" params={{ owner }} />}
-              >
-                <Icon name="arrow-left" className="size-5" />
-              </Button>
-              <div className="min-w-0">
-                <h1 className="text-xl font-semibold tracking-tight">{sectionTitles[section]}</h1>
-              </div>
-            </header>
+            <OwnerSectionHeading {...{ owner, section, source }} />
           ) : (
             <header className="grid gap-3 border-b border-border pb-4">
               <div className="flex items-center justify-between gap-3">
@@ -151,22 +162,8 @@ function OwnerPage() {
             </p>
           )}
 
-          {section === null && (
-            <div className="grid min-w-0 gap-5">
-              {data.kind === 'organization' && data.discussionSource && (
-                <Link
-                  className="flex min-h-11 items-center font-medium text-primary"
-                  to="/$owner/$repo/discussions"
-                  params={{ owner: data.org, repo: data.discussionSource }}
-                >
-                  組織討論區
-                </Link>
-              )}
-              <FeaturedRepositories slug={slug} repos={data.repos} />
-              <OwnerNavigation owner={owner} data={data} />
-            </div>
-          )}
-
+          <OwnerNavigation {...{ owner, data, section }} />
+          {!section && <FeaturedRepositories slug={slug} repos={data.repos} />}
           {social.list}
           {section === 'repos' && (
             <CollaborationOwnerReposSection
@@ -208,6 +205,7 @@ function OwnerPage() {
           )}
           {data.kind === 'organization' && (
             <>
+              <PendingLinks source={source} org={data.org} section={section} />
               {section === 'teams' && (
                 <OrganizationOwnerTeamsSection
                   org={data.org}
@@ -233,25 +231,12 @@ function OwnerPage() {
               {section === 'positions' && (
                 <PositionsPanel
                   initialTeam={team ?? ''}
-                  initialCode={data.teams.find((t) => t.team === team)?.code ?? ''}
                   onConfigured={onSaved}
-
-                  key={data.org}
+                  key={data.org + ':' + (team ?? '')}
                   org={data.org}
                   submit={callWorkspace}
                   matrix={(grid) =>
-                    data.salaries ? (
-                      <CompensationPanel
-                        mode="matrix"
-                        grid={grid}
-                        canAdmin={Boolean(data.salaries)}
-                        organizationId={data.org}
-                        loadView={loadWorkforce}
-                        submitAction={sendWorkforce}
-                      />
-                    ) : (
-                      grid.render()
-                    )
+                    pay.canAdmin ? <CompensationPanel {...pay} grid={grid} /> : grid.render()
                   }
                 />
               )}
@@ -273,6 +258,16 @@ function OwnerPage() {
               {isTimeSection(section) && (
                 <TimePanel
                   key={data.org + section}
+                  review={review === true}
+                  setReview={(next) =>
+                    void navigate({
+                      search: (prev) => ({
+                        ...prev,
+                        source: next ? prev.source : undefined,
+                        review: next || undefined,
+                      }),
+                    })
+                  }
                   organizationId={data.org}
                   section={section}
                   load={() =>
@@ -283,6 +278,8 @@ function OwnerPage() {
               )}
               {section === 'attendance' && (
                 <AttendancePanel
+                  key={data.org + ':' + clock}
+                  initialAction={clock && clockActions[clock]}
                   organizationId={data.org}
                   canAdmin={data.canAdmin}
                   repositories={data.repos}
@@ -315,15 +312,7 @@ function OwnerPage() {
                   }
                 />
               )}
-              {section === 'compensation' && (
-                <CompensationPanel
-                  mode="personal"
-                  key={data.org}
-                  organizationId={data.org}
-                  canAdmin={Boolean(data.salaries)}
-                  loadView={loadWorkforce}
-                />
-              )}
+              {section === 'compensation' && <CompensationPanel key={data.org} {...pay} />}
               {section === 'settlement' && (
                 <PayrollSettlementPanel
                   organizationId={data.org}
@@ -347,5 +336,54 @@ function OwnerPage() {
         </div>
       )}
     </PageLayout>
+  )
+}
+
+type Source = 'home' | 'inbox' | undefined
+function OwnerSectionHeading({
+  owner,
+  section,
+  source,
+}: {
+  owner: string
+  section: OwnerSection
+  source: Source
+}) {
+  return (
+    <header className="flex items-center gap-2 border-b pb-3">
+      <Link
+        {...(source
+          ? { to: source === 'home' ? ('/' as const) : ('/notifications' as const) }
+          : { to: '/$owner' as const, params: { owner } })}
+        className="grid size-11 place-items-center rounded-lg hover:bg-muted"
+        aria-label={
+          source === 'home' ? '返回首頁' : source === 'inbox' ? '返回收件匣' : '返回空間總覽'
+        }
+      >
+        <Icon name="arrow-left" className="size-5" />
+      </Link>
+      <h1 className="text-xl font-semibold tracking-tight">{sectionTitles[section]}</h1>
+    </header>
+  )
+}
+function PendingLinks({
+  org,
+  section,
+  source,
+}: {
+  org: string
+  section: OwnerSection | null
+  source: Source
+}) {
+  const pending = useWorkspace('approvalQueue', loadApprovalQueue, !!source)
+  if (!source || !section) return null
+  return pending.error ? (
+    <Button variant="outline" onClick={pending.reload}>
+      重新載入待辦
+    </Button>
+  ) : pending.loading ? (
+    <p role="status">更新待辦中…</p>
+  ) : (
+    <ApprovalQueue tasks={pending.data?.approvals} source={source} current={{ org, section }} />
   )
 }

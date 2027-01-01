@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input } from '@/interfaces/shadcn/input'
+import { Input, submitForm } from '@/interfaces/shadcn/input'
 
 export type CreateRepository = (operation: {
   op: 'repository'
@@ -31,14 +31,12 @@ export function RepositoryForm({
   return (
     <form
       className="grid gap-2 sm:grid-cols-[1fr_auto]"
-      onSubmit={(e) => {
-        e.preventDefault()
-        const form = e.currentTarget
+      onSubmit={submitForm((form) => {
         const value = new FormData(form).get('repo')
         const name = typeof value === 'string' ? value.trim() : ''
         if (!name || create.isPending) return
         create.mutate(name, { onSuccess: () => form.reset() })
-      }}
+      })}
     >
       <Input
         name="repo"

@@ -136,6 +136,27 @@ export async function dispatchResources(
     const result = await positions(
       {
         rights: await business(org),
+        async prepareJoin(team, target, role) {
+          // Stage the team write until compensation has finished its transaction reads.
+          const teams = organizations.teams(org)
+          let commit: (() => void) | undefined
+          await organizations.manageTeam(
+            {
+              member: organizations.member,
+              teams: () => ({
+                ...teams,
+                assign: (entry) => {
+                  commit = () => teams.assign(entry)
+                },
+              }),
+            },
+            { org, userId: actor, role },
+            { team, target, action: 'add' },
+            eligible,
+          )
+          if (!commit) throw Error('Team membership changed')
+          return commit
+        },
         store: positionStore(...transaction, org, organizations.teams(org)),
         pay: (job, quote) => assignmentPay(pay, actor, job, quote),
         access,
@@ -153,7 +174,7 @@ export async function dispatchResources(
               outcome: 'allowed',
               target: {
                 kind:
-                  action === 'workforce.team'
+                  action === 'workforce.team' || action === 'organization.team-member-added'
                     ? 'team'
                     : action === 'workforce.position'
                       ? 'position'

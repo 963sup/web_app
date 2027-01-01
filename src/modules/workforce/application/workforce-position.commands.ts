@@ -7,6 +7,7 @@ import type { Assignment, PositionStore } from '../ports/workforce-position.port
 import type { PositionInput } from './workforce-api.dtos'
 
 export type Staffing = {
+  prepareJoin?: (team: string, user: string, role: 'owner' | 'member') => Promise<() => void>
   rights: BusinessAuthority
   store: PositionStore
   access: MembershipReader
@@ -48,7 +49,7 @@ export async function positions(staff: Staffing, actor: string, input: PositionI
     return { revision: prior.revision }
   }
   if (input.action === 'assign' || input.action === 'transfer' || input.action === 'end')
-    return changeAssignment(staff, input, actor, org, now, key, signature)
+    return changeAssignment(staff, input, actor, org, now, key, signature, canRead)
   const code = input.code.trim().toUpperCase()
   if (input.action === 'configureTeam') {
     const name = input.name.trim(),
@@ -129,19 +130,24 @@ async function saveClassification(
 }
 
 async function changeAssignment(
-  { store, access, eligible, pay, audit }: Staffing,
+  { store, access, eligible, pay, audit, prepareJoin }: Staffing,
   input: Extract<PositionInput, { action: 'assign' | 'transfer' | 'end' }>,
   actor: string,
   org: string,
   now: number,
   key: string,
   signature: string,
+  role: 'owner' | 'member',
 ) {
   const { user, team, action } = input
   if (!/^[a-f0-9-]{36}$/.test(user) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(team))
     throw Error('Invalid member')
   const membership = await access.membership(org, user)
-  if (!membership || !(await store.direct(team, user)))
+  const join = action === 'transfer' && input.join
+  if (
+    !membership ||
+    (join ? !prepareJoin || (await store.direct(team, user)) : !(await store.direct(team, user)))
+  )
     throw Error('Direct team membership required')
   const id = await store.primary(user)
   let prior: Assignment | undefined
@@ -154,7 +160,7 @@ async function changeAssignment(
     const current = await store.current(id)
     if (
       current.user !== user ||
-      current.team !== team ||
+      (current.team !== team && (action === 'end' || !(await store.direct(current.team, user)))) ||
       current.membership !== membership ||
       current.end ||
       current.start >= now ||
@@ -191,7 +197,12 @@ async function changeAssignment(
       reason,
     }
   } else throw Error('Missing assignment')
+  const add = join ? await prepareJoin!(team, user, role) : undefined
   await pay(job, input.quote)
+  if (add) {
+    add()
+    audit('organization.team-member-added', team, revision)
+  }
   store.commit(key, signature, job, prior)
   audit('assignment.' + action, job.id, revision)
   return { revision }

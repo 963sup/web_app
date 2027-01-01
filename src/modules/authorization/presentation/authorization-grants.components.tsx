@@ -1,8 +1,9 @@
+import { submitForm } from '@/interfaces/shadcn/input'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
 import { Label } from '@/interfaces/shadcn/label'
-import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
+import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
 import { supportsTeam, teamPermissions } from '../application/authorization-business.dtos'
 import type {
   Grant,
@@ -44,14 +45,11 @@ function GrantEditor({ org, load, submit }: Props) {
   const view = useQuery({
     queryKey: ['workspace', 'business-grants', org],
     queryFn: load,
-    retry: false,
-    gcTime: 0,
   })
   const [kind, choose] = useState<Grant['kind']>('user')
   const [permission, select] = useState<Permission>('leave.approve')
   const change = useMutation({
     mutationFn: submit,
-    retry: false,
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ['workspace'] })
     },
@@ -64,12 +62,7 @@ function GrantEditor({ org, load, submit }: Props) {
     )
   const data = view.data
   if (!data) return <p role="status">載入權限…</p>
-  const options = (items: GrantView['users']) =>
-    items.map((s) => (
-      <NativeSelectOption key={s.key} value={s.key}>
-        {s.label}
-      </NativeSelectOption>
-    ))
+  const options = (items: GrantView['users']) => items.map((s) => selectOption(s.key, s.label))
   const subjects = (k: Grant['kind']) => (k === 'user' ? data.users : data.teams)
 
   const update = (operation: GrantChange['operation'], grant: Grant) =>
@@ -88,9 +81,8 @@ function GrantEditor({ org, load, submit }: Props) {
       </p>
       <form
         className="grid gap-3 sm:grid-cols-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const form = new FormData(e.currentTarget)
+        onSubmit={submitForm((element) => {
+          const form = new FormData(element)
           const subject = form.get('subject')
           const scope = form.get('scope')
           if (typeof subject !== 'string' || (scope !== null && typeof scope !== 'string')) return
@@ -100,7 +92,7 @@ function GrantEditor({ org, load, submit }: Props) {
             permission,
             scope: kind === 'maintainer' ? subject : !scope || scope === '*' ? '' : scope,
           })
-        }}
+        })}
       >
         <Label className="grid">
           授權類型
@@ -111,11 +103,7 @@ function GrantEditor({ org, load, submit }: Props) {
               select('leave.approve')
             }}
           >
-            {Object.entries(kinds).map(([k, v]) => (
-              <NativeSelectOption key={k} value={k}>
-                {v}
-              </NativeSelectOption>
-            ))}
+            {Object.entries(kinds).map(([k, v]) => selectOption(k, v))}
           </NativeSelect>
         </Label>
         <Label className="grid">
@@ -131,11 +119,7 @@ function GrantEditor({ org, load, submit }: Props) {
             {(kind === 'maintainer'
               ? teamPermissions
               : (Object.keys(labels) as Array<Permission>)
-            ).map((p) => (
-              <NativeSelectOption key={p} value={p}>
-                {labels[p]}
-              </NativeSelectOption>
-            ))}
+            ).map((p) => selectOption(p, labels[p]))}
           </NativeSelect>
         </Label>
         {kind === 'maintainer' ? (

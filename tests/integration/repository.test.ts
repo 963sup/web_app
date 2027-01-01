@@ -1,3 +1,4 @@
+import { emulator, register } from './fixtures'
 import { workforceOperation } from '../../src/interfaces/web/operations.server'
 import { capabilities } from '../../src/modules/authorization/policy'
 import { workspace } from '../../src/interfaces/web/workspace.server'
@@ -7,24 +8,13 @@ import { openIssue } from '../../src/modules/issues/domain/issues-issue.aggregat
 import { startDiscussion } from '../../src/modules/discussions/domain/discussions-discussion.aggregates'
 import { repositoryId } from '../../src/shared/kernel/repository-id'
 import { expect, test, vi } from 'vitest'
-import { exchange } from '../../src/interfaces/web/identity.server'
 import { manage } from '../../src/interfaces/web/governance.server'
-import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 
 test('repository ownership, direct and inherited access, revocation', async () => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const subject = crypto.randomUUID()
-  const proof = (id = subject) => ({
-    provider: 'firebase' as const,
-    issuer: 'demo',
-    subject: id,
-    proof: crypto.randomUUID(),
-  })
-  const a = await exchange('register', proof(), null)
-  const b = await exchange('register', proof(crypto.randomUUID()), null)
+  const a = await register(subject)
+  const b = await register()
   const org = 'o' + subject.slice(0, 12)
   const other = org + 'x'
   const run = (token: string, op: string, target = '', id = '') =>
@@ -483,10 +473,7 @@ test('repository ownership, direct and inherited access, revocation', async () =
 }, 60000)
 
 test('issue comments refresh metadata and concurrent reactions are scoped to each reader', async () => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const repo = repositoryId(crypto.randomUUID()),
     a = crypto.randomUUID(),
     b = crypto.randomUUID()

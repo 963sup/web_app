@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import type { DiscussionCommand } from '../application/discussions-api.dtos'
 import type { DiscussionDetailView } from '../application/discussions-workspace.dtos'
 import { Button } from '@/interfaces/shadcn/button'
-import { Input, formValue } from '@/interfaces/shadcn/input'
+import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
 import { MarkdownContent } from '@/interfaces/shadcn/markdown'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
@@ -44,7 +44,6 @@ export function DiscussionsDetail({
         <div className="flex items-center gap-2">
           {data.canEdit && (
             <Button
-              type="button"
               size="sm"
               variant="outline"
               disabled={busy}
@@ -55,7 +54,6 @@ export function DiscussionsDetail({
           )}
           {data.nextLocked !== null && (
             <Button
-              type="button"
               size="sm"
               variant="outline"
               disabled={busy}
@@ -73,9 +71,7 @@ export function DiscussionsDetail({
         {editing && data.canEdit ? (
           <form
             className="grid gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const form = e.currentTarget
+            onSubmit={submitForm((form) => {
               act(
                 {
                   action: 'edit',
@@ -85,7 +81,7 @@ export function DiscussionsDetail({
                 },
                 { onSuccess: () => setEditing(false) },
               )
-            }}
+            })}
           >
             <div className="flex flex-wrap gap-2">
               <NativeSelect name="category" defaultValue={item.category}>
@@ -169,7 +165,6 @@ export function DiscussionsDetail({
                     </div>
                     {comment.answerAction && (
                       <Button
-                        type="button"
                         size="sm"
                         variant="ghost"
                         disabled={busy}
@@ -194,14 +189,12 @@ export function DiscussionsDetail({
       {data.canComment ? (
         <form
           className="grid gap-2 rounded-xl border border-border bg-card p-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const form = e.currentTarget
+          onSubmit={submitForm((form) => {
             act(
               { action: 'comment', body: formValue(form, 'body') },
               { onSuccess: () => form.reset() },
             )
-          }}
+          })}
         >
           <Textarea name="body" required rows={3} placeholder="輸入回覆…" />
           <div>

@@ -119,13 +119,14 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   body {
     @apply bg-background text-foreground antialiased;
   }
   html {
     overscroll-behavior-y: contain;
+    scroll-padding-block: 5rem calc(5rem + env(safe-area-inset-bottom, 0px));
     @apply font-sans;
   }
   h1,
@@ -151,4 +152,14 @@ html[data-reduced-motion='true'] *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
+}
+
+:focus-visible:not(#main-content) {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  :focus-visible:not(#main-content) {
+    outline-color: Highlight;
+  }
 }

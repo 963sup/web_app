@@ -1,16 +1,13 @@
+import { emulator } from './fixtures'
 import { capabilities } from '../../src/modules/authorization/policy'
 import { expect, test } from 'vitest'
-import { connectFirebase } from '../../src/infrastructure/firebase/admin.server'
 import { notificationStore } from '../../src/modules/notifications/adapters/notifications-notification.outbound'
 import { notification } from '../../src/modules/notifications/application/notifications-notification.commands'
 import { upsertNotificationFromActivity } from '../../src/modules/notifications/domain/notifications-notification.aggregates'
 import { repositoryId } from '../../src/shared/kernel/repository-id'
 
 test('cursor follows equal timestamps across pages and excludes inaccessible threads', async () => {
-  expect(process.env.WEB_APP_ENV).toBe('local')
-  expect(process.env.WEB_APP_FIREBASE_PROJECT).toBe('demo-web-app')
-  expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:18080')
-  const db = connectFirebase('demo-web-app').firestore
+  const db = emulator()
   const recipient = crypto.randomUUID(),
     repo = repositoryId(crypto.randomUUID())
   const ids = Array.from({ length: 29 }, () => crypto.randomUUID()).sort()
