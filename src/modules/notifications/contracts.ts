@@ -1,2 +1,2 @@
 export { notificationsApi } from './application/notifications-api.dtos'
-export { approvalTasks } from './application/notifications-workspace.dtos'
+export { approvalTasks, type ApprovalTasks } from './application/notifications-workspace.dtos'

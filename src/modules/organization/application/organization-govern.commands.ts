@@ -48,7 +48,11 @@ export async function govern(
   actor: string,
   input: Input,
   eligible: (id: string) => Promise<boolean>,
-  discussionSource?: (org: string, name: string) => Promise<string>,
+  hooks?: {
+    discussionSource?: (org: string, name: string) => Promise<string>
+    guard: (org: string, user: string, team?: string) => Promise<void>
+    prepareCleanup?: (org: string, kind: 'user' | 'team', target: string) => Promise<() => void>
+  },
 ) {
   const { op, target = '', id = '', cursor = '' } = input
   if (op === 'mine' || op === 'inbox' || op === 'members' || op === 'sent')
@@ -70,22 +74,33 @@ export async function govern(
   }
   if (op === 'accept' || op === 'decline') return reply(op)
   if (!self) throw Error('Denied')
-  const revision = record.governanceRevision ?? 0
-  const grants = record.allocations ?? []
-  if (op === 'team') {
-    const result = await repo.manageTeam(repo, self, input, eligible)
-    if (input.action === 'delete')
+  const departure = async (kind: 'team' | 'user', subject: string, owners = record.owners) => {
+    if (!hooks?.prepareCleanup) throw Error('Denied')
+    if (kind === 'user') await hooks.guard(org, subject)
+    const cleanup = await hooks.prepareCleanup(org, kind, subject)
+    return () => {
+      cleanup()
       repo.save({
         ...record,
-        governanceRevision: revision + 1,
-        allocations: grants.filter(
-          (a) => a.kind !== 'team' || a.target !== teamSlug(input.team ?? ''),
+        owners,
+        governanceRevision: (record.governanceRevision ?? 0) + 1,
+        allocations: (record.allocations ?? []).filter(
+          (a) => a.kind !== kind || a.target !== subject,
         ),
       })
+    }
+  }
+  if (op === 'team' && input.action !== 'delete')
+    return repo.manageTeam(repo, self, input, eligible, hooks?.guard)
+  if (!isOwner(self.role)) throw Error('Denied')
+  if (op === 'team') {
+    const cleanup = await departure('team', teamSlug(input.team ?? ''))
+    const result = await repo.manageTeam(repo, self, input, eligible)
+    cleanup()
     return result
   }
-  if (!isOwner(self.role)) throw Error('Denied')
   if (op === 'discussionSource') {
+    const discussionSource = hooks?.discussionSource
     if (typeof input.target !== 'string' || !discussionSource)
       throw Error('Invalid discussion source')
     const next = { ...record }
@@ -121,15 +136,11 @@ export async function govern(
     if (!hasOtherActiveOwner) throw Error('Last owner')
   }
   if (op === 'remove') {
+    const cleanup = await departure('user', target, owners)
     const teams = repo.teams(org)
     for (const entry of await teams.assignments(target)) teams.drop(entry.team, target)
-    repo.save({
-      ...record,
-      owners,
-      governanceRevision: revision + 1,
-      allocations: grants.filter((a) => a.kind !== 'user' || a.target !== target),
-    })
     repo.remove(org, target)
+    cleanup()
   } else {
     if (owners !== record.owners) repo.save({ ...record, owners })
     repo.join({ ...member, role: op })

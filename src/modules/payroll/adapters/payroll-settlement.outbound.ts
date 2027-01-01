@@ -48,7 +48,15 @@ export function settlements(db: Database, tx: Transaction): SettlementStore {
   }
 }
 
-export async function settlementChoices(db: Database, tx: Transaction, org: string, actor: string) {
+export async function settlementChoices(
+  db: Database,
+  tx: Transaction,
+  org: string,
+  actor: string,
+  can: (permission: 'payroll.approve' | 'finance.pay') => boolean,
+) {
+  const canApprove = can('payroll.approve'),
+    canPay = can('finance.pay')
   const rows = await tx.get(
     db.collection('operationsSettlements').where('organizationId', '==', org),
   )
@@ -60,8 +68,12 @@ export async function settlementChoices(db: Database, tx: Transaction, org: stri
             timesheetId: value.timesheetId,
             accountId: value.accountId,
             amount: value.amount,
-            canDecide: value.approval.status === 'pending' && value.approval.requestedBy !== actor,
+            canDecide:
+              canApprove &&
+              value.approval.status === 'pending' &&
+              value.approval.requestedBy !== actor,
             canPay:
+              canPay &&
               value.approval.status === 'approved' &&
               value.approval.decidedBy !== actor &&
               !value.payment,

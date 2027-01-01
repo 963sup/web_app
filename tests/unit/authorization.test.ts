@@ -1,5 +1,6 @@
+import { businessAccess } from '../../src/modules/authorization/server'
 import { snapshotReader } from '../../src/shared/primitives/snapshot'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import {
   authority,
   canGrantAccount,
@@ -149,4 +150,43 @@ test('transaction readers coalesce concurrent lookups and isolate tenant and tra
   expect(await first.get('alpha')).toBeUndefined()
   expect(await reader().get('alpha')).toBe('alpha')
   expect(calls).toBe(3)
+})
+
+test('approval reads are scoped to one transaction and only matching teams', async () => {
+  const version = vi.fn().mockResolvedValue('ops@1')
+  const read = vi.fn().mockResolvedValue({
+    revision: 1,
+    items: ['leave.approve', 'timesheet.approve'].map((permission) => ({
+      kind: 'team',
+      subject: 'ops@1',
+      scope: 'ops@1',
+      permission,
+    })),
+  })
+  const teams = {
+    assignments: () => Promise.resolve(['ops', 'other'].map((team) => ({ team, role: 'member' }))),
+    all: () => Promise.resolve([]),
+    version,
+  }
+  const open = (scope: string) =>
+    businessAccess(
+      scope,
+      actor,
+      membership,
+      teams,
+      { read, save: vi.fn() },
+      () => Promise.resolve(true),
+      (id) => Promise.resolve(id),
+    )
+  await open('beta')
+  await expect(open('outside')).rejects.toThrow('Denied')
+  expect(read).not.toHaveBeenCalled()
+  const rights = await open('alpha')
+  expect(rights.can('leave.approve', ['ops@1'])).toBe(true)
+  expect(rights.can('timesheet.approve', ['ops@1'])).toBe(true)
+  expect(version).toHaveBeenCalledExactlyOnceWith('ops')
+  version.mockResolvedValue('ops@2')
+  expect((await open('alpha')).any('leave.approve')).toBe(false)
+  expect(version).toHaveBeenCalledTimes(2)
+  expect(read).toHaveBeenCalledTimes(2)
 })

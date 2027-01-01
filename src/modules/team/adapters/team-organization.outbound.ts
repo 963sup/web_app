@@ -47,11 +47,17 @@ export function teams(db: Database, tx: Transaction, org: string): Teams {
   const nodes = root.collection('teams')
   const links = root.collection('teamMemberships')
   const ref = (team: string, user: string) => links.doc(team + '_' + user)
+  const versions = new Map<string, string>()
+  function remember(doc: { id: string; createTime?: { seconds: number; nanoseconds: number } }) {
+    const t = doc.createTime
+    const key = t ? doc.id + '@' + t.seconds + '.' + t.nanoseconds : ''
+    versions.set(doc.id, key)
+    return key
+  }
   return {
     async version(team) {
-      const snap = await tx.get(nodes.doc(teamSlug(team)))
-      const stamp = snap.createTime
-      return stamp ? team + '@' + stamp.seconds + '.' + stamp.nanoseconds : ''
+      const id = teamSlug(team)
+      return versions.get(id) ?? remember(await tx.get(nodes.doc(id)))
     },
     async configure(team, code, name, revision) {
       if (
@@ -80,13 +86,18 @@ export function teams(db: Database, tx: Transaction, org: string): Teams {
       })
     },
     async all() {
-      return (await tx.get(nodes)).docs.map((d) => requiredSnapshot(d, restoreTeam))
+      return (await tx.get(nodes)).docs.map((d) => {
+        remember(d)
+        return requiredSnapshot(d, restoreTeam)
+      })
     },
     async hasChildren(team) {
       return !(await tx.get(nodes.where('parent', '==', team).limit(1))).empty
     },
     async find(team) {
-      return readSnapshot(await tx.get(nodes.doc(team)), restoreTeam)
+      const doc = await tx.get(nodes.doc(team))
+      remember(doc)
+      return readSnapshot(doc, restoreTeam)
     },
     save(team) {
       tx.set(nodes.doc(team.team), team)

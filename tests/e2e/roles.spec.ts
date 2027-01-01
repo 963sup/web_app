@@ -29,7 +29,6 @@ test('organization role preview can be cancelled without granting access', async
           items: grant ? [grant] : [],
           users: [{ key: 'm@1', label: '@lucy' }],
           teams: [{ key: 'eng@1', label: 'eng' }],
-          uncovered: [],
         },
       })
     if (operation?.action === 'changeGrant') {

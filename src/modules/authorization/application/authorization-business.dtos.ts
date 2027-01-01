@@ -1,10 +1,9 @@
 import { endpoint, list, numeric, one, shape, text } from '../../../shared/primitives/schema'
 import type { Commands, Value } from '../../../shared/primitives/schema'
 
+export const teamPermissions = ['scheduling.manage', 'leave.approve', 'timesheet.approve'] as const
 const permission = one(
-  'scheduling.manage',
-  'leave.approve',
-  'timesheet.approve',
+  ...teamPermissions,
   'workforce.manage',
   'compensation.manage',
   'compensation.approve',
@@ -13,13 +12,11 @@ const permission = one(
   'finance.pay',
 )
 export type Permission = Value<typeof permission>
-export const teamPermissions: ReadonlyArray<Permission> = [
-  'scheduling.manage',
-  'leave.approve',
-  'timesheet.approve',
-]
-const fields = { kind: one('user', 'team', 'maintainer'), subject: text, scope: text, permission }
-const grant = shape(fields, true)
+export const supportsTeam = one(...teamPermissions)
+const grant = shape(
+  { kind: one('user', 'team', 'maintainer'), subject: text, scope: text, permission },
+  true,
+)
 export type Grant = Value<typeof grant>
 export const grants = shape({ revision: numeric, items: list(grant) }, true)
 const choice = shape({ key: text, label: text })
@@ -27,7 +24,6 @@ const view = shape({
   revision: numeric,
   items: list(grant),
   users: list(choice),
-  uncovered: list(permission),
   teams: list(choice),
 })
 export type GrantView = Value<typeof view>

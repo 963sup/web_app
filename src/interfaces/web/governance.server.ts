@@ -217,7 +217,7 @@ export async function manage(token: string, raw: unknown) {
         denial = { requestId: request.requestId, principal: { userId: actor }, action: auditAction }
       if (op === 'roleSettings') {
         const data = await handleOrganizationGovernance(
-          { organizations, access, eligible, directory, reserve, guard },
+          { organizations, eligible, directory, reserve, guard },
           actor,
           input,
         )
@@ -314,7 +314,6 @@ export async function manage(token: string, raw: unknown) {
       const result = await handleOrganizationGovernance(
         {
           organizations,
-          access,
           eligible,
           directory,
           reserve,

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Button } from '@/interfaces/shadcn/button'
 import { Label } from '@/interfaces/shadcn/label'
 import { NativeSelect, NativeSelectOption } from '@/interfaces/shadcn/native-select'
-import { teamPermissions } from '../application/authorization-business.dtos'
+import { supportsTeam, teamPermissions } from '../application/authorization-business.dtos'
 import type {
   Grant,
   GrantChange,
@@ -64,8 +64,14 @@ function GrantEditor({ org, load, submit }: Props) {
     )
   const data = view.data
   if (!data) return <p role="status">載入權限…</p>
+  const options = (items: GrantView['users']) =>
+    items.map((s) => (
+      <NativeSelectOption key={s.key} value={s.key}>
+        {s.label}
+      </NativeSelectOption>
+    ))
   const subjects = (k: Grant['kind']) => (k === 'user' ? data.users : data.teams)
-  const scoped = teamPermissions.includes(permission)
+
   const update = (operation: GrantChange['operation'], grant: Grant) =>
     change.mutate({
       action: 'changeGrant',
@@ -85,20 +91,15 @@ function GrantEditor({ org, load, submit }: Props) {
         onSubmit={(e) => {
           e.preventDefault()
           const form = new FormData(e.currentTarget)
-          const subject = form.get('subject'),
-            scope = form.get('scope')
-          if (typeof subject === 'string')
-            update('grant', {
-              subject,
-              kind,
-              permission,
-              scope:
-                kind === 'maintainer'
-                  ? subject
-                  : typeof scope === 'string' && scope !== '*'
-                    ? scope
-                    : '',
-            })
+          const subject = form.get('subject')
+          const scope = form.get('scope')
+          if (typeof subject !== 'string' || (scope !== null && typeof scope !== 'string')) return
+          update('grant', {
+            subject,
+            kind,
+            permission,
+            scope: kind === 'maintainer' ? subject : !scope || scope === '*' ? '' : scope,
+          })
         }}
       >
         <Label className="grid">
@@ -121,11 +122,7 @@ function GrantEditor({ org, load, submit }: Props) {
           授權對象
           <NativeSelect aria-label="授權對象" name="subject" key={kind} defaultValue="" required>
             <NativeSelectOption value="">選擇對象</NativeSelectOption>
-            {subjects(kind).map((s) => (
-              <NativeSelectOption key={s.key} value={s.key}>
-                {s.label}
-              </NativeSelectOption>
-            ))}
+            {options(subjects(kind))}
           </NativeSelect>
         </Label>
         <Label className="grid">
@@ -143,17 +140,13 @@ function GrantEditor({ org, load, submit }: Props) {
         </Label>
         {kind === 'maintainer' ? (
           <p>限維護中的指定團隊</p>
-        ) : scoped ? (
+        ) : supportsTeam(permission) ? (
           <Label className="grid">
             適用範圍
             <NativeSelect aria-label="適用範圍" name="scope" required defaultValue="">
               <NativeSelectOption value="">選擇範圍</NativeSelectOption>
               <NativeSelectOption value="*">全組織</NativeSelectOption>
-              {data.teams.map((s) => (
-                <NativeSelectOption key={s.key} value={s.key}>
-                  {s.label}
-                </NativeSelectOption>
-              ))}
+              {options(data.teams)}
             </NativeSelect>
           </Label>
         ) : (
@@ -168,13 +161,7 @@ function GrantEditor({ org, load, submit }: Props) {
           權限可能已更新或重複。<Button onClick={() => void view.refetch()}>重新載入</Button>
         </p>
       )}
-      <p className="text-sm">不得自審。請安排另一位審批人，付款人也須與結算審批人不同。</p>
-      {data.uncovered.length > 0 && (
-        <p role="status" className="text-sm">
-          除您以外，以下操作尚無全組織代理人：{data.uncovered.map((p) => labels[p]).join('、')}
-          。若無適用的團隊授權，請先指派代理人。
-        </p>
-      )}
+      <p className="text-sm">請為各範圍安排代理人。不得自審，付款人也須與結算審批人不同。</p>
       {!data.items.length && <p>目前僅組織擁有者可處理業務。</p>}
       {data.items.map((g) => (
         <div

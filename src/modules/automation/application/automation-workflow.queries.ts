@@ -1,3 +1,4 @@
+import { readOnce } from '../../../shared/primitives/snapshot'
 import type { RepositoryAuthorization } from '../../authorization/contracts'
 import type { MilestoneTracking } from '../../issues/contracts'
 import { uuidV4 } from '../../../shared/primitives/values'
@@ -6,18 +7,6 @@ import type { WorkflowStore } from '../domain/automation-workflow.repositories'
 import type { ActionsView, Flow, RevisionItem } from './automation-workspace.dtos'
 
 const DEFAULT_RUN_LIMIT = 50
-
-/** Memoizes user display name lookups across flows, grants, and runs within one query. */
-function createDisplayCache(display: (id: string) => Promise<string>) {
-  const cache = new Map<string, Promise<string>>()
-  return (id: string) => {
-    const existing = cache.get(id)
-    if (existing) return existing
-    const loaded = display(id)
-    cache.set(id, loaded)
-    return loaded
-  }
-}
 
 /** Lists repository workflow names for navigation and quick filters. */
 export async function listWorkflowNames(store: WorkflowStore, repositoryId: string) {
@@ -39,7 +28,7 @@ export async function listWorkflowRevisions(
   }
   const flow = await store.flow(repositoryId, id)
   if (!flow) return { error: '找不到工作流程' }
-  const getDisplay = createDisplayCache(display)
+  const getDisplay = readOnce(display)
   const items = await store.revisions(repositoryId, id)
   const revisions = await Promise.all(
     items.map(async (rev) => ({
@@ -89,7 +78,7 @@ export async function listWorkflowsView(
 ): Promise<ActionsView> {
   const key = repo.repositoryId
   const canWrite = !repo.archived && repo.abilities.write
-  const getDisplay = createDisplayCache(display)
+  const getDisplay = readOnce(display)
   const [{ flows, runs }, options] = await Promise.all([
     store.list(key, runLimit),
     tracking.options(),

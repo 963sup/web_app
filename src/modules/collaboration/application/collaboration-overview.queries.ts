@@ -1,3 +1,4 @@
+import { readOnce } from '../../../shared/primitives/snapshot'
 import type { EnterpriseScope, MembershipReader } from '../../membership/contracts'
 import { repositoryName } from '../domain/collaboration-repository-name.value-objects'
 import { repositoryOwner } from '../domain/collaboration-owner.value-objects'
@@ -52,13 +53,8 @@ export async function repositoryDiscovery(
   now: number,
   handle: (id: string) => Promise<string>,
 ) {
-  const handles = new Map<string, Promise<string>>()
-  function ownerLabel(kind: string, id: string) {
-    if (kind !== 'personal') return id
-    const label = handles.get(id) ?? handle(id)
-    handles.set(id, label)
-    return label
-  }
+  const handles = readOnce(handle)
+  const ownerLabel = (kind: string, id: string) => (kind === 'personal' ? handles(id) : id)
   if (op === 'stars') {
     const ids = await repositories.starsBy(actor)
     if (!ids.size) return []

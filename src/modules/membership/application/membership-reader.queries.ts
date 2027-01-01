@@ -1,3 +1,4 @@
+import { readOnce } from '../../../shared/primitives/snapshot'
 import { login } from '../../../shared/kernel/organization-id'
 import type { OrganizationId } from '../../../shared/kernel/organization-id'
 import { canonicalSlug as teamSlug } from '../../../shared/primitives/values'
@@ -18,26 +19,13 @@ type Source = {
   }
 } & MembershipStore & { load: (org: OrganizationId) => Promise<OrganizationSettings | undefined> }
 export function membershipReader(repo: Source): MembershipReader {
-  const byOrg = new Map<string, Promise<Array<string>>>()
-  const byUser = new Map<string, Promise<Array<string>>>()
   const inherited = new Map<string, Promise<Array<string>>>()
   return {
     scope: login,
-    staffing(org) {
-      const users = byOrg.get(org) ?? organizationUsers(repo, org)
-      byOrg.set(org, users)
-      return users
-    },
+    staffing: readOnce((org) => organizationUsers(repo, org)),
+    organizations: readOnce(async (user) => (await memberships(repo, user)).map((m) => m.org)),
     async membership(org, user) {
       return (await repo.member(org, user))?.revision ?? null
-    },
-    organizations(user) {
-      let orgs = byUser.get(user)
-      if (!orgs) {
-        orgs = memberships(repo, user).then((rows) => rows.map((m) => m.org))
-        byUser.set(user, orgs)
-      }
-      return orgs
     },
     async role(org, user) {
       return (await repo.member(org, user))?.role ?? null

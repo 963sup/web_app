@@ -1,3 +1,5 @@
+import type { ApprovalTasks } from '../../modules/notifications/contracts'
+import { readOnce } from '../../shared/primitives/snapshot'
 import { compensations } from '../../modules/compensation/server'
 import { settlementChoices } from '../../modules/payroll/server'
 import type { WorkspaceTransaction } from './workspace-context.server'
@@ -21,7 +23,7 @@ import { overlaps } from '../../shared/kernel/work-period'
 type Context = ReturnType<typeof repositoryAccess>
 function assignmentScope([db, tx]: WorkspaceTransaction, org: string, context: Context) {
   const positions = positionStore(db, tx, org, context.organizations.teams(org))
-  const jobs = new Map<string, ReturnType<typeof positions.history>>()
+  const jobs = readOnce((user) => positions.history(user))
   return async (
     p: WorkPeriod,
     plans: Array<WorkPeriod & { cancelled: boolean; teamKey: string }>,
@@ -39,9 +41,7 @@ function assignmentScope([db, tx]: WorkspaceTransaction, org: string, context: C
         .map((s) => s.teamKey),
     )
     if (keys.size) return [...keys]
-    const history = jobs.get(p.accountId) ?? positions.history(p.accountId)
-    jobs.set(p.accountId, history)
-    const primary = (await history).filter(
+    const primary = (await jobs(p.accountId)).filter(
       (j) =>
         j.membership === p.membershipRevision &&
         j.start <= (at ?? p.startAt) &&
@@ -69,15 +69,12 @@ export async function timeRecords(
     exceptions(db, tx, org).list(user),
   ])
   const scope = context && assignmentScope([db, tx], org, context)
-  const leaveScopes = new Map(
-    leave.map((l) => ['leave-' + l.id + '-' + l.startAt + '-' + l.endAt, l.scopes]),
-  )
   return Promise.all(
     deriveTime(org, now, work, plans, leave, reviews)
       .filter((l) => !pendingOnly || l.status === 'pending')
       .map(async (line) => ({
         ...line,
-        scopes: leaveScopes.get(line.id) ?? (scope ? await scope(line, plans) : []),
+        scopes: line.scopes ?? (scope ? await scope(line, plans) : []),
       })),
   )
 }
@@ -89,17 +86,14 @@ export async function timeOperation(
   row: TimeCommand | { action: 'timeView'; section: Section; organizationId: string },
   now: number,
 ): Promise<TimeView | { id: string }> {
-  const { access, organizations, accounts, eligible } = context
+  const { access, organizations, accounts } = context
   const org = access.scope(row.organizationId)
   const rights = await context.business(org)
   const plans = shifts(db, tx, org),
     leave = absences(db, tx, org),
     time = exceptions(db, tx, org)
   const teams = organizations.teams(org)
-  async function current(user: string) {
-    if (!(await eligible(user))) return null
-    return access.membership(org, user)
-  }
+  const { current } = rights
   async function calendar(section: Section) {
     const permission =
       section === 'scheduling'
@@ -109,7 +103,7 @@ export async function timeOperation(
           : 'timesheet.approve'
     const scope = rights.any(permission) ? undefined : actor
     const view: TimeView = { members: [], rows: [] }
-    const labels = new Map<string, string>()
+    const members = new Map<string, { revision: string; label: string }>()
     const source =
       section === 'scheduling'
         ? await plans.list(scope)
@@ -119,24 +113,24 @@ export async function timeOperation(
     const allowed = (r: (typeof source)[number]) =>
       rights.can(permission, 'team' in r ? [r.teamKey] : r.scopes)
     const records = source.filter((r) => r.accountId === actor || allowed(r))
-    const users =
-      rights.any('scheduling.manage') && section === 'scheduling'
-        ? await access.staffing!(org)
-        : [...new Set([actor, ...records.map((r) => r.accountId)])]
-    const revisions = new Map<string, string>()
+    const scheduling = section === 'scheduling' && !scope
+    const users = scheduling
+      ? await access.staffing!(org)
+      : [...new Set([actor, ...records.map((r) => r.accountId)])]
+
     await Promise.all(
       users.map(async (user) => {
         const revision = await current(user)
         if (!revision) return
-        revisions.set(user, revision)
+
         const account = await loadCurrentAccountView(accounts, user)
         const label = account?.handle
           ? '@' + account.handle
           : user === actor
             ? '本人'
             : '未設定名稱'
-        labels.set(user, label)
-        if (rights.any('scheduling.manage') && section === 'scheduling')
+        members.set(user, { revision, label })
+        if (scheduling)
           for (const { team } of await teams.assignments(user))
             if (rights.can('scheduling.manage', [await rights.teamKey(team)]))
               view.members.push({ team, accountId: user, label })
@@ -148,34 +142,22 @@ export async function timeOperation(
         ? (await leave.list(scope)).filter((l) => l.approval.status === 'approved')
         : []
     for (const item of records) {
-      if (revisions.get(item.accountId) !== item.membershipRevision) continue
-      const { id, startAt, endAt, accountId } = item
-      const label = labels.get(accountId)!
-      if ('detail' in item) {
-        view.rows.push({
-          id,
-          startAt,
-          endAt,
-          label,
-          detail: item.detail,
-          status: item.status,
-          canCancel: false,
-          canCorrect: actor === accountId && item.status === 'missing',
-          canDecide: rights.canReview(
-            'timesheet.approve',
-            item.scopes,
-            accountId,
-            actor,
-            item.status,
-          ),
-        })
-      } else if ('team' in item) {
+      const { id, startAt, endAt, accountId, membershipRevision } = item
+      const member = members.get(accountId)
+      if (member?.revision !== membershipRevision) continue
+      const base = {
+        id,
+        startAt,
+        endAt,
+        label: member.label,
+        canCorrect: false,
+        canDecide: false,
+        canCancel: false,
+      }
+      if ('team' in item) {
         if (item.cancelled) continue
         view.rows.push({
-          id,
-          startAt,
-          endAt,
-          label,
+          ...base,
           detail: item.team,
           status: approvedLeave.some(
             (l) =>
@@ -185,31 +167,24 @@ export async function timeOperation(
           )
             ? 'away'
             : 'planned',
-          canCorrect: false,
-          canCancel: allowed(item) && item.startAt > now,
-          canDecide: false,
+          canCancel: allowed(item) && startAt > now,
         })
-      } else {
-        const { approval } = item
-        const summary = item.category + (item.paid ? ' · 有薪' : ' · 無薪')
-        view.rows.push({
-          id,
-          startAt,
-          endAt,
-          label,
-          detail: summary + (approval.status === 'pending' ? '' : ' · ' + approval.reason),
-          status: approval.status,
-          canDecide: rights.canReview(
-            'leave.approve',
-            item.scopes,
-            accountId,
-            actor,
-            approval.status,
-          ),
-          canCancel: false,
-          canCorrect: false,
-        })
+        continue
       }
+      const isLeave = 'approval' in item
+      const status = isLeave ? item.approval.status : item.status
+      const detail = isLeave
+        ? item.category +
+          (item.paid ? ' · 有薪' : ' · 無薪') +
+          (item.approval.status === 'pending' ? '' : ' · ' + item.approval.reason)
+        : item.detail
+      view.rows.push({
+        ...base,
+        status,
+        detail,
+        canCorrect: actor === accountId && status === 'missing',
+        canDecide: rights.canReview(permission, item.scopes, accountId, status),
+      })
     }
     view.rows.sort((a, b) => a.startAt - b.startAt)
     return view
@@ -317,20 +292,12 @@ export async function pendingWork(
     await Promise.all(
       orgs.map(async (org) => {
         const rights = await context.business(org)
-        const tasks: Array<{
-          org: string
-          section: Section | 'positions' | 'settlement'
-          count: number
-        }> = []
+        const tasks: ApprovalTasks = []
         if (rights.any('leave.approve') || rights.any('timesheet.approve')) {
           const leave = await absences(...transaction, org).list()
           async function countActive(section: 'leave' | 'timesheet', items: Array<WorkPeriod>) {
             const current = await Promise.all(
-              items.map(
-                async (r) =>
-                  r.membershipRevision === (await context.access.membership(org, r.accountId)) &&
-                  (await context.eligible(r.accountId)),
-              ),
+              items.map(async (r) => r.membershipRevision === (await rights.current(r.accountId))),
             )
             const count = current.filter(Boolean).length
             if (count) tasks.push({ org, section, count })
@@ -339,7 +306,7 @@ export async function pendingWork(
             await countActive(
               'leave',
               leave.filter((r) =>
-                rights.canReview('leave.approve', r.scopes, r.accountId, actor, r.approval.status),
+                rights.canReview('leave.approve', r.scopes, r.accountId, r.approval.status),
               ),
             )
           if (rights.any('timesheet.approve')) {
@@ -347,7 +314,7 @@ export async function pendingWork(
             await countActive(
               'timesheet',
               rows.filter((r) =>
-                rights.canReview('timesheet.approve', r.scopes, r.accountId, actor, r.status),
+                rights.canReview('timesheet.approve', r.scopes, r.accountId, r.status),
               ),
             )
           }
@@ -359,10 +326,8 @@ export async function pendingWork(
           if (count) tasks.push({ org, section: 'positions', count })
         }
         if (rights.can('payroll.approve') || rights.can('finance.pay')) {
-          const count = (await settlementChoices(...transaction, org, actor)).filter(
-            (r) =>
-              (r.canDecide && rights.can('payroll.approve')) ||
-              (r.canPay && rights.can('finance.pay')),
+          const count = (await settlementChoices(...transaction, org, actor, rights.can)).filter(
+            (r) => r.canDecide || r.canPay,
           ).length
           if (count) tasks.push({ org, section: 'settlement', count })
         }

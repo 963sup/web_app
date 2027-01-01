@@ -1,3 +1,4 @@
+import { readOnce } from '../../shared/primitives/snapshot'
 import { businessAccess, businessGrants } from '../../modules/authorization/server'
 import { membershipReader, membershipStore } from '../../modules/membership/server'
 import { enterpriseTeams, teamDirectory } from '../../modules/team/server'
@@ -14,26 +15,12 @@ import { login, registry } from '../../modules/organization/server'
 import type { WorkspaceTransaction } from './workspace-context.server'
 
 export function organizationRegistry(...transaction: WorkspaceTransaction) {
-  const directory = teamDirectory(...transaction)
-  return registry(
-    ...transaction,
-    {
-      ...directory,
-      teams(org) {
-        const store = directory.teams(org)
-        return {
-          ...store,
-          async delegated(team: string) {
-            const key = await store.version(team)
-            return (await businessGrants(...transaction, org).read()).items.some(
-              (g) => g.kind === 'team' && g.subject === key,
-            )
-          },
-        }
-      },
-    },
-    membershipStore(...transaction),
+  const directory = teamDirectory(...transaction, async (org, key) =>
+    (await businessGrants(...transaction, org).read()).items.some(
+      (g) => g.kind === 'team' && g.subject === key,
+    ),
   )
+  return registry(...transaction, directory, membershipStore(...transaction))
 }
 export function directoryAccess(transaction: WorkspaceTransaction) {
   const accounts = accountStore(...transaction)
@@ -56,26 +43,19 @@ export function repositoryContext(transaction: WorkspaceTransaction) {
 export function repositoryAccess(transaction: WorkspaceTransaction, actor: string) {
   const context = repositoryContext(transaction)
   const { repositories, access, enterpriseScope } = context
-  const byOrg = new Map<string, ReturnType<typeof businessAccess>>()
-  function business(scope: string) {
-    const org = access.scope(scope)
-    let result = byOrg.get(org)
-    if (!result) {
-      result = businessAccess(
-        org,
-        actor,
-        access,
-        context.organizations.teams(org),
-        businessGrants(...transaction, org),
-        context.eligible,
-        (user) => context.directory.displayUser(user),
-      )
-      byOrg.set(org, result)
-    }
-    return result
-  }
+  const byOrg = readOnce((org) =>
+    businessAccess(
+      org,
+      actor,
+      access,
+      context.organizations.teams(org),
+      businessGrants(...transaction, org),
+      context.eligible,
+      context.directory.displayUser,
+    ),
+  )
   return {
-    business,
+    business: (scope: string) => byOrg(access.scope(scope)),
     ...context,
     repoAccess: authorizeRepository(repositories, access, actor, enterpriseScope),
   }

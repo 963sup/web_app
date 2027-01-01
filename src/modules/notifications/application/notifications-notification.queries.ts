@@ -41,16 +41,15 @@ export async function filterAccessibleNotifications(
 ): Promise<Array<Notification>> {
   const visible: Array<Notification> = []
   for (const item of items) {
-    const cacheKey =
-      item.ownerKind + ':' + item.ownerId + ':' + item.repoName + ':' + item.repositoryId
-    let allowedPromise = accessCache.get(cacheKey)
-    if (!allowedPromise) {
-      allowedPromise = repoAccess(item.ownerKind, item.ownerId, item.repoName)
-        .then((access) => access.repositoryId === item.repositoryId)
+    const { ownerKind, ownerId, repoName, repositoryId } = item
+    const key = [ownerKind, ownerId, repoName, repositoryId].join(':')
+    const allowed =
+      accessCache.get(key) ??
+      repoAccess(ownerKind, ownerId, repoName)
+        .then((access) => access.repositoryId === repositoryId)
         .catch(() => false)
-      accessCache.set(cacheKey, allowedPromise)
-    }
-    if (await allowedPromise) visible.push(item)
+    accessCache.set(key, allowed)
+    if (await allowed) visible.push(item)
   }
   return visible
 }
@@ -152,7 +151,9 @@ export async function inboxList(
       if (input.unreadOnly && item.readAt !== null) return false
       return true
     })
-    filtered.push(...(await filterAccessibleNotifications(matching, repoAccess, grants)))
+    filtered.push(
+      ...(unread ? matching : await filterAccessibleNotifications(matching, repoAccess, grants)),
+    )
     if (unread || filtered.length > limit || batch.length < size) break
     const last = batch[batch.length - 1]
     after = { time: last.updatedAt, id: last.id }

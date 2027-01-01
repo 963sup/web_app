@@ -18,6 +18,7 @@ export const approvalTasks = list(
     count: numeric,
   }),
 )
+export type ApprovalTasks = Value<typeof approvalTasks>
 export const readInboxView = shape({
   approvals: optional(approvalTasks),
   nextCursor: either(nil, text),

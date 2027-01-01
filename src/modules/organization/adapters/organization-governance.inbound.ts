@@ -1,34 +1,25 @@
-import { requireOwner } from '../../authorization/policy'
-import { teamAuthority } from '../application/organization-access.queries'
-import { canonicalSlug as teamSlug } from '../../../shared/primitives/values'
 import type { UserDirectoryPort } from '../../identity/contracts'
-import type { MembershipReader } from '../../membership/contracts'
 import { createOrganization, govern } from '../application/organization-govern.commands'
 import type { Input as OrganizationGovernanceInput } from '../application/organization-govern.commands'
 
-async function resolveOptionalHandle(directory: UserDirectoryPort, raw?: string) {
-  if (typeof raw !== 'string') return raw
-  return raw.trim().startsWith('@') ? directory.resolveUserTarget(raw) : raw
-}
-
 export async function handleOrganizationGovernance(
-  deps: {
+  deps: NonNullable<Parameters<typeof govern>[4]> & {
     organizations: Parameters<typeof govern>[0]
     reserve: Parameters<typeof createOrganization>[1]
-    access: MembershipReader
     eligible: Parameters<typeof govern>[3]
     directory: UserDirectoryPort
-    discussionSource?: Parameters<typeof govern>[4]
-    guard: (org: string, user: string, team?: string) => Promise<void>
-    prepareCleanup?: (org: string, kind: 'user' | 'team', target: string) => Promise<() => void>
   },
   actor: string,
   input: OrganizationGovernanceInput,
 ) {
   if (input.op === 'create')
     return createOrganization(deps.organizations, deps.reserve, actor, input)
-  if (input.op === 'roleSettings') {
-    const data = await govern(deps.organizations, actor, input, deps.eligible)
+  const { op, target } = input
+  if (op !== 'discussionSource' && typeof target === 'string' && target.trim().startsWith('@')) {
+    input = { ...input, target: await deps.directory.resolveUserTarget(target) }
+  }
+  const data = await govern(deps.organizations, actor, input, deps.eligible, deps)
+  if (op === 'roleSettings') {
     if (!('members' in data)) throw Error('Denied')
     return {
       ...data,
@@ -40,49 +31,15 @@ export async function handleOrganizationGovernance(
       ),
     }
   }
-  if (input.op === 'discussionSource')
-    return govern(deps.organizations, actor, input, deps.eligible, deps.discussionSource)
-  const target = await resolveOptionalHandle(deps.directory, input.target)
-  const resolvedInput = target === input.target ? input : { ...input, target }
-  if (
-    deps.prepareCleanup &&
-    (resolvedInput.op === 'remove' ||
-      (resolvedInput.op === 'team' && resolvedInput.action === 'delete'))
-  ) {
-    const org = deps.access.scope(resolvedInput.org ?? '')
-    await requireOwner(deps.access, org, actor)
-    if (resolvedInput.op === 'remove') await deps.guard(org, resolvedInput.target ?? '')
-    const cleanup =
-      resolvedInput.op === 'remove'
-        ? await deps.prepareCleanup(org, 'user', resolvedInput.target ?? '')
-        : await deps.prepareCleanup(org, 'team', deps.access.scope(resolvedInput.team ?? ''))
-    const result = await govern(deps.organizations, actor, resolvedInput, deps.eligible)
-    cleanup()
-    return result
-  }
-  if (resolvedInput.op === 'team' && resolvedInput.action === 'drop') {
-    const org = deps.access.scope(resolvedInput.org ?? '')
-    const team = teamSlug(resolvedInput.team ?? '')
-    if (!(await teamAuthority(deps.organizations, deps.access, org, team, actor)).canManage)
-      throw Error('Denied')
-    await deps.guard(org, resolvedInput.target ?? '', team)
-  }
-  const result = await govern(deps.organizations, actor, resolvedInput, deps.eligible)
-  if (resolvedInput.op === 'members' && Array.isArray(result)) {
+  if ((op === 'members' || op === 'sent') && Array.isArray(data)) {
+    const key = op === 'members' ? 'userId' : 'target'
     return Promise.all(
-      (result as Array<{ userId: string }>).map(async (row) => ({
-        ...row,
-        label: await deps.directory.displayUser(row.userId),
-      })),
+      (data as Array<Record<string, unknown>>).map(async (row) => {
+        const id = row[key]
+        if (typeof id !== 'string') throw Error('Invalid member')
+        return { ...row, label: await deps.directory.displayUser(id) }
+      }),
     )
   }
-  if (resolvedInput.op === 'sent' && Array.isArray(result)) {
-    return Promise.all(
-      (result as Array<{ target: string }>).map(async (row) => ({
-        ...row,
-        label: await deps.directory.displayUser(row.target),
-      })),
-    )
-  }
-  return result
+  return data
 }

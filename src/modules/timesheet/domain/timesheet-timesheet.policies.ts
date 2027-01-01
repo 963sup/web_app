@@ -4,13 +4,13 @@ import { decideApproval, requestApproval } from '../../../shared/kernel/approval
 import type { Approval } from '../../../shared/kernel/approval'
 
 type Review = WorkPeriod & { approval: Approval; note: string }
-type Absence = WorkPeriod & { approval: Approval; paid: boolean }
+type Absence = WorkPeriod & { approval: Approval; paid: boolean; scopes?: Array<string> }
 type Shift = WorkPeriod & { cancelled: boolean; team: string }
 type Work = WorkPeriod & {
   segments: ReadonlyArray<{ startedAt: number; endedAt?: number; repositoryId: string }>
 }
 type Status = 'approved' | 'rejected' | 'missing' | 'pending' | 'blocked' | 'unpaid'
-type Line = WorkPeriod & { status: Status; detail: string; review?: Review }
+type Line = WorkPeriod & { status: Status; detail: string; review?: Review; scopes?: Array<string> }
 function same(a: WorkPeriod, b: WorkPeriod) {
   return (
     a.organizationId === b.organizationId &&
@@ -40,7 +40,13 @@ export function deriveTime(
 ) {
   const lines: Array<Line> = []
   const decisions = new Map(reviews.map((r) => [r.id, r]))
-  function add(p: WorkPeriod, kind: string, status: Status, detail: string) {
+  function add(
+    p: WorkPeriod,
+    kind: string,
+    status: Status,
+    detail: string,
+    scopes?: Array<string>,
+  ) {
     validatePeriod(p)
     const id = kind + '-' + p.id + '-' + p.startAt + '-' + p.endAt
     const review = decisions.get(id)
@@ -63,6 +69,7 @@ export function deriveTime(
       status,
       detail,
       review,
+      ...(scopes && { scopes }),
     })
   }
   const plans = shifts.filter((s) => !s.cancelled && s.organizationId === org)
@@ -71,7 +78,7 @@ export function deriveTime(
     .sort((a, b) => a.startAt - b.startAt)
   for (const l of away)
     if (l.approval.status === 'approved' && l.endAt <= now)
-      add(l, 'leave', l.paid ? 'approved' : 'unpaid', l.paid ? '有薪假' : '無薪假')
+      add(l, 'leave', l.paid ? 'approved' : 'unpaid', l.paid ? '有薪假' : '無薪假', l.scopes)
   for (const a of work) {
     if (a.organizationId !== org || a.endAt > now || a.endAt === a.startAt) continue
     const conflicts = away.filter((l) => same(a, l) && overlaps(a, l))

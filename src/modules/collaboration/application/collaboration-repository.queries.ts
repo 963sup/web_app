@@ -128,10 +128,12 @@ export function authorizeRepository(
   actor: string,
   enterprise: EnterpriseScope,
 ): RepositoryAuthorization {
+  const byOwner = new Map<string, ReturnType<typeof authority>>()
   return async (kind, ownerId, name) => {
     const owner = repositoryOwner(kind, kind === 'organization' ? access.scope(ownerId) : ownerId)
-    const rights = await authority(access, actor, enterprise, owner)
-    const result = await view(repo, owner.key, repositoryName(name), rights)
+    const rights = byOwner.get(owner.key) ?? authority(access, actor, enterprise, owner)
+    byOwner.set(owner.key, rights)
+    const result = await view(repo, owner.key, repositoryName(name), await rights)
     return {
       repositoryId: result.repositoryId,
       owner: result.owner,

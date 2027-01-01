@@ -1,3 +1,4 @@
+import { readOnce } from '../../../shared/primitives/snapshot'
 import { isUuidV4, uuidV4 } from '../../../shared/primitives/values'
 import { handle } from '../../../shared/primitives/handle'
 import { claimHandle } from '../domain/identity-account.aggregates'
@@ -34,19 +35,12 @@ function extractMentionHandles(text?: string): Array<string> {
 export function createUserDirectory(
   accounts: Pick<HandleDirectoryStore, 'load' | 'resolveHandle'>,
 ): UserDirectoryPort {
-  const labels = new Map<string, Promise<string>>()
   return {
-    async displayUser(uid) {
+    displayUser: readOnce(async (uid) => {
       if (uid === '00000000-0000-4000-8000-000000000001') return 'Actions Bot'
-      const cached = labels.get(uid)
-      if (cached) return cached
-      const label = accounts
-        .load(accountId(uid))
-        .then((acc) => (acc?.handle ? '@' + acc.handle : uid))
-      labels.set(uid, label)
-      return label
-    },
-
+      const account = await accounts.load(accountId(uid))
+      return account?.handle ? '@' + account.handle : uid
+    }),
     async resolveOwner(raw: unknown) {
       if (typeof raw !== 'string') throw Error('Not found')
       const trimmed = raw.trim()

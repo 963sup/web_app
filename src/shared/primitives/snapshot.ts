@@ -38,3 +38,13 @@ export function snapshotReader<T>(
     },
   }
 }
+
+// Bind to a single transaction. Only use for values immutable during that operation.
+export function readOnce<T>(load: (id: string) => Promise<T>) {
+  const reads = new Map<string, Promise<T>>()
+  return (id: string) => {
+    const value = reads.get(id) ?? load(id)
+    reads.set(id, value)
+    return value
+  }
+}

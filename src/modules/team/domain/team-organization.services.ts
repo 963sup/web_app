@@ -37,6 +37,7 @@ export async function manageTeam(
   self: Membership,
   input: TeamInput,
   eligible: (id: string) => Promise<boolean>,
+  guard?: (org: string, user: string, team: string) => Promise<void>,
 ) {
   const { org, userId, role } = self
   const teams = repo.teams(org)
@@ -81,8 +82,11 @@ export async function manageTeam(
   const previous = await teams.direct(team, target)
   if (!permits(role, manager?.role, action, previous?.role) || !(await repo.member(org, target)))
     throw Error('Denied')
-  if (action === 'drop') teams.drop(team, target)
-  else {
+  if (action === 'drop') {
+    if (!guard) throw Error('Denied')
+    await guard(org, target, team)
+    teams.drop(team, target)
+  } else {
     if (action !== 'add' && !previous) throw Error('Not a member')
     if ((action === 'add' || action === 'promote') && !(await eligible(target)))
       throw Error('Inactive')

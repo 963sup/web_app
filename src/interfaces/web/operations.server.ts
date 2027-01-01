@@ -1,3 +1,4 @@
+import { readOnce } from '../../shared/primitives/snapshot'
 import { timeOperation, timeRecords } from './time.server'
 
 import { repositoryAccess } from './workspace-access.server'
@@ -123,38 +124,33 @@ export async function workforceOperation(token: string, input: unknown) {
       const rights = await business(org)
 
       if (!rights.payroll) throw Error('Denied')
-      const rows = (await settlementChoices(db, tx, org, actor)).map((r) => ({
-        ...r,
-        canDecide: r.canDecide && rights.can('payroll.approve'),
-        canPay: r.canPay && rights.can('finance.pay'),
-      }))
-      const settled = new Set(rows.map((r) => r.timesheetId))
-      const sheets = (
-        rights.can('payroll.manage') ? await timeRecords([db, tx], org, now) : []
-      ).filter((s) => !settled.has(s.id) && s.status === 'approved')
-      const labels = new Map<string, string>()
-
-      await Promise.all(
-        [...new Set([...rows, ...sheets].map((r) => r.accountId))].map(async (user) => {
-          const account = await loadCurrentAccountView(accounts, user)
-          labels.set(user, account?.handle ? '@' + account.handle : '未設定名稱')
-        }),
+      const manage = rights.can('payroll.manage')
+      const rows = (await settlementChoices(db, tx, org, actor, rights.can)).filter(
+        (r) => manage || r.canDecide || r.canPay,
       )
+      const settled = new Set(rows.map((r) => r.timesheetId))
+      const sheets = (manage ? await timeRecords([db, tx], org, now) : []).filter(
+        (s) => !settled.has(s.id) && s.status === 'approved',
+      )
+      const label = readOnce(async (id) => {
+        const account = await loadCurrentAccountView(accounts, id)
+        return account?.handle ? '@' + account.handle : '未設定名稱'
+      })
       return {
-        settlementRows: rows
-          .filter((r) => rights.can('payroll.manage') || r.canDecide || r.canPay)
-          .map(({ accountId, ...entry }) => ({
+        settlementRows: await Promise.all(
+          rows.map(async ({ accountId, ...entry }) => ({
             ...entry,
-            label: labels.get(accountId)!,
+            label: await label(accountId),
           })),
-        approvedTimesheets: sheets
-
-          .map(({ id, startAt, endAt, accountId }) => ({
+        ),
+        approvedTimesheets: await Promise.all(
+          sheets.map(async ({ id, startAt, endAt, accountId }) => ({
             id,
             startAt,
             endAt,
-            label: labels.get(accountId)!,
+            label: await label(accountId),
           })),
+        ),
       }
     }
     async function execute() {
