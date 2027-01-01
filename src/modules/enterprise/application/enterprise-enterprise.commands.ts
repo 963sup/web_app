@@ -37,6 +37,7 @@ export async function enterprise(
   actor: string,
   input: EnterpriseInput,
   eligible: (user: string) => Promise<boolean>,
+  detachRepositories?: (org: string) => Promise<void>,
 ) {
   const { action, id = '', target = '' } = input
   if (action === 'mine') return myEnterprises(repo, access, actor)
@@ -59,7 +60,10 @@ export async function enterprise(
     const owner = (await access.role(org, actor)) === 'owner'
     if (action === 'request') {
       if (!owner || link) throw Error('Denied')
+      const membership = await access.membership(org, actor)
+      if (!membership) throw Error('Denied')
       const request = {
+        membership,
         org,
         enterprise: key,
         id: crypto.randomUUID(),
@@ -74,6 +78,12 @@ export async function enterprise(
       repo.save(approve(link, id, admin, await requesterOwns(access, eligible, link)))
     } else {
       if (!admin && !owner) throw Error('Denied')
+      if (link.active) {
+        if (!detachRepositories) throw Error('Denied')
+        const seats = await repo.seats(key, 'link', link.id)
+        await detachRepositories(org)
+        for (const seat of seats) repo.drop(key, seat.team, seat.user)
+      }
       repo.detach(org)
     }
     return { org }

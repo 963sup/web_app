@@ -49,7 +49,7 @@ export async function repository(
   enterprise: EnterpriseScope,
 ) {
   const { action, kind, ownerId = '', target = '', level } = input
-  if (action === 'shared') return sharedRepositories(repo, actor)
+  if (action === 'shared') return sharedRepositories(repo, access, actor, enterprise)
   if (action === 'list') return ownerRepositories(repo, access, actor, enterprise, kind, ownerId)
   const identity = repositoryOwner(kind, kind === 'organization' ? access.scope(ownerId) : ownerId)
   const { scope, key: owner } = identity
@@ -159,6 +159,25 @@ export async function repository(
   }
   return changeGrant(await resolveSubject())
 }
+// Run after validating the active affiliation, in the same transaction as detach.
+export async function detachRepositories(repo: Catalog, org: string) {
+  const owner = repositoryOwner('organization', org).key
+  const records = await repo.owned(owner)
+  const grants = await Promise.all(records.map((record) => repo.grants(owner, record.name)))
+  for (const grant of grants.flat()) {
+    if (decodeSubject(grant.subject).kind === 'enterprise')
+      repo.revoke(owner, grant.name, grant.subject)
+  }
+  for (const record of records) {
+    repo.save({
+      ...record,
+      visibility: visibility(undefined),
+      revision: (record.revision ?? 0) + 1,
+      ownershipRevision: (record.ownershipRevision ?? 0) + 1,
+    })
+  }
+}
+
 export async function prepareDeparture(
   repo: Catalog,
   org: string,

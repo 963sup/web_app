@@ -15,6 +15,7 @@ export async function handleEnterpriseGovernance(
     access: OrganizationAccess
     eligible: Parameters<typeof enterprise>[4]
     directory: UserDirectoryPort
+    detachRepositories: (org: string) => Promise<void>
     organizationMembers: (org: string) => Promise<Array<string>>
   },
   actor: string,
@@ -73,5 +74,12 @@ export async function handleEnterpriseGovernance(
     input.action === 'removeOwner'
       ? await resolveOptionalHandle(deps.directory, input.target)
       : input.target
-  return enterprise(deps.enterprises, deps.access, actor, { ...input, target }, deps.eligible)
+  return enterprise(
+    deps.enterprises,
+    deps.access,
+    actor,
+    { ...input, target },
+    deps.eligible,
+    deps.detachRepositories,
+  )
 }

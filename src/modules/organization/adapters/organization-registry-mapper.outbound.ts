@@ -43,14 +43,11 @@ function scope(id: string, org: unknown, user: unknown) {
 }
 export function membership(id: string, r: Row): Membership {
   const { role, revision } = r
-  invariant(
-    (role === 'owner' || role === 'member') &&
-      (revision === undefined || typeof revision === 'string'),
-  )
+  invariant((role === 'owner' || role === 'member') && typeof revision === 'string')
   return {
     ...scope(id, r.org, r.userId),
     role,
-    ...(revision === undefined ? {} : { revision: uuidV4(revision) }),
+    revision: uuidV4(revision),
   }
 }
 export function invitation(id: string, r: Row): Invitation {
@@ -111,7 +108,7 @@ function restoreGovernance(row: Row) {
     invariant(
       kind === 'team'
         ? teamSlug(target) === target && stamp === ''
-        : uuidV4(target) === target && (stamp === 'original' || uuidV4(stamp) === stamp),
+        : uuidV4(target) === target && uuidV4(stamp) === stamp,
     )
     return { kind, target, role, membership: stamp } as const
   })

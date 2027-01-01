@@ -29,10 +29,20 @@ export async function affiliations(repo: GroupStore, access: OrganizationAccess,
 }
 export function scopeQuery(repo: GroupStore, access: OrganizationAccess): EnterpriseScope {
   return {
+    async peers(organizations) {
+      const links = await Promise.all(organizations.map((org) => repo.link(org)))
+      const groups = new Set(links.flatMap((link) => (link?.active ? [link.enterprise] : [])))
+      const related = await Promise.all([...groups].map((group) => repo.links(group)))
+      return related
+        .flat()
+        .filter((link) => link.active)
+        .map((link) => link.org)
+    },
     async resolve(org, actor) {
       const link = await repo.link(org)
       if (!link?.active) return null
       const group = await repo.get(link.enterprise)
+      if (!group) throw Error('Denied')
       const member =
         Boolean(await access.role(org, actor)) ||
         (await affiliations(repo, access, actor)).some(
@@ -47,7 +57,7 @@ export function scopeQuery(repo: GroupStore, access: OrganizationAccess): Enterp
         link: link.id,
         member,
         teams,
-        policy: normalizeEnterprisePolicy(group?.policy),
+        policy: normalizeEnterprisePolicy(group.policy),
       }
     },
     async team(org, name) {
@@ -107,10 +117,13 @@ export async function requireManagedEnterprise(
 export async function requesterOwns(
   access: OrganizationAccess,
   eligible: (id: string) => Promise<boolean>,
-  link: { org: string; requester: string },
+  link: { org: string; requester: string; membership?: string },
 ) {
   return (
-    (await access.role(link.org, link.requester)) === 'owner' && (await eligible(link.requester))
+    !!link.membership &&
+    (await access.membership(link.org, link.requester)) === link.membership &&
+    (await access.role(link.org, link.requester)) === 'owner' &&
+    (await eligible(link.requester))
   )
 }
 export async function enterpriseDetails(

@@ -34,6 +34,7 @@ export function affiliation(id: string, r: Row) {
     active: r.active,
     id: uuidV4(r.id),
     requester: uuidV4(r.requester),
+    ...(typeof r.membership === 'string' ? { membership: uuidV4(r.membership) } : {}),
   }
 }
 export function teamRecord(id: string, r: Row) {
@@ -60,6 +61,6 @@ export function teamMembership(id: string, r: Row) {
     org,
     user,
     link: uuidV4(link),
-    membership: membership === 'original' ? membership : uuidV4(membership),
+    membership: uuidV4(membership),
   }
 }

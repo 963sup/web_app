@@ -20,7 +20,12 @@ test('malformed snapshots are rejected before use in four contexts', async () =>
     ],
     [
       'memberships/' + org + '_' + user,
-      { org, userId: crypto.randomUUID(), role: 'owner' },
+      { org, userId: crypto.randomUUID(), role: 'owner', revision: crypto.randomUUID() },
+      () => db.runTransaction((tx) => registry(db, tx).member(org, user)),
+    ],
+    [
+      'memberships/' + org + '_' + user,
+      { org, userId: user, role: 'owner' },
       () => db.runTransaction((tx) => registry(db, tx).member(org, user)),
     ],
     [

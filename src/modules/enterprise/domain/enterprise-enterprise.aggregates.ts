@@ -61,6 +61,7 @@ export type OrganizationAffiliation = {
   enterprise: string
   id: string
   requester: string
+  membership?: string
   active: boolean
 }
 export type EnterpriseTeamMembership = {
@@ -86,20 +87,6 @@ export function removeEnterpriseOwner(
 ): ReadonlyArray<string> {
   if (!owners.includes(target) || owners.length <= 1) throw Error('Last owner')
   return owners.filter((owner) => owner !== target)
-}
-/**
- * Plans an idempotent migration from legacy `{ owner: string }` enterprise records
- * to `{ owners: string[] }`. Returns `null` when the record is already migrated.
- */
-export function planEnterpriseOwnersMigration(raw: Record<string, unknown>): Readonly<{
-  next: ReadonlyArray<string>
-  rollbackOwner: string
-}> | null {
-  if (Array.isArray(raw.owners) && raw.owners.length > 0) return null
-  if (typeof raw.owner !== 'string' || !raw.owner.trim()) {
-    throw Error('Unmigratable enterprise record')
-  }
-  return { next: [raw.owner], rollbackOwner: raw.owner }
 }
 export function approve(
   link: OrganizationAffiliation,

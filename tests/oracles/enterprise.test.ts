@@ -6,7 +6,6 @@ import {
   capBasePermission,
   isEnterpriseOwner,
   normalizeEnterprisePolicy,
-  planEnterpriseOwnersMigration,
   removeEnterpriseOwner,
   slug,
   validSeat,
@@ -15,6 +14,7 @@ import { enterprise } from '../../src/modules/enterprise/application/enterprise-
 import type { GroupStore } from '../../src/modules/enterprise/domain/enterprise-enterprise.repositories'
 import {
   canManageEnterprise,
+  requesterOwns,
   requireManagedEnterprise,
 } from '../../src/modules/enterprise/application/enterprise-scope.queries'
 import { internalRead } from '../../src/modules/collaboration/domain/collaboration-repository.aggregates'
@@ -73,15 +73,24 @@ test('multi-owner enterprise rejects duplicates and prevents removing the last o
   expect(() => removeEnterpriseOwner(['alice', 'bob'], 'carol')).toThrow('Last owner')
 })
 
-test('legacy enterprise owner migration is idempotent and provides rollback metadata', () => {
-  const legacyId = '11111111-1111-4111-8111-111111111111'
-  expect(planEnterpriseOwnersMigration({ slug: 'acme', owner: legacyId })).toEqual({
-    next: [legacyId],
-    rollbackOwner: legacyId,
-  })
-  expect(planEnterpriseOwnersMigration({ slug: 'acme', owners: [legacyId] })).toBeNull()
-  expect(() => planEnterpriseOwnersMigration({ slug: 'acme' })).toThrow()
-  expect(() => planEnterpriseOwnersMigration({ slug: 'acme', owner: ' ' })).toThrow()
+test('an owner who rejoins must submit a new affiliation request', async () => {
+  const access = {
+    scope: (org: string) => org,
+    organizations: () => Promise.resolve(['org']),
+    role: () => Promise.resolve('owner' as const),
+    membership: () => Promise.resolve('new'),
+    team: () => Promise.resolve(null),
+    teams: () => Promise.resolve([]),
+  }
+  const eligible = () => Promise.resolve(true)
+  const pending = { org: 'org', requester: 'alice' }
+  await expect(requesterOwns(access, eligible, pending)).resolves.toBe(false)
+  await expect(requesterOwns(access, eligible, { ...pending, membership: 'old' })).resolves.toBe(
+    false,
+  )
+  await expect(requesterOwns(access, eligible, { ...pending, membership: 'new' })).resolves.toBe(
+    true,
+  )
 })
 
 test('enterprise policy normalization and base permission ceiling enforce strict defaults', () => {

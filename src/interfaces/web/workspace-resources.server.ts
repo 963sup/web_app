@@ -75,15 +75,11 @@ export async function dispatchResources(
     ownerHandle,
   } = repositoryAccess(transaction, actor)
 
+  const accessible = accessibleRepositories(repositories, access, actor, enterpriseScope)
   if (op === 'myWork') {
     return handleMyWorkWorkspace(
       {
-        accessibleRepositories: accessibleRepositories(
-          repositories,
-          access,
-          actor,
-          enterpriseScope,
-        ),
+        accessibleRepositories: accessible,
         queryIssues: issueWorkQuery(issueStore(...transaction)),
         queryDiscussions: discussionWorkQuery(discussionStore(...transaction)),
         directory,
@@ -216,7 +212,7 @@ export async function dispatchResources(
   }
 
   return handleNotificationsWorkspace(
-    { notifications: notificationRepository(...transaction), repoAccess, directory },
+    { notifications: notificationRepository(...transaction), repoAccess, directory, accessible },
     actor,
     input,
     now,

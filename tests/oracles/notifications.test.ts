@@ -361,6 +361,11 @@ describe('Notifications oracle', () => {
 
     // Revoking watcher's repository access hides private repository notifications on inbox read
     authorizedSet.delete(watcher)
+    await expect(
+      subscription(store, accessFor(watcher), watcher, { action: 'list' }, Date.now(), () =>
+        Promise.resolve([]),
+      ),
+    ).resolves.toEqual({ items: [] })
     const watcherInbox = (await notification(
       store,
       accessFor(watcher),

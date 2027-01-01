@@ -1,4 +1,7 @@
-import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
+import type {
+  AccessibleRepositories,
+  AnyRepositoryAccess,
+} from '../../collaboration/ports/collaboration-repository-access.ports'
 import { uuidV4 } from '../../../shared/primitives/values'
 import {
   notificationThreadKind,
@@ -29,12 +32,17 @@ export async function subscription(
   actor: string,
   input: SubscriptionInput,
   now: number,
+  accessible?: AccessibleRepositories,
 ) {
   const actorId = uuidV4(actor)
   const { action } = input
 
   if (action === 'list') {
-    const items = await store.listSubscriptionsByAccount(actorId)
+    if (!accessible) throw Error('Denied')
+    const ids = new Set<string>((await accessible()).map((repo) => repo.repositoryId))
+    const items = (await store.listSubscriptionsByAccount(actorId)).filter((item) =>
+      ids.has(item.repositoryId),
+    )
     items.sort((a, b) => b.updatedAt - a.updatedAt)
     return {
       items: items.map((item) => ({

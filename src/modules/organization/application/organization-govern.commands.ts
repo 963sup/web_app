@@ -224,7 +224,7 @@ async function changeAccess(
       kind,
       target,
       role: level,
-      membership: member ? (member.revision ?? 'original') : '',
+      membership: member?.revision ?? '',
     })
   repo.save({ ...record, allocations, governanceRevision: revision + 1 })
   return { org, subject: kind + '-' + target, previous, next: level }

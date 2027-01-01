@@ -112,7 +112,12 @@ test('team hierarchy, scoped authority and departure', async () => {
     const rows = db.collection('memberships')
     const batch = db.batch()
     for (const userId of extra)
-      batch.create(rows.doc(org + '_' + userId), { org, userId, role: 'member' })
+      batch.create(rows.doc(org + '_' + userId), {
+        org,
+        userId,
+        role: 'member',
+        revision: crypto.randomUUID(),
+      })
     await batch.commit()
     try {
       await expect(workspace(b.token, { op: 'owner', owner: org })).resolves.toMatchObject({

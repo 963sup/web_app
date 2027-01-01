@@ -146,6 +146,19 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
       relationship: 'outside',
       permission: 'read',
     })
+    const outsidePolicy = (allowOutsideCollaborators: boolean) =>
+      manage(a.token, {
+        op: 'enterprise',
+        action: 'policy',
+        enterprise: group,
+        allowOutsideCollaborators,
+      })
+    await outsidePolicy(false)
+    await expect(repo(c.token, 'view')).rejects.toThrow('Denied')
+    await expect(repo(c.token, 'list')).resolves.toEqual([])
+    await expect(repo(c.token, 'shared')).resolves.toEqual([])
+    await expect(repo(b.token, 'view')).resolves.toMatchObject({ relationship: 'internal' })
+    await outsidePolicy(true)
     await repo(a.token, 'revoke', c.userId)
     await expect(repo(c.token, 'view')).rejects.toThrow()
     await expect(
@@ -192,8 +205,54 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
     await expect(repo(b.token, 'view')).rejects.toThrow()
     await ent(a.token, 'add', other)
     await repo(a.token, 'visibility', 'internal')
+    const stored = db.collection('repositories').doc('organization:' + org + ':plan')
+    const before = (await stored.get()).get('repositoryId')
     await ent(a.token, 'detach', org, first)
+    await expect(ent(a.token, 'detach', org, first)).rejects.toThrow()
+    const after = await stored.get()
+    expect(after.get('repositoryId')).toBe(before)
+    expect(after.get('internal')).toBeUndefined()
+    expect(
+      (
+        await db
+          .collection('repositoryGrants')
+          .where('owner', '==', 'organization:' + org)
+          .get()
+      ).empty,
+    ).toBe(true)
+    await expect(repo(a.token, 'view')).resolves.toMatchObject({
+      permission: 'admin',
+      visibility: 'private',
+      affiliated: false,
+    })
+    await expect(repo(b.token, 'view')).rejects.toThrow('Denied')
     await expect(details(b.token)).resolves.toMatchObject({ internalRepos: [] })
+    const move = (await manage(a.token, {
+      op: 'enterprise',
+      action: 'request',
+      enterprise: second,
+      org,
+    })) as { id: string }
+    await manage(c.token, {
+      op: 'enterprise',
+      action: 'approve',
+      enterprise: second,
+      org,
+      id: move.id,
+    })
+    await expect(repo(c.token, 'view')).rejects.toThrow('Denied')
+    await repo(a.token, 'visibility', 'internal')
+    await expect(repo(c.token, 'view')).resolves.toMatchObject({ permission: 'read' })
+    await expect(repo(b.token, 'view')).rejects.toThrow('Denied')
+    await expect(ent(a.token, 'detach', org, first)).rejects.toThrow()
+    await manage(c.token, {
+      op: 'enterprise',
+      action: 'detach',
+      enterprise: second,
+      org,
+      id: move.id,
+    })
+    await expect(repo(c.token, 'view')).rejects.toThrow('Denied')
     await link(a.token, org)
     await expect(details(b.token)).resolves.toMatchObject({ internalRepos: [] })
     await expect(repo(b.token, 'view')).rejects.toThrow()

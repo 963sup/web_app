@@ -48,7 +48,7 @@ export function createRepository(owner: string, name: string, id: string): Repos
     archived: false,
   }
 }
-export function permission(admin: boolean, levels: ReadonlyArray<Level>) {
+export function permission(admin: boolean, levels: ReadonlyArray<Level>): Level | null {
   // Display label only. Authorization uses the complete set of capabilities.
   const a = capabilities(levels)
   if (admin || a.admin) return 'admin'

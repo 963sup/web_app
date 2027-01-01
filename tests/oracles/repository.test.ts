@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest'
-import { workflowApproval } from '../../src/modules/collaboration/application/collaboration-repository.queries'
+import {
+  accessibleRepositories,
+  workflowApproval,
+} from '../../src/modules/collaboration/application/collaboration-repository.queries'
 import { repositoryName } from '../../src/modules/collaboration/domain/collaboration-repository-name.value-objects'
 import {
   archiveRepository,
@@ -113,6 +116,7 @@ test('enterprise policy caps org base permission and blocks internal repos and o
     basePermission: () => Promise.resolve('write' as const),
   }
   const enterprise: EnterpriseScope = {
+    peers: () => Promise.resolve([]),
     resolve: () =>
       Promise.resolve({
         link: affId,
@@ -133,7 +137,27 @@ test('enterprise policy caps org base permission and blocks internal repos and o
     name: 'core',
     repository: repo.repositoryId,
   })
-  const scope = 'organization:acme:0'
+  const scope = 'organization:acme:0:' + affId
+  await expect(approve(owner, 'organization:acme:0')).resolves.toBeNull()
+  await expect(approve(owner, 'organization:acme:0:' + crypto.randomUUID())).resolves.toBeNull()
+  const peerAccess = { ...access, organizations: () => Promise.resolve(['other']) }
+  const peer = {
+    ...enterprise,
+    peers: () => Promise.resolve(['other', 'acme']),
+    resolve: () => Promise.resolve({ link: affId, member: true, teams: ['ops'] }),
+  }
+  const accessible = accessibleRepositories(store, peerAccess, outsider, peer)
+  await expect(accessible()).resolves.toMatchObject([{ permission: 'read', owner: repo.owner }])
+  const subject = encodeSubject({ kind: 'enterprise', affiliation: affId, team: 'ops' })
+  store.grant({ owner: repo.owner, name: repo.name, subject, level: 'write' })
+  await expect(accessible()).resolves.toMatchObject([{ permission: 'write' }])
+  await expect(
+    accessibleRepositories(store, peerAccess, outsider, {
+      ...peer,
+      resolve: () => Promise.resolve(null),
+    })(),
+  ).resolves.toEqual([])
+  store.revoke(repo.owner, repo.name, subject)
   await expect(approve(member, scope)).resolves.toBeNull()
   await expect(approve(owner, 'organization:acme:1')).resolves.toBeNull()
   const delegated = await approve(owner, scope)
@@ -235,6 +259,7 @@ test('ownership transfer preserves repositoryId, downgrades internal visibility 
     teams: () => Promise.resolve([]),
   }
   const enterprise: EnterpriseScope = {
+    peers: () => Promise.resolve([]),
     resolve: (org) =>
       Promise.resolve({
         link: org === 'src' ? affSrc : affDst,

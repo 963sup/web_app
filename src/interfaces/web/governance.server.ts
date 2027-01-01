@@ -3,7 +3,10 @@ import { parseGovernance } from './workspace-contract'
 import { sessionPort } from './session.server'
 import { permissionReview } from '../../modules/collaboration/application/collaboration-repository.queries'
 import { handleCollaborationGovernance } from '../../modules/collaboration/adapters/collaboration-governance.inbound'
-import { prepareDeparture } from '../../modules/collaboration/application/collaboration-repository.commands'
+import {
+  detachRepositories,
+  prepareDeparture,
+} from '../../modules/collaboration/application/collaboration-repository.commands'
 import type { RepositoryInput } from '../../modules/collaboration/application/collaboration-repository.commands'
 import { handleEnterpriseGovernance } from '../../modules/enterprise/adapters/enterprise-governance.inbound'
 import {
@@ -240,6 +243,7 @@ export async function manage(token: string, raw: unknown) {
             access,
             eligible,
             directory,
+            detachRepositories: (org) => detachRepositories(repositories, org),
             organizationMembers: (org) => organizationUsers(organizations, org),
           },
           actor,

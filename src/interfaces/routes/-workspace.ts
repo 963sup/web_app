@@ -15,9 +15,9 @@ export function createWorkspaceQueryClient() {
     defaultOptions: {
       queries: {
         retry: false,
-        staleTime: 30_000,
-        gcTime: 5 * 60_000,
-        refetchOnWindowFocus: false,
+        staleTime: 0,
+        gcTime: 0,
+        refetchOnWindowFocus: true,
       },
     },
   })
@@ -37,7 +37,7 @@ export function useWorkspace<T>(key: string, loader: () => Promise<T>, enabled =
 
   if (!enabled) return { data: null, loading: false, error: '', reload }
   return {
-    data: query.data ?? null,
+    data: query.isError ? null : (query.data ?? null),
     loading: query.isPending,
     error: query.isError ? workspaceLoadError : '',
     reload,

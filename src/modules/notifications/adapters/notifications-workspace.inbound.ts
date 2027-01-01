@@ -1,6 +1,9 @@
 import type { Requests } from '../../../shared/primitives/schema'
 import type { notificationsApi } from '../application/notifications-api.dtos'
-import type { AnyRepositoryAccess } from '../../collaboration/ports/collaboration-repository-access.ports'
+import type {
+  AccessibleRepositories,
+  AnyRepositoryAccess,
+} from '../../collaboration/ports/collaboration-repository-access.ports'
 import type { UserDirectoryPort } from '../../identity/ports/identity-directory.ports'
 import { notification } from '../application/notifications-notification.commands'
 import { subscription } from '../application/notifications-subscription.commands'
@@ -11,6 +14,7 @@ export async function handleNotificationsWorkspace(
   deps: {
     notifications: Parameters<typeof notification>[0]
     repoAccess: AnyRepositoryAccess
+    accessible: AccessibleRepositories
     directory: UserDirectoryPort
   },
   actor: string,
@@ -43,7 +47,7 @@ export async function handleNotificationsWorkspace(
   }
 
   if (input.action === 'list') {
-    return subscription(notifications, repoAccess, actor, { action: 'list' }, now)
+    return subscription(notifications, repoAccess, actor, { action: 'list' }, now, deps.accessible)
   }
   const resolved = await directory.resolveOwner(input.owner)
   const result = await subscription(

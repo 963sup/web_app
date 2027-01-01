@@ -37,12 +37,14 @@ export async function authority(
   const organization = kind === 'organization'
   const role = organization ? await access.role(scope, actor) : null
   const admin = organization ? role === 'owner' : scope === actor
-  const subjects = new Set([encodeSubject({ kind: 'user', account: actor })])
+  const affiliation = organization ? await enterprise.resolve(scope, actor) : null
+  const policy = affiliation?.policy ?? defaultPolicy
+  const subjects = new Set<ReturnType<typeof encodeSubject>>()
+  if (role || policy.allowOutsideCollaborators)
+    subjects.add(encodeSubject({ kind: 'user', account: actor }))
   if (role === 'member')
     for (const team of await access.teams(scope, actor))
       subjects.add(encodeSubject({ kind: 'team', org: scope, team }))
-  const affiliation = organization ? await enterprise.resolve(scope, actor) : null
-  const policy = affiliation?.policy ?? defaultPolicy
   const governance =
     organization && access.governance
       ? await access.governance(scope, actor)
@@ -75,19 +77,17 @@ export async function view(
 ) {
   const record = await repo.load(owner, name)
   if (!record) throw Error('Denied')
-  const internal =
-    record.visibility.kind === 'internal' ? record.visibility.affiliationId : undefined
-  const paths = rights.admin ? [] : await repo.matching(owner, name, [...rights.subjects])
-  const levels = paths.map((g) => g.level)
-  if (rights.member && rights.basePermission !== 'none') levels.push(rights.basePermission)
-  if (internalRead(internal, rights.link, rights.insider, rights.policy.allowInternalRepositories))
-    levels.push('read')
-  levels.push(...rights.sources.map((s) => s.level))
-  if (rights.admin) levels.push('admin')
-  const abilities = capabilities(levels)
+  const paths =
+    rights.admin || !rights.subjects.size
+      ? []
+      : await repo.matching(owner, name, [...rights.subjects])
+  const { level, abilities, internal } = evaluate(
+    record,
+    rights,
+    paths.map((g) => g.level),
+  )
   const permitted = (key: string) =>
     !record.archived && abilities.admin && (rights.admin || rights.limits.includes(key))
-  const level = displayPermission(rights.admin, levels)
   if (!level) throw Error('Denied')
   const direct = paths.some((g) => decodeSubject(g.subject).kind === 'user')
   const relationship = rights.admin
@@ -111,7 +111,8 @@ export async function view(
     revision: record.revision ?? 0,
     sources: rights.admin ? rights.assignments : abilities.admin ? rights.sources : [],
     base: abilities.admin ? rights.basePermission : undefined,
-    approvalScope: owner + ':' + (record.ownershipRevision ?? 0),
+    approvalScope:
+      owner + ':' + (record.ownershipRevision ?? 0) + (rights.link ? ':' + rights.link : ''),
     controls: {
       transfer: permitted('transfer'),
       visibility: rights.organization && permitted('visibility'),
@@ -129,30 +130,55 @@ export async function view(
     allowOutsideCollaborators: rights.policy.allowOutsideCollaborators,
   } as const
 }
+function evaluate(
+  record: Repository,
+  rights: Awaited<ReturnType<typeof authority>>,
+  levels: Array<Level>,
+) {
+  const internal =
+    record.visibility.kind === 'internal' ? record.visibility.affiliationId : undefined
+  if (rights.member && rights.basePermission !== 'none') levels.push(rights.basePermission)
+  if (internalRead(internal, rights.link, rights.insider, rights.policy.allowInternalRepositories))
+    levels.push('read')
+  levels.push(...rights.sources.map((s) => s.level))
+  if (rights.admin) levels.push('admin')
+  return {
+    internal,
+    level: displayPermission(rights.admin, levels),
+    abilities: capabilities(levels),
+  }
+}
+
 async function directory(
   repo: Catalog,
   owner: string,
   rights: Awaited<ReturnType<typeof authority>>,
 ) {
-  if (rights.admin)
-    return (await repo.owned(owner)).map((r) => ({ owner, name: r.name, permission: 'admin' }))
-  const levels = new Map<string, Array<Level>>()
-  const all: Array<Level> = rights.sources.map((s) => s.level)
-  if (rights.member && rights.basePermission !== 'none') all.push(rights.basePermission)
-  if (all.length) for (const record of await repo.owned(owner)) levels.set(record.name, all)
-  if (rights.link && rights.insider && rights.policy.allowInternalRepositories)
-    for (const record of await repo.internal(rights.link))
-      if (record.owner === owner)
-        levels.set(record.name, [...(levels.get(record.name) ?? []), 'read'])
-  for (const subject of rights.subjects) {
-    for (const g of await repo.assigned(subject, owner)) {
-      levels.set(g.name, [...(levels.get(g.name) ?? []), g.level])
+  const all =
+    rights.admin || rights.sources.length > 0 || (rights.member && rights.basePermission !== 'none')
+  const records = new Map<string, Repository>()
+  const paths = new Map<string, Array<Level>>()
+  const candidates = all
+    ? await repo.owned(owner)
+    : rights.insider && rights.link && rights.policy.allowInternalRepositories
+      ? await repo.internal(rights.link)
+      : []
+  for (const record of candidates) if (record.owner === owner) records.set(record.name, record)
+  if (!rights.admin)
+    for (const subject of rights.subjects) {
+      for (const grant of await repo.assigned(subject, owner)) {
+        if (grant.owner !== owner || grant.subject !== subject) continue
+        paths.set(grant.name, [...(paths.get(grant.name) ?? []), grant.level])
+      }
     }
+  for (const name of paths.keys()) {
+    if (records.has(name)) continue
+    const record = await repo.load(owner, name)
+    if (record) records.set(name, record)
   }
-  return [...levels].map(([name, paths]) => {
-    const level = displayPermission(false, paths)
-    if (!level) throw Error('Invalid repository projection')
-    return { owner, name, permission: level }
+  return [...records.values()].flatMap((record) => {
+    const { level, abilities } = evaluate(record, rights, paths.get(record.name) ?? [])
+    return level ? [{ record, permission: level, abilities }] : []
   })
 }
 
@@ -243,147 +269,31 @@ export function accessibleRepositories(
   enterprise: EnterpriseScope,
 ): AccessibleRepositories {
   return async () => {
-    const records = new Map<string, Repository>()
-    const levels = new Map<string, { admin: boolean; paths: Array<Level> }>()
-    const keyOf = (owner: string, name: string) => owner + ':' + name
-    const addLevel = (record: Repository, level: Level) => {
-      const key = keyOf(record.owner, record.name)
-      records.set(key, record)
-      const current = levels.get(key) ?? { admin: false, paths: [] }
-      if (level === 'admin') current.admin = true
-      else current.paths.push(level)
-      levels.set(key, current)
-    }
-
-    const subjects = new Set([encodeSubject({ kind: 'user', account: actor })])
-    const personalKey = 'personal:' + actor
-    const [personalRepos, memberOrgs] = await Promise.all([
-      repo.owned(personalKey),
+    const [memberOrgs, direct] = await Promise.all([
       access.organizations(actor),
+      repo.assigned(encodeSubject({ kind: 'user', account: actor })),
     ])
-    for (const record of personalRepos) addLevel(record, 'admin')
-
-    const seenInternalLinks = new Set<string>()
-    const orgReads = await Promise.all(
-      memberOrgs.map(async (org) => {
-        const scope = access.scope(org)
-        const [role, rawBase, affiliation] = await Promise.all([
-          access.role(scope, actor),
-          access.basePermission ? access.basePermission(scope) : Promise.resolve('none' as const),
-          enterprise.resolve(scope, actor),
-        ])
-        if (!role) return null
-        const teams = role === 'member' ? await access.teams(scope, actor) : []
-        const policy = affiliation?.policy ?? defaultPolicy
-        const basePermission = affiliation
-          ? capPermission(rawBase, policy.maxBasePermission)
-          : rawBase
-        const governance = access.governance
-          ? await access.governance(scope, actor)
-          : { sources: [] }
-        return { scope, role, teams, affiliation, policy, basePermission, ...governance }
-      }),
-    )
-
-    const ownedLoads: Array<Promise<void>> = []
-    const internalLoads: Array<Promise<void>> = []
-    for (const entry of orgReads) {
-      if (!entry) continue
-      const orgKey = 'organization:' + entry.scope
-      if (entry.role === 'owner') {
-        ownedLoads.push(
-          repo.owned(orgKey).then((list) => {
-            for (const record of list) addLevel(record, 'admin')
-          }),
-        )
-      } else if (entry.basePermission !== 'none' || entry.sources.length) {
-        const base = entry.basePermission
-        ownedLoads.push(
-          repo.owned(orgKey).then((list) => {
-            for (const record of list) {
-              if (base !== 'none') addLevel(record, base)
-              for (const source of entry.sources) addLevel(record, source.level)
-            }
-          }),
-        )
-      }
-      for (const team of entry.teams) {
-        subjects.add(encodeSubject({ kind: 'team', org: entry.scope, team }))
-      }
-      if (entry.affiliation?.member) {
-        for (const team of entry.affiliation.teams) {
-          subjects.add(
-            encodeSubject({ kind: 'enterprise', affiliation: entry.affiliation.link, team }),
-          )
-        }
-        if (
-          entry.policy.allowInternalRepositories &&
-          !seenInternalLinks.has(entry.affiliation.link)
-        ) {
-          seenInternalLinks.add(entry.affiliation.link)
-          internalLoads.push(
-            repo.internal(entry.affiliation.link).then((list) => {
-              for (const record of list) addLevel(record, 'read')
-            }),
-          )
-        }
-      }
-    }
-
-    const grantBatches = [...subjects].map((subject) => repo.assigned(subject))
-    const [, , grantResults] = await Promise.all([
-      Promise.all(ownedLoads),
-      Promise.all(internalLoads),
-      Promise.all(grantBatches),
-    ])
-
-    const missing = new Map<string, { owner: string; name: string }>()
-    for (const grantList of grantResults) {
-      for (const grant of grantList) {
-        const key = keyOf(grant.owner, grant.name)
-        const existing = records.get(key)
-        if (existing) {
-          addLevel(existing, grant.level)
-        } else {
-          missing.set(key, { owner: grant.owner, name: grant.name })
-          const current = levels.get(key) ?? { admin: false, paths: [] }
-          current.paths.push(grant.level)
-          levels.set(key, current)
-        }
-      }
-    }
-
-    if (missing.size > 0) {
-      const loaded = await Promise.all(
-        [...missing.values()].map((entry) => repo.load(entry.owner, entry.name)),
-      )
-      for (const record of loaded) {
-        if (!record) continue
-        const key = keyOf(record.owner, record.name)
-        records.set(key, record)
-      }
-    }
-
+    const owners = new Set(['personal:' + actor, ...direct.map((g) => g.owner)])
+    for (const org of [...memberOrgs, ...(await enterprise.peers(memberOrgs))])
+      owners.add('organization:' + org)
     const result: Array<AccessibleRepository> = []
-    for (const [key, record] of records) {
-      const entry = levels.get(key)
-      if (!entry) continue
-      const level = displayPermission(entry.admin, entry.paths)
-      if (!level) continue
-      const colon = record.owner.indexOf(':')
-      const rawKind = colon > 0 ? record.owner.slice(0, colon) : ''
-      if (rawKind !== 'personal' && rawKind !== 'organization') continue
-      const ownerId = record.owner.slice(colon + 1)
-      result.push({
-        repositoryId: record.repositoryId,
-        ownerKind: rawKind,
-        ownerId,
-        owner: record.owner,
-        name: record.name,
-        permission: level,
-        abilities: capabilities(entry.admin ? [...entry.paths, 'admin'] : entry.paths),
-        archived: Boolean(record.archived),
-      })
+    for (const key of owners) {
+      const [kind, ownerId] = key.split(':')
+      const owner = repositoryOwner(kind, ownerId)
+      const rights = await authority(access, actor, enterprise, owner)
+      const entries = await directory(repo, key, rights)
+      for (const entry of entries) {
+        result.push({
+          repositoryId: entry.record.repositoryId,
+          ownerKind: owner.kind,
+          ownerId,
+          owner: key,
+          name: entry.record.name,
+          permission: entry.permission,
+          abilities: entry.abilities,
+          archived: Boolean(entry.record.archived),
+        })
+      }
     }
     return result
   }
@@ -462,15 +372,35 @@ export async function ownerRepositories(
   id: string,
 ) {
   const owner = repositoryOwner(kind, kind === 'organization' ? access.scope(id) : id)
-  return directory(repo, owner.key, await authority(access, actor, enterprise, owner))
+  const entries = await directory(
+    repo,
+    owner.key,
+    await authority(access, actor, enterprise, owner),
+  )
+  return entries.map(({ record, permission }) => ({
+    owner: record.owner,
+    name: record.name,
+    permission,
+  }))
 }
 
-export async function sharedRepositories(repo: Catalog, actor: string) {
-  return (await repo.assigned(encodeSubject({ kind: 'user', account: actor }))).map((g) => ({
-    owner: g.owner,
-    name: g.name,
-    permission: g.level,
-  }))
+export async function sharedRepositories(
+  repo: Catalog,
+  access: OrganizationAccess,
+  actor: string,
+  enterprise: EnterpriseScope,
+) {
+  const subject = encodeSubject({ kind: 'user', account: actor })
+  const allowed = new Set<string>()
+  const grants = await repo.assigned(subject)
+  for (const key of new Set(grants.map((g) => g.owner))) {
+    const [kind, id] = key.split(':')
+    const rights = await authority(access, actor, enterprise, repositoryOwner(kind, id))
+    if (rights.subjects.has(subject)) allowed.add(key)
+  }
+  return grants
+    .filter((g) => allowed.has(g.owner))
+    .map((g) => ({ owner: g.owner, name: g.name, permission: g.level }))
 }
 
 export async function homeRepositories(
@@ -483,7 +413,7 @@ export async function homeRepositories(
 ) {
   const [personal, shared] = await Promise.all([
     ownerRepositories(repo, access, actor, enterprise, 'personal', actor),
-    sharedRepositories(repo, actor),
+    sharedRepositories(repo, access, actor, enterprise),
   ])
   return {
     personalRepos: personal.map(({ name, permission }) => ({ owner: slug, name, permission })),

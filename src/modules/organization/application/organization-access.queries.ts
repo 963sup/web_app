@@ -14,7 +14,7 @@ export function accessQuery(repo: Registry): OrganizationAccess {
     },
     async membership(org, user) {
       const m = await repo.member(org, user)
-      return m ? (m.revision ?? 'original') : null
+      return m?.revision ?? null
     },
     async organizations(user) {
       return (await memberships(repo, user)).map((m) => m.org)

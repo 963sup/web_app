@@ -20,7 +20,7 @@ export type GroupStore = {
   createTeam: (slug: string, team: string) => void
   seats: (
     slug: string,
-    field: 'team' | 'user',
+    field: 'team' | 'user' | 'link',
     key: string,
   ) => Promise<Array<EnterpriseTeamMembership>>
   assign: (slug: string, seat: EnterpriseTeamMembership) => void

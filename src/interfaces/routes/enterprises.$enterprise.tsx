@@ -3,7 +3,7 @@ import { EnterpriseDetail } from '../../modules/enterprise/presentation/enterpri
 import type { EnterpriseSection } from '../../modules/enterprise/presentation/enterprise-detail.components'
 import { callWorkspace, postIdentity } from '../web/workspace-api'
 import { PageLayout } from './-shell'
-import { useWorkspace } from './-workspace'
+import { useInvalidateWorkspace, useWorkspace } from './-workspace'
 
 const validSections = new Set<EnterpriseSection>([
   'repos',
@@ -27,7 +27,8 @@ export const Route = createFileRoute('/enterprises/$enterprise')({
 function EnterprisePage() {
   const { enterprise } = Route.useParams()
   const { section = null } = Route.useSearch()
-  const { data, loading, error, reload } = useWorkspace('enterprise:' + enterprise, () =>
+  const invalidate = useInvalidateWorkspace()
+  const { data, loading, error } = useWorkspace('enterprise:' + enterprise, () =>
     callWorkspace({ op: 'enterprise', enterprise, action: 'details' }),
   )
 
@@ -44,7 +45,7 @@ function EnterprisePage() {
               action: 'manage',
               operation: { op: 'enterprise', enterprise, ...payload },
             })
-            reload()
+            invalidate()
           }}
           onLoadRoster={(team) =>
             callWorkspace({

@@ -1,6 +1,7 @@
 import type { EnterprisePolicy } from '../domain/enterprise-enterprise.aggregates'
 
 export type EnterpriseScope = {
+  peers: (organizations: ReadonlyArray<string>) => Promise<Array<string>>
   resolve: (
     org: string,
     actor: string,
