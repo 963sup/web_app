@@ -13,6 +13,23 @@ function clip(value: string, max: number) {
   return trimmed.slice(0, max - 3) + '...'
 }
 
+function listReply<T>(
+  chatType: 'group' | 'direct',
+  slug: string,
+  title: '議題' | '討論',
+  url: string,
+  items: ReadonlyArray<T>,
+  format: (item: T) => string,
+) {
+  if (chatType === 'group')
+    return '非公開' + title + '清單（' + slug + '），請點連結查看或於 1:1 對話查詢\n' + url
+  if (!items.length) return '目前沒有' + title + '（' + slug + '）\n' + url
+  return [
+    slug + ' ' + title + '（共 ' + items.length + ' 筆）：',
+    ...items.slice(0, 8).map(format),
+    url,
+  ].join('\n')
+}
 export function resourceReplies(
   context: BotContext,
   chatType: 'group' | 'direct',
@@ -132,19 +149,15 @@ export function resourceReplies(
       const res = await runIssue({ ...target, action: 'list' })
       if (!('items' in res)) throw Error('Not found')
       const url = makeUrl(origin, '/' + slug + '/issues')
-      if (chatType === 'group') {
-        return '非公開議題清單（' + slug + '），請點連結查看或於 1:1 對話查詢\n' + url
-      }
-      if (!res.items.length) {
-        return '目前沒有議題（' + slug + '）\n' + url
-      }
-      const top = res.items
-        .slice(0, 8)
-        .map(
-          (item) =>
-            '#' + item.number + ' [' + (item.state === 'open' ? '開' : '結') + '] ' + item.title,
-        )
-      return [slug + ' 議題（共 ' + res.items.length + ' 筆）：', ...top, url].join('\n')
+      return listReply(
+        chatType,
+        slug,
+        '議題',
+        url,
+        res.items,
+        (item) =>
+          '#' + item.number + ' [' + (item.state === 'open' ? '開' : '結') + '] ' + item.title,
+      )
     }
 
     if (command.kind === 'createIssue') {
@@ -224,25 +237,21 @@ export function resourceReplies(
       })
       if (!('items' in res)) throw Error('Not found')
       const url = makeUrl(origin, '/' + slug + '/discussions')
-      if (chatType === 'group') {
-        return '非公開討論清單（' + slug + '），請點連結查看或於 1:1 對話查詢\n' + url
-      }
-      if (!res.items.length) {
-        return '目前沒有討論（' + slug + '）\n' + url
-      }
-      const top = res.items
-        .slice(0, 8)
-        .map(
-          (item) =>
-            '#' +
-            item.number +
-            ' [' +
-            item.category +
-            '] ' +
-            item.title +
-            (item.answered ? ' ✓' : ''),
-        )
-      return [slug + ' 討論（共 ' + res.items.length + ' 筆）：', ...top, url].join('\n')
+      return listReply(
+        chatType,
+        slug,
+        '討論',
+        url,
+        res.items,
+        (item) =>
+          '#' +
+          item.number +
+          ' [' +
+          item.category +
+          '] ' +
+          item.title +
+          (item.answered ? ' ✓' : ''),
+      )
     }
 
     if (command.kind === 'createDiscussion') {
@@ -269,62 +278,29 @@ export function resourceReplies(
   async function projectReply(
     command: Extract<Command, { kind: 'projectAddIssue' | 'projectAddDraft' }>,
   ) {
-    if (command.kind === 'projectAddIssue') {
-      const projTarget = await resolveProjectTarget(command.projectOwner, command.projectNumber)
-      const issueTarget = await resolveRepo(command.issueOwner, command.issueRepo)
-      await runProject({
-        action: 'addIssue',
-        ownerKind: projTarget.kind,
-        ownerId: projTarget.targetId,
-        number: projTarget.number,
-        issueOwnerKind: issueTarget.kind,
-        issueOwnerId: issueTarget.ownerId,
-        issueOwnerHandle: issueTarget.ownerHandle,
-        issueRepo: issueTarget.name,
-        issueNumber: command.issueNumber,
-      })
-      const projPath =
-        (projTarget.kind === 'organization' ? '/orgs/' : '/users/') +
-        projTarget.slug +
-        '/projects/' +
-        projTarget.number
-      return remember(
-        '已將 ' +
-          issueTarget.ownerHandle +
-          '/' +
-          issueTarget.name +
-          '#' +
-          command.issueNumber +
-          ' 加入專案 ' +
-          projTarget.slug +
-          '#' +
-          projTarget.number +
-          '\n' +
-          makeUrl(origin, projPath),
-      )
-    }
-
-    const projTarget = await resolveProjectTarget(command.projectOwner, command.projectNumber)
-    await runProject({
-      action: 'addDraft',
-      ownerKind: projTarget.kind,
-      ownerId: projTarget.targetId,
-      number: projTarget.number,
-      title: command.title,
-    })
-    const projPath =
-      (projTarget.kind === 'organization' ? '/orgs/' : '/users/') +
-      projTarget.slug +
-      '/projects/' +
-      projTarget.number
-    return remember(
-      '已新增草稿至專案 ' +
-        projTarget.slug +
-        '#' +
-        projTarget.number +
-        '\n' +
-        makeUrl(origin, projPath),
+    const { kind, targetId, slug, number } = await resolveProjectTarget(
+      command.projectOwner,
+      command.projectNumber,
     )
+    const target = { ownerKind: kind, ownerId: targetId, number }
+    const path = (kind === 'organization' ? '/orgs/' : '/users/') + slug + '/projects/' + number
+    const link = slug + '#' + number + '\n' + makeUrl(origin, path)
+    if (command.kind === 'projectAddDraft') {
+      await runProject({ ...target, action: 'addDraft', title: command.title })
+      return remember('已新增草稿至專案 ' + link)
+    }
+    const repo = await resolveRepo(command.issueOwner, command.issueRepo)
+    await runProject({
+      ...target,
+      action: 'addIssue',
+      issueOwnerKind: repo.kind,
+      issueOwnerId: repo.ownerId,
+      issueOwnerHandle: repo.ownerHandle,
+      issueRepo: repo.name,
+      issueNumber: command.issueNumber,
+    })
+    const ref = repo.ownerHandle + '/' + repo.name + '#' + command.issueNumber
+    return remember('已將 ' + ref + ' 加入專案 ' + link)
   }
   return { issueReply, discussionReply, projectReply }
 }

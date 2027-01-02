@@ -72,16 +72,7 @@ export async function notification(
     action === 'markUnread' ||
     action === 'markDone'
   ) {
-    const ids = input.ids ?? (input.id ? [input.id] : [])
-    if (
-      !Array.isArray(ids) ||
-      !ids.length ||
-      ids.length > 25 ||
-      (input.ids !== undefined && input.id !== undefined)
-    )
-      throw Error('Invalid selection')
-    const keys = ids.map((id) => uuidV4(id))
-    if (new Set(keys).size !== keys.length) throw Error('Duplicate notification')
+    const keys = selectionKeys(input)
     const found = await Promise.all(keys.map((id) => store.byId(actorId, id)))
     const items = found.map((item) => {
       if (!item) throw Error('Not found')
@@ -119,4 +110,18 @@ export async function notification(
   }
 
   throw Error('Unknown operation')
+}
+
+function selectionKeys(input: NotificationInput) {
+  const ids = input.ids ?? (input.id ? [input.id] : [])
+  if (
+    !Array.isArray(ids) ||
+    !ids.length ||
+    ids.length > 25 ||
+    (input.ids !== undefined && input.id !== undefined)
+  )
+    throw Error('Invalid selection')
+  const keys = ids.map((id) => uuidV4(id))
+  if (new Set(keys).size !== keys.length) throw Error('Duplicate notification')
+  return keys
 }

@@ -40,43 +40,12 @@ const patches: Partial<Record<Change['action'], Patch>> = {
 }
 
 export type InboxFilter = 'focused' | 'unread' | 'all' | 'saved' | 'done'
-export function NotificationsInbox({
-  inbox,
-  filter,
-  term,
-  onFilterChange,
-  onMutate,
-}: {
-  inbox: InboxView
-  filter: InboxFilter
-  term: string
-  onFilterChange: (filter: InboxFilter, term?: string) => void
-  onMutate: (payload: InboxCommand) => Promise<void>
-}) {
+function useInboxActions(onMutate: (payload: InboxCommand) => Promise<void>) {
   const [note, setNote] = useState('')
 
   const [selected, select] = useState<Array<string>>([])
   const [undo, setUndo] = useState<Change | null>(null)
   const [pending, setPending] = useState<Change | null>(null)
-  const start = useRef<{ id: string; x: number; y: number } | null>(null)
-  const patch = pending && patches[pending.action]
-  const affected = new Set(pending?.ids)
-  const rows = inbox.items
-    .map((item) => (patch && affected.has(item.id) ? { ...item, ...patch } : item))
-    .filter(
-      (item) =>
-        filter === 'done' ||
-        (!item.done && (filter !== 'unread' || item.unread) && (filter !== 'saved' || item.saved)),
-    )
-  const selection = new Set(selected)
-  const targets = inbox.items.filter((x) => selection.has(x.id) && !x.done)
-  const allSelected = targets.length === inbox.items.length
-  function batch(action: InboxCommand['action']) {
-    const ids = targets
-      .filter((x) => (action === 'save' ? !x.saved : action === 'markRead' ? x.unread : true))
-      .map((x) => x.id)
-    if (ids.length) void act({ action, ids })
-  }
   const busy = pending !== null
   async function act(payload: InboxCommand, revert = false) {
     if (busy) return
@@ -102,6 +71,42 @@ export function NotificationsInbox({
     }
   }
 
+  return { note, selected, select, undo, pending, busy, act }
+}
+
+export function NotificationsInbox({
+  inbox,
+  filter,
+  term,
+  onFilterChange,
+  onMutate,
+}: {
+  inbox: InboxView
+  filter: InboxFilter
+  term: string
+  onFilterChange: (filter: InboxFilter, term?: string) => void
+  onMutate: (payload: InboxCommand) => Promise<void>
+}) {
+  const { note, selected, select, undo, pending, busy, act } = useInboxActions(onMutate)
+  const start = useRef<{ id: string; x: number; y: number } | null>(null)
+  const patch = pending && patches[pending.action]
+  const affected = new Set(pending?.ids)
+  const rows = inbox.items
+    .map((item) => (patch && affected.has(item.id) ? { ...item, ...patch } : item))
+    .filter(
+      (item) =>
+        filter === 'done' ||
+        (!item.done && (filter !== 'unread' || item.unread) && (filter !== 'saved' || item.saved)),
+    )
+  const selection = new Set(selected)
+  const targets = inbox.items.filter((x) => selection.has(x.id) && !x.done)
+  const allSelected = targets.length === inbox.items.length
+  function batch(action: InboxCommand['action']) {
+    const ids = targets
+      .filter((x) => (action === 'save' ? !x.saved : action === 'markRead' ? x.unread : true))
+      .map((x) => x.id)
+    if (ids.length) void act({ action, ids })
+  }
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">

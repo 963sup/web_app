@@ -147,6 +147,15 @@ test('Web, LINE and Telegram share repository authorization, replay isolation an
     await expect(call('discussion', 'view', { number: 1 }, web.token)).resolves.toMatchObject({
       discussion: { title: 'Topic', body: 'Body' },
     })
+    for (const [command, title] of [
+      ['issues ', 'Shared'],
+      ['discussions ', 'Topic'],
+    ] as const) {
+      await expect(send(line, command + ref)).resolves.toContain(title)
+      const groupList = await send(telegram, command + ref, crypto.randomUUID(), 'group')
+      expect(groupList).toContain('非公開')
+      expect(groupList).not.toContain(title)
+    }
     const overview = (token: string) => workspace(token, { op: 'repo', owner, repo })
     const live = await db.collection('issues').where('repositoryId', '==', repositoryId).get()
     const open = live.docs.filter((row) => row.get('state') === 'open').length

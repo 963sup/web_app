@@ -175,16 +175,13 @@ export function MyWorkFeed({
   }
 
   const activeCount = countActiveAdvanced(kind, filters)
-  const baseItems = data?.items ?? []
-  const items = [...baseItems, ...extraItems]
+  const subject = kind === 'issues' ? '議題' : '討論'
+  const items = [...(data?.items ?? []), ...extraItems]
   const issueFacets = data?.kind === 'issues' ? data.facets : null
-  const discussionFacets = data?.kind === 'discussions' ? data.facets : null
+  const authors = data?.kind === kind ? data.facets.authors : undefined
 
   return (
-    <section
-      className="grid min-w-0 gap-3"
-      aria-label={kind === 'issues' ? '跨儲存庫議題' : '跨儲存庫討論'}
-    >
+    <section className="grid min-w-0 gap-3" aria-label={'跨儲存庫' + subject}>
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
         {kind === 'issues' ? (
           <>
@@ -346,9 +343,7 @@ export function MyWorkFeed({
                   className="w-full"
                 >
                   <NativeSelectOption value="">不限</NativeSelectOption>
-                  {(kind === 'issues' ? issueFacets?.authors : discussionFacets?.authors)?.map(
-                    (user) => selectOption(user.id, user.label),
-                  )}
+                  {authors?.map((user) => selectOption(user.id, user.label))}
                 </NativeSelect>
               </label>
 
@@ -408,7 +403,7 @@ export function MyWorkFeed({
         <p className="py-8 text-center text-sm text-muted-foreground">載入中...</p>
       ) : error ? (
         <p role="alert" className="py-6 text-center text-sm text-destructive">
-          無法載入{kind === 'issues' ? '議題' : '討論'}清單，請稍後重試。
+          無法載入{subject}清單，請稍後重試。
         </p>
       ) : items.length > 0 ? (
         <div className="grid gap-3">
@@ -432,8 +427,8 @@ export function MyWorkFeed({
       ) : (
         <p className="py-8 text-center text-sm text-muted-foreground">
           {repositories.length === 0
-            ? `尚無可存取的儲存庫，請先於「儲存庫」建立後檢視${kind === 'issues' ? '議題' : '討論'}。`
-            : `目前沒有符合條件的${kind === 'issues' ? '議題' : '討論'}。`}
+            ? `尚無可存取的儲存庫，請先於「儲存庫」建立後檢視${subject}。`
+            : `目前沒有符合條件的${subject}。`}
         </p>
       )}
     </section>
