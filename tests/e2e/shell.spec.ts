@@ -87,8 +87,25 @@ test('mobile search keeps authorised resources, filters and context across navig
   const nav = ui.navigation('行動主導航')
   await expect(nav.getByRole('link')).toHaveCount(3)
   await expect(nav.getByRole('link', { name: '我的' })).toHaveCount(0)
-  const profile = ui.link('我的', true)
-  await expect(profile).toHaveAttribute('href', '/profile')
+  await expect(nav.getByRole('button')).toHaveCount(0)
+  const profile = ui.button('我的帳號與切換工作空間')
+  await profile.click()
+  const sheet = ui.dialog('我的帳號與工作空間')
+  await expect(sheet.getByRole('link', { name: '我的', exact: true })).toHaveAttribute(
+    'href',
+    '/profile',
+  )
+  await expect(sheet.getByRole('link', { name: '@dev · 個人空間' })).toHaveAttribute('href', '/dev')
+  await expect(sheet.getByRole('link', { name: '組織目錄' })).toHaveAttribute(
+    'href',
+    '/organizations',
+  )
+  await expect(sheet.getByRole('link', { name: '企業目錄' })).toHaveAttribute(
+    'href',
+    '/enterprises',
+  )
+  await page.keyboard.press('Escape')
+  await expect(profile).toBeFocused()
   await expect(ui.heading('我的工作')).toBeVisible()
   for (const width of [320, 360, 390]) {
     await page.setViewportSize({ width, height: 800 })

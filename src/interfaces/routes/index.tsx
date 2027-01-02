@@ -11,7 +11,6 @@ import { PersonalRepositories } from '../../modules/collaboration/ui'
 import { Login, Pin, QuickAccess } from '../../modules/identity/ui'
 import type { LoginAccount } from '../../modules/identity/ui'
 import type { DomainKey, MyWorkFiltersState } from '../../modules/my-work/ui'
-import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { Button } from '@/interfaces/shadcn/button'
 import { LoadError } from '@/interfaces/shadcn/load-error'
@@ -19,7 +18,7 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { loginProof, sendIdentity } from '../web/identity-login'
 import { callWorkspace, postIdentity, sendWorkforce } from '../web/workspace-api'
 import { useInvalidateWorkspace, useWorkspace } from './-workspace'
-import { Tools } from './-shell'
+import { Tools, WorkspacePicker, useHomeSpaces } from './-shell'
 
 const validDomains = new Set<DomainKey>(['issues', 'discussions', 'projects', 'repository'])
 
@@ -64,9 +63,8 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
     callWorkspace,
     (search) => void navigate({ search, replace: true }),
   )
-  const { data, loading, error, reload } = useWorkspace('home:' + userId, () =>
-    callWorkspace({ op: 'home' }),
-  )
+  const spaces = useHomeSpaces(userId)
+  const { data, loading, error, reload } = spaces
   const organizations = data?.organizations ?? []
   const selected = organizations.find((o) => o.org === org)?.org ?? organizations.at(0)?.org
   const invalidate = useInvalidateWorkspace()
@@ -88,16 +86,14 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
   return (
     <div className="grid min-w-0 gap-5">
       <WorkHeader
-        profileLink={
-          <Link
-            to="/profile"
-            aria-label="我的"
-            className="grid size-11 place-items-center rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:hidden"
-          >
-            <Avatar aria-hidden="true">
-              <AvatarFallback className="font-semibold">{avatarText}</AvatarFallback>
-            </Avatar>
-          </Link>
+        accountTrigger={
+          <WorkspacePicker
+            mode="home"
+            userId={userId}
+            spaces={spaces}
+            avatar={avatarText}
+            personal={{ slug: selfSlug, label: handle ? '@' + handle : '我的帳號' }}
+          />
         }
         section={section}
         loading={isWorkFeed ? feed.loading : loading}
