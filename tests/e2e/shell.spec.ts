@@ -44,6 +44,7 @@ test('responsive shell exposes only the appropriate navigation and preserves act
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect(mobile).toBeHidden()
   await expect(desktop).toBeVisible()
+  await expect(desktop.getByRole('link', { name: '我的' })).toBeVisible()
   await desktop.getByRole('link', { name: '首頁' }).click()
   await expect(page.getByRole('heading', { level: 1, name: '首頁', exact: true })).toBeVisible()
 })
@@ -84,10 +85,14 @@ test('mobile search keeps authorised resources, filters and context across navig
   })
   await page.goto('/')
   const nav = ui.navigation('行動主導航')
-  await expect(nav.getByRole('link')).toHaveCount(4)
+  await expect(nav.getByRole('link')).toHaveCount(3)
+  await expect(nav.getByRole('link', { name: '我的' })).toHaveCount(0)
+  const profile = ui.link('我的', true)
+  await expect(profile).toHaveAttribute('href', '/profile')
   await expect(ui.heading('我的工作')).toBeVisible()
   for (const width of [320, 360, 390]) {
     await page.setViewportSize({ width, height: 800 })
+    await expect(profile).toBeInViewport()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   }
   await nav.getByRole('link', { name: '探索' }).click()

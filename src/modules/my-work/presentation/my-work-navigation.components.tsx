@@ -160,11 +160,13 @@ const workLinks = {
 } as const
 
 export function WorkHeader({
+  profileLink,
   section,
   loading,
   reload,
   children,
 }: {
+  profileLink?: ReactNode
   section: DomainKey | null
   loading: boolean
   reload: () => void
@@ -201,6 +203,7 @@ export function WorkHeader({
         </Button>
 
         <QuickCreate />
+        {!section && profileLink}
       </div>
     </header>
   )

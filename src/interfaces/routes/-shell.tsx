@@ -188,15 +188,17 @@ const destinations = [
   { to: '/profile', label: '我的', icon: 'user' },
 ] as const
 
+const mobileDestinations = destinations.filter(({ to }) => to !== '/profile')
+
 function Navigation({ mobile, userId }: { mobile: boolean; userId: string }) {
   const picker = <WorkspacePicker key={userId} mobile={mobile} userId={userId} />
   return (
     <nav
       aria-label={mobile ? '行動主導航' : '桌面主導航'}
-      className={mobile ? 'grid grid-cols-5 gap-0.5' : 'grid gap-1.5'}
+      className={mobile ? 'grid grid-cols-4 gap-0.5' : 'grid gap-1.5'}
     >
       {!mobile && picker}
-      {destinations.map(({ to, label, icon }) => (
+      {(mobile ? mobileDestinations : destinations).map(({ to, label, icon }) => (
         <Link
           key={to}
           to={to}

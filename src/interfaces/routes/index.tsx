@@ -11,6 +11,7 @@ import { PersonalRepositories } from '../../modules/collaboration/ui'
 import { Login, Pin, QuickAccess } from '../../modules/identity/ui'
 import type { LoginAccount } from '../../modules/identity/ui'
 import type { DomainKey, MyWorkFiltersState } from '../../modules/my-work/ui'
+import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { Button } from '@/interfaces/shadcn/button'
 import { LoadError } from '@/interfaces/shadcn/load-error'
@@ -76,11 +77,28 @@ function WorkspaceHub({ account }: { account: LoginAccount }) {
     enterprises = [],
   } = data ?? {}
   const allRepos = [...personalRepos, ...sharedRepos]
-  const selfSlug = data?.handle ?? account.handle ?? userId
+  const handle = data?.handle ?? account.handle
+  const selfSlug = handle ?? userId
+  const avatarText =
+    data?.profile?.avatar ||
+    data?.profile?.displayName.slice(0, 2) ||
+    handle?.slice(0, 2).toUpperCase() ||
+    '我'
 
   return (
     <div className="grid min-w-0 gap-5">
       <WorkHeader
+        profileLink={
+          <Link
+            to="/profile"
+            aria-label="我的"
+            className="grid size-11 place-items-center rounded-full hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+          >
+            <Avatar aria-hidden="true">
+              <AvatarFallback className="font-semibold">{avatarText}</AvatarFallback>
+            </Avatar>
+          </Link>
+        }
         section={section}
         loading={isWorkFeed ? feed.loading : loading}
         reload={

@@ -57,10 +57,7 @@ test('profile separates account management from workspace', async ({ page }) => 
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1, name: '首頁' })).toBeVisible()
   await expect(ui.button('綁定 Google')).toHaveCount(0)
-  await page
-    .getByRole('navigation', { name: '行動主導航' })
-    .getByRole('link', { name: '我的' })
-    .click()
+  await ui.link('我的', true).click()
   await expect(page.getByText('@ac', { exact: true })).toBeVisible()
   await expect(page.getByText('/ac', { exact: true })).toHaveCount(0)
   await expect(ui.link(/^個人儲存庫/)).toHaveAttribute('href', '/ac?section=repos')
@@ -101,7 +98,7 @@ test('profile separates account management from workspace', async ({ page }) => 
   await ui.button('更新', true).click()
   await expect(page.getByText('已設定個人代號 @alice')).toBeVisible()
   await page
-    .getByRole('navigation', { name: '行動主導航' })
+    .getByRole('navigation', { name: '頁面路徑' })
     .getByRole('link', { name: '我的' })
     .click()
   await expect(ui.button('@alice')).toBeVisible()
@@ -126,7 +123,7 @@ test('profile separates account management from workspace', async ({ page }) => 
   await page.reload()
   await expect(line).toBeChecked()
   await page
-    .getByRole('navigation', { name: '行動主導航' })
+    .getByRole('navigation', { name: '頁面路徑' })
     .getByRole('link', { name: '我的' })
     .click()
   await settings.click()
