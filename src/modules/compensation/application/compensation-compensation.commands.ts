@@ -151,7 +151,12 @@ export async function executeCompensation(
       row.at >= now
     )
       throw Error('Stale review')
-    const breakdown = assignmentRate(rules, row.jobCode, row.secondary, row.secondary)
+    const breakdown = assignmentRate(
+      rules,
+      row.jobCode,
+      row.secondary,
+      row.components?.map((item) => item.jobCode),
+    )
     const { rate } = breakdown
     if (rate < row.rate && !consent) throw Error('Consent required')
     if (

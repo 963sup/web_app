@@ -149,6 +149,10 @@ test('approval, disabled duties, stale review, consent and historical windows', 
     executeCompensation(input, store, access, eligible, actor, 20, rights)
   await expect(approve('a')).rejects.toThrow('approval')
   await expect(approve('b', { ...decision, review: [] })).rejects.toThrow('Stale')
+  const paid = records[0]
+  records[0] = { ...paid, components: [] }
+  await expect(approve('b')).rejects.toThrow('Secondary disabled')
+  records[0] = paid
   await expect(approve('b', { ...decision, consent: '' })).rejects.toThrow('Consent')
   expect(records).toHaveLength(1)
   await approve('b')
