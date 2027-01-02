@@ -1,3 +1,4 @@
+import { repositoryReads } from '../../../infrastructure/firebase/repository-reads.server'
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
 import { readSnapshot, requiredSnapshot } from '../../../shared/primitives/snapshot'
 import { uuidV4 } from '../../../shared/primitives/values'
@@ -64,26 +65,7 @@ export function issueStore(db: Database, tx: Transaction): TrackingIssueStore {
     track(repo, id, number) {
       tx.create(trackingRef(repo, id), { repositoryId: repo, number })
     },
-    async list(repoId) {
-      return (await tx.get(issues.where('repositoryId', '==', repoId))).docs.map((doc) =>
-        requiredSnapshot(doc, restoreIssue),
-      )
-    },
-    async listByRepositories(repoIds) {
-      const unique = [...new Set(repoIds)]
-      if (!unique.length) return []
-      const chunks: Array<Array<string>> = []
-      for (let i = 0; i < unique.length; i += 30) chunks.push(unique.slice(i, i + 30))
-      const snaps = await Promise.all(
-        chunks.map((chunk) => tx.get(issues.where('repositoryId', 'in', chunk))),
-      )
-      return snaps.flatMap((snap) => snap.docs.map((doc) => requiredSnapshot(doc, restoreIssue)))
-    },
-    async listByAuthor(authorId) {
-      return (await tx.get(issues.where('author', '==', authorId))).docs.map((doc) =>
-        requiredSnapshot(doc, restoreIssue),
-      )
-    },
+    ...repositoryReads(issues, tx, restoreIssue),
     async listByAssignee(assigneeId) {
       return (await tx.get(issues.where('assignees', 'array-contains', assigneeId))).docs.map(
         (doc) => requiredSnapshot(doc, restoreIssue),

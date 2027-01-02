@@ -1,9 +1,9 @@
-import type { RepositoryAuthorization } from '../../authorization/contracts'
+import type { AuthorizedRepository } from '../../authorization/contracts'
 import type { DiscussionStore } from '../domain/discussions-discussion.repositories'
 
 export async function discussionList(
   store: Pick<DiscussionStore, 'list'>,
-  repo: Awaited<ReturnType<RepositoryAuthorization>>,
+  repo: AuthorizedRepository,
   archived: boolean,
   canModerate: boolean,
 ) {

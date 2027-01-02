@@ -1,62 +1,4 @@
-import type { MilestoneTracking } from '../../issues/contracts'
 import type { RunResult, StepResult } from '../domain/automation-run.aggregates'
-
-/** Static trigger specification decoupling automation orchestration from source module internals. */
-type TriggerSpec<TFreshness extends string = 'current' | 'expired' | 'missing'> = {
-  kind: 'milestone.closed'
-  checkFreshness: (targetId: string, transition: number) => Promise<TFreshness>
-}
-
-/** Static action specification declaring side-effect class, preview support, and executor. */
-type ActionSpec<TInput, TOutput> = {
-  id: 'issues/list@v1' | 'issues/create@v1'
-  sideEffect: 'read' | 'write'
-  supportsPreview: boolean
-  execute: (input: TInput) => Promise<TOutput>
-}
-
-/** Typed input payload passed to the registered milestone inspection/tracking action. */
-type MilestoneCheckInput = {
-  milestoneId: string
-  labels: Array<string>
-  write: boolean
-  assignees: Array<string>
-}
-
-/** Bound static registry injected at trusted composition boundaries. */
-export type AutomationRegistry = {
-  triggers: {
-    'milestone.closed': TriggerSpec
-  }
-  actions: {
-    inspect: ActionSpec<MilestoneCheckInput, RunResult>
-    eligible: (userId: string) => Promise<boolean>
-    options: MilestoneTracking['options']
-  }
-}
-
-/** Creates the static `milestone@1` trigger and action registry backed by Issues ports. */
-export function createMilestoneRegistry(tracking: MilestoneTracking): AutomationRegistry {
-  return {
-    triggers: {
-      'milestone.closed': {
-        kind: 'milestone.closed',
-        checkFreshness: (targetId, transition) => tracking.current(targetId, transition),
-      },
-    },
-    actions: {
-      inspect: {
-        id: 'issues/create@v1',
-        sideEffect: 'write',
-        supportsPreview: true,
-        execute: (input) =>
-          tracking.inspect(input.milestoneId, input.labels, input.write, input.assignees),
-      },
-      eligible: (userId) => tracking.eligible(userId),
-      options: () => tracking.options(),
-    },
-  }
-}
 
 /** Produces human-readable step outcome summaries stored directly in each Run's step ledger. */
 function describeOutcome(result: RunResult): string {
@@ -129,17 +71,17 @@ export function buildFailedSteps(
 ): Array<StepResult> {
   const stepStatus = kind === 'uncertain' ? 'uncertain' : 'failed'
   return base.map((step) => {
-    if (step.id === 'inspect') {
-      if (failedStep === 'inspect') {
-        return {
-          ...step,
-          status: stepStatus,
-          startedAt: step.startedAt ?? at,
-          endedAt: kind === 'uncertain' ? null : at,
-          errorKind: kind,
-          summary: reason,
-        }
+    if (step.id === failedStep) {
+      return {
+        ...step,
+        status: stepStatus,
+        startedAt: step.startedAt ?? at,
+        endedAt: kind === 'uncertain' ? null : at,
+        errorKind: kind,
+        summary: reason,
       }
+    }
+    if (step.id === 'inspect') {
       return {
         ...step,
         status: 'completed',
@@ -150,16 +92,6 @@ export function buildFailedSteps(
       }
     }
     if (step.id === 'track') {
-      if (failedStep === 'track') {
-        return {
-          ...step,
-          status: stepStatus,
-          startedAt: step.startedAt ?? at,
-          endedAt: kind === 'uncertain' ? null : at,
-          errorKind: kind,
-          summary: reason,
-        }
-      }
       return {
         ...step,
         status: 'skipped',

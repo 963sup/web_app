@@ -18,7 +18,9 @@ export type RepositoryAuthorization = (
   kind: 'personal' | 'organization',
   ownerId: string,
   name: string,
-) => Promise<{
+) => Promise<AuthorizedRepository>
+
+export type AuthorizedRepository = {
   repositoryId: RepositoryId
   owner: string
   name: string
@@ -27,7 +29,7 @@ export type RepositoryAuthorization = (
   approvalScope?: string
   canApproveActions?: boolean
   archived?: boolean
-}>
+}
 
 export type RepositoryAssigneeEligibility = (
   kind: 'personal' | 'organization',

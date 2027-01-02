@@ -1,4 +1,4 @@
-import { emulator, register } from './fixtures'
+import { cleanupUsers, emulator, register } from './fixtures'
 import { workforceOperation } from '../../src/interfaces/web/operations.server'
 import { capabilities } from '../../src/modules/authorization/policy'
 import { workspace } from '../../src/interfaces/web/workspace.server'
@@ -458,13 +458,7 @@ test('repository ownership, direct and inherited access, revocation', async () =
       }
     }
 
-    for (const userId of [a.userId, b.userId]) {
-      for (const col of ['sessions', 'identities', 'proofs', 'memberships']) {
-        const docs = await db.collection(col).where('userId', '==', userId).get()
-        await Promise.all(docs.docs.map((d) => d.ref.delete()))
-      }
-      await db.collection('accounts').doc(userId).delete()
-    }
+    await cleanupUsers(db, [a.userId, b.userId])
     for (const d of (await db.collection('invitations').where('org', '==', org).get()).docs)
       await d.ref.delete()
     await db.recursiveDelete(db.collection('organizations').doc(org))

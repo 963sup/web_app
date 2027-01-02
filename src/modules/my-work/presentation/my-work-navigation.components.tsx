@@ -1,3 +1,4 @@
+import { panelClass } from '@/interfaces/shadcn/result-group'
 import { NativeSelect, selectOption } from '@/interfaces/shadcn/native-select'
 import { QuickCreate } from './my-work-quick-create.components'
 import { Checkbox } from '@/interfaces/shadcn/checkbox'
@@ -68,7 +69,7 @@ export function WorkNavigation({
           {editingWork ? '完成' : '編輯我的工作'}
         </Button>
       </div>
-      <div className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+      <div className={panelClass}>
         {editingWork ? (
           workItems.map((key, index) => (
             <div key={key} className="flex min-h-12 items-center px-3 text-sm">

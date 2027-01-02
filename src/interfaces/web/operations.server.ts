@@ -1,3 +1,4 @@
+import { requiredInput } from '../../shared/primitives/values'
 import { readOnce } from '../../shared/primitives/snapshot'
 import { personalWorkday, timeOperation, timeRecords } from './time.server'
 
@@ -72,11 +73,6 @@ export async function issueContribution(token: string, transactionId: string, am
     )
     return result
   })
-}
-
-function str(value: string) {
-  if (!value.trim() || value.length > 2000) throw Error('Invalid input')
-  return value
 }
 
 // Authenticated operations compose finance, attendance, compensation, and payroll in one transaction.
@@ -158,12 +154,12 @@ export async function workforceOperation(token: string, input: unknown) {
     ) {
       const store = attendances(db, tx)
       const current = command.action === 'clockIn' ? null : await store.active(actor)
-      const org = access.scope(str(command.organizationId))
+      const org = access.scope(requiredInput(command.organizationId))
       if (current && current.organizationId !== org) throw Error('Denied')
       const target =
         command.action === 'clockOut'
           ? null
-          : await repoAccess('organization', org, str(command.repositoryName))
+          : await repoAccess('organization', org, requiredInput(command.repositoryName))
       const result = await recordAttendance({
         store,
         actor,
@@ -230,7 +226,7 @@ export async function workforceOperation(token: string, input: unknown) {
       })
     }
     async function workforceView(organizationId: string) {
-      const org = access.scope(str(organizationId))
+      const org = access.scope(requiredInput(organizationId))
       const rights = await business(org)
       const active = await attendances(db, tx).active(actor)
       const members = rights.salaries
@@ -266,8 +262,8 @@ export async function workforceOperation(token: string, input: unknown) {
         { action: 'resolveWorkplace' | 'locationPolicy' | 'configureLocationPolicy' }
       >,
     ) {
-      const org = access.scope(str(command.organizationId))
-      const target = await repoAccess('organization', org, str(command.repositoryName))
+      const org = access.scope(requiredInput(command.organizationId))
+      const target = await repoAccess('organization', org, requiredInput(command.repositoryName))
       const { canRead, canAdmin } = await organizationAuthority(access, org, actor)
       if (!target.abilities.write || target.archived || !canRead) throw Error('Denied')
       const locations = attendanceLocations(db, tx)

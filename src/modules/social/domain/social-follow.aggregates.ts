@@ -1,4 +1,4 @@
-import { timestamp, uuidV4 } from '../../../shared/primitives/values'
+import { parseTimestamp, parseUuid, timestamp, uuidV4 } from '../../../shared/primitives/values'
 
 /** Directed follow edge from {@link followerId} to {@link followeeId}. */
 export type FollowEdge = Readonly<{
@@ -30,16 +30,6 @@ export function createFollowEdge(followerId: string, followeeId: string, now: nu
     followeeId: to,
     createdAt: timestamp(now),
   })
-}
-
-function parseUuid(value: unknown, label: string): string {
-  if (typeof value !== 'string') throw Error('Invalid ' + label)
-  return uuidV4(value)
-}
-
-function parseTimestamp(value: unknown, label: string): number {
-  if (typeof value !== 'number') throw Error('Invalid ' + label)
-  return timestamp(value)
 }
 
 export function restoreFollowEdge(raw: unknown): FollowEdge {

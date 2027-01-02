@@ -259,3 +259,5 @@ export async function checkedWorkforce<T extends WorkforceCommand>(
   const parsed = parseWorkforce(command)
   return validateWorkforceResult(parsed, await send(parsed)) as WorkforceResult<T>
 }
+export type { CatalogCommand } from '../../modules/issues/contracts'
+export type { BoardCommand } from '../../modules/project/contracts'

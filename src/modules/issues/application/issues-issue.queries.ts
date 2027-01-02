@@ -1,10 +1,10 @@
-import type { RepositoryAuthorization } from '../../authorization/contracts'
+import type { AuthorizedRepository } from '../../authorization/contracts'
 import type { IssueStore } from '../domain/issues-issue.repositories'
 import { labelCatalog } from '../domain/issues-issue.aggregates'
 
 export async function issueList(
   store: Pick<IssueStore, 'commentCounts' | 'labels' | 'list' | 'listMilestones'>,
-  repo: Awaited<ReturnType<RepositoryAuthorization>>,
+  repo: AuthorizedRepository,
   archived: boolean,
   canWrite: boolean,
   canTriage: boolean,
@@ -50,7 +50,7 @@ export async function issueList(
 }
 export async function issueView(
   store: Pick<IssueStore, 'comments' | 'milestoneByNumber' | 'reactions'>,
-  repo: Awaited<ReturnType<RepositoryAuthorization>>,
+  repo: AuthorizedRepository,
   actor: string,
   existing: NonNullable<Awaited<ReturnType<IssueStore['byNumber']>>>,
   archived: boolean,

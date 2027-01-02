@@ -1,3 +1,4 @@
+import { listClass, panelClass } from '@/interfaces/shadcn/result-group'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InboxCommand } from '../application/notifications-api.dtos'
 import type {
@@ -239,7 +240,7 @@ export function NotificationsInbox({
         </div>
       )}
       {rows.length > 0 ? (
-        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+        <div className={listClass}>
           {rows.map((item) => (
             <div
               key={item.id}
@@ -441,10 +442,7 @@ function NotificationWatchersList({ items }: { items: WatchersView['items'] }) {
   }
 
   return (
-    <section
-      aria-label="追蹤通知清單"
-      className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border"
-    >
+    <section aria-label="追蹤通知清單" className={panelClass}>
       {items.map((item, idx) => (
         <div key={item.accountId}>
           {idx > 0 && <Separator inset />}

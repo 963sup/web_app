@@ -1,4 +1,4 @@
-import { emulator, register } from './fixtures'
+import { cleanupUsers, emulator, register } from './fixtures'
 import { membershipStore } from '../../src/modules/membership/server'
 import { teamDirectory } from '../../src/modules/team/server'
 import { expect, test } from 'vitest'
@@ -261,13 +261,7 @@ test('transactional membership and account lifecycle', async () => {
     expect(separate.userId).not.toBe(a.userId)
     idsToClean.push(separate.userId)
   } finally {
-    for (const userId of idsToClean) {
-      for (const col of ['sessions', 'identities', 'proofs', 'memberships']) {
-        const docs = await db.collection(col).where('userId', '==', userId).get()
-        await Promise.all(docs.docs.map((d) => d.ref.delete()))
-      }
-      await db.collection('accounts').doc(userId).delete()
-    }
+    await cleanupUsers(db, idsToClean)
     for (const d of (await db.collection('invitations').where('org', '==', org).get()).docs)
       await d.ref.delete()
     for (const name of ['operationsPayPolicies', 'operationsCompensations'])

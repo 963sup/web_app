@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { RepositoryForm } from './collaboration-create.components'
 import type { CreateRepository } from './collaboration-create.components'
 import type { OwnerRepoItem, RepoLinkItem } from '../application/collaboration-workspace.dtos'
-import { MenuRow, row } from '@/interfaces/shadcn/result-group'
+import { MenuRow, listClass, row } from '@/interfaces/shadcn/result-group'
 import { Link } from '@tanstack/react-router'
 
 export const permissionLabels: Record<string, string> = {
@@ -34,7 +34,7 @@ export function CollaborationOwnerReposSection({
   return (
     <section className="grid gap-4">
       {repos.length > 0 ? (
-        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+        <div className={listClass}>
           <CollaborationRepoLinks repos={repos.map((r) => ({ ...r, owner: ownerSlug }))} compact />
         </div>
       ) : (

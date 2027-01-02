@@ -15,3 +15,12 @@ export function register(subject: string = crypto.randomUUID()) {
     null,
   )
 }
+export async function cleanupUsers(db: ReturnType<typeof emulator>, ids: Iterable<string>) {
+  for (const userId of ids) {
+    for (const col of ['sessions', 'identities', 'proofs', 'memberships']) {
+      const docs = await db.collection(col).where('userId', '==', userId).get()
+      await Promise.all(docs.docs.map((d) => d.ref.delete()))
+    }
+    await db.collection('accounts').doc(userId).delete()
+  }
+}

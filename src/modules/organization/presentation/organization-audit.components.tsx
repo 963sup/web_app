@@ -1,3 +1,4 @@
+import { actionRow, listClass } from '@/interfaces/shadcn/result-group'
 import type { OrganizationAuditEntry } from '../application/organization-workspace.dtos'
 import { formatRelativeAge } from '@/interfaces/shadcn/format'
 import { Button } from '@/interfaces/shadcn/button'
@@ -81,12 +82,9 @@ export function OrganizationAuditPanel({
         </p>
       )}
       {entries && entries.length > 0 ? (
-        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+        <div className={listClass}>
           {entries.map((entry) => (
-            <div
-              key={entry.id}
-              className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
-            >
+            <div key={entry.id} className={actionRow}>
               <div className="grid min-w-0 gap-0.5">
                 <span className="font-medium">
                   {orgAuditActionLabels[entry.action] ?? entry.action}

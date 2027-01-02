@@ -4,6 +4,13 @@ import type { ReactNode, Ref } from 'react'
 import { Input } from './input'
 import { Button } from './button'
 
+export const listClass =
+  '-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border'
+export const panelClass = '-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border'
+export const feedRow =
+  'flex min-h-14 items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/50'
+export const actionRow =
+  'flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm'
 export const row =
   'flex min-h-12 items-center gap-3 px-4 py-3 text-sm font-medium wrap-anywhere hover:bg-muted'
 export function Group({ title, children }: { title: string; children: ReactNode }) {

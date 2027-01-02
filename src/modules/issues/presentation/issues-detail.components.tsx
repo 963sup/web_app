@@ -1,3 +1,4 @@
+import { listClass } from '@/interfaces/shadcn/result-group'
 import { useMutation } from '@tanstack/react-query'
 import type { IssueCommand } from '../application/issues-api.dtos'
 import type {
@@ -289,7 +290,7 @@ export function IssuesDetail({
           留言 ({data.comments.length})
         </h3>
         {data.comments.length > 0 && (
-          <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+          <div className={listClass}>
             {data.comments.map((c) => (
               <div
                 key={c.id}

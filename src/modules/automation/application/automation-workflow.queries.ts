@@ -1,5 +1,5 @@
 import { readOnce } from '../../../shared/primitives/snapshot'
-import type { RepositoryAuthorization } from '../../authorization/contracts'
+import type { AuthorizedRepository } from '../../authorization/contracts'
 import type { MilestoneTracking } from '../../issues/contracts'
 import { uuidV4 } from '../../../shared/primitives/values'
 import type { Grant } from '../domain/automation-grant.aggregates'
@@ -70,7 +70,7 @@ export async function findAssigneeCandidate(
 export async function listWorkflowsView(
   store: WorkflowStore,
   tracking: MilestoneTracking,
-  repo: Awaited<ReturnType<RepositoryAuthorization>>,
+  repo: AuthorizedRepository,
   actor: string,
   display: (id: string) => Promise<string>,
   authorized: (by: string, scope: string) => Promise<boolean>,

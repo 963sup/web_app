@@ -1,3 +1,4 @@
+import { actionRow, listClass } from '@/interfaces/shadcn/result-group'
 import { ConfirmAction } from '@/interfaces/shadcn/sheet'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
@@ -71,12 +72,9 @@ export function OrganizationTeamDetail({
         </div>
       )}
       {data?.roster.length ? (
-        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+        <div className={listClass}>
           {data.roster.map((m) => (
-            <div
-              key={m.userId}
-              className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
-            >
+            <div key={m.userId} className={actionRow}>
               <span>
                 {m.label} ·{' '}
                 <span className="text-muted-foreground">
@@ -155,7 +153,7 @@ export function OrganizationOwnerTeamsSection({
         子團隊繼承上級的存取權。每個組織團隊可在「編制」啟用一套職位與薪資矩陣。
       </p>
       {teams.length > 0 ? (
-        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+        <div className={listClass}>
           {teams.map((t) => (
             <div
               key={t.team}

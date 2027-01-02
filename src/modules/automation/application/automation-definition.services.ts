@@ -1,4 +1,4 @@
-import type { RepositoryAuthorization } from '../../authorization/contracts'
+import type { AuthorizedRepository } from '../../authorization/contracts'
 import type { MilestoneTracking } from '../../issues/contracts'
 import { checkGrant } from '../domain/automation-grant.aggregates'
 import {
@@ -40,7 +40,7 @@ type ToggleWorkflowInput = {
 export async function publishWorkflow(
   store: WorkflowStore,
   tracking: MilestoneTracking,
-  repo: Awaited<ReturnType<RepositoryAuthorization>>,
+  repo: AuthorizedRepository,
   actor: string,
   input: PublishWorkflowInput,
   now: number,
@@ -147,7 +147,7 @@ export async function publishWorkflow(
  */
 export async function toggleWorkflow(
   store: WorkflowStore,
-  repo: Awaited<ReturnType<RepositoryAuthorization>>,
+  repo: AuthorizedRepository,
   actor: string,
   input: ToggleWorkflowInput,
   now: number,

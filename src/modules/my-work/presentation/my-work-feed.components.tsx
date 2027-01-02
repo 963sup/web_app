@@ -1,3 +1,4 @@
+import { feedRow, listClass } from '@/interfaces/shadcn/result-group'
 import { Button } from '@/interfaces/shadcn/button'
 import { formatRelativeAge } from '@/interfaces/shadcn/format'
 import { Icon } from '@/interfaces/shadcn/icon'
@@ -52,7 +53,7 @@ function IssueRow({ item }: { item: MyWorkIssueItemDto }) {
     <Link
       to="/$owner/$repo/issues/$number"
       params={{ owner: item.owner, repo: item.repo, number: String(item.number) }}
-      className="flex min-h-14 items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
+      className={feedRow}
     >
       <Icon
         name={item.state === 'open' ? 'circle-dot' : 'check'}
@@ -93,7 +94,7 @@ function DiscussionRow({ item }: { item: MyWorkDiscussionItemDto }) {
     <Link
       to="/$owner/$repo/discussions/$number"
       params={{ owner: item.owner, repo: item.repo, number: String(item.number) }}
-      className="flex min-h-14 items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
+      className={feedRow}
     >
       <Icon
         name={categoryIcons[item.category] ?? 'message-square'}
@@ -407,7 +408,7 @@ export function MyWorkFeed({
         </p>
       ) : items.length > 0 ? (
         <div className="grid gap-3">
-          <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+          <div className={listClass}>
             {kind === 'issues'
               ? (items as ReadonlyArray<MyWorkIssueItemDto>).map((item) => (
                   <IssueRow key={item.id} item={item} />

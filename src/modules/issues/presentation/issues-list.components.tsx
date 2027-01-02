@@ -6,7 +6,7 @@ import { Input, formValue } from '@/interfaces/shadcn/input'
 import { NativeSelect, NativeSelectOption, SelectFilter } from '@/interfaces/shadcn/native-select'
 import { Textarea } from '@/interfaces/shadcn/textarea'
 import { useForm, useStore } from '@tanstack/react-form'
-import { ListTools } from '@/interfaces/shadcn/result-group'
+import { ListTools, feedRow, listClass } from '@/interfaces/shadcn/result-group'
 import { useDebouncedValue } from '@tanstack/react-pacer'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
@@ -268,13 +268,13 @@ export function IssuesList({
       )}
 
       {visible.length > 0 ? (
-        <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+        <div className={listClass}>
           {visible.map((item) => (
             <Link
               key={item.id}
               to="/$owner/$repo/issues/$number"
               params={{ owner, repo, number: String(item.number) }}
-              className="flex min-h-14 items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
+              className={feedRow}
             >
               <Icon
                 name={item.state === 'open' ? 'circle-dot' : 'check'}

@@ -1,3 +1,4 @@
+import { repositoryReads } from '../../src/infrastructure/firebase/repository-reads.server'
 import { expect, test } from 'vitest'
 import { readConfig } from '../../src/infrastructure/config/env.server'
 import { logStartup } from '../../src/infrastructure/observability/logging.server'
@@ -46,4 +47,30 @@ test('Firestore workload identity requires Vercel production and a numeric proje
   expect(() =>
     readConfig({ ...production, WEB_APP_ENV: 'preview', VERCEL_ENV: 'preview' }),
   ).toThrow()
+})
+
+test('repository queries deduplicate before batching and validate every snapshot', async () => {
+  const queries: Array<unknown> = []
+  const records = {
+    where(field: string, op: string, ids: Array<string>) {
+      queries.push([field, op, ids])
+      return ids
+    },
+  }
+  const tx = {
+    get: (ids: Array<string>) =>
+      Promise.resolve({
+        docs: ids.map((id) => ({ id, data: () => (id === 'missing' ? undefined : {}) })),
+      }),
+  }
+  const reads = repositoryReads(records as never, tx as never, (id) => id)
+  expect(await reads.listByRepositories([])).toEqual([])
+  expect(queries).toEqual([])
+  const ids = Array.from({ length: 31 }, (_, i) => String(i))
+  expect(await reads.listByRepositories([...ids, '0'])).toEqual(ids)
+  expect(queries).toEqual([
+    ['repositoryId', 'in', ids.slice(0, 30)],
+    ['repositoryId', 'in', ['30']],
+  ])
+  await expect(reads.listByRepositories([...ids, 'missing'])).rejects.toThrow('Missing record')
 })

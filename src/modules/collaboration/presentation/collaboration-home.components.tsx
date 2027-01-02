@@ -1,3 +1,4 @@
+import { panelClass } from '@/interfaces/shadcn/result-group'
 import type { RepoLinkItem } from '../application/collaboration-workspace.dtos'
 import { CollaborationRepoLinks } from './collaboration-repository-list.components'
 import { RepositoryForm } from './collaboration-create.components'
@@ -24,7 +25,7 @@ export function PersonalRepositories({
         onSaved={reload}
       />
       {allRepos.length > 0 ? (
-        <div className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+        <div className={panelClass}>
           <CollaborationRepoLinks repos={allRepos} />
         </div>
       ) : (

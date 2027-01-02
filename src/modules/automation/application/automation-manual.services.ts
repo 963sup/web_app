@@ -1,16 +1,11 @@
-import type { RepositoryAuthorization } from '../../authorization/contracts'
+import type { AuthorizedRepository } from '../../authorization/contracts'
 import type { MilestoneTracking } from '../../issues/contracts'
 import { initialSteps } from '../domain/automation-run.aggregates'
 import type { Run } from '../domain/automation-run.aggregates'
 import { snapshotRevision } from '../domain/automation-workflow.aggregates'
 import type { WorkflowStore } from '../domain/automation-workflow.repositories'
 import { uuidV4 } from '../../../shared/primitives/values'
-import {
-  buildCompletedSteps,
-  buildFailedSteps,
-  createMilestoneRegistry,
-} from './automation-registry.services'
-import type { AutomationRegistry } from './automation-registry.services'
+import { buildCompletedSteps, buildFailedSteps } from './automation-steps.services'
 import { canWriteRepo, rejectWithAudit } from './automation-execution.services'
 import type { WorkflowPhase } from './automation-execution.services'
 
@@ -51,7 +46,7 @@ function manualReceiptKey(requestId: string, workflowId: string): string {
 
 async function advanceExistingManual(
   store: WorkflowStore,
-  registry: AutomationRegistry,
+  tracking: MilestoneTracking,
   key: string,
   actor: string,
   canWrite: boolean,
@@ -103,16 +98,12 @@ async function advanceExistingManual(
     existing.preview &&
     (
       await Promise.all(
-        existing.revision.config.assignees.map((assignee) => registry.actions.eligible(assignee)),
+        existing.revision.config.assignees.map((assignee) => tracking.eligible(assignee)),
       )
     ).includes(false)
 
-  const result = await registry.actions.inspect.execute({
-    milestoneId: existing.revision.config.milestone,
-    labels: existing.revision.config.labels,
-    write: !existing.preview,
-    assignees: existing.revision.config.assignees,
-  })
+  const { milestone, labels, assignees } = existing.revision.config
+  const result = await tracking.inspect(milestone, labels, !existing.preview, assignees)
 
   store.audit(key, actor, 'inspect:success', now, target, existing.id)
   store.audit(
@@ -143,12 +134,11 @@ async function advanceExistingManual(
 export async function dispatchManual(
   store: WorkflowStore,
   tracking: MilestoneTracking,
-  repo: Awaited<ReturnType<RepositoryAuthorization>>,
+  repo: AuthorizedRepository,
   actor: string,
   input: ManualRunInput,
   now: number,
   phase: WorkflowPhase,
-  registry: AutomationRegistry = createMilestoneRegistry(tracking),
 ) {
   const key = repo.repositoryId
   const canWrite = canWriteRepo(repo)
@@ -163,7 +153,7 @@ export async function dispatchManual(
   if (existing) {
     if (!matchesManual(existing, actor, input))
       return rejectWithAudit(store, key, actor, now, '請求識別衝突')
-    return advanceExistingManual(store, registry, key, actor, canWrite, existing, now, phase)
+    return advanceExistingManual(store, tracking, key, actor, canWrite, existing, now, phase)
   }
 
   if (!canWrite) return rejectWithAudit(store, key, actor, now, '沒有寫入權限或儲存庫已封存')
@@ -218,12 +208,11 @@ export async function dispatchManual(
 export async function dispatchRerun(
   store: WorkflowStore,
   tracking: MilestoneTracking,
-  repo: Awaited<ReturnType<RepositoryAuthorization>>,
+  repo: AuthorizedRepository,
   actor: string,
   input: RerunInput,
   now: number,
   phase: WorkflowPhase,
-  registry: AutomationRegistry = createMilestoneRegistry(tracking),
 ) {
   const key = repo.repositoryId
   const canWrite = canWriteRepo(repo)
@@ -238,7 +227,7 @@ export async function dispatchRerun(
   if (existing) {
     if (!matchesRerun(existing, actor, input))
       return rejectWithAudit(store, key, actor, now, '請求識別衝突')
-    return advanceExistingManual(store, registry, key, actor, canWrite, existing, now, phase)
+    return advanceExistingManual(store, tracking, key, actor, canWrite, existing, now, phase)
   }
 
   if (!canWrite) return rejectWithAudit(store, key, actor, now, '沒有寫入權限或儲存庫已封存')

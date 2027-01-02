@@ -1,4 +1,4 @@
-import { timestamp, uuidV4 } from '../../../shared/primitives/values'
+import { parseTimestamp, parseUuid, timestamp, uuidV4 } from '../../../shared/primitives/values'
 
 export type AchievementSlug = 'quickdraw' | 'issue-closer'
 
@@ -61,16 +61,6 @@ export function createAchievementReceipt(
     slug: parseSlug(slug),
     processedAt: timestamp(now),
   })
-}
-
-function parseUuid(value: unknown, label: string): string {
-  if (typeof value !== 'string') throw Error('Invalid ' + label)
-  return uuidV4(value)
-}
-
-function parseTimestamp(value: unknown, label: string): number {
-  if (typeof value !== 'number') throw Error('Invalid ' + label)
-  return timestamp(value)
 }
 
 export function restoreAchievementGrant(raw: unknown): AchievementGrant {

@@ -1,6 +1,7 @@
 export type {
   AccessibleRepositories,
   AccessibleRepository,
+  AuthorizedRepository,
   RepositoryAuthorization,
   RepositoryAssigneeEligibility,
 } from './ports/authorization-repository.ports'

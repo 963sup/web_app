@@ -1,4 +1,4 @@
-import { emulator, register } from './fixtures'
+import { cleanupUsers, emulator, register } from './fixtures'
 import { expect, test } from 'vitest'
 import { workspace } from '../../src/interfaces/web/workspace.server'
 import { manage } from '../../src/interfaces/web/governance.server'
@@ -171,13 +171,7 @@ test('team hierarchy, scoped authority and departure', async () => {
     await team(a.token, 'delete', 'root')
     expect(await team(a.token, 'list', '')).toEqual([])
   } finally {
-    for (const userId of [a.userId, b.userId]) {
-      for (const col of ['sessions', 'identities', 'proofs', 'memberships']) {
-        const docs = await db.collection(col).where('userId', '==', userId).get()
-        await Promise.all(docs.docs.map((d) => d.ref.delete()))
-      }
-      await db.collection('accounts').doc(userId).delete()
-    }
+    await cleanupUsers(db, [a.userId, b.userId])
     for (const d of (await db.collection('invitations').where('org', '==', org).get()).docs)
       await d.ref.delete()
     await db.collection('handles').doc(handle).delete()

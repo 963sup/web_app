@@ -1,8 +1,8 @@
-import type { RepositoryAuthorization } from '../../authorization/contracts'
+import type { AuthorizedRepository } from '../../authorization/contracts'
 import type { Run } from '../domain/automation-run.aggregates'
 import type { WorkflowStore } from '../domain/automation-workflow.repositories'
 import { uuidV4 } from '../../../shared/primitives/values'
-import { buildFailedSteps } from './automation-registry.services'
+import { buildFailedSteps } from './automation-steps.services'
 import { canWriteRepo, rejectWithAudit } from './automation-execution.services'
 
 /** Command input for manually resolving a run stuck in `needs_reconciliation`. */
@@ -20,7 +20,7 @@ type ReconcileRunInput = {
  */
 export async function reconcileRun(
   store: WorkflowStore,
-  repo: Awaited<ReturnType<RepositoryAuthorization>>,
+  repo: AuthorizedRepository,
   actor: string,
   input: ReconcileRunInput,
   now: number,

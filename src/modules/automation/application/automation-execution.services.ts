@@ -1,4 +1,4 @@
-import type { RepositoryAuthorization } from '../../authorization/contracts'
+import type { AuthorizedRepository } from '../../authorization/contracts'
 import { AutomationError } from '../domain/automation-run.aggregates'
 import type { FailureKind } from '../domain/automation-run.aggregates'
 import type { WorkflowStore } from '../domain/automation-workflow.repositories'
@@ -31,7 +31,7 @@ export function rejectWithAudit(
   return { error: message }
 }
 
-export function canWriteRepo(repo: Awaited<ReturnType<RepositoryAuthorization>>): boolean {
+export function canWriteRepo(repo: AuthorizedRepository): boolean {
   return !repo.archived && repo.abilities.write
 }
 

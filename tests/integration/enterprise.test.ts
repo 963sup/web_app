@@ -1,4 +1,4 @@
-import { emulator, register } from './fixtures'
+import { cleanupUsers, emulator, register } from './fixtures'
 import { expect, test } from 'vitest'
 import { workforceOperation } from '../../src/interfaces/web/operations.server'
 import { manage } from '../../src/interfaces/web/governance.server'
@@ -456,12 +456,6 @@ test('enterprise isolation, approval, teams, withdrawal and re-affiliation', asy
       .collection('invitations')
       .doc(other + '_' + c.userId)
       .delete()
-    for (const userId of [a.userId, b.userId, c.userId]) {
-      for (const col of ['sessions', 'identities', 'proofs', 'memberships']) {
-        const docs = await db.collection(col).where('userId', '==', userId).get()
-        await Promise.all(docs.docs.map((d) => d.ref.delete()))
-      }
-      await db.collection('accounts').doc(userId).delete()
-    }
+    await cleanupUsers(db, [a.userId, b.userId, c.userId])
   }
 }, 120000)

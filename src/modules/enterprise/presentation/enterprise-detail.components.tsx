@@ -10,7 +10,7 @@ import { Button } from '@/interfaces/shadcn/button'
 import { Icon, IconTile } from '@/interfaces/shadcn/icon'
 import type { IconName, IconTone } from '@/interfaces/shadcn/icon'
 import { Input, formValue, submitForm } from '@/interfaces/shadcn/input'
-import { MenuRow, row } from '@/interfaces/shadcn/result-group'
+import { MenuRow, actionRow, listClass, row } from '@/interfaces/shadcn/result-group'
 import { NativeSelect, NativeSelectOption, selectOption } from '@/interfaces/shadcn/native-select'
 import { ConfirmAction } from '@/interfaces/shadcn/sheet'
 import { Link } from '@tanstack/react-router'
@@ -29,8 +29,7 @@ const sectionTitles: Record<EnterpriseSection, string> = {
 }
 
 type EnterpriseCommand = Record<string, string | boolean>
-const listClass =
-  '-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border'
+
 const auditActionLabels: Record<string, string> = {
   'enterprise.create': '建立企業',
   'enterprise.org-requested': '申請組織歸屬',
@@ -182,10 +181,7 @@ export function EnterpriseDetail({
               {[...data.links]
                 .sort((a, b) => Number(a.active) - Number(b.active))
                 .map((l) => (
-                  <div
-                    key={l.org}
-                    className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
-                  >
+                  <div key={l.org} className={actionRow}>
                     <Link
                       to="/$owner"
                       params={{ owner: l.org }}
@@ -306,10 +302,7 @@ export function EnterpriseDetail({
           ) : auditEntries && auditEntries.length > 0 ? (
             <div className={listClass}>
               {auditEntries.map((entry) => (
-                <div
-                  key={entry.id}
-                  className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
-                >
+                <div key={entry.id} className={actionRow}>
                   <div className="grid min-w-0 gap-0.5">
                     <span className="font-medium">
                       {auditActionLabels[entry.action] ?? entry.action}

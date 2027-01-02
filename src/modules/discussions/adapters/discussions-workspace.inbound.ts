@@ -40,31 +40,20 @@ export async function handleDiscussionsWorkspace(
     now,
     { emitActivity, resolveMentions: directory.resolveMentions },
   )
+  async function withAuthor<T extends { author: string }>(item: T) {
+    return { ...item, authorLabel: await directory.displayUser(item.author) }
+  }
   if (input.action === 'list' && 'items' in discussionResult) {
-    const list = discussionResult
     return {
-      ...list,
-      items: await Promise.all(
-        list.items.map(async (item) => ({
-          ...item,
-          authorLabel: await directory.displayUser(item.author),
-        })),
-      ),
+      ...discussionResult,
+      items: await Promise.all(discussionResult.items.map(withAuthor)),
     } satisfies DiscussionListView
   }
   if (input.action === 'view' && 'comments' in discussionResult) {
     return {
       ...discussionResult,
-      discussion: {
-        ...discussionResult.discussion,
-        authorLabel: await directory.displayUser(discussionResult.discussion.author),
-      },
-      comments: await Promise.all(
-        discussionResult.comments.map(async (c) => ({
-          ...c,
-          authorLabel: await directory.displayUser(c.author),
-        })),
-      ),
+      discussion: await withAuthor(discussionResult.discussion),
+      comments: await Promise.all(discussionResult.comments.map(withAuthor)),
     } satisfies DiscussionDetailView
   }
   return discussionResult

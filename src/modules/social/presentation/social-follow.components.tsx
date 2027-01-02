@@ -1,3 +1,4 @@
+import { panelClass } from '@/interfaces/shadcn/result-group'
 import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
@@ -82,10 +83,7 @@ export function SocialFollowList({
   }
 
   return (
-    <section
-      aria-label={kind === 'followers' ? '粉絲清單' : '追蹤中清單'}
-      className="-mx-4 border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border"
-    >
+    <section aria-label={kind === 'followers' ? '粉絲清單' : '追蹤中清單'} className={panelClass}>
       {items.map((item, idx) => (
         <div key={item.accountId}>
           {idx > 0 && <Separator inset />}

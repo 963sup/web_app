@@ -27,3 +27,18 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 export function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value)
 }
+
+export function parseUuid(value: unknown, label: string): string {
+  if (typeof value !== 'string') throw Error('Invalid ' + label)
+  return uuidV4(value)
+}
+
+export function parseTimestamp(value: unknown, label: string): number {
+  if (typeof value !== 'number') throw Error('Invalid ' + label)
+  return timestamp(value)
+}
+
+export function requiredInput(value: string) {
+  if (!value.trim() || value.length > 2000) throw Error('Invalid input')
+  return value
+}

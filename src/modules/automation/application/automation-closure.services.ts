@@ -3,11 +3,7 @@ import { initialSteps } from '../domain/automation-run.aggregates'
 import { snapshotRevision } from '../domain/automation-workflow.aggregates'
 import type { WorkflowStore } from '../domain/automation-workflow.repositories'
 import { uuidV4 } from '../../../shared/primitives/values'
-import {
-  buildCompletedSteps,
-  buildFailedSteps,
-  createMilestoneRegistry,
-} from './automation-registry.services'
+import { buildCompletedSteps, buildFailedSteps } from './automation-steps.services'
 import { classifyError } from './automation-execution.services'
 import type { WorkflowPhase } from './automation-execution.services'
 
@@ -188,11 +184,7 @@ export async function deliverClosure(
   const tracking = await resolve(grant.grantedBy, grant.scope)
   if (!tracking) return stop('批准已失效或儲存庫已封存')
 
-  const registry = createMilestoneRegistry(tracking)
-  const freshness = await registry.triggers['milestone.closed'].checkFreshness(
-    dispatch.milestone,
-    dispatch.transition,
-  )
+  const freshness = await tracking.current(dispatch.milestone, dispatch.transition)
   if (freshness === 'expired') return stop('關閉事件已過期', true)
   if (freshness !== 'current') return stop('來源已失效')
 
@@ -254,12 +246,8 @@ export async function deliverClosure(
   if (run.status !== 'in_progress') throw Error('Invalid dispatch state')
 
   try {
-    const result = await registry.actions.inspect.execute({
-      milestoneId: run.revision.config.milestone,
-      labels: run.revision.config.labels,
-      write: true,
-      assignees: run.revision.config.assignees,
-    })
+    const { milestone, labels, assignees } = run.revision.config
+    const result = await tracking.inspect(milestone, labels, true, assignees)
     store.put(key, {
       ...run,
       status: 'completed',

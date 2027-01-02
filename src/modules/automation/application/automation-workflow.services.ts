@@ -1,6 +1,6 @@
 import type { WorkflowStore } from '../domain/automation-workflow.repositories'
 import { uuidV4 } from '../../../shared/primitives/values'
-import { buildFailedSteps } from './automation-registry.services'
+import { buildFailedSteps } from './automation-steps.services'
 import { matchesManual, matchesRerun } from './automation-manual.services'
 import type { ManualRunInput, RerunInput } from './automation-manual.services'
 import { classifyError, pending } from './automation-execution.services'

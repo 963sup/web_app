@@ -1,4 +1,4 @@
-import { emulator, register } from './fixtures'
+import { cleanupUsers, emulator, register } from './fixtures'
 import { workspace } from '../../src/interfaces/web/workspace.server'
 import type { GrantView } from '../../src/modules/authorization/application/authorization-business.dtos'
 import { workforceOperation } from '../../src/interfaces/web/operations.server'
@@ -197,13 +197,7 @@ test('delegation scopes, approval pools, live revocation and rejoining', async (
   } finally {
     await job.delete()
     await presence.delete()
-    for (const userId of [a.userId, b.userId, c.userId]) {
-      for (const col of ['sessions', 'identities', 'proofs', 'memberships']) {
-        const docs = await db.collection(col).where('userId', '==', userId).get()
-        await Promise.all(docs.docs.map((d) => d.ref.delete()))
-      }
-      await db.collection('accounts').doc(userId).delete()
-    }
+    await cleanupUsers(db, [a.userId, b.userId, c.userId])
     for (const d of (await db.collection('invitations').where('org', '==', org).get()).docs)
       await d.ref.delete()
 

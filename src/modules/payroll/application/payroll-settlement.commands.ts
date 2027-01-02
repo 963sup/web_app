@@ -1,3 +1,4 @@
+import { requiredInput } from '../../../shared/primitives/values'
 import type { TimesheetSource } from '../../timesheet/contracts'
 import type { CompensationRatePort } from '../../compensation/contracts'
 import type { FinanceTransferPort } from '../../finance/contracts'
@@ -5,11 +6,6 @@ import type { SettlementAuthorization, SettlementStore } from '../ports/payroll-
 import { settlementOperations } from './payroll-settlement.services'
 
 import type { PayrollCommand } from './payroll-api.dtos'
-
-function str(value: string) {
-  if (!value.trim() || value.length > 2000) throw Error('Invalid input')
-  return value
-}
 
 export async function executePayroll(
   row: PayrollCommand,
@@ -50,21 +46,26 @@ export async function executePayroll(
   )
   switch (row.action) {
     case 'proposeSettlement': {
-      const timesheetId = str(row.timesheetId)
+      const timesheetId = requiredInput(row.timesheetId)
       const result = await settlement.propose(timesheetId, now)
       writeAudit('proposeSettlement', 'settlement', timesheetId, result.organizationId)
       return result
     }
     case 'decideSettlement': {
-      const timesheetId = str(row.timesheetId)
-      const result = await settlement.decide(timesheetId, row.status, now, str(row.reason))
+      const timesheetId = requiredInput(row.timesheetId)
+      const result = await settlement.decide(
+        timesheetId,
+        row.status,
+        now,
+        requiredInput(row.reason),
+      )
       writeAudit('decideSettlement', 'settlement', timesheetId, result.organizationId, {
         decision: row.status,
       })
       return result
     }
     case 'paySettlement': {
-      const timesheetId = str(row.timesheetId)
+      const timesheetId = requiredInput(row.timesheetId)
       const result = await settlement.pay(timesheetId, now)
       writeAudit('paySettlement', 'settlement', timesheetId, result.organizationId)
       return result

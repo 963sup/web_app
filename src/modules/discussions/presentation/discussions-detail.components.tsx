@@ -1,3 +1,4 @@
+import { listClass } from '@/interfaces/shadcn/result-group'
 import { useMutation } from '@tanstack/react-query'
 import type { DiscussionCommand } from '../application/discussions-api.dtos'
 import type { DiscussionDetailView } from '../application/discussions-workspace.dtos'
@@ -141,7 +142,7 @@ export function DiscussionsDetail({
           回覆（{data.comments.length}）
         </h3>
         {data.comments.length > 0 ? (
-          <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+          <div className={listClass}>
             {data.comments.map((comment) => {
               const isAnswer = item.answerCommentId === comment.id
               return (
