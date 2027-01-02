@@ -1,3 +1,4 @@
+import { Avatar, AvatarFallback } from '@/interfaces/shadcn/avatar'
 import { Button } from '@/interfaces/shadcn/button'
 import { Icon } from '@/interfaces/shadcn/icon'
 import { Link, useParams, useRouter } from '@tanstack/react-router'
@@ -20,76 +21,138 @@ import { callWorkspace } from '../web/workspace-api'
 import { isUuid } from '../../shared/primitives/values'
 
 type PersonalSpace = { slug: string; label: string }
-export function WorkspacePicker({
-  userId,
-  mobile,
-  personal,
-}: {
-  userId: string
-  mobile: boolean
-  personal?: PersonalSpace
-}) {
+const MobileSpaceContext = createContext<string | undefined>(undefined)
+
+export function useHomeSpaces(userId: string) {
+  return useWorkspace('home:' + userId, () => callWorkspace({ op: 'home' }))
+}
+
+type PickerProps = { userId: string } & (
+  | {
+      mode: 'home'
+      avatar: string
+      personal: PersonalSpace
+      spaces: ReturnType<typeof useHomeSpaces>
+    }
+  | { mode: 'profile'; personal: PersonalSpace }
+  | { mode: 'sidebar' | 'header' }
+)
+
+export function WorkspacePicker(props: PickerProps) {
   const [open, setOpen] = useState(false)
   const { owner, org, enterprise } = useParams({ strict: false })
   const slug = enterprise ?? org ?? owner
   const current = slug && !isUuid(slug) ? slug : '工作區'
+  const { mode, userId } = props
+  const close = () => setOpen(false)
+  const trigger =
+    mode === 'home' ? (
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="我的帳號與切換工作空間"
+        className="relative size-11 rounded-full md:hidden"
+      >
+        <Avatar aria-hidden="true">
+          <AvatarFallback className="font-semibold">{props.avatar}</AvatarFallback>
+        </Avatar>
+        <span
+          aria-hidden="true"
+          className="absolute right-0.5 bottom-0.5 grid size-4 place-items-center rounded-full bg-foreground text-background ring-2 ring-background"
+        >
+          <Icon name="chevron-down" className="size-3" />
+        </span>
+      </Button>
+    ) : mode === 'profile' ? (
+      <Button
+        variant="ghost"
+        aria-label={props.personal.label + ' 切換空間'}
+        className="min-h-11 w-fit max-w-full px-0 text-xl font-semibold"
+      >
+        <span className="truncate">{props.personal.label}</span>
+        <Icon name="chevron-down" />
+      </Button>
+    ) : mode === 'header' ? (
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="切換工作空間"
+        className="size-11 rounded-full"
+      >
+        <Icon name="layers" className="size-5" />
+      </Button>
+    ) : (
+      <Button
+        variant="ghost"
+        className="mb-5 h-14 w-full justify-start gap-3 rounded-xl border bg-card px-3 shadow-xs"
+      >
+        <Icon name="layers" className="size-4.5" />
+        <span className="grid min-w-0 flex-1 text-left">
+          <span className="truncate font-semibold">{current}</span>
+          <span className="text-xs text-muted-foreground">切換工作空間</span>
+        </span>
+        <Icon name="chevron-down" />
+      </Button>
+    )
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger
-        render={
-          <Button
-            variant="ghost"
-            aria-label={
-              personal ? personal.label + ' 切換空間' : mobile ? '切換工作空間' : undefined
-            }
-            className={
-              personal
-                ? 'min-h-11 w-fit max-w-full px-0 text-xl font-semibold'
-                : mobile
-                  ? 'h-13 min-w-0 flex-col gap-0.5 px-0 text-xs text-muted-foreground'
-                  : 'mb-5 h-14 w-full justify-start gap-3 rounded-xl border bg-card px-3 shadow-xs'
-            }
-          />
-        }
-      >
-        {!personal && <Icon name="layers" className="size-4.5" />}
-        {personal ? (
-          <span className="truncate">{personal.label}</span>
-        ) : mobile ? (
-          '空間'
-        ) : (
-          <span className="grid min-w-0 flex-1 text-left">
-            <span className="truncate font-semibold">{current}</span>
-            <span className="text-xs text-muted-foreground">切換工作空間</span>
-          </span>
-        )}
-        {(personal || !mobile) && <Icon name="chevron-down" />}
-      </SheetTrigger>
-      <SheetContent side={mobile ? 'bottom' : 'left'} className="gap-4 sm:pt-3">
+      <SheetTrigger render={trigger} />
+      <SheetContent side={mode === 'sidebar' ? 'left' : 'bottom'} className="gap-4 sm:pt-3">
         <SheetHeader>
-          <SheetTitle>{personal ? '切換空間' : '切換工作空間'}</SheetTitle>
+          <SheetTitle>
+            {mode === 'home'
+              ? '我的帳號與工作空間'
+              : mode === 'profile'
+                ? '切換空間'
+                : '切換工作空間'}
+          </SheetTitle>
           <SheetDescription>搜尋組織或企業，選擇要進入的空間。</SheetDescription>
         </SheetHeader>
-        <WorkspaceChoices personal={personal} userId={userId} close={() => setOpen(false)} />
+        {mode === 'home' ? (
+          <WorkspaceChoices
+            spaces={props.spaces}
+            personal={props.personal}
+            close={close}
+            showProfile
+          />
+        ) : (
+          <LoadedChoices
+            userId={userId}
+            personal={mode === 'profile' ? props.personal : undefined}
+            close={close}
+          />
+        )}
       </SheetContent>
     </Sheet>
   )
 }
 
-function WorkspaceChoices({
+function LoadedChoices({
   userId,
-  close,
-  personal,
+  ...props
 }: {
   userId: string
+  personal?: PersonalSpace
+  close: () => void
+}) {
+  const spaces = useHomeSpaces(userId)
+  return <WorkspaceChoices {...props} spaces={spaces} />
+}
+
+function WorkspaceChoices({
+  spaces,
+  close,
+  personal,
+  showProfile,
+}: {
+  spaces: ReturnType<typeof useHomeSpaces>
   close: () => void
   personal?: PersonalSpace
+  showProfile?: boolean
 }) {
   const [term, setTerm] = useState('')
   const { owner, org, enterprise } = useParams({ strict: false })
-  const { data, loading, error, reload } = useWorkspace('home:' + userId, () =>
-    callWorkspace({ op: 'home' }),
-  )
+  const { data, loading, error, reload } = spaces
   const query = term.trim().toLowerCase()
   const matches = (name: string) => name.toLowerCase().includes(query)
   const roles = new Map(
@@ -111,10 +174,17 @@ function WorkspaceChoices({
         />
       </div>
       <div className="grid min-h-0 gap-3 overflow-y-auto px-4 pb-4">
+        {showProfile && !query && (
+          <Link to="/profile" onClick={close} className={row + ' bg-muted/60 font-medium'}>
+            <Icon name="user" />
+            <span className="flex-1">我的</span>
+            <Icon name="chevron-right" className="text-muted-foreground" />
+          </Link>
+        )}
         {personal && !query && (
           <Link className={row} to="/$owner" params={{ owner: personal.slug }} onClick={close}>
-            <Icon name="user" />
-            {personal.label} · 個人空間
+            <Icon name="layers" />
+            <span className="min-w-0 wrap-anywhere">{personal.label} · 個人空間</span>
           </Link>
         )}
         {loading && <p role="status">載入中…</p>}
@@ -191,13 +261,12 @@ const destinations = [
 const mobileDestinations = destinations.filter(({ to }) => to !== '/profile')
 
 function Navigation({ mobile, userId }: { mobile: boolean; userId: string }) {
-  const picker = <WorkspacePicker key={userId} mobile={mobile} userId={userId} />
   return (
     <nav
       aria-label={mobile ? '行動主導航' : '桌面主導航'}
-      className={mobile ? 'grid grid-cols-4 gap-0.5' : 'grid gap-1.5'}
+      className={mobile ? 'grid grid-cols-3 gap-0.5' : 'grid gap-1.5'}
     >
-      {!mobile && picker}
+      {!mobile && <WorkspacePicker key={userId} mode="sidebar" userId={userId} />}
       {(mobile ? mobileDestinations : destinations).map(({ to, label, icon }) => (
         <Link
           key={to}
@@ -222,7 +291,6 @@ function Navigation({ mobile, userId }: { mobile: boolean; userId: string }) {
           {label}
         </Link>
       ))}
-      {mobile && picker}
     </nav>
   )
 }
@@ -350,7 +418,9 @@ export function AppShell({
               void refresh()
           }}
         >
-          {children}
+          <MobileSpaceContext.Provider value={desktop ? undefined : userId}>
+            {children}
+          </MobileSpaceContext.Provider>
         </main>
       </div>
       {userId && !desktop && (
@@ -407,6 +477,7 @@ export function PageLayout({
   const router = useRouter()
   const path = router.state.location.pathname
   const pinSlot = useContext(PinSlotContext)
+  const mobileUser = useContext(MobileSpaceContext)
 
   return (
     <section className="min-w-0 bg-background text-foreground">
@@ -451,6 +522,7 @@ export function PageLayout({
           </div>
           {!path.startsWith('/profile/') && (
             <>
+              {mobileUser && <WorkspacePicker key={mobileUser} mode="header" userId={mobileUser} />}
               {pinSlot}
               <Tools topic={topics.find(([pattern]) => pattern.test(path))?.[1] ?? '工作規劃'} />
             </>

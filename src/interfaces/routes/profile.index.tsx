@@ -88,7 +88,7 @@ function ProfileBody({ account }: { account: LoginAccount }) {
       personalRepos={personalRepos}
       picker={
         <WorkspacePicker
-          mobile
+          mode="profile"
           userId={account.userId}
           personal={{ slug: selfSlug, label: handle ? '@' + handle : '我的帳號' }}
         />
