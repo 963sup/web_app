@@ -118,26 +118,29 @@ export async function project(
     store.saveItem(created)
     return { id: created.id }
   }
-  if (action === 'moveItem') {
+  const projectId = current.id
+  async function requireItem() {
     const item = input.itemId ? await store.item(input.itemId) : undefined
-    if (!item || item.projectId !== current.id) throw Error('Not found')
+    if (!item || item.projectId !== projectId) throw Error('Not found')
+    return item
+  }
+  if (action === 'moveItem') {
+    const item = await requireItem()
     store.saveItem(moveProjectItem(item, input.status, now))
     return { id: item.id }
   }
   if (action === 'setItemField') {
     const [item, targetField] = await Promise.all([
-      input.itemId ? store.item(input.itemId) : Promise.resolve(undefined),
+      requireItem(),
       input.fieldId ? store.field(input.fieldId) : Promise.resolve(undefined),
     ])
-    if (!item || item.projectId !== current.id) throw Error('Not found')
     if (!targetField || targetField.projectId !== current.id) throw Error('Field not found')
     const validated = validateFieldValue(targetField, input.value)
     store.saveItem(setProjectItemField(item, targetField.id, validated, now))
     return { id: item.id, fieldId: targetField.id, value: validated }
   }
   if (action === 'removeItem') {
-    const item = input.itemId ? await store.item(input.itemId) : undefined
-    if (!item || item.projectId !== current.id) throw Error('Not found')
+    const item = await requireItem()
     store.deleteItem(item.id)
     return { id: item.id }
   }

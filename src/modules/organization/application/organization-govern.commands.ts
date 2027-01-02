@@ -128,25 +128,29 @@ export async function govern(
     return { id: next }
   }
   if (op === 'invite' || op === 'revoke') return invitation()
-  if (!member || (op !== 'owner' && op !== 'member' && op !== 'remove')) throw Error('Denied')
-  if (op === 'owner' && !(await eligible(target))) throw Error('Denied')
-  const owners = transition(self.role, member.role, op, record.owners)
-  if (isOwner(member.role) && (op === 'member' || op === 'remove')) {
-    const hasOtherActiveOwner = await otherActiveOwner(repo, org, target, eligible)
-    if (!hasOtherActiveOwner) throw Error('Last owner')
+  const changeMembership = async () => {
+    if (!member || (op !== 'owner' && op !== 'member' && op !== 'remove')) throw Error('Denied')
+    if (op === 'owner' && !(await eligible(target))) throw Error('Denied')
+    const owners = transition(self.role, member.role, op, record.owners)
+    if (isOwner(member.role) && (op === 'member' || op === 'remove')) {
+      const hasOtherActiveOwner = await otherActiveOwner(repo, org, target, eligible)
+      if (!hasOtherActiveOwner) throw Error('Last owner')
+    }
+    if (op === 'remove') {
+      const cleanup = await departure('user', target, owners)
+      const teams = repo.teams(org)
+      for (const entry of await teams.assignments(target)) teams.drop(entry.team, target)
+      repo.remove(org, target)
+      cleanup()
+    } else {
+      if (owners !== record.owners) repo.save({ ...record, owners })
+      repo.join({ ...member, role: op })
+    }
+    return { org }
   }
-  if (op === 'remove') {
-    const cleanup = await departure('user', target, owners)
-    const teams = repo.teams(org)
-    for (const entry of await teams.assignments(target)) teams.drop(entry.team, target)
-    repo.remove(org, target)
-    cleanup()
-  } else {
-    if (owners !== record.owners) repo.save({ ...record, owners })
-    repo.join({ ...member, role: op })
-  }
-  return { org }
+  return changeMembership()
 }
+
 async function roleSettings(
   repo: Registry,
   org: string,

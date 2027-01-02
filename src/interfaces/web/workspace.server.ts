@@ -54,22 +54,7 @@ function dispatch(
     case 'team':
     case 'enterprise':
       return dispatchDirectory(transaction, session, input)
-    case 'myWork':
-    case 'star':
-    case 'weeklyTrending':
-    case 'recommendedRepos':
-    case 'stars':
-    case 'repo':
-    case 'repoProjects':
-    case 'project':
-    case 'projectField':
-    case 'positions':
-    case 'documents':
-    case 'notification':
-    case 'subscription':
-      return dispatchResources(transaction, session, input)
     default:
-      input satisfies never
-      throw Error('Unknown workspace operation')
+      return dispatchResources(transaction, session, input)
   }
 }

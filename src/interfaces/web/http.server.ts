@@ -63,6 +63,14 @@ async function webhook(request: Request, url: URL) {
   if (provider === 'line') return json(await receiveLineWebhook(raw, request.headers))
   return json(await receiveTelegramWebhook(raw, request.headers))
 }
+async function aiRequest(request: Request, token: string | null) {
+  if (!token) return json(null, 401)
+  const user = await current(token)
+  if (!user) return json(null, 401)
+  const rate = await enforceRateLimit({ scope: 'ai.chat', limit: 6, windowMs: 60000 }, user.userId)
+  if (!rate.allowed) return tooManyRequests(rate.retryAfterMs)
+  return await answer(request)
+}
 export async function identityRequest(request: Request) {
   const url = new URL(request.url)
   try {
@@ -83,27 +91,14 @@ export async function identityRequest(request: Request) {
       request.headers
         .get('cookie')
         ?.match(/(?:^|;\s*)__Host-web-app=([a-f0-9-]{72})(?:;|$)/)?.[1] ?? null
-    if (url.pathname === '/api/ai') {
-      if (!token) return json(null, 401)
-      const user = await current(token)
-      if (!user) return json(null, 401)
-      const rate = await enforceRateLimit(
-        { scope: 'ai.chat', limit: 6, windowMs: 60000 },
-        user.userId,
-      )
-      if (!rate.allowed) return tooManyRequests(rate.retryAfterMs)
-      return await answer(request)
-    }
+    if (url.pathname === '/api/ai') return await aiRequest(request, token)
     const { action, provider, credential, operation } = await request.json()
     if (action === 'workforce' && token) return json(await workforceOperation(token, operation))
-    if (action === 'manage' && token) {
+    if (token && (action === 'manage' || action === 'workspace')) {
       if (!operation || typeof operation !== 'object') return json(null, 400)
+      if (action === 'workspace') return json(await workspace(token, operation))
       const result = await manage(token, operation)
       return json(result, 200, 'signedOut' in result && result.signedOut ? '' : undefined)
-    }
-    if (action === 'workspace' && token) {
-      if (!operation || typeof operation !== 'object') return json(null, 400)
-      return json(await workspace(token, operation))
     }
     if (action === 'current') {
       const view = token ? await current(token) : null

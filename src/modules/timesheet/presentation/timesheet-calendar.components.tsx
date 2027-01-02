@@ -94,9 +94,6 @@ export function TimePanel({
   const leave = section === 'leave'
   const personal = leave ? '申請與紀錄' : '工時明細'
   const expanded = editing ?? !rows.length
-  const startAt = Date.parse(draft.start)
-  const endAt = Date.parse(draft.end)
-  const durationHours = (endAt - startAt) / 3_600_000
   const busy = change.isPending
   function emptyMessage() {
     if (review) return '本組織目前沒有待審的' + (leave ? '請假' : '工時') + '申請。'
@@ -106,16 +103,6 @@ export function TimePanel({
     setDraft({ ...draft, ...values })
     warn('')
     if (change.isSuccess) change.reset()
-  }
-  function bind(name: keyof typeof blank) {
-    return {
-      name,
-      required: true,
-      disabled: busy,
-      value: draft[name],
-      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-        update({ [name]: e.target.value }),
-    }
   }
   const render = (items: Rows) => (
     <div className="grid min-w-0 gap-3">
@@ -206,123 +193,10 @@ export function TimePanel({
     </div>
   )
   const form = (planning ? members.length > 0 && expanded : leave && !review) && (
-    <form
-      aria-label={planning ? '安排班次' : '請假申請'}
-      className="grid min-w-0 gap-3 rounded-xl border bg-card p-4 [&_input]:h-10 [&_select]:h-10"
-      onSubmit={submitForm((element) => {
-        if (busy) return
-        warn('')
-        if (!(endAt > startAt)) {
-          warn('結束時間須晚於開始時間。')
-          element.querySelector<HTMLInputElement>('input[name=end]')?.focus()
-          return
-        }
-
-        const p = { organizationId, startAt, endAt }
-        if (planning) {
-          const person = members.find((u) => u.team + ':' + u.accountId === draft.person)
-          if (person)
-            change.mutate({
-              ...p,
-              action: 'planShift',
-              team: person.team,
-              accountId: person.accountId,
-            })
-        } else if (leave)
-          change.mutate({
-            ...p,
-            action: 'requestLeave',
-            category: draft.category.trim(),
-            paid: draft.paid === 'yes',
-          })
-      })}
-    >
-      {planning && <h2 className="font-semibold">安排班次</h2>}
-      {planning && (
-        <Label className="grid">
-          團隊與成員
-          <NativeSelect {...bind('person')}>
-            <NativeSelectOption value="">選擇成員</NativeSelectOption>
-            {members.map((u) => selectOption(u.team + ':' + u.accountId, u.team + ' · ' + u.label))}
-          </NativeSelect>
-        </Label>
-      )}
-      {leave && (
-        <div className="grid grid-cols-2 gap-3 [&_[data-slot=native-select-wrapper]]:w-full">
-          <Label className="grid">
-            假別
-            <Input
-              {...bind('category')}
-              pattern=".*\S.*"
-              title="請填寫假別，不能只有空白"
-              maxLength={80}
-              placeholder="例如特休、事假"
-            />
-          </Label>
-          <Label className="grid">
-            給薪方式
-            <NativeSelect {...bind('paid')}>
-              <NativeSelectOption value="">請選擇</NativeSelectOption>
-              {selectOption('yes', '有薪')}
-              {selectOption('no', '無薪')}
-            </NativeSelect>
-          </Label>
-        </div>
-      )}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {(['start', 'end'] as const).map((name) => (
-          <Label key={name} className="grid min-w-0">
-            {name === 'start' ? '開始' : '結束'}
-            <Input
-              {...bind(name)}
-              type="datetime-local"
-              step="any"
-              aria-invalid={name === 'end' && !!error}
-              aria-describedby={name === 'end' && error ? 'time-error' : undefined}
-            />
-          </Label>
-        ))}
-      </div>
-      {error && (
-        <p id="time-error" role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      {leave && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="設定結束時間">
-          {[1, 4, 8].map((hours) => (
-            <Button
-              key={hours}
-              aria-pressed={durationHours === hours}
-              variant={durationHours === hours ? 'default' : 'outline'}
-              className="min-h-10 flex-1"
-              disabled={!Number.isFinite(startAt) || busy}
-              onClick={() => {
-                const until = new Date(startAt + hours * 3_600_000)
-                update({
-                  end: new Date(until.getTime() - until.getTimezoneOffset() * 60000)
-                    .toISOString()
-                    .slice(0, 23),
-                })
-              }}
-            >
-              {hours} 小時
-            </Button>
-          ))}
-        </div>
-      )}
-      <p aria-live="polite" className="text-sm text-muted-foreground">
-        {endAt > startAt ? (
-          <strong className="block text-foreground">{workPeriod({ startAt, endAt })}</strong>
-        ) : (
-          !planning && '選好開始時間後，可直接選時數。 '
-        )}
-        {Intl.DateTimeFormat().resolvedOptions().timeZone}
-      </p>
-      <Button className="min-h-11 sm:justify-self-start" type="submit" disabled={busy}>
-        {busy ? '送出中…' : planning ? '新增排班' : '送出請假'}
-      </Button>
-    </form>
+    <TimeForm
+      {...{ organizationId, planning, members, busy, draft, update, warn, error }}
+      submit={change.mutate}
+    />
   )
   return (
     <section className="grid min-w-0 gap-5">
@@ -438,6 +312,161 @@ export function TimePanel({
   )
 }
 
+function TimeForm({
+  organizationId,
+  planning,
+  members,
+  busy,
+  draft,
+  update,
+  warn,
+  error,
+  submit,
+}: {
+  organizationId: string
+  planning: boolean
+  members: TimeView['members']
+  busy: boolean
+  draft: typeof blank
+  update: (values: Partial<typeof blank>) => void
+  warn: (message: string) => void
+  error: string
+  submit: (command: TimeCommand) => void
+}) {
+  const leave = !planning
+  const startAt = Date.parse(draft.start)
+  const endAt = Date.parse(draft.end)
+  const durationHours = (endAt - startAt) / 3_600_000
+  function bind(name: keyof typeof blank) {
+    return {
+      name,
+      required: true,
+      disabled: busy,
+      value: draft[name],
+      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+        update({ [name]: e.target.value }),
+    }
+  }
+  return (
+    <form
+      aria-label={planning ? '安排班次' : '請假申請'}
+      className="grid min-w-0 gap-3 rounded-xl border bg-card p-4 [&_input]:h-10 [&_select]:h-10"
+      onSubmit={submitForm((element) => {
+        if (busy) return
+        warn('')
+        if (!(endAt > startAt)) {
+          warn('結束時間須晚於開始時間。')
+          element.querySelector<HTMLInputElement>('input[name=end]')?.focus()
+          return
+        }
+
+        const p = { organizationId, startAt, endAt }
+        if (planning) {
+          const person = members.find((u) => u.team + ':' + u.accountId === draft.person)
+          if (person)
+            submit({
+              ...p,
+              action: 'planShift',
+              team: person.team,
+              accountId: person.accountId,
+            })
+        } else if (leave)
+          submit({
+            ...p,
+            action: 'requestLeave',
+            category: draft.category.trim(),
+            paid: draft.paid === 'yes',
+          })
+      })}
+    >
+      {planning && <h2 className="font-semibold">安排班次</h2>}
+      {planning && (
+        <Label className="grid">
+          團隊與成員
+          <NativeSelect {...bind('person')}>
+            <NativeSelectOption value="">選擇成員</NativeSelectOption>
+            {members.map((u) => selectOption(u.team + ':' + u.accountId, u.team + ' · ' + u.label))}
+          </NativeSelect>
+        </Label>
+      )}
+      {leave && (
+        <div className="grid grid-cols-2 gap-3 [&_[data-slot=native-select-wrapper]]:w-full">
+          <Label className="grid">
+            假別
+            <Input
+              {...bind('category')}
+              pattern=".*\S.*"
+              title="請填寫假別，不能只有空白"
+              maxLength={80}
+              placeholder="例如特休、事假"
+            />
+          </Label>
+          <Label className="grid">
+            給薪方式
+            <NativeSelect {...bind('paid')}>
+              <NativeSelectOption value="">請選擇</NativeSelectOption>
+              {selectOption('yes', '有薪')}
+              {selectOption('no', '無薪')}
+            </NativeSelect>
+          </Label>
+        </div>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {(['start', 'end'] as const).map((name) => (
+          <Label key={name} className="grid min-w-0">
+            {name === 'start' ? '開始' : '結束'}
+            <Input
+              {...bind(name)}
+              type="datetime-local"
+              step="any"
+              aria-invalid={name === 'end' && !!error}
+              aria-describedby={name === 'end' && error ? 'time-error' : undefined}
+            />
+          </Label>
+        ))}
+      </div>
+      {error && (
+        <p id="time-error" role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {leave && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="設定結束時間">
+          {[1, 4, 8].map((hours) => (
+            <Button
+              key={hours}
+              aria-pressed={durationHours === hours}
+              variant={durationHours === hours ? 'default' : 'outline'}
+              className="min-h-10 flex-1"
+              disabled={!Number.isFinite(startAt) || busy}
+              onClick={() => {
+                const until = new Date(startAt + hours * 3_600_000)
+                update({
+                  end: new Date(until.getTime() - until.getTimezoneOffset() * 60000)
+                    .toISOString()
+                    .slice(0, 23),
+                })
+              }}
+            >
+              {hours} 小時
+            </Button>
+          ))}
+        </div>
+      )}
+      <p aria-live="polite" className="text-sm text-muted-foreground">
+        {endAt > startAt ? (
+          <strong className="block text-foreground">{workPeriod({ startAt, endAt })}</strong>
+        ) : (
+          !planning && '選好開始時間後，可直接選時數。 '
+        )}
+        {Intl.DateTimeFormat().resolvedOptions().timeZone}
+      </p>
+      <Button className="min-h-11 sm:justify-self-start" type="submit" disabled={busy}>
+        {busy ? '送出中…' : planning ? '新增排班' : '送出請假'}
+      </Button>
+    </form>
+  )
+}
 type Rows = TimeView['rows']
 const fmt = new Intl.DateTimeFormat('zh-TW')
 function plusDays(time: number, days: number) {

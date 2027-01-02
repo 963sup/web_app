@@ -129,8 +129,9 @@ export async function discussion(
     return { id: created.id }
   }
 
+  if ((action === 'edit' || action === 'answer') && !canModerate && existing.author !== actor)
+    throw Error('Denied')
   if (action === 'edit') {
-    if (!canModerate && existing.author !== actor) throw Error('Denied')
     if (input.category === 'announcements' && !canModerate) throw Error('Denied')
     const updated = editDiscussion(existing, input.category, input.title, input.body, now)
     store.save(updated)
@@ -146,7 +147,6 @@ export async function discussion(
   }
 
   if (action === 'answer') {
-    if (!canModerate && existing.author !== actor) throw Error('Denied')
     const targetId = input.commentId ?? null
     const existingComments = await store.comments(existing.id)
     if (targetId !== null && !existingComments.some((c) => c.id === targetId)) {

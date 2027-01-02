@@ -302,5 +302,27 @@ export function resourceReplies(
     const ref = repo.ownerHandle + '/' + repo.name + '#' + command.issueNumber
     return remember('已將 ' + ref + ' 加入專案 ' + link)
   }
-  return { issueReply, discussionReply, projectReply }
+  type ResourceCommand =
+    | Parameters<typeof issueReply>[0]
+    | Parameters<typeof discussionReply>[0]
+    | Parameters<typeof projectReply>[0]
+  return (parsed: ResourceCommand) => {
+    switch (parsed.kind) {
+      case 'viewIssue':
+      case 'listIssues':
+      case 'createIssue':
+      case 'commentIssue':
+      case 'closeIssue':
+      case 'reopenIssue':
+        return issueReply(parsed)
+      case 'viewDiscussion':
+      case 'listDiscussions':
+      case 'createDiscussion':
+      case 'commentDiscussion':
+        return discussionReply(parsed)
+      case 'projectAddIssue':
+      case 'projectAddDraft':
+        return projectReply(parsed)
+    }
+  }
 }

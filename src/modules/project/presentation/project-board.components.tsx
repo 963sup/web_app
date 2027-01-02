@@ -48,25 +48,7 @@ export function ProjectBoard({
   loadIssues: (owner: string, repo: string) => Promise<Array<{ number: number; title: string }>>
   onMutate: (payload: BoardCommand) => Promise<void>
 }) {
-  const [adding, setAdding] = useState<'draft' | 'issue' | 'external'>()
-  const [repo, setRepo] = useState('')
   const [table, setTable] = useState(false)
-  const chosen =
-    adding === 'issue' ? repositories.find((r) => r.owner + '/' + r.name === repo) : undefined
-  const issues = useQuery({
-    queryKey: ['workspace', 'project-issues', chosen?.owner, chosen?.name],
-    queryFn: chosen ? () => loadIssues(chosen.owner, chosen.name) : skipToken,
-  })
-  const issueChoices = (issues.data ?? []).filter(
-    (issue) =>
-      !data.items.some(
-        ({ issueRef: ref }) =>
-          ref &&
-          ref.ownerHandle === chosen?.owner &&
-          ref.repo === chosen.name &&
-          ref.number === issue.number,
-      ),
-  )
   const { mutate, isPending: busy, isError } = useMutation({ mutationFn: onMutate })
   function save(payload: BoardCommand, form: HTMLFormElement) {
     if (!busy) mutate(payload, { onSuccess: () => form.reset() })
@@ -138,130 +120,7 @@ export function ProjectBoard({
 
       {data.canWrite && (
         <>
-          <div className="flex flex-wrap gap-2">
-            {(['draft', 'issue'] as const).map((mode) => {
-              const open = mode === adding || (mode === 'issue' && adding === 'external')
-              return (
-                <Button
-                  key={mode}
-                  disabled={busy}
-                  aria-expanded={open}
-                  variant={mode === 'draft' ? 'default' : 'outline'}
-                  onClick={() => setAdding(open ? undefined : mode)}
-                >
-                  {mode === 'draft' ? '新增草稿' : '連結既有議題'}
-                </Button>
-              )
-            })}
-          </div>
-          {adding && (
-            <form
-              key={adding}
-              className="grid gap-3 rounded-xl border bg-card p-4"
-              onSubmit={submitForm((form) => {
-                if (adding === 'draft')
-                  return save({ action: 'addDraft', title: formValue(form, 'title') }, form)
-                const ref =
-                  adding === 'external'
-                    ? formValue(form, 'externalRef')
-                    : repo + '#' + formValue(form, 'issueNumber')
-                const match = /^([^/\s]+)\/([^#/\s]+)#([1-9]\d*)$/.exec(ref)
-                if (!match) return
-                const issueNumber = Number(match[3])
-                if (
-                  adding === 'issue' &&
-                  (!chosen || !issueChoices.some((issue) => issue.number === issueNumber))
-                )
-                  return
-                save(
-                  { action: 'addIssue', issueOwner: match[1], issueRepo: match[2], issueNumber },
-                  form,
-                )
-              })}
-            >
-              {adding === 'draft' ? (
-                <Input
-                  name="title"
-                  aria-label="草稿標題"
-                  required
-                  pattern=".*\S.*"
-                  disabled={busy}
-                  maxLength={120}
-                  placeholder="新增草稿項目"
-                />
-              ) : (
-                <>
-                  {adding === 'external' ? (
-                    <Input
-                      name="externalRef"
-                      aria-label="議題位置"
-                      required
-                      disabled={busy}
-                      pattern="[^\/\s]+/[^#\/\s]+#[1-9]\d*"
-                      title="請使用 owner/repo#編號"
-                      placeholder="owner/repo#編號"
-                    />
-                  ) : (
-                    <>
-                      <NativeSelect
-                        aria-label="選擇儲存庫"
-                        required
-                        value={chosen ? repo : ''}
-                        disabled={busy}
-                        onChange={(e) => setRepo(e.target.value)}
-                        className="w-full"
-                      >
-                        <NativeSelectOption value="">選擇儲存庫</NativeSelectOption>
-                        {repositories
-                          .map((r) => r.owner + '/' + r.name)
-                          .map((name) => selectOption(name))}
-                      </NativeSelect>
-                      {chosen &&
-                        (issues.isError ? (
-                          <Button variant="outline" onClick={() => void issues.refetch()}>
-                            重試載入議題
-                          </Button>
-                        ) : issues.isPending || !issueChoices.length ? (
-                          <p role="status">{issues.isPending ? '載入中…' : '沒有可連結的議題。'}</p>
-                        ) : (
-                          <NativeSelect
-                            key={repo}
-                            name="issueNumber"
-                            aria-label="選擇議題"
-                            required
-                            disabled={busy}
-                            className="w-full"
-                          >
-                            <NativeSelectOption value="">選擇議題</NativeSelectOption>
-                            {issueChoices.map((issue) => (
-                              <NativeSelectOption key={issue.number} value={issue.number}>
-                                #{issue.number} {issue.title}
-                              </NativeSelectOption>
-                            ))}
-                          </NativeSelect>
-                        ))}
-                    </>
-                  )}
-                  <Button
-                    disabled={busy}
-                    variant="ghost"
-                    onClick={() => setAdding(adding === 'issue' ? 'external' : 'issue')}
-                  >
-                    {adding === 'external' ? '選擇目前範圍儲存庫' : '連結其他儲存庫'}
-                  </Button>
-                </>
-              )}
-              <Button
-                type="submit"
-                disabled={
-                  busy ||
-                  (adding === 'issue' && (!chosen || issues.isError || !issueChoices.length))
-                }
-              >
-                {adding === 'draft' ? '加入' : '連結議題'}
-              </Button>
-            </form>
-          )}
+          <AddProjectItem {...{ data, repositories, loadIssues, busy, save }} />
           <ProjectFields fields={data.fields} {...{ busy, mutate, save }} />
         </>
       )}
@@ -394,6 +253,167 @@ export function ProjectBoard({
             </TableBody>
           </Table>
         </div>
+      )}
+    </>
+  )
+}
+
+function AddProjectItem({
+  data,
+  repositories,
+  loadIssues,
+  busy,
+  save,
+}: {
+  data: ProjectView
+  repositories: ReadonlyArray<{ owner: string; name: string }>
+  loadIssues: (owner: string, repo: string) => Promise<Array<{ number: number; title: string }>>
+  busy: boolean
+  save: (payload: BoardCommand, form: HTMLFormElement) => void
+}) {
+  const [adding, setAdding] = useState<'draft' | 'issue' | 'external'>()
+  const [repo, setRepo] = useState('')
+  const chosen =
+    adding === 'issue' ? repositories.find((r) => r.owner + '/' + r.name === repo) : undefined
+  const issues = useQuery({
+    queryKey: ['workspace', 'project-issues', chosen?.owner, chosen?.name],
+    queryFn: chosen ? () => loadIssues(chosen.owner, chosen.name) : skipToken,
+  })
+  const issueChoices = (issues.data ?? []).filter(
+    (issue) =>
+      !data.items.some(
+        ({ issueRef: ref }) =>
+          ref &&
+          ref.ownerHandle === chosen?.owner &&
+          ref.repo === chosen.name &&
+          ref.number === issue.number,
+      ),
+  )
+  return (
+    <>
+      {' '}
+      <div className="flex flex-wrap gap-2">
+        {(['draft', 'issue'] as const).map((mode) => {
+          const open = mode === adding || (mode === 'issue' && adding === 'external')
+          return (
+            <Button
+              key={mode}
+              disabled={busy}
+              aria-expanded={open}
+              variant={mode === 'draft' ? 'default' : 'outline'}
+              onClick={() => setAdding(open ? undefined : mode)}
+            >
+              {mode === 'draft' ? '新增草稿' : '連結既有議題'}
+            </Button>
+          )
+        })}
+      </div>
+      {adding && (
+        <form
+          key={adding}
+          className="grid gap-3 rounded-xl border bg-card p-4"
+          onSubmit={submitForm((form) => {
+            if (adding === 'draft')
+              return save({ action: 'addDraft', title: formValue(form, 'title') }, form)
+            const ref =
+              adding === 'external'
+                ? formValue(form, 'externalRef')
+                : repo + '#' + formValue(form, 'issueNumber')
+            const match = /^([^/\s]+)\/([^#/\s]+)#([1-9]\d*)$/.exec(ref)
+            if (!match) return
+            const issueNumber = Number(match[3])
+            if (
+              adding === 'issue' &&
+              (!chosen || !issueChoices.some((issue) => issue.number === issueNumber))
+            )
+              return
+            save(
+              { action: 'addIssue', issueOwner: match[1], issueRepo: match[2], issueNumber },
+              form,
+            )
+          })}
+        >
+          {adding === 'draft' ? (
+            <Input
+              name="title"
+              aria-label="草稿標題"
+              required
+              pattern=".*\S.*"
+              disabled={busy}
+              maxLength={120}
+              placeholder="新增草稿項目"
+            />
+          ) : (
+            <>
+              {adding === 'external' ? (
+                <Input
+                  name="externalRef"
+                  aria-label="議題位置"
+                  required
+                  disabled={busy}
+                  pattern="[^\/\s]+/[^#\/\s]+#[1-9]\d*"
+                  title="請使用 owner/repo#編號"
+                  placeholder="owner/repo#編號"
+                />
+              ) : (
+                <>
+                  <NativeSelect
+                    aria-label="選擇儲存庫"
+                    required
+                    value={chosen ? repo : ''}
+                    disabled={busy}
+                    onChange={(e) => setRepo(e.target.value)}
+                    className="w-full"
+                  >
+                    <NativeSelectOption value="">選擇儲存庫</NativeSelectOption>
+                    {repositories
+                      .map((r) => r.owner + '/' + r.name)
+                      .map((name) => selectOption(name))}
+                  </NativeSelect>
+                  {chosen &&
+                    (issues.isError ? (
+                      <Button variant="outline" onClick={() => void issues.refetch()}>
+                        重試載入議題
+                      </Button>
+                    ) : issues.isPending || !issueChoices.length ? (
+                      <p role="status">{issues.isPending ? '載入中…' : '沒有可連結的議題。'}</p>
+                    ) : (
+                      <NativeSelect
+                        key={repo}
+                        name="issueNumber"
+                        aria-label="選擇議題"
+                        required
+                        disabled={busy}
+                        className="w-full"
+                      >
+                        <NativeSelectOption value="">選擇議題</NativeSelectOption>
+                        {issueChoices.map((issue) => (
+                          <NativeSelectOption key={issue.number} value={issue.number}>
+                            #{issue.number} {issue.title}
+                          </NativeSelectOption>
+                        ))}
+                      </NativeSelect>
+                    ))}
+                </>
+              )}
+              <Button
+                disabled={busy}
+                variant="ghost"
+                onClick={() => setAdding(adding === 'issue' ? 'external' : 'issue')}
+              >
+                {adding === 'external' ? '選擇目前範圍儲存庫' : '連結其他儲存庫'}
+              </Button>
+            </>
+          )}
+          <Button
+            type="submit"
+            disabled={
+              busy || (adding === 'issue' && (!chosen || issues.isError || !issueChoices.length))
+            }
+          >
+            {adding === 'draft' ? '加入' : '連結議題'}
+          </Button>
+        </form>
       )}
     </>
   )

@@ -202,53 +202,35 @@ export async function executeBotMessage(input: BotMessageInput): Promise<string>
         if (parsed.kind === 'groupBinding') return replies.bindingSummary()
         return parsed.kind === 'bindSlot' ? replies.bind(parsed) : replies.unbind(parsed)
       }
-      const { issueReply, discussionReply, projectReply } = resourceReplies(
-        context,
-        input.chatType,
-        activity,
-      )
-      switch (parsed.kind) {
-        case 'viewIssue':
-        case 'listIssues':
-        case 'createIssue':
-        case 'commentIssue':
-        case 'closeIssue':
-        case 'reopenIssue':
-          return issueReply(parsed)
-        case 'viewDiscussion':
-        case 'listDiscussions':
-        case 'createDiscussion':
-        case 'commentDiscussion':
-          return discussionReply(parsed)
-        case 'projectAddIssue':
-        case 'projectAddDraft':
-          return projectReply(parsed)
-      }
+      return resourceReplies(context, input.chatType, activity)(parsed)
     })
   } catch (error) {
-    const message = error instanceof Error ? error.message : ''
-    if (message === 'NO_REPO_BINDING') {
-      return input.chatType === 'group'
-        ? '此群組尚未綁定 Repository 槽位，請由管理員輸入：@Bot 綁定 owner/repo，或直接指定 owner/repo。'
-        : '請指定儲存庫，例如：owner/repo#1 或 開單 owner/repo 標題'
-    }
-    if (message === 'NO_PROJECT_BINDING') {
-      return input.chatType === 'group'
-        ? '此群組尚未綁定 Project 槽位，請由管理員輸入：@Bot 綁定 owner#編號，或直接指定 owner#編號。'
-        : '請指定專案，例如：專案 owner#1 草稿 標題'
-    }
-    if (message === 'ADMIN_REQUIRED') {
-      return '只有該資源的管理員可以綁定此槽位。'
-    }
-    if (message === 'UNBIND_DENIED') {
-      return '只有該資源管理員或原綁定者可以解除綁定。'
-    }
-    if (message === 'Already linked') {
-      return '此議題已經在該專案中。'
-    }
-    if (message === 'Locked') {
-      return '此討論已鎖定，無法回覆。'
-    }
-    return '無法執行指令，請確認目標是否存在且具備存取權限。'
+    return botError(error, input.chatType)
   }
+}
+function botError(error: unknown, chatType: BotMessageInput['chatType']) {
+  const message = error instanceof Error ? error.message : ''
+  if (message === 'NO_REPO_BINDING') {
+    return chatType === 'group'
+      ? '此群組尚未綁定 Repository 槽位，請由管理員輸入：@Bot 綁定 owner/repo，或直接指定 owner/repo。'
+      : '請指定儲存庫，例如：owner/repo#1 或 開單 owner/repo 標題'
+  }
+  if (message === 'NO_PROJECT_BINDING') {
+    return chatType === 'group'
+      ? '此群組尚未綁定 Project 槽位，請由管理員輸入：@Bot 綁定 owner#編號，或直接指定 owner#編號。'
+      : '請指定專案，例如：專案 owner#1 草稿 標題'
+  }
+  if (message === 'ADMIN_REQUIRED') {
+    return '只有該資源的管理員可以綁定此槽位。'
+  }
+  if (message === 'UNBIND_DENIED') {
+    return '只有該資源管理員或原綁定者可以解除綁定。'
+  }
+  if (message === 'Already linked') {
+    return '此議題已經在該專案中。'
+  }
+  if (message === 'Locked') {
+    return '此討論已鎖定，無法回覆。'
+  }
+  return '無法執行指令，請確認目標是否存在且具備存取權限。'
 }

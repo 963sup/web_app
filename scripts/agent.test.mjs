@@ -1,4 +1,4 @@
-import { limits, measure, regressions } from '../tooling/complexity.mjs'
+import { limits, measure, rankFiles, regressions } from '../tooling/complexity.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -142,4 +142,28 @@ await test('semantic context refuses over-budget output without partial text', (
   assert.equal(r.status, 1)
   assert.equal(r.stdout, '')
   assert.match(r.stderr, /Need --budget=\d+/)
+})
+await test('graph ranking distinguishes same-name paths and counts undirected extracted neighbors once', () => {
+  const paths = ['src/a/index.ts', 'src/b/index.ts', 'src/c/index.ts']
+  const nodes = paths.map((source_file, id) => ({
+    id,
+    source_file,
+    label: 'index.ts',
+    source_location: 'L1',
+    community: 1,
+  }))
+  const links = [
+    { source: 0, target: 1, confidence: 'EXTRACTED' },
+    { source: 1, target: 0, confidence: 'EXTRACTED' },
+    { source: 0, target: 2, confidence: 'INFERRED' },
+  ]
+  const rows = rankFiles({ nodes, links }, paths, [{ path: paths[1] }])
+  assert.deepEqual(
+    rows.map((r) => [r.path, r.degree, r.neighbors]),
+    [
+      [paths[1], 2, 1],
+      [paths[0], 3, 1],
+      [paths[2], 1, 0],
+    ],
+  )
 })

@@ -64,28 +64,6 @@ export function IssuesDetail({
     },
     onError: () => setNote('操作失敗，請確認目標、權限或防環限制。'),
   })
-  function removeButton({ removeAction, ref }: RelationItem) {
-    if (!removeAction) return null
-    return (
-      <Button
-        disabled={busy}
-        onClick={() =>
-          ref &&
-          act({
-            op: 'issueRelation',
-            action: removeAction,
-            targetOwner: ref.ownerHandle,
-            targetRepo: ref.repo,
-            targetNumber: ref.number,
-          })
-        }
-        className="text-muted-foreground hover:text-rose-300"
-      >
-        移除
-      </Button>
-    )
-  }
-
   const current = data.issue
 
   return (
@@ -288,101 +266,20 @@ export function IssuesDetail({
 
       {/* Phase 3: Sub-issues & Dependencies */}
       {relations && (
-        <section className="grid gap-2 rounded-xl border border-border bg-card/60 p-3 text-xs">
-          <h3 className="font-semibold text-foreground">議題關聯</h3>
-          {relations.parent && (
-            <div className="text-muted-foreground">
-              父議題：
-              <RelationChip item={relations.parent} />
-            </div>
-          )}
-          <div className="grid gap-2 md:grid-cols-2">
-            <div className="grid gap-1">
-              <span className="text-muted-foreground">子議題 ({relations.subIssues.length})</span>
-              {relations.subIssues.map((item) => (
-                <div key={item.issueId} className="flex items-center justify-between gap-2">
-                  <RelationChip item={item} />
-                  {removeButton(item)}
-                </div>
-              ))}
-            </div>
-            <div className="grid gap-1">
-              <span className="text-muted-foreground">
-                受阻於 ({relations.blockedBy.length}) / 阻斷 ({relations.blocking.length})
-              </span>
-              {relations.blockedBy.map((item) => (
-                <div key={'b:' + item.issueId} className="flex items-center justify-between gap-2">
-                  <span>
-                    受阻於 <RelationChip item={item} />
-                  </span>
-                  {removeButton(item)}
-                </div>
-              ))}
-              {relations.blocking.map((item) => (
-                <div key={'k:' + item.issueId}>
-                  阻斷 <RelationChip item={item} />
-                </div>
-              ))}
-            </div>
-          </div>
-          {relations.canWrite && (
-            <form
-              className="flex flex-wrap gap-1.5 pt-1"
-              onSubmit={submitForm((form) => {
-                const parsed = parseIssueRef(formValue(form, 'target'), owner, repo)
-                if (!parsed) {
-                  setNote('格式請輸入 #編號 或 owner/repo#編號')
-                  return
-                }
-                const relAction =
-                  formValue(form, 'relAction') === 'addBlockedBy' ? 'addBlockedBy' : 'addSubIssue'
-                act({ op: 'issueRelation', action: relAction, ...parsed })
-                form.reset()
-              })}
-            >
-              <NativeSelect
-                aria-label="議題範圍"
-                value={relationScope}
-                onChange={(event) => setRelationScope(event.target.value)}
-              >
-                <NativeSelectOption value="local">目前儲存庫</NativeSelectOption>
-                <NativeSelectOption value="external">其他儲存庫</NativeSelectOption>
-              </NativeSelect>
-              {relationScope === 'local' ? (
-                <NativeSelect
-                  name="target"
-                  required
-                  defaultValue=""
-                  aria-label="選擇議題"
-                  className="w-full"
-                >
-                  <NativeSelectOption value="">選擇議題</NativeSelectOption>
-                  {issueOptions
-                    .filter((item) => item.number !== current.number)
-                    .map((item) => (
-                      <NativeSelectOption key={item.number} value={item.number}>
-                        #{item.number} {item.title}
-                      </NativeSelectOption>
-                    ))}
-                </NativeSelect>
-              ) : (
-                <Input
-                  name="target"
-                  required
-                  placeholder="owner/repo#編號"
-                  className="min-w-0 flex-1"
-                />
-              )}
-              <NativeSelect name="relAction" defaultValue="addSubIssue" className="text-xs">
-                <NativeSelectOption value="addSubIssue">加入子議題</NativeSelectOption>
-                <NativeSelectOption value="addBlockedBy">受阻於</NativeSelectOption>
-              </NativeSelect>
-              <Button type="submit" size="sm" variant="secondary" disabled={busy}>
-                連結
-              </Button>
-            </form>
-          )}
-        </section>
+        <IssueRelations
+          {...{
+            relations,
+            owner,
+            repo,
+            issueOptions,
+            busy,
+            act,
+            setNote,
+            relationScope,
+            setRelationScope,
+          }}
+          number={current.number}
+        />
       )}
 
       {note && <p className="text-sm text-amber-300">{note}</p>}
@@ -432,6 +329,149 @@ export function IssuesDetail({
   )
 }
 
+function IssueRelations({
+  relations,
+  owner,
+  repo,
+  issueOptions,
+  busy,
+  act,
+  setNote,
+  relationScope,
+  setRelationScope,
+  number,
+}: {
+  relations: IssueRelationView
+  owner: string
+  repo: string
+  issueOptions: ReadonlyArray<{ number: number; title: string; labels: ReadonlyArray<string> }>
+  busy: boolean
+  act: (command: IssueCommand) => void
+  setNote: (message: string) => void
+  relationScope: string
+  setRelationScope: (scope: string) => void
+  number: number
+}) {
+  function removeButton({ removeAction, ref }: RelationItem) {
+    if (!removeAction) return null
+    return (
+      <Button
+        disabled={busy}
+        onClick={() =>
+          ref &&
+          act({
+            op: 'issueRelation',
+            action: removeAction,
+            targetOwner: ref.ownerHandle,
+            targetRepo: ref.repo,
+            targetNumber: ref.number,
+          })
+        }
+        className="text-muted-foreground hover:text-rose-300"
+      >
+        移除
+      </Button>
+    )
+  }
+
+  return (
+    <section className="grid gap-2 rounded-xl border border-border bg-card/60 p-3 text-xs">
+      <h3 className="font-semibold text-foreground">議題關聯</h3>
+      {relations.parent && (
+        <div className="text-muted-foreground">
+          父議題：
+          <RelationChip item={relations.parent} />
+        </div>
+      )}
+      <div className="grid gap-2 md:grid-cols-2">
+        <div className="grid gap-1">
+          <span className="text-muted-foreground">子議題 ({relations.subIssues.length})</span>
+          {relations.subIssues.map((item) => (
+            <div key={item.issueId} className="flex items-center justify-between gap-2">
+              <RelationChip item={item} />
+              {removeButton(item)}
+            </div>
+          ))}
+        </div>
+        <div className="grid gap-1">
+          <span className="text-muted-foreground">
+            受阻於 ({relations.blockedBy.length}) / 阻斷 ({relations.blocking.length})
+          </span>
+          {relations.blockedBy.map((item) => (
+            <div key={'b:' + item.issueId} className="flex items-center justify-between gap-2">
+              <span>
+                受阻於 <RelationChip item={item} />
+              </span>
+              {removeButton(item)}
+            </div>
+          ))}
+          {relations.blocking.map((item) => (
+            <div key={'k:' + item.issueId}>
+              阻斷 <RelationChip item={item} />
+            </div>
+          ))}
+        </div>
+      </div>
+      {relations.canWrite && (
+        <form
+          className="flex flex-wrap gap-1.5 pt-1"
+          onSubmit={submitForm((form) => {
+            const parsed = parseIssueRef(formValue(form, 'target'), owner, repo)
+            if (!parsed) {
+              setNote('格式請輸入 #編號 或 owner/repo#編號')
+              return
+            }
+            const relAction =
+              formValue(form, 'relAction') === 'addBlockedBy' ? 'addBlockedBy' : 'addSubIssue'
+            act({ op: 'issueRelation', action: relAction, ...parsed })
+            form.reset()
+          })}
+        >
+          <NativeSelect
+            aria-label="議題範圍"
+            value={relationScope}
+            onChange={(event) => setRelationScope(event.target.value)}
+          >
+            <NativeSelectOption value="local">目前儲存庫</NativeSelectOption>
+            <NativeSelectOption value="external">其他儲存庫</NativeSelectOption>
+          </NativeSelect>
+          {relationScope === 'local' ? (
+            <NativeSelect
+              name="target"
+              required
+              defaultValue=""
+              aria-label="選擇議題"
+              className="w-full"
+            >
+              <NativeSelectOption value="">選擇議題</NativeSelectOption>
+              {issueOptions
+                .filter((item) => item.number !== number)
+                .map((item) => (
+                  <NativeSelectOption key={item.number} value={item.number}>
+                    #{item.number} {item.title}
+                  </NativeSelectOption>
+                ))}
+            </NativeSelect>
+          ) : (
+            <Input
+              name="target"
+              required
+              placeholder="owner/repo#編號"
+              className="min-w-0 flex-1"
+            />
+          )}
+          <NativeSelect name="relAction" defaultValue="addSubIssue" className="text-xs">
+            <NativeSelectOption value="addSubIssue">加入子議題</NativeSelectOption>
+            <NativeSelectOption value="addBlockedBy">受阻於</NativeSelectOption>
+          </NativeSelect>
+          <Button type="submit" size="sm" variant="secondary" disabled={busy}>
+            連結
+          </Button>
+        </form>
+      )}
+    </section>
+  )
+}
 function RelationChip({ item }: { item: RelationItem }) {
   if (item.redacted || !item.ref) {
     return <span className="italic text-muted-foreground">{item.title}</span>

@@ -225,99 +225,101 @@ export async function issue(
     return { id: created.id }
   }
 
-  if (!canTriage || (action === 'edit' && !canWrite)) throw Error('Denied')
+  return triage(existing)
+  async function triage(current: NonNullable<typeof existing>) {
+    if (!canTriage || (action === 'edit' && !canWrite)) throw Error('Denied')
 
-  if (action === 'edit') {
-    const updated = editIssue(
-      existing,
-      input.title,
-      input.body,
-      await selectedLabels(existing.labels),
-      now,
-    )
-    store.save(updated)
-    return { number: updated.number }
-  }
+    if (action === 'edit') {
+      const updated = editIssue(
+        current,
+        input.title,
+        input.body,
+        await selectedLabels(current.labels),
+        now,
+      )
+      store.save(updated)
+      return { number: updated.number }
+    }
 
-  const current = existing
-  if (action === 'state') return changeState()
-  async function changeState() {
-    const updated = setIssueState(current, input.state, input.reason, now)
-    const existingComments = await store.comments(current.id)
-    store.save(updated)
-    const participants = [...new Set([current.author, ...existingComments.map((c) => c.author)])]
-    hooks?.emitActivity?.({
-      ...activitySource(),
-      type: 'issues.state-changed',
-      issueNumber: updated.number,
-      title: updated.title,
-      assignees: updated.assignees,
-      mentionedAccountIds: [],
-      threadAuthor: current.author,
-      participantIds: participants,
-      summary:
-        updated.state === 'closed'
-          ? '關閉了議題 #' + updated.number
-          : '重新開啟了議題 #' + updated.number,
-
-      previousState: current.state,
-      issueState: updated.state,
-      issueCreatedAt: updated.createdAt,
-    })
-    return { number: updated.number, state: updated.state }
-  }
-
-  if (action === 'assign' || action === 'setAssignees') return assign()
-  async function assign() {
-    const targetList =
-      input.assignees ?? (action === 'assign' && input.assignee ? [input.assignee] : [])
-    const verified = await verifyAssignees(
-      hooks?.assigneeEligible,
-      kind,
-      ownerId,
-      repoName,
-      targetList,
-    )
-    const merged =
-      action === 'setAssignees' ? verified : cleanAssignees([...current.assignees, ...verified])
-    const added = merged.filter((id) => !current.assignees.includes(id))
-    const updated = setIssueAssignees(current, merged, now)
-    store.save(updated)
-    if (added.length) {
+    if (action === 'state') return changeState()
+    async function changeState() {
+      const updated = setIssueState(current, input.state, input.reason, now)
+      const existingComments = await store.comments(current.id)
+      store.save(updated)
+      const participants = [...new Set([current.author, ...existingComments.map((c) => c.author)])]
       hooks?.emitActivity?.({
         ...activitySource(),
-        type: 'issues.assigned',
+        type: 'issues.state-changed',
         issueNumber: updated.number,
         title: updated.title,
-        assignees: added,
+        assignees: updated.assignees,
         mentionedAccountIds: [],
         threadAuthor: current.author,
-        participantIds: [current.author],
-        summary: '將議題 #' + updated.number + ' 指派給您',
+        participantIds: participants,
+        summary:
+          updated.state === 'closed'
+            ? '關閉了議題 #' + updated.number
+            : '重新開啟了議題 #' + updated.number,
+
+        previousState: current.state,
+        issueState: updated.state,
+        issueCreatedAt: updated.createdAt,
       })
+      return { number: updated.number, state: updated.state }
     }
-    return { number: updated.number, assignees: updated.assignees }
-  }
 
-  if (action === 'unassign') {
-    if (!input.assignee) throw Error('Invalid assignee')
-    const next = existing.assignees.filter((id) => id !== input.assignee)
-    const updated = setIssueAssignees(existing, next, now)
-    store.save(updated)
-    return { number: updated.number, assignees: updated.assignees }
-  }
-
-  if (action === 'setMilestone') {
-    const msNum = parseMilestoneInput(input.milestoneNumber)
-    if (msNum === undefined) throw Error('Invalid milestone number')
-    if (msNum !== null) {
-      const ms = await store.milestoneByNumber(repo.repositoryId, msNum)
-      if (!ms) throw Error('Milestone not found')
+    if (action === 'assign' || action === 'setAssignees') return assign()
+    async function assign() {
+      const targetList =
+        input.assignees ?? (action === 'assign' && input.assignee ? [input.assignee] : [])
+      const verified = await verifyAssignees(
+        hooks?.assigneeEligible,
+        kind,
+        ownerId,
+        repoName,
+        targetList,
+      )
+      const merged =
+        action === 'setAssignees' ? verified : cleanAssignees([...current.assignees, ...verified])
+      const added = merged.filter((id) => !current.assignees.includes(id))
+      const updated = setIssueAssignees(current, merged, now)
+      store.save(updated)
+      if (added.length) {
+        hooks?.emitActivity?.({
+          ...activitySource(),
+          type: 'issues.assigned',
+          issueNumber: updated.number,
+          title: updated.title,
+          assignees: added,
+          mentionedAccountIds: [],
+          threadAuthor: current.author,
+          participantIds: [current.author],
+          summary: '將議題 #' + updated.number + ' 指派給您',
+        })
+      }
+      return { number: updated.number, assignees: updated.assignees }
     }
-    const updated = setIssueMilestone(existing, msNum, now)
-    store.save(updated)
-    return { number: updated.number, milestoneNumber: updated.milestoneNumber }
-  }
 
-  throw Error('Unknown operation')
+    if (action === 'unassign') {
+      if (!input.assignee) throw Error('Invalid assignee')
+      const next = current.assignees.filter((id) => id !== input.assignee)
+      const updated = setIssueAssignees(current, next, now)
+      store.save(updated)
+      return { number: updated.number, assignees: updated.assignees }
+    }
+
+    if (action === 'setMilestone') {
+      const msNum = parseMilestoneInput(input.milestoneNumber)
+      if (msNum === undefined) throw Error('Invalid milestone number')
+      if (msNum !== null) {
+        const ms = await store.milestoneByNumber(repo.repositoryId, msNum)
+        if (!ms) throw Error('Milestone not found')
+      }
+      const updated = setIssueMilestone(current, msNum, now)
+      store.save(updated)
+      return { number: updated.number, milestoneNumber: updated.milestoneNumber }
+    }
+
+    throw Error('Unknown operation')
+  }
 }

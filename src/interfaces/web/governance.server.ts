@@ -246,7 +246,7 @@ export async function manage(token: string, raw: unknown) {
           actor,
           input,
         )
-        if (auditAction) {
+        const writeEnterpriseAudit = (action: string) => {
           const entId = safeAuditId(input.enterprise?.toLowerCase(), '')
           const summary: Record<string, AuditSummaryValue> = {}
           const orgSeg = auditSegment(input.org)
@@ -261,7 +261,7 @@ export async function manage(token: string, raw: unknown) {
                 id: crypto.randomUUID(),
                 channel: 'web',
                 scope: { kind: 'enterprise', id: entId },
-                action: auditAction,
+                action,
                 outcome: 'allowed',
                 target: { kind: teamSeg ? 'enterprise-team' : 'enterprise', id: teamSeg ?? entId },
                 summary: Object.keys(summary).length > 0 ? summary : undefined,
@@ -270,6 +270,7 @@ export async function manage(token: string, raw: unknown) {
             )
           }
         }
+        if (auditAction) writeEnterpriseAudit(auditAction)
         return result
       }
       if (op === 'repository') {

@@ -229,6 +229,55 @@ export async function workforceOperation(token: string, input: unknown) {
         writeAudit,
       })
     }
+    async function workforceView(organizationId: string) {
+      const org = access.scope(str(organizationId))
+      const rights = await business(org)
+      const active = await attendances(db, tx).active(actor)
+      const members = rights.salaries
+        ? await Promise.all(
+            (await access.staffing!(org)).map(async (id) => ({
+              id,
+              label: await context.directory.displayUser(id),
+            })),
+          )
+        : []
+      const { jobs, ...payment } = rights.salaries
+        ? await payView(compensationStore, org, access, eligible, now, actor)
+        : { jobs: null }
+      return {
+        members: members.map((m) => {
+          const job = jobs?.get(m.id)
+          return job ? { ...m, job } : m
+        }),
+        activeLocationPolicy: active
+          ? await attendanceLocations(db, tx).policy(active.segments.at(-1)!.repositoryId)
+          : null,
+        attendance: active
+          ? { organizationId: active.organizationId, clockInAt: active.clockInAt }
+          : null,
+        ...payment,
+        canPropose: rights.can('compensation.manage'),
+        ...(!rights.can('compensation.approve') ? { pendingPolicies: [] } : {}),
+      }
+    }
+    async function workplace(
+      command: Extract<
+        typeof row,
+        { action: 'resolveWorkplace' | 'locationPolicy' | 'configureLocationPolicy' }
+      >,
+    ) {
+      const org = access.scope(str(command.organizationId))
+      const target = await repoAccess('organization', org, str(command.repositoryName))
+      const { canRead, canAdmin } = await organizationAuthority(access, org, actor)
+      if (!target.abilities.write || target.archived || !canRead) throw Error('Denied')
+      const locations = attendanceLocations(db, tx)
+      if (command.action === 'locationPolicy') return locations.policy(target.repositoryId)
+      if (!canAdmin) throw Error('Denied')
+      if (command.action === 'resolveWorkplace') return () => lookupWorkplace(command.address)
+      const result = locations.configure(target.repositoryId, command.policy)
+      writeAudit('configureLocationPolicy', 'repository', target.repositoryId, org)
+      return result
+    }
     async function execute() {
       switch (row.action) {
         case 'grantView':
@@ -246,66 +295,14 @@ export async function workforceOperation(token: string, input: unknown) {
         }
         case 'workday':
           return personalWorkday([db, tx], context, actor, row.organizationId, now)
-        case 'timeView':
-        case 'planShift':
-        case 'cancelShift':
-        case 'requestLeave':
-        case 'requestCorrection':
-        case 'decideTime':
-        case 'decideLeave': {
-          const result = await timeOperation([db, tx], context, actor, row, now)
-          if ('id' in result)
-            writeAudit(row.action, 'work-time', result.id, access.scope(row.organizationId))
-          return result
-        }
         case 'payrollView':
           return payrollView(access.scope(row.organizationId))
-        case 'view': {
-          const org = access.scope(str(row.organizationId))
-          const rights = await business(org)
-          const active = await attendances(db, tx).active(actor)
-          const members = rights.salaries
-            ? await Promise.all(
-                (await access.staffing!(org)).map(async (id) => ({
-                  id,
-                  label: await context.directory.displayUser(id),
-                })),
-              )
-            : []
-          const { jobs, ...payment } = rights.salaries
-            ? await payView(compensationStore, org, access, eligible, now, actor)
-            : { jobs: null }
-          return {
-            members: members.map((m) => {
-              const job = jobs?.get(m.id)
-              return job ? { ...m, job } : m
-            }),
-            activeLocationPolicy: active
-              ? await attendanceLocations(db, tx).policy(active.segments.at(-1)!.repositoryId)
-              : null,
-            attendance: active
-              ? { organizationId: active.organizationId, clockInAt: active.clockInAt }
-              : null,
-            ...payment,
-            canPropose: rights.can('compensation.manage'),
-            ...(!rights.can('compensation.approve') ? { pendingPolicies: [] } : {}),
-          }
-        }
+        case 'view':
+          return workforceView(row.organizationId)
         case 'resolveWorkplace':
         case 'locationPolicy':
-        case 'configureLocationPolicy': {
-          const org = access.scope(str(row.organizationId))
-          const target = await repoAccess('organization', org, str(row.repositoryName))
-          const { canRead, canAdmin } = await organizationAuthority(access, org, actor)
-          if (!target.abilities.write || target.archived || !canRead) throw Error('Denied')
-          const locations = attendanceLocations(db, tx)
-          if (row.action === 'locationPolicy') return locations.policy(target.repositoryId)
-          if (!canAdmin) throw Error('Denied')
-          if (row.action === 'resolveWorkplace') return () => lookupWorkplace(row.address)
-          const result = locations.configure(target.repositoryId, row.policy)
-          writeAudit('configureLocationPolicy', 'repository', target.repositoryId, org)
-          return result
-        }
+        case 'configureLocationPolicy':
+          return workplace(row)
         case 'clockIn':
         case 'transferAttendance':
         case 'clockOut':
@@ -334,6 +331,12 @@ export async function workforceOperation(token: string, input: unknown) {
         case 'decideSettlement':
         case 'paySettlement':
           return settlePayroll(row)
+        default: {
+          const result = await timeOperation([db, tx], context, actor, row, now)
+          if ('id' in result)
+            writeAudit(row.action, 'work-time', result.id, access.scope(row.organizationId))
+          return result
+        }
       }
     }
     const answer = await execute()

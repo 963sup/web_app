@@ -4,8 +4,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, relative, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 
-function run(bin, args) {
-  const r = spawnSync(bin, args, { encoding: 'utf8', timeout: 20000 })
+function run(bin, args, timeout = 20000) {
+  const r = spawnSync(bin, args, { encoding: 'utf8', timeout })
   if (r.status === 0) return r.stdout
   if (r.status === 1 && bin === 'rg' && !r.stderr) return ''
   throw Error(bin + ' failed: ' + (r.error?.code ?? r.status))
@@ -16,7 +16,7 @@ const full = ['check', 'firebase:exec', 'test:e2e']
 const [mode = 'plan', ...args] = process.argv.slice(2)
 if (!['plan', 'focus', 'verify', 'full', 'pack', 'metrics', 'unused'].includes(mode))
   throw Error(
-    'agent plan|verify [paths] / focus Symbol [paths] / pack paths / metrics [--check|--baseline] / unused / full',
+    'agent plan|verify [paths] / focus Symbol [paths] / pack paths / metrics [--check|--baseline|--graph] / unused / full',
   )
 const task = args[0]?.startsWith('--task=') ? args.shift().slice(7) : 'auto'
 if (
@@ -68,9 +68,12 @@ const valid = (p) =>
   !p.split('/').includes('..') &&
   !/(^|\/)\.env/.test(p)
 if (mode === 'metrics') {
-  if (args.length > 1 || (args.length && !['--check', '--baseline'].includes(args[0])))
+  if (
+    args[0] !== '--graph' &&
+    (args.length > 1 || (args.length && !['--check', '--baseline'].includes(args[0])))
+  )
     throw Error('Invalid metrics option')
-  const { measure, limits, regressions } = await import('../tooling/complexity.mjs')
+  const { measure, limits, regressions, rankFiles } = await import('../tooling/complexity.mjs')
   const files = tracked
     .filter(
       (p) =>
@@ -83,7 +86,20 @@ if (mode === 'metrics') {
   if (!files.length || files.some((p) => !valid(p))) throw Error('Invalid source tree')
   const metrics = measure(files, read)
   const current = limits(metrics)
-  if (args[0] === '--check') {
+  if (args[0] === '--graph') {
+    const requested = args.slice(1)
+    if (requested.some((p) => !files.includes(p))) throw Error('Expected literal source files')
+    run('graphify', ['update', '.'], 120000)
+    const graph = JSON.parse(read('graphify-out/graph.json'))
+    const ranked = rankFiles(graph, requested.length ? unique(requested) : files, metrics.hotspots)
+    if (requested.length && ranked.length !== unique(requested).length)
+      throw Error('Missing Graphify file nodes')
+    if (!ranked.length) throw Error('Empty Graphify ranking')
+    if (!requested.length) console.log('Graph coverage:', ranked.length, '/', files.length)
+    console.log('path | degree | neighbor files | community | AST hotspots')
+    for (const r of requested.length ? ranked : ranked.slice(0, 20))
+      console.log([r.path, r.degree, r.neighbors, r.community, r.hotspots].join(' | '))
+  } else if (args[0] === '--check') {
     const failures = regressions(current, JSON.parse(read('tooling/complexity.json')))
     console.log(
       metrics.files,
@@ -282,7 +298,7 @@ if (mode === 'focus') {
           (!existsSync(p) || statSync(p).mtimeMs > graphTime),
       )
     if (stale) {
-      run('graphify', ['update', '.'])
+      run('graphify', ['update', '.'], 120000)
       if (!existsSync(graph) || statSync(graph).mtimeMs <= graphTime)
         throw Error('Graph refresh not confirmed')
     }

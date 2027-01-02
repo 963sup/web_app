@@ -102,3 +102,49 @@ export function regressions(current, baseline) {
         key + ' ' + JSON.stringify(baseline[key] ?? []) + ' -> ' + JSON.stringify(counts),
     )
 }
+
+// Graphify degree counts all file-node links. Cross-file neighbors use extracted links only.
+export function rankFiles(graph, paths, hotspots) {
+  const selected = new Set(paths)
+  const owners = new Map()
+  const files = new Map()
+  const nodes = new Map()
+  for (const node of graph.nodes) {
+    const path = node.source_file
+    owners.set(node.id, path)
+    if (
+      !selected.has(path) ||
+      node.source_location !== 'L1' ||
+      !node.label?.endsWith(path.endsWith('.tsx') ? '.tsx' : '.ts')
+    )
+      continue
+    const row = {
+      path,
+      degree: 0,
+      neighbors: new Set(),
+      community: node.community_name ?? node.community,
+      hotspots: 0,
+    }
+    files.set(path, row)
+    nodes.set(node.id, row)
+  }
+  for (const { path } of hotspots) {
+    const row = files.get(path)
+    if (row) row.hotspots++
+  }
+  for (const edge of graph.links) {
+    const { source, target } = edge
+    const from = nodes.get(source),
+      to = nodes.get(target)
+    if (from) from.degree++
+    if (to && from !== to) to.degree++
+    const a = owners.get(source),
+      b = owners.get(target)
+    if (!a || !b || a === b || edge.confidence !== 'EXTRACTED') continue
+    files.get(a)?.neighbors.add(b)
+    files.get(b)?.neighbors.add(a)
+  }
+  return [...files.values()]
+    .map((row) => ({ ...row, neighbors: row.neighbors.size }))
+    .sort((a, b) => b.hotspots - a.hotspots || b.degree - a.degree || a.path.localeCompare(b.path))
+}

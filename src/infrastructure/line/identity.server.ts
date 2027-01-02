@@ -101,7 +101,7 @@ function stripBotMentions(text: string, mentionees: unknown, destination: string
   return cleaned.trim()
 }
 
-export function extractLineEvents(raw: string, destination: string): Array<LineEvent> {
+function lineEntries(raw: string, destination: string): Array<unknown> {
   let body: unknown
   try {
     body = JSON.parse(raw)
@@ -111,9 +111,11 @@ export function extractLineEvents(raw: string, destination: string): Array<LineE
   if (!body || typeof body !== 'object') throw Error('Invalid webhook')
   const payload = body as { destination?: unknown; events?: unknown }
   if (payload.destination !== destination) throw Error('Invalid destination')
-  if (!Array.isArray(payload.events)) return []
+  return Array.isArray(payload.events) ? payload.events : []
+}
+export function extractLineEvents(raw: string, destination: string): Array<LineEvent> {
   const extracted: Array<LineEvent> = []
-  for (const entry of payload.events) {
+  for (const entry of lineEntries(raw, destination)) {
     if (!entry || typeof entry !== 'object') continue
     const event = entry as {
       type?: unknown

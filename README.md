@@ -148,6 +148,7 @@ pnpm dev
 | --- | --- |
 | 定位符號與測試，重構加 `--task=refactor`，查圖加 `--task=impact`（放在符號前） | `pnpm agent focus parseBotCommand` |
 | 打包完整頂層宣告，省略符號時使用 Repomix 壓縮檔案（預設 4096 tokens） | `pnpm agent pack --budget=4096 --symbol=parseBotCommand src/interfaces/messaging/bot-command.server.ts` |
+| Graphify 全庫排序（需安裝 Graphify CLI，可追加完整來源路徑） | `pnpm agent metrics --graph` |
 | AST 熱點、重複函式、跨模組依賴 | `pnpm agent metrics` |
 | 檢查複雜度基準（CI 同步執行） | `pnpm agent metrics --check` |
 | Knip 與語意引用交叉檢查 | `pnpm agent unused` |
@@ -180,3 +181,5 @@ pnpm dev
 CI 比較每檔排序後的分支數（至少 20）和函式主體行數（超過 300），以及逐字相同且超過 85 字元的重複主體。新增超標項目或既有峰值增加時失敗。先查報告，優先簡化。經審查需要調整時，使用 `node scripts/agent.mjs metrics --baseline` 產生候選 JSON，檢視差異後才更新 `tooling/complexity.json`。CI 不回寫。
 
 focus 和 pack 預設最多輸出 4096 個 o200k_base tokens，超出時回報需要的預算。Knip 匯出候選會逐一執行 focus，無法解析時仍須人工確認，不會自動刪除。
+
+`pnpm agent metrics --graph` 執行一次 `graphify update .`，依完整路徑合併 Native AST 熱點和圖譜。預設列出檔案覆蓋數，按熱點數、檔案節點連線數排序顯示前 20 個檔案。指定路徑時只列該批檔案，缺少節點時報錯。鄰接檔案數僅計 EXTRACTED 跨檔連線，含符號連線，雙向去重。圖譜用於定位，引用方向請以 focus 的語意查詢核對。CI 只用 Native AST 檢查基準，無須安裝 Graphify。
