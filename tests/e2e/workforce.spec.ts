@@ -110,8 +110,22 @@ test('organization workforce uses existing transport and hides owner actions fro
       previous: 'p',
       organizationId: 'studio',
       bases: [
-        { family: 'ENG', positionBps: 2500, gradeBps: 500, base: 21 },
-        { family: 'HSE', positionBps: 3500, gradeBps: 500, base: 30 },
+        {
+          family: 'ENG',
+          positionBps: 2500,
+          gradeBps: 500,
+          base: 21,
+          allowSecondary: false,
+          secondaryBps: 0,
+        },
+        {
+          family: 'HSE',
+          positionBps: 3500,
+          gradeBps: 500,
+          base: 30,
+          allowSecondary: true,
+          secondaryBps: 3500,
+        },
       ],
     })
     submitted = true
@@ -137,6 +151,9 @@ test('organization workforce uses existing transport and hides owner actions fro
   await page.getByRole('tab', { name: /工安部/ }).click()
   await expect(ui.button(/^HSE[1-9]{2} ·/)).toHaveCount(81)
   await expect(page.getByLabel('HSE 基薪')).toHaveValue('30')
+  await expect(page.getByLabel('兼任係數')).toBeDisabled()
+  await page.getByLabel('可兼任').selectOption('yes')
+  await page.getByLabel('兼任係數').selectOption('3500')
   await page.getByLabel('職位增幅 (%)').fill('35')
   await page.getByRole('tab', { name: /工程部/ }).click()
   await ui.button(/^ENG32 ·/).click()

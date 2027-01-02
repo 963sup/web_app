@@ -1,8 +1,10 @@
-import { flag, numeric, shape, text } from '../../../shared/primitives/schema'
+import { flag, list, numeric, optional, shape, text } from '../../../shared/primitives/schema'
 import type { Value } from '../../../shared/primitives/schema'
 
 export const assignment = shape({
   jobCode: text,
+  secondary: optional(list(text)),
+  secondaryTeams: optional(list(text)),
   org: text,
   team: text,
   revision: numeric,

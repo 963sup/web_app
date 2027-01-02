@@ -2,7 +2,7 @@ import type { BusinessAuthority } from '../../authorization/contracts'
 import type { JobReader } from '../../workforce/contracts'
 import type { MembershipReader } from '../../membership/contracts'
 import { decideApproval, requestApproval } from '../../../shared/kernel/approval'
-import { hourlyRate, validateRules } from '../domain/compensation-policy.aggregates'
+import { assignmentRate, validateRules } from '../domain/compensation-policy.aggregates'
 import type { Policy } from '../domain/compensation-policy.aggregates'
 import type { CompensationStore } from '../ports/compensation-record.ports'
 import type { PayCommand } from './compensation-api.dtos'
@@ -44,10 +44,12 @@ async function people(
       return {
         accountId,
         title: job.title,
+        ...(job.secondary?.length ? { secondary: job.secondary } : {}),
         assignmentId: job.assignmentId,
         jobCode: job.jobCode,
         rate: previous?.rate ?? 0,
         membershipRevision: revision,
+        components: previous?.components,
         at: previous?.effectiveFrom ?? 0,
       }
     }),
@@ -66,8 +68,9 @@ export async function payView(
   const current = activePolicy(policies)
   const catalog = await store.catalog(org)
   const roster = await people(store, org, access, eligible, now)
-  const pay = roster.map(({ accountId, assignmentId, jobCode, rate }) => ({
+  const pay = roster.map(({ accountId, assignmentId, jobCode, rate, secondary }) => ({
     accountId,
+    ...(secondary ? { secondary } : {}),
     assignmentId,
     jobCode,
     rate,
@@ -143,13 +146,28 @@ export async function executeCompensation(
       row.accountId !== seen.accountId ||
       row.assignmentId !== seen.assignmentId ||
       row.jobCode !== seen.jobCode ||
+      JSON.stringify(row.secondary ?? []) !== JSON.stringify(seen.secondary ?? []) ||
       row.rate !== seen.rate ||
       row.at >= now
     )
       throw Error('Stale review')
-    const rate = hourlyRate(rules, row.jobCode)
+    const breakdown = assignmentRate(
+      rules,
+      row.jobCode,
+      row.secondary,
+      row.components?.map((item) => item.jobCode),
+    )
+    const { rate } = breakdown
     if (rate < row.rate && !consent) throw Error('Consent required')
-    if (rate !== row.rate)
+    if (
+      rate !== row.rate ||
+      breakdown.components.some((item, index) => {
+        const old = row.components?.[index]
+        return (
+          !old || old.jobCode !== item.jobCode || old.bps !== item.bps || old.base !== item.base
+        )
+      })
+    )
       store.append({
         id: crypto.randomUUID(),
         organizationId: org,
@@ -158,7 +176,7 @@ export async function executeCompensation(
         assignmentId: row.assignmentId,
         jobCode: row.jobCode,
         policyId: rules.id,
-        rate,
+        ...breakdown,
         effectiveFrom: now,
         actor,
         consent: rate < row.rate ? consent : '',

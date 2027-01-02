@@ -66,7 +66,8 @@ function PersonalPay({ view }: { view: View }) {
       {user &&
         (current ? (
           <p>
-            {view.members.find((m) => m.id === user)?.job?.title} · {current.jobCode} ·{' '}
+            {view.members.find((m) => m.id === user)?.job?.title} ·{' '}
+            {[current.jobCode, ...(current.secondary ?? [])].join(' + ')} ·{' '}
             {current.rate || '尚未核定'}
           </p>
         ) : (
@@ -144,7 +145,12 @@ function SalaryMatrix({ grid, view, organizationId, submitAction }: PayProps & {
         view.pendingPolicies?.map((v) => {
           const changes = review.map((r) => ({
             ...r,
-            next: v.rates.find((t) => t.jobCode === r.jobCode)?.rate ?? 0,
+            next:
+              (v.rates.find((t) => t.jobCode === r.jobCode)?.rate ?? 0) +
+              (r.secondary ?? []).reduce(
+                (sum, code) => sum + (v.rates.find((t) => t.jobCode === code)?.allowance ?? 0),
+                0,
+              ),
           }))
           const cuts = changes.some((r) => r.next < r.rate)
           const stale =
@@ -183,7 +189,7 @@ function SalaryMatrix({ grid, view, organizationId, submitAction }: PayProps & {
                 {v.bases
                   .map(
                     (b) =>
-                      `${b.family} ${b.base} · 職位 +${b.positionBps / 100}% · 職等 +${b.gradeBps / 100}%`,
+                      `${b.family} ${b.base} · 職位 +${b.positionBps / 100}% · 職等 +${b.gradeBps / 100}% · ${b.allowSecondary ? '兼任 ' + (b.secondaryBps ?? 0) / 100 + '%' : '不可兼任'}`,
                   )
                   .join('、')}
               </p>
@@ -204,8 +210,8 @@ function SalaryMatrix({ grid, view, organizationId, submitAction }: PayProps & {
               </details>
               {changes.map((r) => (
                 <p key={r.accountId}>
-                  {labels.get(r.accountId)} · {r.jobCode} · {r.rate || '未核定'} → {r.next}（差額{' '}
-                  {r.next - r.rate}）
+                  {labels.get(r.accountId)} · {[r.jobCode, ...(r.secondary ?? [])].join(' + ')} ·{' '}
+                  {r.rate || '未核定'} → {r.next}（差額 {r.next - r.rate}）
                 </p>
               ))}
               {stale ? (
@@ -232,6 +238,8 @@ function SalaryMatrix({ grid, view, organizationId, submitAction }: PayProps & {
   )
 }
 type Draft = {
+  enabled: Record<string, boolean>
+  bps: Record<string, number>
   position: Record<string, string>
   grade: Record<string, string>
   amounts: Record<string, string>
@@ -254,10 +262,26 @@ function PolicyForm({
 }) {
   const { family, code } = grid
   function initial(): Draft {
-    const values: Draft = { position: {}, grade: {}, amounts: {}, formulas: {} }
+    const values: Draft = {
+      enabled: {},
+      bps: {},
+      position: {},
+      grade: {},
+      amounts: {},
+      formulas: {},
+    }
     const byFamily = new Map(policy?.bases.map((b) => [b.family, b]))
     for (const { code: id } of bases) {
       const b = byFamily.get(id)
+      const defaults = new Map([
+        ['CON', 2000],
+        ['HSE', 2000],
+        ['SUP', 3000],
+        ['ADM', 1000],
+        ['QAC', 2000],
+      ])
+      values.enabled[id] = b?.allowSecondary ?? (!b && defaults.has(id))
+      values.bps[id] = b?.secondaryBps ?? defaults.get(id) ?? 0
       values.position[id] = String((b?.positionBps ?? 2500) / 100)
       values.grade[id] = String((b?.gradeBps ?? 500) / 100)
       values.amounts[id] = String(b?.base ?? '')
@@ -272,6 +296,11 @@ function PolicyForm({
   const { formulas, amounts } = draft
   const original = initial()
   const dirty =
+    bases.some(
+      (b) =>
+        draft.enabled[b.code] !== original.enabled[b.code] ||
+        draft.bps[b.code] !== original.bps[b.code],
+    ) ||
     bases.some((b) => draft.position[b.code] !== original.position[b.code]) ||
     bases.some((b) => draft.grade[b.code] !== original.grade[b.code]) ||
     bases.some((b) => (amounts[b.code] ?? '') !== original.amounts[b.code]) ||
@@ -284,6 +313,8 @@ function PolicyForm({
       .map(([key, formula]) => ({ code: key, formula: formula.trim().toUpperCase() }))
     return {
       family: id,
+      allowSecondary: draft.enabled[id],
+      secondaryBps: draft.bps[id],
       positionBps: Math.round(Number(draft.position[id]) * 100),
       gradeBps: Math.round(Number(draft.grade[id]) * 100),
       base: Number(amounts[id]),
@@ -329,6 +360,32 @@ function PolicyForm({
   return (
     <>
       <div className="flex flex-wrap items-end gap-3 text-xs">
+        <label className="grid gap-1">
+          可兼任
+          <NativeSelect
+            aria-label="可兼任"
+            value={draft.enabled[family] ? 'yes' : 'no'}
+            onChange={(e) =>
+              set({ ...draft, enabled: { ...draft.enabled, [family]: e.target.value === 'yes' } })
+            }
+          >
+            {selectOption('yes', '可')}
+            {selectOption('no', '不可')}
+          </NativeSelect>
+        </label>
+        <label className="grid gap-1">
+          兼任係數
+          <NativeSelect
+            aria-label="兼任係數"
+            disabled={!draft.enabled[family]}
+            value={String(draft.bps[family])}
+            onChange={(e) =>
+              set({ ...draft, bps: { ...draft.bps, [family]: Number(e.target.value) } })
+            }
+          >
+            {Array.from({ length: 21 }, (_, i) => selectOption(String(i * 500), i * 5 + '%'))}
+          </NativeSelect>
+        </label>
         <label className="grid gap-1">
           {family} 基薪
           <Input

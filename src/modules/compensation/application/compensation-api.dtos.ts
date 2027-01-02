@@ -1,5 +1,6 @@
 import {
   endpoint,
+  flag,
   list,
   numeric,
   one,
@@ -15,6 +16,8 @@ const rules = {
     shape(
       {
         family: text,
+        allowSecondary: optional(flag),
+        secondaryBps: optional(numeric),
         positionBps: numeric,
         gradeBps: numeric,
         base: numeric,
@@ -26,13 +29,14 @@ const rules = {
 }
 export const policyView = shape({
   ...rules,
-  rates: list(shape({ jobCode: text, rate: numeric })),
+  rates: list(shape({ jobCode: text, rate: numeric, allowance: optional(numeric) })),
   id: text,
   previous: text,
   requestedBy: text,
 })
 export const memberPay = shape({
   accountId: text,
+  secondary: optional(list(text)),
   assignmentId: text,
   jobCode: text,
   rate: numeric,

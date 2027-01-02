@@ -148,3 +148,20 @@ export function calculateGrid(
   } else read(family + '99')
   return read
 }
+
+export function checkDuties(primary: string, secondary: ReadonlyArray<string>) {
+  const families = [primary, ...secondary].map((code) => parseJob(code).family)
+  if (secondary.length > 2 || new Set(families).size !== families.length)
+    throw Error('Invalid secondary assignments')
+}
+
+export function checkPromotion(before: string, after: string) {
+  const from = parseJob(before),
+    to = parseJob(after)
+  if (
+    from.family === to.family &&
+    to.position > from.position &&
+    (Number(to.position.at(-1)) !== Number(from.position.at(-1)) + 1 || to.grade !== 1)
+  )
+    throw Error('Promotion must start at grade one')
+}

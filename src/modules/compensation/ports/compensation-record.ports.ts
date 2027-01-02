@@ -7,6 +7,8 @@ export type Rate = {
   membershipRevision: string
   assignmentId: string
   jobCode: string
+  primaryRate?: number
+  components?: Array<{ jobCode: string; base: number; bps: number; amount: number }>
   policyId: string
   rate: number
   effectiveFrom: number
