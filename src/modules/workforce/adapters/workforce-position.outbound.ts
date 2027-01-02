@@ -1,3 +1,4 @@
+import { checkDuties } from '../../../shared/kernel/job-code'
 import type { StaffingTeams } from '../../team/contracts'
 import type { JobReader } from '../ports/workforce-job.ports'
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
@@ -32,6 +33,9 @@ export function positionStore(
       !data.membership
     )
       throw Error('Invalid assignment')
+    checkDuties(data.jobCode, data.secondary ?? [])
+    if ((data.secondary?.length ?? 0) !== (data.secondaryTeams?.length ?? 0))
+      throw Error('Invalid secondary teams')
     return data
   }
   return {
@@ -115,7 +119,11 @@ export function positionStore(
       }
       tx.create(job, a)
       if (prior) tx.update(jobs.doc(ref(prior.id)), { ...prior })
-      tx.set(lock, { id: a.id, team: a.team })
+      tx.set(lock, {
+        id: a.id,
+        team: a.team,
+        ...(a.secondaryTeams ? { secondaryTeams: a.secondaryTeams } : {}),
+      })
     },
   }
 }
@@ -123,7 +131,10 @@ export function departureGuard(db: Database, tx: Transaction) {
   return async (org: string, user: string, team?: string) => {
     if (!/^[a-f0-9-]{36}$/.test(user)) throw Error('Invalid member')
     const primary = await tx.get(db.collection('workforcePrimary').doc(org + ':' + user))
-    if (primary.exists && (!team || primary.get('team') === team))
+    if (
+      primary.exists &&
+      (!team || primary.get('team') === team || primary.get('secondaryTeams')?.includes(team))
+    )
       throw Error('End assignment first')
   }
 }
@@ -162,7 +173,23 @@ export function jobReader(
         !(await store.direct(job.team, user))
       )
         return null
-      return { assignmentId: id, title: role.title, revision: job.revision, jobCode: job.jobCode }
+      for (const [index, code] of (job.secondary ?? []).entries()) {
+        const team = await store.staffing(code.slice(0, -2))
+        if (
+          !team ||
+          job.secondaryTeams?.[index] !== team ||
+          !(await store.direct(team, user)) ||
+          !classification(await catalog(org), code)
+        )
+          throw Error('Invalid secondary assignment')
+      }
+      return {
+        ...(job.secondary?.length ? { secondary: job.secondary } : {}),
+        assignmentId: id,
+        title: role.title,
+        revision: job.revision,
+        jobCode: job.jobCode,
+      }
     },
   } satisfies JobReader & { catalog: typeof catalog }
 }

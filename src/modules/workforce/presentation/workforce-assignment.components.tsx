@@ -110,9 +110,9 @@ function History({ user, org, submit }: ActionProps) {
       ) : history.data.length ? (
         history.data.map((h) => (
           <p key={h.start}>
-            {h.label} · {h.title} · {h.team} · {h.familyName} · {h.jobCode} ·{' '}
-            {new Date(h.start).toLocaleString()} —{' '}
-            {h.end ? new Date(h.end).toLocaleString() : '未結案'} {h.reason}
+            {h.label} · {h.title} · {h.team} · {h.familyName} ·{' '}
+            {[h.jobCode, ...(h.secondary ?? [])].join(' + ')} · {new Date(h.start).toLocaleString()}{' '}
+            — {h.end ? new Date(h.end).toLocaleString() : '未結案'} {h.reason}
           </p>
         ))
       ) : (
@@ -120,6 +120,39 @@ function History({ user, org, submit }: ActionProps) {
       )}
     </div>
   )
+}
+function previewDuties(
+  slots: Array<string>,
+  target: string,
+  row: ActionProps['row'],
+  view: Roster,
+) {
+  const secondary = slots.filter(Boolean)
+  const { position, family } = parseJob(target)
+  const old = row ? parseJob(row.jobCode) : undefined
+  const promoted = old?.family === family && position > old.position
+  const invalid = secondary.some((code) => parseJob(code).family === family)
+  const extra = secondary.reduce(
+    (sum, code) => sum + (view.quotes?.find((q) => q.jobCode === code)?.allowance ?? 0),
+    0,
+  )
+  const selectedQuote = view.quotes?.find((q) => q.jobCode === target)
+  const total = (selectedQuote?.rate ?? 0) + extra
+
+  const unchanged =
+    target === row?.jobCode && JSON.stringify(secondary) === JSON.stringify(row.secondary ?? [])
+  return {
+    secondary,
+    position,
+    old,
+    family,
+    promoted,
+    invalid,
+    extra,
+    selectedQuote,
+    total,
+    unchanged,
+  }
 }
 function ActionForm(
   props: ActionProps & { intent: Exclude<Action, 'history'>; close: () => void },
@@ -129,9 +162,33 @@ function ActionForm(
   const [target, move] = useState(
     row?.team === team ? row.jobCode : (selected ?? positions[0].code + '1'),
   )
-  const position = parseJob(target).position
+  const [slots, changeSlots] = useState(() => [...(row?.secondary ?? []), '', ''].slice(0, 2))
+  const {
+    secondary,
+    position,
+    old,
+    family,
+    promoted,
+    invalid,
+    extra,
+    selectedQuote,
+    total,
+    unchanged,
+  } = previewDuties(slots, target, row, view)
   const job = positions.find((p) => p.code === position)
   const { mutate, isPending: busy, isError } = useMutation({ ...changes, onSuccess: close })
+  function selectable(code: string, index: number) {
+    const next = parseJob(code)
+    if (
+      next.family === family ||
+      slots.some((other, i) => i !== index && other && parseJob(other).family === next.family)
+    )
+      return false
+    const before = row?.secondary?.find((item) => parseJob(item).family === next.family)
+    if (!before) return true
+    const delta = Number(code.at(-2)) - Number(before.at(-2))
+    return delta <= 0 || (delta === 1 && next.grade === 1)
+  }
   const reasonLabel = intent === 'transfer' ? '異動原因' : '結束原因'
   const pay =
     intent !== 'end'
@@ -139,12 +196,15 @@ function ActionForm(
           user,
           code: target,
           policyId: view.policyId,
-          quotes: view.quotes,
+          quotes: selectedQuote ? [{ jobCode: target, rate: total }] : [],
           previousRate: view.previousRates?.find((r) => r.user === user)?.rate,
         })
       : null
   const ending = intent === 'end'
-  const disabled = busy || pay?.blocked || (!ending && (!job || target === row?.jobCode))
+  const disabled =
+    busy ||
+    pay?.blocked ||
+    (!ending && (!job || invalid || !Number.isSafeInteger(total) || unchanged))
   function save(form: HTMLFormElement) {
     if (disabled) return
     const base = { op: 'positions' as const, org, user, team, key: crypto.randomUUID() }
@@ -152,7 +212,12 @@ function ActionForm(
     if (intent === 'end')
       return row && mutate({ ...base, action: intent, assignmentId: row.id, reason })
     const quote = pay?.readQuote?.(new FormData(form))
-    const next = { ...base, jobCode: target, ...(quote && { quote }) }
+    const next = {
+      ...base,
+      ...(secondary.length || row?.secondary?.length ? { secondary } : {}),
+      jobCode: target,
+      ...(quote && { quote }),
+    }
     if (intent === 'assign') mutate({ ...next, action: intent })
     else if (row)
       mutate({
@@ -199,7 +264,14 @@ function ActionForm(
               value={position}
               onChange={(e) => move(e.target.value + '1')}
             >
-              {positions.map((p) => selectOption(p.code, p.name))}
+              {positions
+                .filter(
+                  (p) =>
+                    !old ||
+                    old.family !== family ||
+                    Number(p.code.at(-1)) <= Number(old.position.at(-1)) + 1,
+                )
+                .map((p) => selectOption(p.code, p.name))}
             </NativeSelect>
           </label>
           <label>
@@ -210,10 +282,47 @@ function ActionForm(
               value={target}
               onChange={(e) => move(e.target.value)}
             >
-              {levels.slice(0, job?.maxGrade ?? 0).map((grade) => selectOption(position + grade))}
+              {levels
+                .slice(0, promoted ? 1 : (job?.maxGrade ?? 0))
+                .map((grade) => selectOption(position + grade))}
             </NativeSelect>
           </label>
         </fieldset>
+      )}
+      {!ending && promoted && <p>升職從第 1 等起薪，時薪可能下降。</p>}
+      {!ending && view.policyId && (
+        <div className="grid gap-2">
+          {slots.map((value, index) => (
+            <label key={index === 0 ? 'first' : 'second'}>
+              兼任{index + 1}
+              <NativeSelect
+                aria-label={'兼任' + (index + 1)}
+                value={value}
+                onChange={(e) =>
+                  changeSlots(slots.map((code, i) => (i === index ? e.target.value : code)))
+                }
+              >
+                {selectOption('', '無')}
+                {view.quotes
+                  ?.filter(
+                    (q) =>
+                      q.jobCode === value ||
+                      (q.allowance !== undefined && selectable(q.jobCode, index)),
+                  )
+                  .map((q) =>
+                    selectOption(
+                      q.jobCode,
+                      q.jobCode + (q.allowance === undefined ? '（已停用）' : ' +' + q.allowance),
+                    ),
+                  )}
+              </NativeSelect>
+            </label>
+          ))}
+          <p>
+            需先加入兼任團隊。主職 {selectedQuote?.rate ?? 0} ＋ 兼任 {extra}
+          </p>
+          {invalid && <p role="alert">請移除與主職重複的兼任。</p>}
+        </div>
       )}
       {pay?.notice}
       {row && (

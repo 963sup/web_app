@@ -2,7 +2,7 @@ import { availablePositions, parseJob } from '../../../shared/kernel/job-code'
 import type { CatalogEntry } from '../../../shared/kernel/job-code'
 import type { CompensationStore } from '../ports/compensation-record.ports'
 import type { CompensationRatePort } from '../ports/compensation-rate.ports'
-import { hourlyRate, ratesFor } from '../domain/compensation-policy.aggregates'
+import { allowance, assignmentRate, ratesFor } from '../domain/compensation-policy.aggregates'
 import type { Policy } from '../domain/compensation-policy.aggregates'
 
 export function activePolicy(policies: ReadonlyArray<Policy>) {
@@ -21,6 +21,7 @@ export async function assignmentPay(
     membership: string
     id: string
     jobCode: string
+    secondary?: Array<string> | undefined
     start: number
     end: number
   },
@@ -29,7 +30,7 @@ export async function assignmentPay(
   const { org, user, membership, id, jobCode, start, end } = job
   const policy = activePolicy(await store.policies(org))
   if (!policy) {
-    if (quote) throw Error('Stale policy')
+    if (quote || job.secondary?.length) throw Error('Stale policy')
     return
   }
   const previous = (await store.rates(org, user)).find((v) => v.membershipRevision === membership)
@@ -48,7 +49,13 @@ export async function assignmentPay(
     })
     return
   }
-  const rate = hourlyRate(policy, jobCode)
+  const breakdown = assignmentRate(
+    policy,
+    jobCode,
+    job.secondary,
+    previous?.ended ? [] : previous?.components?.map((x) => x.jobCode),
+  )
+  const { rate } = breakdown
   if (
     !quote ||
     quote.policyId !== policy.id ||
@@ -64,7 +71,7 @@ export async function assignmentPay(
     id: crypto.randomUUID(),
     assignmentId: id,
     jobCode,
-    rate,
+    ...breakdown,
     policyId: policy.id,
     effectiveFrom: start,
     actor,
@@ -101,7 +108,14 @@ export function matrix(policy: Policy, catalog: ReadonlyArray<CatalogEntry>) {
         const jobCode = r.code + (i + 1)
         const rate = families.get(parseJob(jobCode).family)?.(jobCode)
         if (!rate) throw Error('Missing rate')
-        return { jobCode, rate }
+        const rule = policy.bases.find((b) => b.family === parseJob(jobCode).family)
+        return {
+          jobCode,
+          rate,
+          ...(rule?.allowSecondary && rule.secondaryBps !== undefined
+            ? { allowance: allowance(rate, rule.secondaryBps) }
+            : {}),
+        }
       }),
     )
 }

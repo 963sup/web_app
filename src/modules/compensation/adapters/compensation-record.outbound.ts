@@ -1,6 +1,7 @@
+import { checkDuties } from '../../../shared/kernel/job-code'
+import { allowance, validateRules } from '../domain/compensation-policy.aggregates'
 import type { Database, Transaction } from '../../../infrastructure/firebase/admin.server'
 import type { CompensationStore, Rate } from '../ports/compensation-record.ports'
-import { validateRules } from '../domain/compensation-policy.aggregates'
 import type { Policy } from '../domain/compensation-policy.aggregates'
 
 export function compensations(db: Database, tx: Transaction): CompensationStore {
@@ -44,6 +45,34 @@ export function compensations(db: Database, tx: Transaction): CompensationStore 
             v.rate <= 0
           )
             throw Error('Invalid rate snapshot')
+          if (v.components !== undefined || v.primaryRate !== undefined) {
+            if (
+              !Array.isArray(v.components) ||
+              !v.primaryRate ||
+              !Number.isSafeInteger(v.primaryRate) ||
+              v.primaryRate < 1
+            )
+              throw Error('Invalid breakdown')
+            checkDuties(
+              v.jobCode,
+              v.components.map((item) => item.jobCode),
+            )
+            let total = v.primaryRate
+            for (const item of v.components) {
+              if (
+                !Number.isSafeInteger(item.base) ||
+                item.base <= 0 ||
+                !Number.isSafeInteger(item.bps) ||
+                item.bps < 0 ||
+                item.bps > 10000 ||
+                item.bps % 500 !== 0 ||
+                item.amount !== allowance(item.base, item.bps)
+              )
+                throw Error('Invalid allowance')
+              total += item.amount
+            }
+            if (total !== v.rate) throw Error('Invalid total')
+          }
           return v
         })
         .sort((a, b) => b.effectiveFrom - a.effectiveFrom)

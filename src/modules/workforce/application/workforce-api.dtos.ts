@@ -10,10 +10,18 @@ import {
 import type { Requests, Value } from '../../../shared/primitives/schema'
 
 const entry = { revision: numeric, code: text, name: text, active: flag, maxGrade: numeric }
-const current = shape({ user: text, team: text, id: text, jobCode: text, title: text, label: text })
+const current = shape({
+  secondary: optional(list(text)),
+  user: text,
+  team: text,
+  id: text,
+  jobCode: text,
+  title: text,
+  label: text,
+})
 const view = shape({
   policyId: optional(text),
-  quotes: optional(list(shape({ jobCode: text, rate: numeric }))),
+  quotes: optional(list(shape({ jobCode: text, rate: numeric, allowance: optional(numeric) }))),
   canManage: flag,
   catalog: list(shape(entry)),
   assignments: list(current),
@@ -38,6 +46,7 @@ export const positionsApi = {
         shape({
           jobCode: text,
           familyName: text,
+          secondary: optional(list(text)),
           label: text,
           title: text,
           team: text,
@@ -47,9 +56,17 @@ export const positionsApi = {
         }),
       ),
     ),
-    assign: endpoint({ ...change, jobCode: text, quote }, result),
+    assign: endpoint({ ...change, jobCode: text, secondary: optional(list(text)), quote }, result),
     transfer: endpoint(
-      { ...change, join: optional(flag), assignmentId: text, jobCode: text, reason: text, quote },
+      {
+        ...change,
+        join: optional(flag),
+        assignmentId: text,
+        jobCode: text,
+        secondary: optional(list(text)),
+        reason: text,
+        quote,
+      },
       result,
     ),
     end: endpoint({ ...change, assignmentId: text, reason: text }, result),

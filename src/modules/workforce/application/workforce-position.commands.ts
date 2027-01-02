@@ -2,7 +2,7 @@ import type { BusinessAuthority } from '../../authorization/contracts'
 import type { MembershipReader } from '../../membership/contracts'
 import type { UserDirectoryPort } from '../../identity/contracts'
 import { classification, validEntry } from '../domain/workforce-job.aggregates'
-import { parseJob } from '../../../shared/kernel/job-code'
+import { checkDuties, checkPromotion, parseJob } from '../../../shared/kernel/job-code'
 import type { Assignment, PositionStore } from '../ports/workforce-position.ports'
 import type { PositionInput } from './workforce-api.dtos'
 
@@ -28,6 +28,7 @@ export async function positions(staff: Staffing, actor: string, input: PositionI
     return Promise.all(
       (await store.history(input.user)).map(async (a) => ({
         jobCode: a.jobCode,
+        ...(a.secondary?.length ? { secondary: a.secondary } : {}),
         familyName: a.familyName,
         title: a.title,
         team: a.team,
@@ -84,6 +85,7 @@ async function roster(
         user: a.user,
         team: a.team,
         jobCode: a.jobCode,
+        ...(a.secondary?.length ? { secondary: a.secondary } : {}),
         title: job.title,
         label: await directory.displayUser(a.user),
       }
@@ -122,7 +124,12 @@ async function saveClassification(
   const item = { code, name, maxGrade, active, revision, org }
   if (old && (!active || maxGrade < old.maxGrade)) {
     const next = catalog.map((e) => (e.code === code ? item : e))
-    if ((await store.active()).some((p) => !classification(next, p.jobCode))) throw Error('In use')
+    if (
+      (await store.active()).some((p) =>
+        [p.jobCode, ...(p.secondary ?? [])].some((role) => !classification(next, role)),
+      )
+    )
+      throw Error('In use')
   }
   store.saveEntry(item, key, signature)
   audit('workforce.position', code, revision)
@@ -164,7 +171,10 @@ async function changeAssignment(
       current.membership !== membership ||
       current.end ||
       current.start >= now ||
-      (action === 'transfer' && current.jobCode === input.jobCode)
+      (action === 'transfer' &&
+        current.jobCode === input.jobCode &&
+        JSON.stringify(current.secondary ?? []) ===
+          JSON.stringify(input.secondary ?? current.secondary ?? []))
     )
       throw Error('Assignment conflict')
     prior = { ...current, end: now, endedBy: actor, reason }
@@ -174,7 +184,22 @@ async function changeAssignment(
   if (action === 'end' && prior) job = { ...prior, revision }
   else if (action !== 'end') {
     const { jobCode } = input
-    const details = classification(await store.catalog(), jobCode)
+    const catalog = await store.catalog()
+    const details = classification(catalog, jobCode)
+    const secondary = input.secondary ?? prior?.secondary ?? []
+    checkDuties(jobCode, secondary)
+    if (prior) checkPromotion(prior.jobCode, jobCode)
+    const secondaryTeams = await Promise.all(
+      secondary.map(async (code) => {
+        const family = parseJob(code).family
+        const before = prior?.secondary?.find((item) => parseJob(item).family === family)
+        if (before) checkPromotion(before, code)
+        const target = await store.staffing(family)
+        if (!target || !classification(catalog, code) || !(await store.direct(target, user)))
+          throw Error('Direct team membership required')
+        return target
+      }),
+    )
     if (
       !details ||
       team !== (await store.staffing(parseJob(jobCode).family)) ||
@@ -183,6 +208,7 @@ async function changeAssignment(
       throw Error('Invalid job')
     job = {
       ...details,
+      ...(secondary.length ? { secondary, secondaryTeams } : {}),
       id: crypto.randomUUID(),
       org,
       team,
