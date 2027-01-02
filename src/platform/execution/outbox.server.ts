@@ -1,3 +1,4 @@
+import { safeSegment, validTime } from './execution-values.server'
 import type { OutboxEvent, OutboxInput, OutboxStore, OutboxWriter } from './outbox.contract'
 
 const eventTypePattern = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*){1,3}$/
@@ -7,24 +8,6 @@ const maxBatchLimit = 100
 const defaultMaxAttempts = 5
 const defaultBaseDelayMs = 1_000
 const defaultMaxDelayMs = 60_000
-
-function safeId(value: string, label: string) {
-  const trimmed = value.trim()
-  if (
-    !trimmed ||
-    trimmed !== value ||
-    trimmed.length > 160 ||
-    trimmed.includes('/') ||
-    trimmed.includes('\0')
-  )
-    throw new Error('Invalid ' + label)
-  return trimmed
-}
-
-function validTime(value: number, label: string) {
-  if (!Number.isSafeInteger(value) || value < 0) throw new Error('Invalid ' + label)
-  return value
-}
 
 function safeErrorCode(error: unknown) {
   const raw = error instanceof Error ? error.message : 'delivery_failed'
@@ -58,9 +41,9 @@ export function enqueueOutboxEvent(
   const availableAtMs =
     input.availableAtMs === undefined ? now : validTime(input.availableAtMs, 'availableAtMs')
   if (availableAtMs < now) throw new Error('Invalid availableAtMs')
-  const id = safeId(input.id, 'outbox event ID')
+  const id = safeSegment(input.id, 'outbox event ID', 160)
   if (!eventTypePattern.test(input.type)) throw new Error('Invalid outbox event type')
-  const aggregateId = safeId(input.aggregateId, 'aggregate ID')
+  const aggregateId = safeSegment(input.aggregateId, 'aggregate ID', 160)
   const rawPayload: unknown = input.payload
   if (typeof rawPayload !== 'object' || rawPayload === null || Array.isArray(rawPayload))
     throw new Error('Invalid outbox payload')

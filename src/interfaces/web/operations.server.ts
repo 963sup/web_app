@@ -153,6 +153,82 @@ export async function workforceOperation(token: string, input: unknown) {
         ),
       }
     }
+    async function updateAttendance(
+      command: Extract<typeof row, { action: 'clockIn' | 'transferAttendance' | 'clockOut' }>,
+    ) {
+      const store = attendances(db, tx)
+      const current = command.action === 'clockIn' ? null : await store.active(actor)
+      const org = access.scope(str(command.organizationId))
+      if (current && current.organizationId !== org) throw Error('Denied')
+      const target =
+        command.action === 'clockOut'
+          ? null
+          : await repoAccess('organization', org, str(command.repositoryName))
+      const result = await recordAttendance({
+        store,
+        actor,
+        org,
+        current,
+        target,
+        now,
+        action: command.action,
+        location: command.location,
+        locations: attendanceLocations(db, tx),
+        membership: () => access.membership(org, actor),
+      })
+      writeAudit(command.action, 'attendance', result.id, org, {
+        repositoryId: result.segments.at(-1)!.repositoryId,
+      })
+      return result
+    }
+    async function settlePayroll(
+      command: Extract<
+        typeof row,
+        { action: 'proposeSettlement' | 'decideSettlement' | 'paySettlement' }
+      >,
+    ) {
+      const rights = await business(command.organizationId)
+      return executePayroll(command, {
+        actor,
+        now,
+        payments: settlements(db, tx),
+        finance: financeTransferPort(wallets(db, tx), (request) =>
+          Promise.resolve(
+            request.action === 'transfer' &&
+              request.actorAccountId === actor &&
+              request.budgetId === undefined &&
+              request.owner.kind === 'organization' &&
+              request.target.kind === 'account' &&
+              request.owner.organizationId === command.organizationId &&
+              rights.can('finance.pay'),
+          ),
+        ),
+        timesheetSource: {
+          approved: async (id) => {
+            const org = access.scope(command.organizationId)
+            if (!rights.can('payroll.manage')) throw Error('Denied')
+            return (
+              (await timeRecords([db, tx], org, now)).find(
+                (s) => s.id === id && s.status === 'approved',
+              ) ?? null
+            )
+          },
+        },
+        compensationRates: compensationRatePort(compensationStore),
+        permitted: (request) =>
+          Promise.resolve(
+            request.actorAccountId === actor &&
+              rights.can(
+                request.action === 'propose'
+                  ? 'payroll.manage'
+                  : request.action === 'decide'
+                    ? 'payroll.approve'
+                    : 'finance.pay',
+              ),
+          ),
+        writeAudit,
+      })
+    }
     async function execute() {
       switch (row.action) {
         case 'grantView':
@@ -232,32 +308,8 @@ export async function workforceOperation(token: string, input: unknown) {
         }
         case 'clockIn':
         case 'transferAttendance':
-        case 'clockOut': {
-          const store = attendances(db, tx)
-          const current = row.action === 'clockIn' ? null : await store.active(actor)
-          const org = access.scope(str(row.organizationId))
-          if (current && current.organizationId !== org) throw Error('Denied')
-          const target =
-            row.action === 'clockOut'
-              ? null
-              : await repoAccess('organization', org, str(row.repositoryName))
-          const result = await recordAttendance({
-            store,
-            actor,
-            org,
-            current,
-            target,
-            now,
-            action: row.action,
-            location: row.location,
-            locations: attendanceLocations(db, tx),
-            membership: () => access.membership(org, actor),
-          })
-          writeAudit(row.action, 'attendance', result.id, org, {
-            repositoryId: result.segments.at(-1)!.repositoryId,
-          })
-          return result
-        }
+        case 'clockOut':
+          return updateAttendance(row)
         case 'proposePolicy':
         case 'decidePolicy': {
           const result = await executeCompensation(
@@ -280,49 +332,8 @@ export async function workforceOperation(token: string, input: unknown) {
         }
         case 'proposeSettlement':
         case 'decideSettlement':
-        case 'paySettlement': {
-          const rights = await business(row.organizationId)
-          return executePayroll(row, {
-            actor,
-            now,
-            payments: settlements(db, tx),
-            finance: financeTransferPort(wallets(db, tx), (request) =>
-              Promise.resolve(
-                request.action === 'transfer' &&
-                  request.actorAccountId === actor &&
-                  request.budgetId === undefined &&
-                  request.owner.kind === 'organization' &&
-                  request.target.kind === 'account' &&
-                  request.owner.organizationId === row.organizationId &&
-                  rights.can('finance.pay'),
-              ),
-            ),
-            timesheetSource: {
-              approved: async (id) => {
-                const org = access.scope(row.organizationId)
-                if (!rights.can('payroll.manage')) throw Error('Denied')
-                return (
-                  (await timeRecords([db, tx], org, now)).find(
-                    (s) => s.id === id && s.status === 'approved',
-                  ) ?? null
-                )
-              },
-            },
-            compensationRates: compensationRatePort(compensationStore),
-            permitted: (request) =>
-              Promise.resolve(
-                request.actorAccountId === actor &&
-                  rights.can(
-                    request.action === 'propose'
-                      ? 'payroll.manage'
-                      : request.action === 'decide'
-                        ? 'payroll.approve'
-                        : 'finance.pay',
-                  ),
-              ),
-            writeAudit,
-          })
-        }
+        case 'paySettlement':
+          return settlePayroll(row)
       }
     }
     const answer = await execute()

@@ -373,6 +373,9 @@ importers:
       firebase-tools:
         specifier: 16.0.1
         version: 16.0.1(@cfworker/json-schema@4.5.0)(@types/node@26.6.12)(bare-buffer@3.7.4)(supports-color@10.2.2)
+      gpt-tokenizer:
+        specifier: 3.4.0
+        version: 3.4.0
       knip:
         specifier: 6.55.0
         version: 6.55.0
@@ -5130,6 +5133,9 @@ packages:
   gopd@1.2.0:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
     engines: {node: '>= 0.4'}
+
+  gpt-tokenizer@3.4.0:
+    resolution: {integrity: sha512-wxFLnhIXTDjYebd9A9pGl3e31ZpSypbpIJSOswbgop5jLte/AsZVDvjlbEuVFlsqZixVKqbcoNmRlFDf6pz/UQ==}
 
   graceful-fs@4.2.10:
     resolution: {integrity: sha512-9ByhssR2fPVsNZj478qUUbKfmL0+t5BDVyjShtyZZLiK7ZDAArFFfopyOTj0M05wE2tJPisA4iTnnXl2YoPvOA==}
@@ -12638,6 +12644,8 @@ snapshots:
       - supports-color
 
   gopd@1.2.0: {}
+
+  gpt-tokenizer@3.4.0: {}
 
   graceful-fs@4.2.10: {}
 

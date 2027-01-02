@@ -158,8 +158,20 @@ function WorkspaceChoices({
   const roles = new Map(
     data?.organizations.map((o) => [o.org, o.role === 'owner' ? '擁有者' : '成員']),
   )
-  const organizations = [...roles.keys()].filter(matches)
-  const companies = data?.enterprises.filter(matches) ?? []
+  const groups = [
+    {
+      label: '組織',
+      company: false,
+      active: enterprise ? undefined : (org ?? owner),
+      names: [...roles.keys()].filter(matches),
+    },
+    {
+      label: '企業',
+      company: true,
+      active: enterprise,
+      names: data?.enterprises.filter(matches) ?? [],
+    },
+  ].filter((group) => group.names.length)
   const row = 'flex min-h-12 items-center gap-3 rounded-lg px-3 text-sm hover:bg-muted'
   return (
     <>
@@ -189,52 +201,41 @@ function WorkspaceChoices({
         )}
         {loading && <p role="status">載入中…</p>}
         {error && <LoadError message={error} actionLabel="重新載入" onAction={reload} />}
-        {data && !organizations.length && !companies.length && (
+        {data && !groups.length && (
           <p role="status" className="px-3 text-sm text-muted-foreground">
             {query ? '找不到相符的空間。' : '尚未加入組織或企業。'}
           </p>
         )}
-        {(
-          [
-            ['組織', organizations],
-            ['企業', companies],
-          ] as const
-        ).map(([label, names]) => {
-          const company = label === '企業'
-          const active = company ? enterprise : enterprise ? undefined : (org ?? owner)
-          return (
-            names.length > 0 && (
-              <section key={label}>
-                <h3 className="px-3 text-xs font-medium text-muted-foreground">{label}</h3>
-                {names.map((name) => (
-                  <Link
-                    key={name}
-                    aria-description={company ? undefined : roles.get(name)}
-                    aria-current={active === name ? 'page' : undefined}
-                    {...(company
-                      ? { to: '/enterprises/$enterprise' as const, params: { enterprise: name } }
-                      : { to: '/$owner' as const, params: { owner: name } })}
-                    onClick={close}
-                    className={row}
-                  >
-                    <Icon name={company ? 'globe' : 'building'} />
-                    <span className="min-w-0 flex-1 wrap-anywhere">{name}</span>
-                    {!company && (
-                      <span aria-hidden="true" className="text-xs text-muted-foreground">
-                        {roles.get(name)}
-                      </span>
-                    )}
-                    {active === name && (
-                      <span aria-hidden="true" className="text-xs text-primary">
-                        目前所在
-                      </span>
-                    )}
-                  </Link>
-                ))}
-              </section>
-            )
-          )
-        })}
+        {groups.map(({ label, names, company, active }) => (
+          <section key={label}>
+            <h3 className="px-3 text-xs font-medium text-muted-foreground">{label}</h3>
+            {names.map((name) => (
+              <Link
+                key={name}
+                aria-description={company ? undefined : roles.get(name)}
+                aria-current={active === name ? 'page' : undefined}
+                {...(company
+                  ? { to: '/enterprises/$enterprise' as const, params: { enterprise: name } }
+                  : { to: '/$owner' as const, params: { owner: name } })}
+                onClick={close}
+                className={row}
+              >
+                <Icon name={company ? 'globe' : 'building'} />
+                <span className="min-w-0 flex-1 wrap-anywhere">{name}</span>
+                {!company && (
+                  <span aria-hidden="true" className="text-xs text-muted-foreground">
+                    {roles.get(name)}
+                  </span>
+                )}
+                {active === name && (
+                  <span aria-hidden="true" className="text-xs text-primary">
+                    目前所在
+                  </span>
+                )}
+              </Link>
+            ))}
+          </section>
+        ))}
         <div className="flex gap-2 border-t pt-3">
           <Link className={row} to="/organizations" onClick={close}>
             組織目錄
@@ -322,15 +323,19 @@ export function AppShell({
   )
   const start = useRef<{ x: number; y: number } | null>(null)
   const [pull, setPull] = useState(0)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState<'idle' | 'pending' | 'failed'>('idle')
+  function cancelPull() {
+    start.current = null
+    setPull(0)
+  }
   async function refresh() {
-    if (!online || status === '更新中…') return
-    setStatus('更新中…')
+    if (!online || status === 'pending') return
+    setStatus('pending')
     try {
       await client.refetchQueries({ type: 'active' }, { throwOnError: true })
-      setStatus('')
+      setStatus('idle')
     } catch {
-      setStatus('更新失敗，請重試')
+      setStatus('failed')
     }
   }
   return (
@@ -372,10 +377,10 @@ export function AppShell({
             {pull > 85 ? '放開更新' : '下拉更新'}
           </p>
         )}
-        {status && (
+        {status !== 'idle' && (
           <div role="status" className="p-2 text-center text-sm">
-            {status}
-            {status.includes('失敗') && <Button onClick={() => void refresh()}>重試</Button>}
+            {status === 'pending' ? '更新中…' : '更新失敗，請重試'}
+            {status === 'failed' && <Button onClick={() => void refresh()}>重試</Button>}
           </div>
         )}
         <main
@@ -399,21 +404,15 @@ export function AppShell({
               window.scrollY > 0 ||
               t.clientY < s.y
             ) {
-              start.current = null
-              setPull(0)
-              return
+              return cancelPull()
             }
-            setPull(Math.max(0, t.clientY - s.y))
+            setPull(t.clientY - s.y)
           }}
-          onTouchCancel={() => {
-            setPull(0)
-            start.current = null
-          }}
+          onTouchCancel={cancelPull}
           onTouchEnd={(e) => {
-            setPull(0)
             const t = e.changedTouches[0],
               s = start.current
-            start.current = null
+            cancelPull()
             if (s && window.scrollY <= 0 && t.clientY - s.y > 85 && Math.abs(t.clientX - s.x) < 35)
               void refresh()
           }}

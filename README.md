@@ -146,6 +146,12 @@ pnpm dev
 
 | 目的 | 指令 |
 | --- | --- |
+| 定位符號與測試，重構加 `--task=refactor`，查圖加 `--task=impact`（放在符號前） | `pnpm agent focus parseBotCommand` |
+| 打包完整頂層宣告，省略符號時使用 Repomix 壓縮檔案（預設 4096 tokens） | `pnpm agent pack --budget=4096 --symbol=parseBotCommand src/interfaces/messaging/bot-command.server.ts` |
+| AST 熱點、重複函式、跨模組依賴 | `pnpm agent metrics` |
+| 檢查複雜度基準（CI 同步執行） | `pnpm agent metrics --check` |
+| Knip 與語意引用交叉檢查 | `pnpm agent unused` |
+| 限制語意查詢輸出並量測直接影響 | `pnpm agent focus --task=refactor --budget=512 executeBotMessage` |
 | 本機依變更檢查，輸入相同可重用上次結果 | `pnpm agent verify` |
 | 建置、靜態檢查、架構與單元測試 | `pnpm check` |
 | Firebase 整合測試 | `pnpm firebase:exec 'pnpm test:integration'` |
@@ -166,3 +172,11 @@ pnpm dev
 | Google | 啟用 Firebase Google 登入並授權網域，前後端指向同一專案。 |
 | LINE | LIFF 啟用 `openid`，登入與 Bot 共用 Provider。Webhook 使用 `POST /api/hooks/line`。 |
 | Telegram | 從官方 Mini App 啟動並保留 `tgWebAppData`。Webhook 使用 `POST /api/hooks/telegram`，核對 `secret_token`。 |
+
+### 複雜度基準
+
+`pnpm agent metrics` 分析 src 中非產生的 TS 與 TSX。分支計入 if、case、三元運算、catch 和迴圈，巢狀函式各自計算。跨模組邊只計相對與 @/ 靜態匯入及再匯出。focus 的影響範圍只計直接語意引用檔案，包含測試，不推算執行期呼叫。
+
+CI 比較每檔排序後的分支數（至少 20）和函式主體行數（超過 300），以及逐字相同且超過 85 字元的重複主體。新增超標項目或既有峰值增加時失敗。先查報告，優先簡化。經審查需要調整時，使用 `node scripts/agent.mjs metrics --baseline` 產生候選 JSON，檢視差異後才更新 `tooling/complexity.json`。CI 不回寫。
+
+focus 和 pack 預設最多輸出 4096 個 o200k_base tokens，超出時回報需要的預算。Knip 匯出候選會逐一執行 focus，無法解析時仍須人工確認，不會自動刪除。

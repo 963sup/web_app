@@ -1,3 +1,4 @@
+import { safeSegment, sha256Hex } from './execution-values.server'
 import type {
   RateLimitBucket,
   RateLimitDecision,
@@ -7,24 +8,6 @@ import type {
 
 const maxLimit = 1_000_000
 const maxWindowMs = 86_400_000
-
-function safeSegment(value: string, label: string, maxLength: number) {
-  const trimmed = value.trim()
-  if (
-    !trimmed ||
-    trimmed !== value ||
-    trimmed.length > maxLength ||
-    trimmed.includes('/') ||
-    trimmed.includes('\0')
-  )
-    throw new Error('Invalid ' + label)
-  return trimmed
-}
-
-async function sha256Hex(text: string): Promise<string> {
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
-}
 
 function validatePolicy(policy: RateLimitPolicy) {
   const scope = safeSegment(policy.scope, 'rate-limit scope', 120)

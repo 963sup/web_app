@@ -187,7 +187,7 @@ const interfaces = {
   'telegram/mini-app': name + '[.]client[.]ts',
   'line/webhook': name + '[.]server[.]ts',
   'telegram/webhook': name + '[.]server[.]ts',
-  messaging: 'bot(?:-command|-account)?[.]server[.]ts',
+  messaging: 'bot(?:-command|-binding|-resources|-context|-account)?[.]server[.]ts',
   styles: name + '[.]css',
   shadcn: slug + '[.]tsx?',
   i18n: 'generated/(?:[.](?:gitignore|prettierignore)|README[.]md|messages/package[.]json|(?:messages|registry|runtime|server|messages/[a-zA-Z0-9_-]+)(?:[.]d[.]ts|[.]js))',
@@ -244,7 +244,7 @@ const presentationRoles = 'components[.]tsx|(?:hooks|query-options|schemas)[.]ts
 const moduleInfraRoles = 'config|di|migrations'
 
 export const trustedServerPattern =
-  '(?:web/(?:ai|provider|notifications|identity|session|governance(?:-audit)?|operations|time|workspace(?:-access|-context|-directory|-overview|-resources|-tracking)?|activity|actions)|messaging/bot(?:-account)?|(?:line|telegram)/webhook/[^/]+)[.]server[.]ts'
+  '(?:web/(?:ai|provider|notifications|identity|session|governance(?:-audit)?|operations|time|workspace(?:-access|-context|-directory|-overview|-resources|-tracking)?|activity|actions)|messaging/bot(?:-binding|-resources|-context|-account)?|(?:line|telegram)/webhook/[^/]+)[.]server[.]ts'
 const wiringPattern =
   '(?:' +
   trustedServerPattern +

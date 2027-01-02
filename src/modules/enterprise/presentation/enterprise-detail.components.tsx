@@ -28,6 +28,9 @@ const sectionTitles: Record<EnterpriseSection, string> = {
   audit: '稽核紀錄',
 }
 
+type EnterpriseCommand = Record<string, string | boolean>
+const listClass =
+  '-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border'
 const auditActionLabels: Record<string, string> = {
   'enterprise.create': '建立企業',
   'enterprise.org-requested': '申請組織歸屬',
@@ -54,7 +57,7 @@ export function EnterpriseDetail({
   slug: string
   section?: EnterpriseSection | null
   data: EnterpriseDetailView
-  onMutate: (payload: Record<string, string | boolean>) => Promise<void>
+  onMutate: (payload: EnterpriseCommand) => Promise<void>
   onLoadRoster: (team: string) => Promise<Array<EnterpriseRosterMember>>
   onLoadCandidates: (team: string, org: string) => Promise<unknown>
   onLoadAudit: () => Promise<Array<EnterpriseAuditEntry>>
@@ -175,7 +178,7 @@ export function EnterpriseDetail({
       {section === 'orgs' && (
         <section className="grid gap-3">
           {data.links.length > 0 ? (
-            <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+            <div className={listClass}>
               {[...data.links]
                 .sort((a, b) => Number(a.active) - Number(b.active))
                 .map((l) => (
@@ -254,7 +257,7 @@ export function EnterpriseDetail({
           </form>
 
           {owners.length > 0 ? (
-            <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+            <div className={listClass}>
               {owners.map((owner) => (
                 <div
                   key={owner.user}
@@ -301,7 +304,7 @@ export function EnterpriseDetail({
           {audit.isError ? (
             <p role="alert">無法載入稽核紀錄。</p>
           ) : auditEntries && auditEntries.length > 0 ? (
-            <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+            <div className={listClass}>
               {auditEntries.map((entry) => (
                 <div
                   key={entry.id}
@@ -338,7 +341,7 @@ function Policy({
   save,
 }: {
   policy: NonNullable<EnterpriseDetailView['policy']>
-  save: (payload: Record<string, string | boolean>) => void
+  save: (payload: EnterpriseCommand) => void
 }) {
   const [draft, set] = useState(policy)
   function option(key: keyof typeof policy, title: string, hint?: string) {
@@ -412,12 +415,11 @@ function EnterpriseTeams({
 }: {
   slug: string
   data: EnterpriseDetailView
-  act: (payload: Record<string, string | boolean>, options: { onSuccess: () => void }) => void
+  act: (payload: EnterpriseCommand, options: { onSuccess: () => void }) => void
   onLoadRoster: (team: string) => Promise<Array<EnterpriseRosterMember>>
   onLoadCandidates: (team: string, org: string) => Promise<unknown>
 }) {
-  const [team, setTeam] = useState('')
-  const [memberOrg, setMemberOrg] = useState('')
+  const [{ team, memberOrg }, select] = useState({ team: '', memberOrg: '' })
   const activeOrgs = data.links.filter((l) => l.active)
   const members = useQuery({
     queryKey: ['workspace', 'enterprise-roster', slug, team, data.admin],
@@ -433,12 +435,13 @@ function EnterpriseTeams({
       return rows
     },
   })
-  function updateTeam(payload: Record<string, string | boolean>) {
-    act(payload, { onSuccess: () => setMemberOrg('') })
+  function updateTeam(payload: EnterpriseCommand) {
+    act(payload, { onSuccess: () => select((current) => ({ ...current, memberOrg: '' })) })
   }
   const busy = members.isFetching || people.isFetching
   const roster = members.data ?? []
   const candidates = people.data ?? []
+  const canAdd = !!memberOrg && candidates.length > 0
   return (
     <fieldset disabled={busy} className="grid min-w-0 gap-4">
       <p className="text-sm text-muted-foreground">
@@ -467,8 +470,7 @@ function EnterpriseTeams({
             size="sm"
             variant={t === team ? 'default' : 'outline'}
             onClick={() => {
-              setTeam(t)
-              setMemberOrg('')
+              select({ team: t, memberOrg: '' })
               if (team === t) void members.refetch()
             }}
           >
@@ -507,7 +509,7 @@ function EnterpriseTeams({
                 aria-label="成員所屬組織"
                 required
                 value={memberOrg}
-                onChange={(event) => setMemberOrg(event.target.value)}
+                onChange={(event) => select({ team, memberOrg: event.target.value })}
               >
                 <NativeSelectOption value="">選擇組織</NativeSelectOption>
                 {activeOrgs.map((l) => selectOption(l.org))}
@@ -517,19 +519,19 @@ function EnterpriseTeams({
                 aria-label="選擇企業成員"
                 required
                 defaultValue=""
-                disabled={!memberOrg || !candidates.length}
+                disabled={!canAdd}
               >
                 <NativeSelectOption value="">選擇成員</NativeSelectOption>
                 {candidates.map((c) => selectOption(c.user, c.label))}
               </NativeSelect>
-              <Button type="submit" size="sm" disabled={!memberOrg || !candidates.length}>
+              <Button type="submit" size="sm" disabled={!canAdd}>
                 加入企業團隊
               </Button>
             </form>
           )}
 
           {roster.length > 0 ? (
-            <div className="-mx-4 divide-y divide-border border-y border-border bg-card/40 sm:mx-0 sm:rounded-xl sm:border">
+            <div className={listClass}>
               {roster.map((m) => (
                 <div
                   key={m.org + ':' + m.user}

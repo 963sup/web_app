@@ -23,6 +23,22 @@ declare module '@tanstack/react-router' {
   }
 }
 
+type Change = { action: InboxCommand['action']; ids: Array<string> }
+const inverse: Partial<Record<Change['action'], Change['action']>> = {
+  save: 'unsave',
+  unsave: 'save',
+  markRead: 'markUnread',
+  markUnread: 'markRead',
+}
+type Patch = Partial<Pick<InboxView['items'][number], 'saved' | 'unread' | 'done'>>
+const patches: Partial<Record<Change['action'], Patch>> = {
+  save: { saved: true },
+  unsave: { saved: false },
+  markRead: { unread: false },
+  markUnread: { unread: true },
+  markDone: { done: true },
+}
+
 export type InboxFilter = 'focused' | 'unread' | 'all' | 'saved' | 'done'
 export function NotificationsInbox({
   inbox,
@@ -40,38 +56,21 @@ export function NotificationsInbox({
   const [note, setNote] = useState('')
 
   const [selected, select] = useState<Array<string>>([])
-  const [undo, setUndo] = useState<{ ids: Array<string>; action: InboxCommand['action'] } | null>(
-    null,
-  )
-  const [pending, setPending] = useState<{
-    action: InboxCommand['action']
-    ids: Array<string>
-  } | null>(null)
+  const [undo, setUndo] = useState<Change | null>(null)
+  const [pending, setPending] = useState<Change | null>(null)
   const start = useRef<{ id: string; x: number; y: number } | null>(null)
+  const patch = pending && patches[pending.action]
+  const affected = new Set(pending?.ids)
   const rows = inbox.items
-    .map((item) => {
-      if (!pending?.ids.includes(item.id)) return item
-      switch (pending.action) {
-        case 'save':
-          return { ...item, saved: true }
-        case 'unsave':
-          return { ...item, saved: false }
-        case 'markRead':
-          return { ...item, unread: false }
-        case 'markUnread':
-          return { ...item, unread: true }
-        case 'markDone':
-          return { ...item, done: true }
-        default:
-          return item
-      }
-    })
+    .map((item) => (patch && affected.has(item.id) ? { ...item, ...patch } : item))
     .filter(
       (item) =>
         filter === 'done' ||
         (!item.done && (filter !== 'unread' || item.unread) && (filter !== 'saved' || item.saved)),
     )
-  const targets = inbox.items.filter((x) => selected.includes(x.id) && !x.done)
+  const selection = new Set(selected)
+  const targets = inbox.items.filter((x) => selection.has(x.id) && !x.done)
+  const allSelected = targets.length === inbox.items.length
   function batch(action: InboxCommand['action']) {
     const ids = targets
       .filter((x) => (action === 'save' ? !x.saved : action === 'markRead' ? x.unread : true))
@@ -94,12 +93,6 @@ export function NotificationsInbox({
     try {
       await onMutate(payload)
       select([])
-      const inverse: Partial<Record<InboxCommand['action'], InboxCommand['action']>> = {
-        save: 'unsave',
-        unsave: 'save',
-        markRead: 'markUnread',
-        markUnread: 'markRead',
-      }
       const undoAction = inverse[payload.action]
       if (!revert && undoAction) setUndo({ ids, action: undoAction })
     } catch {
@@ -210,13 +203,9 @@ export function NotificationsInbox({
             size="sm"
             variant="outline"
             disabled={busy}
-            onClick={() =>
-              select(
-                targets.length === inbox.items.length ? [] : inbox.items.map((item) => item.id),
-              )
-            }
+            onClick={() => select(allSelected ? [] : inbox.items.map((item) => item.id))}
           >
-            {targets.length === inbox.items.length ? '取消全選' : '全選本頁'}
+            {allSelected ? '取消全選' : '全選本頁'}
           </Button>
           {targets.length > 0 ? (
             <>
@@ -299,7 +288,7 @@ export function NotificationsInbox({
                     <Checkbox
                       aria-label={'選取 ' + item.title}
                       disabled={busy}
-                      checked={selected.includes(item.id)}
+                      checked={selection.has(item.id)}
                       onCheckedChange={(checked) =>
                         select((prev) =>
                           checked ? [...prev, item.id] : prev.filter((x) => x !== item.id),

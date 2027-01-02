@@ -1,26 +1,9 @@
+import { safeSegment, sha256Hex, validTime } from './execution-values.server'
 import type { IdempotencyOutcome, IdempotencyStore } from './idempotency.contract'
 
 const hex64 = /^[a-f0-9]{64}$/
 const defaultTtlMs = 24 * 60 * 60 * 1000
 const maxTtlMs = 30 * 24 * 60 * 60 * 1000
-
-function safeSegment(value: string, label: string, maxLength: number) {
-  const trimmed = value.trim()
-  if (
-    !trimmed ||
-    trimmed !== value ||
-    trimmed.length > maxLength ||
-    trimmed.includes('/') ||
-    trimmed.includes('\0')
-  )
-    throw new Error('Invalid ' + label)
-  return trimmed
-}
-
-function validTime(value: number, label: string) {
-  if (!Number.isSafeInteger(value) || value < 0) throw new Error('Invalid ' + label)
-  return value
-}
 
 function validTtl(ttlMs: number) {
   if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0 || ttlMs > maxTtlMs)
@@ -46,11 +29,6 @@ function canonicalize(value: unknown): string {
     )
   }
   throw new Error('Unsupported intent value')
-}
-
-async function sha256Hex(text: string): Promise<string> {
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 export async function fingerprintIntent(intent: unknown): Promise<string> {

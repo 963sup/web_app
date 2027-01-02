@@ -96,6 +96,7 @@ export function TimePanel({
   const expanded = editing ?? !rows.length
   const startAt = Date.parse(draft.start)
   const endAt = Date.parse(draft.end)
+  const durationHours = (endAt - startAt) / 3_600_000
   const busy = change.isPending
   function emptyMessage() {
     if (review) return '本組織目前沒有待審的' + (leave ? '請假' : '工時') + '申請。'
@@ -204,7 +205,7 @@ export function TimePanel({
       ))}
     </div>
   )
-  const form = (planning ? members.length > 0 && expanded : section === 'leave' && !review) && (
+  const form = (planning ? members.length > 0 && expanded : leave && !review) && (
     <form
       aria-label={planning ? '安排班次' : '請假申請'}
       className="grid min-w-0 gap-3 rounded-xl border bg-card p-4 [&_input]:h-10 [&_select]:h-10"
@@ -227,7 +228,7 @@ export function TimePanel({
               team: person.team,
               accountId: person.accountId,
             })
-        } else if (section === 'leave')
+        } else if (leave)
           change.mutate({
             ...p,
             action: 'requestLeave',
@@ -246,7 +247,7 @@ export function TimePanel({
           </NativeSelect>
         </Label>
       )}
-      {section === 'leave' && (
+      {leave && (
         <div className="grid grid-cols-2 gap-3 [&_[data-slot=native-select-wrapper]]:w-full">
           <Label className="grid">
             假別
@@ -287,17 +288,17 @@ export function TimePanel({
           {error}
         </p>
       )}
-      {section === 'leave' && (
+      {leave && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="設定結束時間">
           {[1, 4, 8].map((hours) => (
             <Button
               key={hours}
-              aria-pressed={endAt - startAt === hours * 3600000}
-              variant={endAt - startAt === hours * 3600000 ? 'default' : 'outline'}
+              aria-pressed={durationHours === hours}
+              variant={durationHours === hours ? 'default' : 'outline'}
               className="min-h-10 flex-1"
               disabled={!Number.isFinite(startAt) || busy}
               onClick={() => {
-                const until = new Date(startAt + hours * 3600000)
+                const until = new Date(startAt + hours * 3_600_000)
                 update({
                   end: new Date(until.getTime() - until.getTimezoneOffset() * 60000)
                     .toISOString()
@@ -407,7 +408,7 @@ export function TimePanel({
                       ' · ' +
                       r.label +
                       ' · ' +
-                      new Date(r.startAt).toLocaleDateString('zh-TW'),
+                      fmt.format(r.startAt),
                   ),
                 )}
               </NativeSelect>
@@ -438,6 +439,7 @@ export function TimePanel({
 }
 
 type Rows = TimeView['rows']
+const fmt = new Intl.DateTimeFormat('zh-TW')
 function plusDays(time: number, days: number) {
   const d = new Date(time)
   d.setDate(d.getDate() + days)
@@ -464,30 +466,31 @@ function ScheduleBoard({
 }) {
   const [anchor, setAnchor] = useState(() => monday(initial ?? Date.now()))
   const [team, setTeam] = useState('')
-  const [filter, setFilter] = useState<number | 'conflicts'>()
   const [all, setAll] = useState(false)
+  const [filter, setFilter] = useState<number | 'conflicts'>()
   const conflicts = filter === 'conflicts'
   const teams = Array.from(new Set(rows.map((r) => r.detail)))
   const selected = teams.includes(team) ? team : ''
   const scoped = rows.filter((r) => !selected || r.detail === selected)
-  const weekEnd = plusDays(anchor, 7)
-  const week = all ? scoped : scoped.filter((r) => r.startAt < weekEnd && r.endAt > anchor)
+  function overlapping(items: Rows, start: number, length: number) {
+    const end = plusDays(start, length)
+    return items.filter((r) => r.startAt < end && r.endAt > start)
+  }
+  const week = all ? scoped : overlapping(scoped, anchor, 7)
   const clashes = week.filter((r) => r.status === 'away')
-  const fmt = new Intl.DateTimeFormat('zh-TW')
   const days = all
     ? []
     : Array.from('一二三四五六日', (label, i) => {
-        const date = plusDays(anchor, i),
-          end = plusDays(date, 1)
-        const shifts = week.filter((r) => r.startAt < end && r.endAt > date)
+        const date = plusDays(anchor, i)
+        const shifts = overlapping(week, date, 1)
         return { date, label, shifts, warn: shifts.some((r) => r.status === 'away') }
       })
   const day = days.find((d) => d.date === filter)
   const visible = day?.shifts ?? (conflicts ? clashes : week)
   const title = day ? fmt.format(day.date) : conflicts ? '假期衝突' : all ? '全部日期' : '週班表'
-  function go(time: number) {
+  function moveWeek(step: number) {
     setFilter(undefined)
-    setAnchor(monday(time))
+    setAnchor(monday(step ? plusDays(anchor, step) : Date.now()))
   }
   return (
     <>
@@ -532,7 +535,7 @@ function ScheduleBoard({
                     key={step}
                     className="min-h-10 px-2"
                     variant="ghost"
-                    onClick={() => go(step ? plusDays(anchor, step) : Date.now())}
+                    onClick={() => moveWeek(step)}
                   >
                     {step === 0 ? '本週' : step < 0 ? '上週' : '下週'}
                   </Button>

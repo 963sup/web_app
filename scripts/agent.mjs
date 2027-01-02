@@ -4,30 +4,20 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, relative, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 
-function run(bin, args, optional = false) {
+function run(bin, args) {
   const r = spawnSync(bin, args, { encoding: 'utf8', timeout: 20000 })
   if (r.status === 0) return r.stdout
-  if (
-    r.status === 1 &&
-    ['rg', 'ast-grep'].includes(bin) &&
-    (!r.stderr ||
-      (bin === 'ast-grep' &&
-        r.stderr.trim() ===
-          '[warn] postinstall script did not run; falling back to runtime binary resolution.\nEnable postinstall to avoid the per-invocation overhead.'))
-  )
-    return ''
-  if (optional) {
-    console.error(bin + ' unavailable or failed, check manually')
-    return ''
-  }
+  if (r.status === 1 && bin === 'rg' && !r.stderr) return ''
   throw Error(bin + ' failed: ' + (r.error?.code ?? r.status))
 }
 const lines = (s) => s.split('\n').filter(Boolean)
 const unique = (a) => [...new Set(a)]
 const full = ['check', 'firebase:exec', 'test:e2e']
 const [mode = 'plan', ...args] = process.argv.slice(2)
-if (!['plan', 'focus', 'verify', 'full', 'pack'].includes(mode))
-  throw Error('agent plan|verify [paths] / focus Symbol [paths] / pack paths / full')
+if (!['plan', 'focus', 'verify', 'full', 'pack', 'metrics', 'unused'].includes(mode))
+  throw Error(
+    'agent plan|verify [paths] / focus Symbol [paths] / pack paths / metrics [--check|--baseline] / unused / full',
+  )
 const task = args[0]?.startsWith('--task=') ? args.shift().slice(7) : 'auto'
 if (
   ![
@@ -49,7 +39,19 @@ function read(p) {
   if (!cache.has(p)) cache.set(p, readFileSync(p, 'utf8'))
   return cache.get(p)
 }
-const symbol = mode === 'focus' ? args.shift() : undefined
+const budget =
+  ['pack', 'focus'].includes(mode) && args[0]?.startsWith('--budget=')
+    ? Number(args.shift().slice(9))
+    : 4096
+const symbol =
+  mode === 'focus'
+    ? args.shift()
+    : mode === 'pack'
+      ? args[0]?.match(/^--symbol=(.+)$/)?.[1]
+      : undefined
+if (mode === 'pack' && symbol) args.shift()
+if ((mode === 'focus' || symbol) && !/^[A-Za-z_]\w{0,79}$/.test(symbol ?? ''))
+  throw Error('Expected an identifier')
 const tracked = run('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'])
   .split('\0')
   .filter(Boolean)
@@ -65,19 +67,84 @@ const valid = (p) =>
   /^[\w.][\w./$-]*$/.test(p) &&
   !p.split('/').includes('..') &&
   !/(^|\/)\.env/.test(p)
+if (mode === 'metrics') {
+  if (args.length > 1 || (args.length && !['--check', '--baseline'].includes(args[0])))
+    throw Error('Invalid metrics option')
+  const { measure, limits, regressions } = await import('../tooling/complexity.mjs')
+  const files = tracked
+    .filter(
+      (p) =>
+        /^src\/.*\.tsx?$/.test(p) &&
+        existsSync(p) &&
+        !p.includes('/generated/') &&
+        !p.endsWith('.gen.ts'),
+    )
+    .sort()
+  if (!files.length || files.some((p) => !valid(p))) throw Error('Invalid source tree')
+  const metrics = measure(files, read)
+  const current = limits(metrics)
+  if (args[0] === '--check') {
+    const failures = regressions(current, JSON.parse(read('tooling/complexity.json')))
+    console.log(
+      metrics.files,
+      'files,',
+      metrics.functions,
+      'functions,',
+      metrics.edges.length,
+      'module edges,',
+      Object.keys(metrics.duplicates).length,
+      'duplicate groups',
+    )
+    if (failures.length) throw Error('Complexity regression\n' + failures.join('\n'))
+  } else console.log(JSON.stringify(args.length ? current : metrics, null, 2))
+  await new Promise((resolveDone) => process.stdout.write('', resolveDone))
+  process.exit(0)
+}
+if (mode === 'unused') {
+  if (args.length) throw Error('Unexpected arguments')
+  const result = spawnSync('knip', ['--no-progress', '--reporter', 'json'], {
+    encoding: 'utf8',
+    timeout: 120000,
+  })
+  if (result.status !== 0 && result.status !== 1) throw Error('Knip failed')
+  const { issues } = JSON.parse(result.stdout)
+  for (const issue of issues) {
+    console.log(JSON.stringify(issue))
+    for (const item of [...(issue.exports ?? []), ...(issue.types ?? [])]) {
+      if (!tracked.includes(issue.file) || !valid(issue.file) || !/^[A-Za-z_]\w*$/.test(item.name))
+        continue
+      const child = spawnSync(
+        process.execPath,
+        ['scripts/agent.mjs', 'focus', item.name, issue.file],
+        { stdio: 'inherit' },
+      )
+      if (child.status !== 0) console.error('Unresolved:', item.name)
+    }
+  }
+  console.log('Knip issues:', issues.length)
+  process.exit(result.status)
+}
 const paths = args.flatMap((arg) => {
   const p = arg.replace(/\/$/, '')
   const hits = tracked.filter((f) => f === p || f.startsWith(p + '/'))
   if (!valid(p) || !hits.length) throw Error('Expected a repository path')
   return hits
 })
+const output = []
+function report(...parts) {
+  output.push(parts.join(' '))
+}
+async function emit(body, scope) {
+  if (!Number.isSafeInteger(budget) || budget < 1) throw Error('Expected positive token budget')
+  const { countTokens } = await import('gpt-tokenizer/encoding/o200k_base')
+  const tokens = countTokens(body + '\n')
+  if (tokens > budget) throw Error('Omitted ' + scope + '. Need --budget=' + tokens)
+  console.error(tokens + ' / ' + budget + ' tokens (o200k_base)')
+  console.log(body)
+}
 function show(label, items, n = 10) {
   if (items.length)
-    console.log(
-      label,
-      items.slice(0, n).join(' '),
-      items.length > n ? '+' + (items.length - n) : '',
-    )
+    report(label, items.slice(0, n).join(' '), items.length > n ? '+' + (items.length - n) : '')
 }
 if (mode === 'pack') {
   const files = unique(paths)
@@ -89,21 +156,71 @@ if (mode === 'pack') {
     )
   )
     throw Error('Pack 1–8 literal source files only')
-  console.log(
-    run('repomix', [
-      '--compress',
-      '--no-file-summary',
-      '--no-directory-structure',
-      '--stdout',
-      '--include',
-      files.join(','),
-    ]).slice(0, 4000),
-  )
+  const body = symbol
+    ? (await declarations(files))
+        .map((d) => d.path + ':' + (d.line + 1) + '\n' + d.source)
+        .join('\n')
+    : run('repomix', [
+        '--compress',
+        '--no-file-summary',
+        '--no-directory-structure',
+        '--stdout',
+        '--include',
+        files.join(','),
+      ])
+  if (!body.trim()) throw Error('No matching declaration or content')
+  await emit(body, files.join(', ') + ' (' + (symbol || 'Repomix') + ')')
+  await new Promise((resolveDone) => process.stdout.write('', resolveDone))
   process.exit(0)
 }
+async function declarations(files) {
+  const { API } = await import('typescript/sync')
+  const api = new API()
+  const result = []
+  try {
+    function declaration(statement) {
+      return statement.name?.text === symbol
+        ? statement.name
+        : statement.declarationList?.declarations.find((d) => d.name?.text === symbol)?.name
+    }
+    for (const path of files) {
+      if (!valid(path) || path.includes('/generated/')) continue
+      const text = read(path)
+      using lease = api.createSourceFile(path, text)
+      for (const statement of lease.sourceFile.statements) {
+        const name = declaration(statement)
+        if (!name) continue
+        const prefix = text.slice(0, name.end - symbol.length).split('\n')
+        result.push({
+          path,
+          line: prefix.length - 1,
+          character: prefix.at(-1).length,
+          source: text.slice(statement.pos, statement.end).trim(),
+        })
+      }
+    }
+    if (mode === 'focus' && task !== 'refactor' && result.length === 1) {
+      const [d] = result
+      const file = resolve(d.path)
+      const project = api.createSnapshot({ openFiles: [file] }).getDefaultProjectForFile(file)
+      const node = project?.program.getSourceFile(file)?.statements.map(declaration).find(Boolean)
+      if (node) {
+        const groups = project.languageService.getReferencedSymbolsForNode(node, node.end - 1)
+        d.refs = unique(
+          groups
+            .flatMap((g) => g.references.map((r) => relative(process.cwd(), r.path)))
+            .filter((p) => tracked.includes(p) && valid(p)),
+        )
+      }
+    }
+    return result
+  } finally {
+    api.close()
+  }
+}
+let label = 'Targets:'
 if (mode === 'focus') {
-  if (!/^[A-Za-z_]\w{0,79}$/.test(symbol ?? '')) throw Error('Expected an identifier')
-  const refs = lines(
+  const hits = lines(
     run('rg', [
       '-l',
       '-w',
@@ -117,58 +234,43 @@ if (mode === 'focus') {
       ...unique(args.length ? args : ['src', 'tests']),
     ]),
   )
-  show('Text hits:', refs)
-  if (!refs.length) throw Error('No references')
-  if (refs.length) {
-    const calls = lines(
-      run('ast-grep', [
-        'run',
-        '-p',
-        symbol + '($$$)',
-        '--files-with-matches',
-        ...refs.slice(0, 40),
-      ]),
+  if (!hits.length) throw Error('No references')
+  const defs = await declarations(hits)
+  show(
+    'Native AST declarations:',
+    defs.map((d) => d.path + ':' + (d.line + 1)),
+  )
+  const [d] = defs
+  let refs = defs.at(0)?.refs
+  if (task === 'refactor') {
+    if (defs.length !== 1) throw Error('Scope to one top-level declaration')
+    refs = await consumers(d.path, { line: d.line, character: d.character })
+    if (!refs.includes(d.path)) throw Error('Unresolved declaration')
+  }
+  label =
+    task === 'refactor'
+      ? 'LSP references:'
+      : refs?.length
+        ? 'Language Service references:'
+        : 'Text candidates:'
+  paths.splice(0, paths.length, ...(refs?.length ? unique([d.path, ...refs]) : hits))
+  if (refs?.length) {
+    const dependents = paths.filter((p) => p !== d.path)
+    const tests = dependents.filter((p) => p.startsWith('tests/')).length
+    const modules = unique(
+      dependents.map((p) => p.match(/^src\/modules\/([^/]+)/)?.[1]).filter(Boolean),
     )
-    show('Direct calls (sample):', calls)
-    const { API } = await import('typescript/sync')
-    const api = new API()
-    const declarations = []
-    const positions = []
-    try {
-      for (const path of refs.slice(0, 40)) {
-        if (!valid(path) || path.includes('/generated/')) continue
-        const lease = api.createSourceFile(path, read(path))
-        try {
-          for (const statement of lease.sourceFile.statements) {
-            const name =
-              statement.name?.text === symbol
-                ? statement.name
-                : statement.declarationList?.declarations.find((d) => d.name?.text === symbol)?.name
-            if (name) {
-              declarations.push(path)
-              const prefix = read(path)
-                .slice(0, name.end - symbol.length)
-                .split('\n')
-              positions.push({ line: prefix.length - 1, character: prefix.at(-1).length })
-            }
-          }
-        } finally {
-          lease.dispose()
-        }
-      }
-    } finally {
-      api.close()
-    }
-    show('Native AST declarations:', unique(declarations))
-    paths.splice(0, paths.length, ...refs)
-    if (task === 'refactor') {
-      if (declarations.length !== 1 || refs.length > 40)
-        throw Error('Scope to one top-level declaration')
-      const found = await consumers(declarations[0], positions[0])
-      if (!found.includes(declarations[0])) throw Error('Unresolved declaration')
-      show('LSP references:', found)
-      paths.push(...found)
-    }
+    report(
+      'Impact:',
+      dependents.length,
+      'consumer files,',
+      tests,
+      'tests,',
+      modules.length,
+      'business modules',
+    )
+  }
+  if (task === 'impact') {
     const graph = 'graphify-out/graph.json'
     const graphTime = existsSync(graph) ? statSync(graph).mtimeMs : 0
     const stale =
@@ -179,17 +281,12 @@ if (mode === 'focus') {
           valid(p) &&
           (!existsSync(p) || statSync(p).mtimeMs > graphTime),
       )
-    if (task === 'impact' && stale) {
+    if (stale) {
       run('graphify', ['update', '.'])
       if (!existsSync(graph) || statSync(graph).mtimeMs <= graphTime)
         throw Error('Graph refresh not confirmed')
     }
-    if (task === 'impact' || !stale)
-      console.log(
-        'Graph hint:',
-        run('graphify', ['explain', symbol], task !== 'impact').slice(0, 450),
-      )
-    else console.log('Graph missing or stale: use focus --task=impact')
+    report(run('graphify', ['explain', symbol]))
   }
 }
 const targets = unique(paths.length || mode === 'full' ? paths : changes())
@@ -228,17 +325,18 @@ if (mode === 'plan' || mode === 'focus') {
       for (const m of read(p).matchAll(/['"](@tanstack\/[\w-]+)['"]/g)) packages.add(m[1])
     }
   }
-  show('Targets:', targets)
+  show(label, targets)
   for (const doc of [...docs].sort((a, b) => a.localeCompare(b)))
-    console.log(doc, createHash('sha256').update(readFileSync(doc)).digest('hex').slice(0, 12))
-  const suites = unique(
-    targets.flatMap((p) => {
+    report(doc, createHash('sha256').update(readFileSync(doc)).digest('hex').slice(0, 12))
+  const suites = unique([
+    ...targets.filter((p) => /^tests\/.*\.(test|spec)\.tsx?$/.test(p)),
+    ...targets.flatMap((p) => {
       const name = p.match(/^(?:src\/modules\/|tests\/(?:integration|oracles)\/)([a-z-]+)/)?.[1]
       if (!name) return []
       return tracked.filter((x) => x.startsWith('tests/') && x.endsWith('/' + name + '.test.ts'))
     }),
-  )
-  show('Focused suites:', suites, 6)
+  ])
+  show('Focused suites:', suites, suites.length)
   if (policy || task === 'framework') {
     const ai =
       matches(/(ai[.]server|routes\/ai[.]|infrastructure\/ai\/|oracles\/ai[.])/) ||
@@ -260,11 +358,17 @@ if (mode === 'plan' || mode === 'focus') {
       const summary =
         brief.match(/^description:\s*['"]?(.+)/m)?.[1] ??
         brief.replace(/^---[\s\S]*?\n---\s*/, '').trim()
-      console.log('Intent brief:', skill.use, summary.slice(0, 360))
+      report(
+        'Intent brief:',
+        skill.use,
+        summary.length > 360 ? summary.slice(0, 360) + '… [excerpt]' : summary,
+      )
     }
   }
 }
-console.log('Gates:', plan.join(' ') || 'none')
+report('Gates:', plan.join(' ') || 'none')
+if (mode === 'focus') await emit(output.join('\n'), symbol)
+else console.log(output.join('\n'))
 if (mode === 'verify' || mode === 'full') {
   if (!plan.length) {
     console.log('No changed paths')

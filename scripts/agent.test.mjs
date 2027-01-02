@@ -1,3 +1,4 @@
+import { limits, measure, regressions } from '../tooling/complexity.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -84,4 +85,61 @@ await test('framework work prioritizes installed AI skills; invalid dispatch fai
     ['focus', 'changeStatus', 'src/shared'],
   ])
     assert.equal(agent(...args).status, 1)
+})
+await test('semantic focus prioritizes direct tests and leaves graph traversal opt-in', () => {
+  const r = agent('focus', 'parseBotCommand', 'src/interfaces/messaging/bot-command.server.ts')
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /Language Service references: .*tests\/unit\/bot.test.ts/)
+  assert.match(r.stdout, /Focused suites: tests\/unit\/bot.test.ts/)
+  assert.doesNotMatch(r.stdout, /Graph hint|Node: |Text hits/)
+})
+await test('symbol pack returns a whole declaration or an explicit budget error', () => {
+  const args = ['--symbol=parseBotCommand', 'src/interfaces/messaging/bot-command.server.ts']
+  const short = agent('pack', '--budget=1', ...args)
+  assert.equal(short.status, 1)
+  assert.equal(short.stdout, '')
+  const budget = short.stderr.match(/Need (--budget=\d+)/)
+  assert.ok(budget)
+  const r = agent('pack', budget[1], ...args)
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /export function parseBotCommand[\s\S]*\}\s*$/)
+  assert.doesNotMatch(r.stdout, /function botHelpText/)
+})
+await test('complexity checks reject new duplicates, longer bodies and additional branches', () => {
+  const path = 'src/modules/demo/domain/demo.ts'
+  const scan = (n, copies = 1) =>
+    measure([path], () =>
+      Array.from(
+        { length: copies },
+        (_, i) => 'function f' + i + '(x){' + 'if(x) return x;\n'.repeat(n) + '}',
+      ).join('\n'),
+    )
+  const base = limits(scan(20))
+  assert.deepEqual(regressions(limits(scan(19)), base), [])
+  assert.match(regressions(limits(scan(21)), base).join(), /branches/)
+  assert.match(regressions(limits(scan(20, 2)), base).join(), /duplicate/)
+  assert.match(regressions(limits(scan(301)), base).join(), /lines/)
+  assert.deepEqual(regressions(base, base), [])
+})
+await test('AST separates nested branches and deduplicates cross-module imports', () => {
+  const report = measure(
+    ['src/modules/a/domain/a.ts'],
+    () => `import {b} from '../../b/contracts'
+ import {c} from '@/modules/b/contracts'
+ function outer(){if(b)return c;function inner(){${'if(c)return b;'.repeat(19)}}}`,
+  )
+  assert.deepEqual(report.edges, ['a -> b'])
+  assert.deepEqual(report.hotspots, [])
+  assert.equal(report.functions, 2)
+})
+await test('semantic context refuses over-budget output without partial text', () => {
+  const r = agent(
+    'focus',
+    '--budget=1',
+    'parseBotCommand',
+    'src/interfaces/messaging/bot-command.server.ts',
+  )
+  assert.equal(r.status, 1)
+  assert.equal(r.stdout, '')
+  assert.match(r.stderr, /Need --budget=\d+/)
 })
